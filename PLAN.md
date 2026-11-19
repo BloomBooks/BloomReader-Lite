@@ -2,6 +2,8 @@
 
 Written 2026-11-19, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 6).
 
+The goal is an app that looks and behaves like the Android app Bloom Reader. [docs/android-reference](docs/android-reference/README.md) describes that app from its source and lists, feature by feature, where this project stands against it. The feature lists below are a summary; that folder is the detail.
+
 Shipping means shipping to four targets: iOS, Android, web and Windows. Two of those targets do not exist yet. There is no web build that runs without the mobile app behind it, and `packages/electron` is only a README.
 
 Nothing here has been tested on a device. The web app and Bloom Player were run in a desktop browser against the mock backend. The mobile app type-checks, passes `expo-doctor`, and bundles for Android and iOS.

@@ -1,0 +1,132 @@
+# Android Bloom Reader: the reference for this project
+
+Bloom Reader Lite exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+
+## What is in this folder
+
+Three documents describe what the Android app does, written from its source at commit `1b616ee` (2026-09-22). Every statement cites a file and line in that repository.
+
+| Document | Covers |
+|---|---|
+| [book-list.md](book-list.md) | Main screen, shelf screen, list rows, sort order, selection, delete, sharing, navigation drawer, About dialogs, startup, sample book |
+| [reader-and-library.md](reader-and-library.md) | The reader screen and its conversation with bloom-player; the Bloom Library browser, downloads, the progress bar and the "book ready" bar |
+| [import-analytics-localization.md](import-analytics-localization.md) | Opening files from other apps, WiFi, USB, bundles, lost books, storage, analytics, settings, Crowdin, build and release |
+
+Each document ends with a list headed "Not determined from the code". Those items need the running app.
+
+## How to use it
+
+1. Before building or changing a feature, read the section for that feature and copy its values: sizes, colours, strings, URL parameters, message names.
+2. When the documents do not answer a question, read the Android source. Clone it beside this repository: `git clone https://github.com/BloomBooks/BloomReader ../BloomReader`.
+3. When the source does not answer it either (anything the Android theme decides, such as the app bar height and the title text size), look at the running app. See "Seeing the running app" below.
+4. When this project deliberately differs from the Android app, add the difference to "Deliberate differences" below, with the reason.
+5. When the Android app changes, update the documents and the commit id above.
+
+## Seeing the running app
+
+Nothing in this project has been compared with the Android app on a screen yet. Two ways to do that:
+
+- An Android emulator or a phone connected with `adb`. `adb exec-out screencap -p` gives a screenshot of any state of the real app, and the same command works for a build of this project, so the two can be compared image against image. This needs Android Studio or the Android command-line tools.
+- The [Google Play listing](https://play.google.com/store/apps/details?id=org.sil.bloom.reader) has four screenshots (book list, a cover, a story page, a quiz). They are small and predate the "Get more books from our library" button.
+
+## Where Bloom Reader Lite stands against the Android app
+
+Checked against this repository on 2026-11-19. "Lite" means the code in `packages/web` and `packages/mobile`.
+
+### Book list
+
+| Android | Lite |
+|---|---|
+| App bar `#4E4E4E` with the drawer toggle and the Bloom Reader logo, no title text | Present. Logo is sized as two thirds of the width; Android uses the logo's own size (about 179dp by 46dp). |
+| Row: 64dp thumbnail with 16dp start margin, 16dp top margin between rows, no divider, title wraps | Row exists with a 64px thumbnail. Margins, padding and title size (20px, chosen here) do not follow the Android layout. |
+| A book with no thumbnail shows the Bloom icon outline in `#D65649` | Shows nothing |
+| Speaker icon, 10dp high, `#4E4E4E` at 48% opacity, for books with audio | Shows the text "Talking Book" |
+| Title is the `title` string in `meta.json`; file name when that is missing | Uses `allTitles["en"]`, then `title` |
+| Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | `localeCompare` on the display name |
+| Two files with the same title both appear | Removes the older of two books with the same file name |
+| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label and icon, at its natural width. It replaces the page with the library site. |
+| Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | Tap opens the book. No long press, no selection. |
+| Delete asks "Delete from device?" with "Delete now" | `deleteBook` throws "not implemented" |
+| Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | None of it |
+| Shelves: `.bloomshelf` files, coloured thumbnail, shelf screen with coloured app bar, nesting through `bookshelf:` tags | The data model and the tag filtering are in `packages/shared`. No shelf row and no shelf screen; `openShelf` throws. |
+| "Check for Lost Books" and "Show Books on SD Card" rows | None. Both are specific to Android storage; see "Decisions needed". |
+| First run copies in the sample book The Moon and the Cap | Mobile copies the same book in on every start |
+
+### Navigation drawer
+
+| Android | Lite |
+|---|---|
+| 350dp wide; closes after an item is chosen | 240px wide; does not close |
+| Header 200dp high with a dark gradient, the logo, version and build date, bloom-player version, the link bloomlibrary.org, the SIL logo | No header |
+| Receive books via WiFi | Missing |
+| Receive books via USB | Missing |
+| Share Bloom Reader app | Missing |
+| Open BloomPUB file | Listed, does nothing |
+| Open BloomBundle file | Missing |
+| Find lost books | Missing |
+| Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | Release Notes, About Bloom and About SIL are listed and do nothing. About Bloom Reader is missing. |
+| Two analytics lines: "Attempting to send reading stats..." and "Stats ID: ..." | Missing |
+
+### Reader
+
+| Android | Lite |
+|---|---|
+| bloom-player `^2.20.1` | bloom-player `^2.22.0` |
+| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | Sends `centerVertically=true`, `showBackButton=true`, `independent=false`, `host=bloomreaderlite`. The other three are not sent. |
+| `backButtonClicked` closes the reader | Not handled. The reader replaces the book list page and there is no way back. |
+| `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
+| `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
+| `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
+| Sends `control` messages with `pause` and `resume` when the app leaves and returns | Not sent |
+| Serves the Andika fonts for requests under `/host/fonts/` | Not done |
+| Refuses requests for files outside the book and the player | The WebView may read any file |
+| `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
+| Checks that the WebView is new enough, and shows a screen with instructions when it is not | Not done |
+
+### Bloom Library and downloads
+
+| Android | Lite |
+|---|---|
+| Its own screen with an app bar and a "My Books" home action | The library site replaces the whole app page |
+| Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
+| Back goes back within the site, then leaves the screen | No back |
+| Handles the page's `go_home` and `close_keyboard` messages | Not handled |
+| Links with `external=true` open in the device's browser | Not handled |
+| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS only, through `onFileDownload`. Nothing on Android, web or Windows. |
+| Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |
+| "Book download is complete" with READ NOW; "Book downloads are complete" with VIEW BOOKS | Commented out |
+| Analytics event `Download Book` | Not sent |
+
+### Getting books in by other routes
+
+| Android | Lite |
+|---|---|
+| Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files sent from other apps | Not done. No file associations in `app.config.js`. |
+| Receive over WiFi from Bloom Editor (UDP advertisement, then HTTP) | Not done |
+| Receive over USB into the `Bloom` folder | Not done |
+| Bloom bundles (a tar archive of books and shelves) | Not done |
+| Sharing a book, a shelf, or the app itself | Not done |
+
+### Analytics, localization, release
+
+| Android | Lite |
+|---|---|
+| Segment analytics with location, a device and project id, and queuing while offline | `BRAnalytics.ts` is a stub |
+| 86 strings, translated through Crowdin, in 15 languages besides English | English strings hard-coded in `packages/shared/src/i18n/i18n.ts` |
+| UI language follows the device | Always `en` |
+| Alpha and production flavors with separate application ids; published to Google Play | EAS channels exist. Nothing has been published. |
+
+## Decisions needed
+
+These Android features depend on Android itself. Each needs a decision for iOS, web and Windows: build an equivalent, or leave it out.
+
+- Receive books via WiFi. It needs UDP broadcast and a small HTTP server on the device.
+- Receive books via USB and "Find lost books". Both depend on a public `Bloom` folder that a computer can write to.
+- "Show Books on SD Card".
+- Share Bloom Reader app, which sends the APK file to another phone.
+- Location in analytics.
+- Whether a book that Android Bloom Reader already holds on a phone should appear in Lite when Lite replaces it on that phone.
+
+## Deliberate differences
+
+None recorded yet.
