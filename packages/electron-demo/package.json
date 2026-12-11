@@ -108,7 +108,7 @@
         "react-dom": "^18.2.0",
         "react-toastify": "9.0.3",
         "temp": "^0.9.1",
-        "unzipper": "^0.10.8"
+        "unzipper": "^0.12.4"
     },
     "devDependencies": {
         "@babel/core": "^7.8.4",
