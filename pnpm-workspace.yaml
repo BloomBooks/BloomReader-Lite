@@ -34,3 +34,6 @@ blockExoticSubdeps: true
 
 # Fail the install when a dependency wants to run an install script that is not decided below.
 strictDepBuilds: true
+allowBuilds:
+    # Installed only on macOS. The package includes the compiled file that its script would build.
+    fsevents: false
