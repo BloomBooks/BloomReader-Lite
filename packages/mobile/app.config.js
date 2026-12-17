@@ -55,6 +55,8 @@ export default {
     },
 };
 
+// expo prebuild names the Xcode project after the app, without spaces; APP_NAME in .github/workflows/ios-simulator.yml
+// must match it.
 function getAppName() {
     const baseAppName = "BR Preview";
     switch (releaseChannel) {
@@ -75,10 +77,8 @@ function getAppName() {
     }
 }
 
-// Returns the "bundleIdentifier" (iOS) or "package" identifier (Android)
-// It's handy to have separate ones for
-// Wait, for submitting to the app stores... don't we want them to all be under basePackageIdentifier?
-// Well, as long as "eas submit" doesn't set the env variable, I think it'd work ok.
+// Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).
+// The scripts in e2e use the identifier of an alpha build.
 function getPackageIdentifier() {
     // The Android app Bloom Reader is "org.sil.bloom.reader". Keep ".preview" until this app is ready to replace it,
     // so that nothing here can touch the real one.

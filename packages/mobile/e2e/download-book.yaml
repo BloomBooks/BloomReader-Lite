@@ -1,5 +1,6 @@
 # Downloads a book from Bloom Library and opens it. This needs the live site, so it can fail when the app is fine.
 # The file name of this book has letters that are percent-encoded in its URL.
+# The app ID is the one that app.config.js gives an alpha build.
 appId: org.sil.bloom.reader.preview
 ---
 - launchApp
