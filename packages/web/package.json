@@ -40,7 +40,7 @@
         "path": "^0.12.7",
         "ts-node": "^10.9.1",
         "typescript": "^5.0.2",
-        "vite": "^4.4.5"
+        "vite": "^6.4.6"
     },
     "packageManager": "yarn@1.22.19",
     "volta": {
