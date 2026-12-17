@@ -1,9 +1,9 @@
 import { MessageToBackend } from "@shared/toBackend/messages";
-import * as FileSystem from "expo-file-system/legacy";
+import { DownloadProgress, DownloadTask, File } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { FunctionComponent, useEffect, useState } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { StyleSheet } from "react-native";
 // import { Snackbar } from "react-native-paper";
 import { WebView } from "react-native-webview";
 import {
@@ -20,14 +20,14 @@ import {
     importBookToCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
-import { ensureFolderAsync } from "./util/FileUtil";
+import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 
-export const WebviewHost: FunctionComponent = (props) => {
+export const WebviewHost: FunctionComponent = () => {
     // Note: Right now this is a single webview that hosts the entire webapp.
     // That's simpler in some ways, but more complicated in others.
     // One annoying thing is that all the native layer code for each of the scenarios is jammed into a single component.
@@ -45,8 +45,8 @@ export const WebviewHost: FunctionComponent = (props) => {
     const [downloadComplete, setDownloadComplete] = React.useState(false);
     const [downloadBookTitle, setDownloadBookTitle] = React.useState("");
     const [downloadDestination, setDownloadDestination] = React.useState("");
-    const [downloadResumable, setDownloadResumable] = React.useState<
-        FileSystem.DownloadResumable | undefined
+    const [downloadTask, setDownloadTask] = React.useState<
+        DownloadTask | undefined
     >(undefined);
 
     if (!webviewRef) {
@@ -71,6 +71,8 @@ export const WebviewHost: FunctionComponent = (props) => {
         };
 
         loadAsync();
+        // Only on mount: the context's value is a new object on every render of App, and this effect causes one.
+        // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handleReplyToFrontEnd = useNotifyFrontend();
@@ -90,11 +92,7 @@ export const WebviewHost: FunctionComponent = (props) => {
             messageType: "book-collection-changed",
             bookCollection: bloomContext.bookCollection,
         });
-    }, [bloomContext.bookCollection]);
-
-    // Besides height and width, the object also contains scale and fontsize,
-    // should we ever have need of them.
-    const windowSize = useWindowDimensions();
+    }, [bloomContext.bookCollection, handleReplyToFrontEnd]);
 
     // const styles = EStyleSheet.create({
     //     container: {
@@ -125,52 +123,37 @@ export const WebviewHost: FunctionComponent = (props) => {
         // Ensure it ends with .bloompub, if it doesn't already.
         // (e.g. older ".bloomd" format)
         const bloomPubFileName = Path.changeExtension(fileName, "bloompub");
-        await ensureFolderAsync(Locations.BooksFolder);
+        ensureFolder(Locations.BooksFolder);
         const filePath = Path.join(Locations.BooksFolder, bloomPubFileName);
         setDownloadDestination(filePath);
 
         const decodedTitle = decodeURIComponent(getTitleFromName(fileName));
         setDownloadBookTitle(decodedTitle);
 
-        const onProgressCallback = (downloadProgress: {
-            totalBytesWritten: number;
-            totalBytesExpectedToWrite: number;
-        }) => {
-            const { totalBytesWritten, totalBytesExpectedToWrite } =
-                downloadProgress;
-            if (totalBytesExpectedToWrite === 0) {
-                // Paranoia
-                if (totalBytesWritten >= totalBytesExpectedToWrite) {
-                    setDownloadProgress(1); // I guess it's technically completed?
-                } else {
-                    setDownloadProgress(0);
-                }
-
-                return;
-            }
-
-            const progress = totalBytesWritten / totalBytesExpectedToWrite;
-            setDownloadProgress(progress);
+        const onProgressCallback = ({
+            bytesWritten,
+            totalBytes,
+        }: DownloadProgress) => {
+            // totalBytes is not positive when the server does not say how long the file is.
+            setDownloadProgress(
+                totalBytes > 0 ? bytesWritten / totalBytes : 0
+            );
         };
         setDownloadStarted(true);
-        const resumableDownload = FileSystem.createDownloadResumable(
+        const downloadTask = File.createDownloadTask(
             bloomPubUrl,
-            filePath,
-            undefined,
-            onProgressCallback
+            new File(filePath),
+            { onProgress: onProgressCallback }
         );
-        setDownloadResumable(resumableDownload);
-        const downloadResult = await resumableDownload.downloadAsync();
+        setDownloadTask(downloadTask);
+        // Rejects when the server answers with an error status.
+        const downloadedFile = await downloadTask.downloadAsync();
 
-        if (!downloadResult) {
-            // maybe cancelled?
-            return;
-        }
-        console.assert(downloadResult.status === 200);
+        if (!downloadedFile) return; // paused
 
         setDownloadComplete(true);
         setDownloadProgress(1.0); // just in case
-        setDownloadResumable(undefined);
+        setDownloadTask(undefined);
 
         console.log("Download complete.");
 
@@ -213,7 +196,7 @@ export const WebviewHost: FunctionComponent = (props) => {
                 //    (i.e. file:///var/mobile/Containers/Data/Application/{guid})
                 //     didn't allow both cache and documents directory to be accessed, sadly.
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
-                allowingReadAccessToURL={FileSystem.cacheDirectory!}
+                allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
                 onLoad={(event) => {
                     setActiveUrl(new URL(event.nativeEvent.url));
@@ -308,12 +291,12 @@ export const WebviewHost: FunctionComponent = (props) => {
                 loadingAction={{
                     label: "Cancel",
                     onPress: async () => {
-                        if (!downloadResumable) {
+                        if (!downloadTask) {
                             return;
                         }
-                        await downloadResumable.cancelAsync();
+                        downloadTask.cancel();
 
-                        setDownloadResumable(undefined);
+                        setDownloadTask(undefined);
                         setDownloadStarted(false);
                         setDownloadProgress(0);
                     },

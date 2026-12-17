@@ -33,6 +33,7 @@ export default function App() {
     const styles = StyleSheet.create({
         container: {
             flex: 1,
+            backgroundColor: "white", // Without this, it is black behind the status bar's dark icons when the device is in dark mode
             height: windowSize.height, // Setting the width/height seems to be necessary for WebView to show up
             width: windowSize.width,
         },

@@ -6,7 +6,7 @@ import { BloomContext } from "../BloomContext";
 import { WebviewUtil } from "../util/WebviewUtil";
 
 export function useNotifyFrontend() {
-    const bloomContext = useContext(BloomContext);
+    const { activeWebviewRef } = useContext(BloomContext);
 
     const handler = useCallback((message: MessageToFrontend) => {
         console.log("Backend -> FrontEnd:", message.messageType);
@@ -16,14 +16,14 @@ export function useNotifyFrontend() {
     window.bloomReaderLite?.toFrontend?.notify("${messageStr}");
             `;
 
-        doActionOnFrontend(action, bloomContext.activeWebviewRef?.current);
-    }, []);
+        doActionOnFrontend(action, activeWebviewRef?.current);
+    }, [activeWebviewRef]);
 
     return handler;
 }
 
 export function useRespondToFrontend() {
-    const bloomContext = useContext(BloomContext);
+    const { activeWebviewRef } = useContext(BloomContext);
 
     const handler = useCallback((message: ResponseToFrontend) => {
         console.log("Backend -> FrontEnd:", message.messageType);
@@ -32,8 +32,8 @@ export function useRespondToFrontend() {
 window.bloomReaderLite?.toFrontend?.respond(${JSON.stringify(message)})
 `;
 
-        doActionOnFrontend(action, bloomContext.activeWebviewRef?.current);
-    }, []);
+        doActionOnFrontend(action, activeWebviewRef?.current);
+    }, [activeWebviewRef]);
 
     return handler;
 }

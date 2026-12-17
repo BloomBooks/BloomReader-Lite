@@ -6,7 +6,6 @@
         "dev": "vp dev",
         "build": "tsc -b && vp build",
         "watch": "vp build --watch --minify false",
-        "lint": "eslint . --report-unused-disable-directives",
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
         "postinstallComments": "// Runs automatically after 'vp install'",
@@ -24,18 +23,12 @@
         "uuid": "^14.0.3"
     },
     "devDependencies": {
-        "@eslint/js": "^10.0.0",
         "@types/node": "catalog:",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
-        "eslint": "^10.16.0",
-        "eslint-plugin-react-hooks": "^7.1.1",
-        "eslint-plugin-react-refresh": "^0.5.8",
         "fflate": "^0.8.4",
-        "globals": "^17.0.0",
         "typescript": "catalog:",
-        "typescript-eslint": "^8.75.0",
         "vite": "catalog:",
         "vite-plus": "catalog:"
     },

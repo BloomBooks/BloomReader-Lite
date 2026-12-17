@@ -44,7 +44,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Title is the `title` string in `meta.json`; file name when that is missing | Uses `allTitles["en"]`, then `title` |
 | Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | `localeCompare` on the display name |
 | Two files with the same title both appear | Removes the older of two books with the same file name |
-| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label and icon, at its natural width. It replaces the page with the library site. |
+| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site. |
 | Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | Tap opens the book. No long press, no selection. |
 | Delete asks "Delete from device?" with "Delete now" | `deleteBook` throws "not implemented" |
 | Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | None of it |

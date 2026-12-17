@@ -67,7 +67,7 @@ jobs:
               working-directory: ./
 
             - name: "[${{ matrix.platform }}] Lint and test"
-              run: vp run -r lint && vp run -r test
+              run: vp run lint && vp run test
               working-directory: ./
 
             - name: "[${{ matrix.platform }}] Check if webapp was copied"

@@ -68,7 +68,7 @@ jobs:
               working-directory: ./
 
             - name: "Lint and test"
-              run: vp run -r lint && vp run -r test
+              run: vp run lint && vp run test
               working-directory: ./
 
             - name: "Check if webapp was copied"

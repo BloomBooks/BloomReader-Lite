@@ -1,19 +1,19 @@
 import { Asset } from "expo-asset";
-import * as FileSystem from "expo-file-system/legacy";
+import { Directory, File, Paths } from "expo-file-system";
 import SingletonPromise from "./SingletonPromise";
 
 /**
  * Deletes a directory or file
  * @remarks Based on rnfsSafeUnlink in BloomReader-RN
  */
-export async function safeUnlink(path: string): Promise<void> {
+export function safeUnlink(path: string): void {
     try {
-        await FileSystem.deleteAsync(path, {
-            idempotent: true,
-        });
+        const { exists, isDirectory } = Paths.info(path);
+        if (!exists) return;
+        if (isDirectory) new Directory(path).delete();
+        else new File(path).delete();
 
-        const fileInfo = await FileSystem.getInfoAsync(path);
-        if (fileInfo.exists) {
+        if (Paths.info(path).exists) {
             throw new Error(`Tried to delete ${path}, but it's still there!`);
         }
     } catch (err) {
@@ -82,7 +82,7 @@ export async function readAssetContentsAsync(
     if (!asset.localUri) {
         return null;
     }
-    return FileSystem.readAsStringAsync(asset.localUri);
+    return new File(asset.localUri).text();
 }
 
 export async function copyAssetAsync(options: { asset: Asset; to: string }) {
@@ -113,30 +113,28 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
         throw new Error("Asset localUri expected, but was null or empty.");
     }
 
-    return FileSystem.copyAsync({
-        from: asset.localUri,
-        to,
-    });
+    await new File(asset.localUri).copy(new File(to), { overwrite: true });
 }
 
-export async function ensureFolderAsync(folderPath: string) {
-    return FileSystem.makeDirectoryAsync(folderPath, {
+export function ensureFolder(folderPath: string): void {
+    new Directory(folderPath).create({
         intermediates: true,
+        idempotent: true,
     });
 }
 
-export async function listFilesInDirectory(folderPath: string) {
-    const fileList = await FileSystem.readDirectoryAsync(folderPath);
-    console.log("List of Files at", folderPath, ":", fileList);
+/**
+ * Returns the names, not URL-encoded, of the files and folders directly inside a folder
+ */
+export function listFileNames(folderPath: string): string[] {
+    return new Directory(folderPath).list().map((entry) => entry.name);
 }
 
 /**
  * Finds the first HTM file in the book
  */
-export async function findHtmFileAsync(bookFolderPath: string) {
-    const directoryContents = await FileSystem.readDirectoryAsync(
-        `file://${bookFolderPath}`
-    );
+export function findHtmFile(bookFolderPath: string): string {
+    const directoryContents = listFileNames(`file://${bookFolderPath}`);
     const htmFiles = directoryContents.filter((filename) =>
         filename.endsWith(".htm")
     );

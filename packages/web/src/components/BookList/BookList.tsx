@@ -296,10 +296,14 @@ export const BookList: FunctionComponent = () => {
         <div>
             <BloomReaderAppBar />
             {booksJsx}
-            <br />
-            <div>
+            <div
+                css={css`
+                    padding: 6px;
+                `}
+            >
                 <Button
                     variant="outlined"
+                    fullWidth
                     onClick={() => {
                         window.location.href = libraryUrl;
                     }}

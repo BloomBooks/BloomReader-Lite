@@ -1,6 +1,6 @@
 # Plan
 
-Written 2026-11-19, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 6).
+Written 2026-11-19, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 7).
 
 The goal is an app that looks and behaves like the Android app Bloom Reader. [docs/android-reference](docs/android-reference/README.md) describes that app from its source and lists, feature by feature, where this project stands against it. The feature lists below are a summary; that folder is the detail.
 
@@ -15,20 +15,8 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 ### Tooling
 
 - Confirm that EAS Build works with the pnpm workspace. Metro and a local Gradle build do; no EAS build has been run since the move from yarn 1.
-- Move to TypeScript 7, and to ESLint 10 in mobile, once typescript-eslint and Expo's lint config support them.
-- Run the updated CI workflows, replace the 2023 `EXPO_TOKEN` secret if it has expired.
+- Run the updated CI workflows, and replace the 2023 `EXPO_TOKEN` secret if it has expired.
 - Delete the stale dependabot branches on origin.
-
-### Mobile
-
-- Move off `expo-file-system/legacy` to the current `File`/`Directory` API. Seven files use the legacy one.
-- Restructure how the WebView ref is shared, so that the React 19 lint rule `react-hooks/refs` can be turned back on. The ref travels through `BloomContext`.
-- Update `eas.json`: minimum CLI version and `appVersionSource`.
-- Clear the lint warnings (37 at the time of writing).
-
-### Web
-
-- Remove the leftover Vite template styling (`App.css`, `index.css`, `vite.svg`) and the MUI 4 workarounds in the theme.
 
 ### Windows
 

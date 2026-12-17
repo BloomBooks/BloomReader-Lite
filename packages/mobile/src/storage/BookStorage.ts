@@ -6,14 +6,15 @@ import {
     Shelf,
 } from "@shared/models/BookOrShelf";
 import { nameFromPath } from "@shared/util/FileUtil";
-import * as FileSystem from "expo-file-system/legacy";
+import { Directory, File } from "expo-file-system";
 import { Platform } from "react-native";
 import { unzip } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
 import { castUnknownErrorToString, logError } from "../util/ErrorLog";
 import {
-    ensureFolderAsync,
+    ensureFolder,
     extension,
+    listFileNames,
     nameifyPath,
     readExternalBloomDir,
     safeUnlink,
@@ -23,7 +24,7 @@ import { Path } from "../util/Path";
 
 const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
-export const OPEN_BOOK_DIR = FileSystem.cacheDirectory + "currentbook"; // BR-Android uses "currentbook", BR-RN used "openBook";
+export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
 
 interface ShelfFileContents {
     id: string;
@@ -37,11 +38,9 @@ interface MetaData {
     features?: BookFeatures[];
 }
 
-export async function createDirectories(): Promise<void> {
-    return Promise.allSettled([
-        ensureFolderAsync(PRIVATE_BOOKS_DIR),
-        ensureFolderAsync(THUMBS_DIR),
-    ]).then(() => undefined);
+export function createDirectories(): void {
+    ensureFolder(PRIVATE_BOOKS_DIR);
+    ensureFolder(THUMBS_DIR);
 }
 
 // Caches thumbnail and extracts metadata for BookCollection
@@ -49,14 +48,14 @@ export async function importBookFile(filepath: string): Promise<Book> {
     const tmpBookPath = await extractBookToTmp(filepath);
     const thumbPath = await saveThumbnail(tmpBookPath, filepath);
     const metaData = JSON.parse(
-        await FileSystem.readAsStringAsync(`${tmpBookPath}/meta.json`)
+        await new File(tmpBookPath, "meta.json").text()
     );
     const bookFeatures = await getFeaturesList(metaData, tmpBookPath);
-    const fileInfo = await FileSystem.getInfoAsync(filepath);
+    const fileInfo = new File(filepath).info();
     if (!fileInfo.exists) {
         throw new Error("File does not exist: " + filepath);
     }
-    const modifiedAt = fileInfo.modificationTime;
+    const modifiedAt = fileInfo.modificationTime ?? 0;
     safeUnlink(tmpBookPath);
     const book = {
         filepath,
@@ -75,13 +74,13 @@ export async function importBookFile(filepath: string): Promise<Book> {
 // Parses shelf file and return Shelf based on contents
 export async function importShelfFile(filepath: string): Promise<Shelf> {
     const fileContents = JSON.parse(
-        await FileSystem.readAsStringAsync(filepath)
+        await new File(filepath).text()
     ) as ShelfFileContents;
-    const fileInfo = await FileSystem.getInfoAsync(filepath);
+    const fileInfo = new File(filepath).info();
     if (!fileInfo.exists) {
         throw new Error("filepath does not exist: " + filepath);
     }
-    const modifiedAt = fileInfo.modificationTime;
+    const modifiedAt = fileInfo.modificationTime ?? 0;
     return { ...fileContents, filepath, modifiedAt };
 }
 
@@ -90,7 +89,7 @@ export function privateStorageDirs() {
 }
 
 async function storageDirs() {
-    let dirs = privateStorageDirs();
+    const dirs = privateStorageDirs();
     if (Platform.OS === "android") {
         console.warn(
             "Skipping androidExternalStorageDirs, not implemented yet."
@@ -113,14 +112,12 @@ async function storageDirs() {
  */
 export async function getPublicDirFiles(): Promise<string[]> {
     const dirPaths = (await storageDirs()).filter(
-        (path) => path != PRIVATE_BOOKS_DIR
+        (path) => path !== PRIVATE_BOOKS_DIR
     );
     let files: string[] = [];
     for (let i = 0; i < dirPaths.length; ++i) {
-        if ((await FileSystem.getInfoAsync(dirPaths[i])).exists)
-            files = files.concat(
-                await FileSystem.readDirectoryAsync(dirPaths[i])
-            );
+        if (new Directory(dirPaths[i]).exists)
+            files = files.concat(listFileNames(dirPaths[i]));
     }
     return files;
 }
@@ -133,7 +130,7 @@ export async function openBookForReading(
     bookFilePath: string
 ): Promise<string> {
     //console.log("... in openBookForReading");
-    await safeUnlink(OPEN_BOOK_DIR);
+    safeUnlink(OPEN_BOOK_DIR);
 
     //console.log(`starting unzip from ${bookFilePath}\nto ${OPEN_BOOK_DIR}`);
     return unzip(bookFilePath, OPEN_BOOK_DIR);
@@ -148,11 +145,10 @@ export async function safeOpenBookForReading(bookFilePath: string) {
         // but these appear to be a valid URL, and Expo FileSystem doesn't crash on them
         //
         // To work around this, rename them to something without percent signs before passing them to react-native-zip-archive
-        bookFilePath = Path.join(FileSystem.cacheDirectory!, "temp.bloompub");
+        bookFilePath = Path.join(Locations.CacheFolder, "temp.bloompub");
 
-        await FileSystem.copyAsync({
-            from,
-            to: bookFilePath,
+        await new File(from).copy(new File(bookFilePath), {
+            overwrite: true,
         });
     }
 
@@ -165,9 +161,7 @@ export async function getThumbnail(
     if (!thumbPath) return undefined;
 
     return {
-        data: await FileSystem.readAsStringAsync(thumbPath, {
-            encoding: "base64",
-        }),
+        data: await new File(thumbPath).base64(),
         format: extension(thumbPath),
     };
 }
@@ -200,10 +194,9 @@ async function getFeaturesList(
  */
 async function hasAudio(tmpBookPath: string): Promise<boolean> {
     const audioDirPath = `${tmpBookPath}/audio`;
-    const audioDirExists = (await FileSystem.getInfoAsync(audioDirPath)).exists;
     const hasAudioFiles =
-        audioDirExists &&
-        (await FileSystem.readDirectoryAsync(audioDirPath)).length > 0;
+        new Directory(audioDirPath).exists &&
+        listFileNames(audioDirPath).length > 0;
     // review: do we need this somewhat expensive further check? I don't think Bloom publishes audio that isn't used.
     const html = await fetchHtml(tmpBookPath);
     const hasAudioSentences = html.includes("audio-sentence");
@@ -222,7 +215,7 @@ async function hasAudio(tmpBookPath: string): Promise<boolean> {
 
 // TODO: BookRead has a somewhat similar function already. Combine them?
 export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
-    const fileList = await FileSystem.readDirectoryAsync(bookDir);
+    const fileList = listFileNames(bookDir);
     const htmlFileName = fileList.find((entryName) =>
         /\.html?$/.test(entryName)
     );
@@ -231,7 +224,7 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
         return "";
     }
     const htmPath = Path.join(bookDir, encodeURIComponent(htmlFileName));
-    return FileSystem.readAsStringAsync(htmPath);
+    return new File(htmPath).text();
 }
 
 //   export function deleteBooksAndShelves(items: BookOrShelf[]) {
@@ -243,9 +236,8 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
 
 export function deleteBooksAndShelves(items: BookOrShelf[]) {
     items.forEach((item) => {
-        FileSystem.deleteAsync(item.filepath);
-        if (!isShelf(item) && item.thumbPath)
-            FileSystem.deleteAsync(item.thumbPath);
+        safeUnlink(item.filepath);
+        if (!isShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
     });
 }
 
@@ -263,20 +255,19 @@ async function extractBookToTmp(inPath: string): Promise<string> {
         // To work around this, rename them to something without percent signs before passing them to react-native-zip-archive
         filename = "TEMP_BOOK";
         const intermediatePath = Path.join(
-            FileSystem.cacheDirectory!,
+            Locations.CacheFolder,
             "temp.bloompub"
         );
 
-        await FileSystem.copyAsync({
-            from: inPath,
-            to: intermediatePath,
+        await new File(inPath).copy(new File(intermediatePath), {
+            overwrite: true,
         });
 
         inPath = intermediatePath;
     }
 
-    const outPath = `${FileSystem.cacheDirectory}${filename}_FILES/`;
-    await safeUnlink(outPath);
+    const outPath = Path.join(Locations.CacheFolder, `${filename}_FILES/`);
+    safeUnlink(outPath);
     return "file://" + (await unzip(inPath, outPath));
 }
 
@@ -284,22 +275,19 @@ async function saveThumbnail(
     tmpBookPath: string,
     bookFilePath: string
 ): Promise<string | undefined> {
-    const fileList = await FileSystem.readDirectoryAsync(tmpBookPath);
+    const fileList = listFileNames(tmpBookPath);
     const thumbFilename = fileList.find((filename) =>
         filename.startsWith("thumbnail.")
     );
     if (thumbFilename) {
-        await ensureFolderAsync(THUMBS_DIR);
+        ensureFolder(THUMBS_DIR);
         const extension = thumbFilename.slice(thumbFilename.lastIndexOf("."));
         const inPath = tmpBookPath + "/" + thumbFilename;
         const outPath =
             THUMBS_DIR +
             "/" +
             nameifyPath(bookFilePath).replace(/\.\w+$/, extension);
-        await FileSystem.moveAsync({
-            from: inPath,
-            to: outPath,
-        });
+        await new File(inPath).move(new File(outPath), { overwrite: true });
         return outPath;
     }
 }

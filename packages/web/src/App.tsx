@@ -1,5 +1,4 @@
 import { ThemeProvider } from "@mui/material/styles";
-import "./App.css";
 import { initializeWindowObject } from "./api/Api";
 import { installMockApi } from "./api/MockBackend";
 import { lightTheme as bloomLightTheme } from "./bloomMaterialUiTheme";

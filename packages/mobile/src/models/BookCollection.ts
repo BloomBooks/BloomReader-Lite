@@ -11,11 +11,16 @@ import {
     isShelf,
     recursiveListForShelf,
 } from "@shared/models/BookOrShelf";
-import * as FileSystem from "expo-file-system/legacy";
+import { File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
-import { ensureFolderAsync, isBookFile, isShelfFile } from "../util/FileUtil";
+import {
+    ensureFolder,
+    isBookFile,
+    isShelfFile,
+    listFileNames,
+} from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
@@ -35,7 +40,7 @@ export async function importBookToCollection(
 ): Promise<BookCollectionWithNewBook> {
     const collection = await getBookCollection();
     const book = await BookStorage.importBookFile(filepath);
-    collection.books = collection.books.filter((b) => b.filepath != filepath); // Remove any existing copy
+    collection.books = collection.books.filter((b) => b.filepath !== filepath); // Remove any existing copy
     collection.books.push(book);
     writeCollection(collection);
 
@@ -61,7 +66,7 @@ export async function updateBookListFormatIfNeeded(
     oldFormatVersion: string | null
 ): Promise<void> {
     console.log("oldFormatVersion: " + oldFormatVersion);
-    if (oldFormatVersion == COLLECTION_FORMAT_VERSION) return;
+    if (oldFormatVersion === COLLECTION_FORMAT_VERSION) return;
 
     // TODO: This can take some time, so let the user know what we're up to (I18n key "UpdatingBookCollectionFormat").
 
@@ -82,10 +87,10 @@ export async function deleteBookOrShelf(
     const toDelete = itemsToDelete(bookOrShelf, collection);
     BookStorage.deleteBooksAndShelves(toDelete);
     collection.books = collection.books.filter(
-        (b) => !toDelete.some((item) => item.filepath == b.filepath)
+        (b) => !toDelete.some((item) => item.filepath === b.filepath)
     );
     collection.shelves = collection.shelves.filter(
-        (s) => !toDelete.some((item) => isShelf(item) && item.id == s.id)
+        (s) => !toDelete.some((item) => isShelf(item) && item.id === s.id)
     );
     writeCollection(collection);
     return collection;
@@ -97,14 +102,14 @@ function addToCollection(
 ): BookCollection {
     const books = newItems.books.reduce(
         (combinedBooks, newBook) => [
-            ...combinedBooks.filter((b) => b.filepath != newBook.filepath),
+            ...combinedBooks.filter((b) => b.filepath !== newBook.filepath),
             newBook,
         ],
         collection.books
     );
     const shelves = newItems.shelves.reduce(
         (combinedShelves, newShelf) => [
-            ...combinedShelves.filter((s) => s.id != newShelf.id),
+            ...combinedShelves.filter((s) => s.id !== newShelf.id),
             newShelf,
         ],
         collection.shelves
@@ -137,7 +142,7 @@ function removeMissingFilesFromCollection(
     // Filter to keep item if from public dir OR if listed among current files
     const notRemovedFilter = (item: BookOrShelf) =>
         privateDirs.some((dirPath) => item.filepath.startsWith(dirPath)) ||
-        filePaths.some((filePath) => filePath == item.filepath);
+        filePaths.some((filePath) => filePath === item.filepath);
 
     return {
         books: collection.books.filter(notRemovedFilter),
@@ -159,14 +164,14 @@ async function addNewOrUpdatedFilesToCollection(
     for (let i = 0; i < filePaths.length; ++i) {
         const filePath = filePaths[i];
         const existing = booksAndShelves.find(
-            (item) => item.filepath == filePath
+            (item) => item.filepath === filePath
         );
-        const fileInfo = await FileSystem.getInfoAsync(filePath);
+        const fileInfo = new File(filePath).info();
         if (
             existing &&
             fileInfo.exists &&
             fileInfo.modificationTime &&
-            fileInfo.modificationTime == existing.modifiedAt
+            fileInfo.modificationTime === existing.modifiedAt
         )
             continue;
         if (isBookFile(filePath))
@@ -203,10 +208,8 @@ async function writeList(key: string, list: object[]): Promise<void> {
 
 // added in new repo
 export async function initRootCollection() {
-    await ensureFolderAsync(Locations.BooksFolder);
-    const bookPaths = await FileSystem.readDirectoryAsync(
-        Locations.BooksFolder
-    );
+    ensureFolder(Locations.BooksFolder);
+    const bookPaths = listFileNames(Locations.BooksFolder);
     console.log("bookpaths: " + JSON.stringify(bookPaths));
 }
 

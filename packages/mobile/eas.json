@@ -2,6 +2,7 @@
 {
     "cli": {
         "version": ">= 5.2.0",
+        "appVersionSource": "local", // app.config.js has the version and the build number
         "promptToConfigurePushNotifications": false
     },
     "build": {

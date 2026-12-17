@@ -5,7 +5,7 @@
     "scripts": {
         "build": "vp run -r build",
         "dev": "vp run bloom-reader-lite-web#dev",
-        "lint": "vp run -r lint",
+        "lint": "vp lint",
         "test": "vp run -r test"
     },
     "devDependencies": {

@@ -46,11 +46,11 @@ export function goesOnShelf(
     shelves: Shelf[]
 ): boolean {
     const parentShelfId = getParentShelfId(item.tags);
-    if (shelf) return shelf.id == parentShelfId;
+    if (shelf) return shelf.id === parentShelfId;
     else
         return (
             !parentShelfId ||
-            !shelves.some((shelf) => shelf.id == parentShelfId)
+            !shelves.some((shelf) => shelf.id === parentShelfId)
         );
 }
 
@@ -126,7 +126,7 @@ function removeDuplicateBooks(items: BookOrShelf[]): BookOrShelf[] {
     return items.reduce((items, item) => {
         if (!isShelf(item)) {
             const duplicateIndex = items.findIndex(
-                (i) => nameFromPath(i.filepath) == nameFromPath(item.filepath)
+                (i) => nameFromPath(i.filepath) === nameFromPath(item.filepath)
             );
             if (duplicateIndex >= 0) {
                 const duplicate = items[duplicateIndex];
