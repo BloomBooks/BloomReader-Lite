@@ -1,0 +1,167 @@
+# Builds the iOS app and runs the scripts in packages/mobile/e2e in the iPhone simulator.
+# It needs no Apple or Expo account. The screenshots, video and logs are in the run's "ios-simulator" artifact.
+#
+# The simulator can be more lenient than a real iPhone about which files the app may read, so a pass here does not
+# replace a check on a real device.
+#
+# Building the app in Xcode takes most of a run. So the built app is cached under a fingerprint of everything native
+# (Expo's fingerprint of the project, the Xcode version and this file). When only JavaScript has changed, a run takes
+# the cached app and puts the current JavaScript bundle and its assets into it, as the Xcode build would have.
+name: iOS Simulator
+on:
+    workflow_dispatch:
+        inputs:
+            tests:
+                type: choice
+                description: "Which scripts in packages/mobile/e2e to run"
+                default: all
+                options:
+                    - all
+                    - read-sample-book
+                    - download-book
+
+permissions:
+    contents: read
+
+env:
+    MAESTRO_VERSION: 2.13.0
+    MAESTRO_SHA256: ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
+    MAESTRO_CLI_NO_ANALYTICS: "1"
+    MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000" # milliseconds
+    RELEASE_CHANNEL: alpha
+    SIMULATOR: iPhone 17
+    APP_NAME: BloomReaderLite # The Xcode project's name, which expo prebuild makes from the app's name
+    APP_FOLDER: ${{ github.workspace }}/ios-simulator-app
+    RESULTS: ${{ github.workspace }}/ios-simulator-results
+
+jobs:
+    simulator:
+        name: Run in the iPhone simulator
+        runs-on: macos-26
+        timeout-minutes: 75
+        defaults:
+            run:
+                working-directory: packages/mobile
+
+        steps:
+            # Booting takes minutes, so it runs while the app is built.
+            - name: Start the simulator
+              run: xcrun simctl boot "$SIMULATOR"
+              working-directory: ./
+
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Setup Vite+
+              uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+              with:
+                  node-version-file: .node-version
+                  cache: true
+                  run-install: false
+
+            - name: Install dependencies
+              run: vp install --frozen-lockfile
+              working-directory: ./
+
+            - name: Build the packages
+              run: vp run -r build
+              working-directory: ./
+
+            - name: Fingerprint the native code
+              id: fingerprint
+              run: |
+                  hash=$(../../node_modules/.bin/fingerprint fingerprint:generate --platform ios | node -p 'JSON.parse(require("fs").readFileSync(0)).hash')
+                  xcode=$(xcodebuild -version | head -1 | tr ' ' '-')
+                  echo "key=ios-simulator-app-$xcode-$hash-${{ hashFiles('.github/workflows/ios-simulator.yml') }}" >> "$GITHUB_OUTPUT"
+
+            - name: Restore the app built from the same native code
+              id: cache
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ env.APP_FOLDER }}
+                  key: ${{ steps.fingerprint.outputs.key }}
+
+            - name: Generate the Xcode project
+              if: steps.cache.outputs.cache-hit != 'true'
+              run: npx expo prebuild --platform ios
+
+            # "-" signs the app without an Apple account. iOS refuses to download files in the background for an unsigned app.
+            - name: Build the app
+              if: steps.cache.outputs.cache-hit != 'true'
+              run: |
+                  mkdir -p "$RESULTS" "$APP_FOLDER"
+                  xcodebuild -workspace "ios/$APP_NAME.xcworkspace" -scheme "$APP_NAME" \
+                      -configuration Release -sdk iphonesimulator \
+                      -destination "generic/platform=iOS Simulator" -derivedDataPath ios/build \
+                      ARCHS=arm64 CODE_SIGN_IDENTITY=- \
+                      > "$RESULTS/xcodebuild.log" 2>&1 || { grep -E "error:|BUILD FAILED" "$RESULTS/xcodebuild.log" | head -50; exit 1; }
+                  cp -R "ios/build/Build/Products/Release-iphonesimulator/$APP_NAME.app" "$APP_FOLDER/"
+
+            - name: Save the app for runs with the same native code
+              if: steps.cache.outputs.cache-hit != 'true'
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+              with:
+                  path: ${{ env.APP_FOLDER }}
+                  key: ${{ steps.fingerprint.outputs.key }}
+
+            # The same three things that the Xcode build's script phases do: bundle the JavaScript and copy its assets,
+            # compile the bundle for Hermes, and list the assets for expo-updates. Then sign the changed app again.
+            - name: Put the current JavaScript into the saved app
+              if: steps.cache.outputs.cache-hit == 'true'
+              run: |
+                  app="$APP_FOLDER/$APP_NAME.app"
+                  test -f "$app/EXUpdates.bundle/app.manifest"
+                  rm -rf "$app/assets"
+                  npx expo export:embed --entry-file index.ts --platform ios --dev false --reset-cache --minify false \
+                      --bundle-output "$RUNNER_TEMP/main.jsbundle" --assets-dest "$app"
+                  ../../node_modules/hermes-compiler/hermesc/osx-bin/hermesc -emit-binary -O -out "$app/main.jsbundle" "$RUNNER_TEMP/main.jsbundle"
+                  node ../../node_modules/expo-updates/utils/build/createUpdatesResources.js ios "$PWD" "$app/EXUpdates.bundle" all index.ts production
+                  codesign --force --sign - --preserve-metadata=entitlements "$app"
+
+            - name: Install Maestro
+              run: |
+                  curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+                  echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+                  unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+                  echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+            - name: Install the app in the simulator
+              run: |
+                  mkdir -p "$RESULTS"
+                  xcrun simctl bootstatus "$SIMULATOR"
+                  xcrun simctl install booted "$APP_FOLDER/$APP_NAME.app"
+                  nohup xcrun simctl spawn booted log stream --level debug --predicate "process == \"$APP_NAME\"" > "$RESULTS/app.log" 2>&1 &
+                  nohup xcrun simctl io booted recordVideo --codec h264 "$RESULTS/video.mp4" > "$RUNNER_TEMP/video.log" 2>&1 &
+                  echo $! > "$RUNNER_TEMP/video.pid"
+
+            # One command runs them all, because Maestro takes minutes to start and the simulator's screen goes to sleep meanwhile.
+            # download-book uses the live Bloom Library site, so its failure is only a warning.
+            - name: Run the scripts
+              env:
+                  TESTS: ${{ inputs.tests || 'all' }}
+              run: |
+                  if [ "$TESTS" = all ]; then names="read-sample-book download-book"; else names="$TESTS"; fi
+                  maestro test --test-output-dir "$RESULTS" $(printf 'e2e/%s.yaml ' $names) 2>&1 | tee "$RESULTS/maestro.log"
+                  for name in $names; do
+                      if ! grep -qF "[Passed] $name" "$RESULTS/maestro.log"; then
+                          if [ "$name" = download-book ]; then
+                              echo "::warning::Downloading a book failed. This uses the live Bloom Library site, so look at the screenshots to see whether the app is at fault."
+                          else
+                              echo "::error::$name failed"; failed=1
+                          fi
+                      fi
+                  done
+                  exit "${failed:-0}"
+
+            - name: Stop recording
+              if: always()
+              run: |
+                  kill -INT "$(cat "$RUNNER_TEMP/video.pid")" && sleep 5 || true
+
+            - name: Upload the results
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ios-simulator
+                  path: ${{ env.RESULTS }}
+                  retention-days: 30

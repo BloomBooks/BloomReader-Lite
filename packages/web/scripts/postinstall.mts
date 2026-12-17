@@ -1,5 +1,5 @@
 /**
- * Copies Bloom Player into ./public. Run it from packages/web.
+ * Copies Bloom Player into ./public, with a change that makes it work on phones. Run it from packages/web.
  */
 
 import fs from "fs";
@@ -32,6 +32,22 @@ moduleFilesToCopy.forEach((filename) => {
         `${bloomPlayerAssetFolderPath}/${filename}`
     );
 });
+adaptBloomPlayerPage(`${bloomPlayerAssetFolderPath}/bloomplayer.htm`);
+
+/**
+ * Bloom Player's page does not say how wide it is, so a phone lays it out about 980 pixels wide and shrinks it.
+ * Bloom Player turns pages by the distance in those pixels, so a swipe across the screen would turn two pages.
+ */
+function adaptBloomPlayerPage(pagePath: string) {
+    const page = fs.readFileSync(pagePath, "utf8");
+    const adaptedPage = page.replace(
+        "<head>",
+        `<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />`
+    );
+    if (adaptedPage === page) throw new Error(`${pagePath} has no <head>`);
+    fs.writeFileSync(pagePath, adaptedPage);
+}
 function rmSafe(path: fs.PathLike) {
     if (fs.existsSync(path)) {
         fs.rmSync(path, { recursive: true });

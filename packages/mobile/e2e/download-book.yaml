@@ -1,0 +1,57 @@
+# Downloads a book from Bloom Library and opens it. This needs the live site, so it can fail when the app is fine.
+# The file name of this book has letters that are percent-encoded in its URL.
+appId: org.sil.bloomreaderlite.preview
+---
+- launchApp
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 120000
+- tapOn: ".*Get more books from our library"
+- extendedWaitUntil:
+      notVisible: ".*Get more books from our library"
+      timeout: 120000
+# This page lists over 1000 languages, which is often more than Maestro can read on iOS. So this gives the page time to
+# load without insisting on its text, and finds the search box by its place.
+- extendedWaitUntil:
+      visible: "Language[?]"
+      timeout: 30000
+      optional: true
+- tapOn:
+      point: "40%,20%"
+- inputText: "Adel"
+- extendedWaitUntil:
+      visible: "Adele"
+      timeout: 60000
+- takeScreenshot: 5-library-languages
+- tapOn: "Adele"
+- extendedWaitUntil:
+      visible: ".*Ɛfɩya Ɛfɩya.*"
+      timeout: 60000
+- takeScreenshot: 6-library-books
+- tapOn: ".*Ɛfɩya Ɛfɩya.*"
+- extendedWaitUntil:
+      visible: ".*Download.*"
+      timeout: 60000
+- takeScreenshot: 7-library-book
+- tapOn: ".*Download.*"
+# Nothing on the screen says when a download has finished, and there is no way back to the list from the library.
+# So this waits a minute for a text that never appears.
+- extendedWaitUntil:
+      visible: "The download has finished"
+      timeout: 60000
+      optional: true
+- takeScreenshot: 8-after-download
+- stopApp
+- launchApp
+# The list shows the English title of the same book.
+- extendedWaitUntil:
+      visible: ".*Spider, Spider.*"
+      timeout: 60000
+- takeScreenshot: 9-downloaded-book-in-list
+- tapOn: ".*Spider, Spider.*"
+- extendedWaitUntil:
+      notVisible: ".*Get more books from our library"
+      timeout: 60000
+- waitForAnimationToEnd:
+      timeout: 10000
+- takeScreenshot: 10-downloaded-book-open
