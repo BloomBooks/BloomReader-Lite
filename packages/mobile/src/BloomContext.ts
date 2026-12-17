@@ -1,9 +1,8 @@
-/* eslint-disable @typescript-eslint/no-empty-function */
 import {
     BookCollection,
     emptyBookCollection,
 } from "@shared/models/BookCollection";
-import React, { MutableRefObject } from "react";
+import React, { RefObject } from "react";
 import WebView from "react-native-webview";
 
 export type BloomContextType = {
@@ -11,7 +10,7 @@ export type BloomContextType = {
     setDrawerLockMode: (lockMode: "unlocked" | "locked-closed") => void;
     bookCollection: BookCollection;
     setBookCollection: (bc: BookCollection) => void;
-    activeWebviewRef?: MutableRefObject<WebView | null>;
+    activeWebviewRef?: RefObject<WebView<object> | null>;
 };
 
 export const BloomContext = React.createContext<BloomContextType>({

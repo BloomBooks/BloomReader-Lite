@@ -1,19 +1,19 @@
 import { Asset } from "expo-asset";
-import * as FileSystem from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import SingletonPromise from "./SingletonPromise";
 
 /**
  * Deletes a directory or file
  * @remarks Based on rnfsSafeUnlink in BloomReader-RN
  */
-export async function safeUnlink(path: string): Promise<void> {
+export function safeUnlink(path: string): void {
     try {
-        await FileSystem.deleteAsync(path, {
-            idempotent: true,
-        });
+        const { exists, isDirectory } = Paths.info(path);
+        if (!exists) return;
+        if (isDirectory) new Directory(path).delete();
+        else new File(path).delete();
 
-        const fileInfo = await FileSystem.getInfoAsync(path);
-        if (fileInfo.exists) {
+        if (Paths.info(path).exists) {
             throw new Error(`Tried to delete ${path}, but it's still there!`);
         }
     } catch (err) {
@@ -74,17 +74,6 @@ export function extension(filepath: string): string {
     return filepath.slice(filepath.lastIndexOf(".") + 1).toLocaleLowerCase();
 }
 
-export async function readAssetContentsAsync(
-    asset: Asset
-): Promise<string | null> {
-    await asset.downloadAsync();
-
-    if (!asset.localUri) {
-        return null;
-    }
-    return FileSystem.readAsStringAsync(asset.localUri);
-}
-
 export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     const { asset, to } = options;
 
@@ -107,36 +96,39 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
             }\nEncoded: ${encodeURI(asset.name)}`
         );
     }
+    if (asset.localUri && !asset.localUri.includes(":")) {
+        // When expo-updates is not serving the assets, expo-asset treats an Android image as already downloaded and
+        // gives the name of its drawable resource. File needs a URI, so make downloadAsync copy the image to a file.
+        asset.downloaded = false;
+    }
     await asset.downloadAsync();
 
     if (!asset.localUri) {
         throw new Error("Asset localUri expected, but was null or empty.");
     }
 
-    return FileSystem.copyAsync({
-        from: asset.localUri,
-        to,
-    });
+    await new File(asset.localUri).copy(new File(to), { overwrite: true });
 }
 
-export async function ensureFolderAsync(folderPath: string) {
-    return FileSystem.makeDirectoryAsync(folderPath, {
+export function ensureFolder(folderPath: string): void {
+    new Directory(folderPath).create({
         intermediates: true,
+        idempotent: true,
     });
 }
 
-export async function listFilesInDirectory(folderPath: string) {
-    const fileList = await FileSystem.readDirectoryAsync(folderPath);
-    console.log("List of Files at", folderPath, ":", fileList);
+/**
+ * Returns the names, not URL-encoded, of the files and folders directly inside a folder
+ */
+export function listFileNames(folderPath: string): string[] {
+    return new Directory(folderPath).list().map((entry) => entry.name);
 }
 
 /**
  * Finds the first HTM file in the book
  */
-export async function findHtmFileAsync(bookFolderPath: string) {
-    const directoryContents = await FileSystem.readDirectoryAsync(
-        `file://${bookFolderPath}`
-    );
+export function findHtmFile(bookFolderPath: string): string {
+    const directoryContents = listFileNames(`file://${bookFolderPath}`);
     const htmFiles = directoryContents.filter((filename) =>
         filename.endsWith(".htm")
     );

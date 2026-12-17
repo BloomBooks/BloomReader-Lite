@@ -21,18 +21,6 @@
 
 -   Add unit tests
 
--   How packages/mobile consumes packages/web
-
-    -   I feel like the right way is to have packages/web be a devDependency.
-    -   For the time being, using "bloom-reader-lite-web": "link:./../shared",
-    -   But eventually you'd want it to be point to an actual package version published in NPM. (This means in theory the Expo mobile app and the Electron app need not be kept synchronized with the same version of [shared] and [web].)
-    -   Either way, if you did that, you can easily modify one constant in scripts/copyWebDist.ts to point to node_modules/bloom-reader-lite-web instead of "../web"
-    -   If using the "link" version rather than pointing to NPM...
-        The part that gave me trouble was when trying to run "eas build" in a github action (probably in other places too).
-        It would error out during the "eas build" part with a yarn install error, saying it couldn't find the uuid folder in web's node_modules. I think that's because the [web] package is symlinked.
-        (Weird aside: "eas build" somehow runs "yarn install" as a substep I guess, but that's weird. "yarn install" is already run on the Github runner. (1) It doesn't error out, and (2) why does it need to run it again, and (3) Why is [web] package relevant at all if devDependencies? )
-        I tried modifying babel.config.js/metro.config.js and reading/following https://docs.expo.dev/guides/monorepos/#modify-the-metro-config, but I didn't have success yet.
-
 -   Google Play Store submission:
 
     -   Needs to be done in its entirety.

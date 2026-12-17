@@ -10,7 +10,6 @@
     "editor.detectIndentation": true,
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true,
-    "typescript.tsdk": "./node_modules/typescript/lib",
     "workbench.colorCustomizations": {
         "statusBar.background": "#ffffff", // Temporarily, "White" for "Web".  You can change this color if you think it's too atrocious.
         "statusBar.debuggingBackground": "#ffffff",

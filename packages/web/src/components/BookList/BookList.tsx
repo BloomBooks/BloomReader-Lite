@@ -80,7 +80,8 @@ export const BookList: FunctionComponent = () => {
 
     const itemTouch = (item: BookOrShelf) => {
         if (selectedItem) clearSelectedItem();
-        else isShelf(item) ? openShelf(item) : openBook(item);
+        else if (isShelf(item)) openShelf(item);
+        else openBook(item);
     };
 
     const openBook = async (book: Book) => {
@@ -295,10 +296,14 @@ export const BookList: FunctionComponent = () => {
         <div>
             <BloomReaderAppBar />
             {booksJsx}
-            <br />
-            <div>
+            <div
+                css={css`
+                    padding: 6px;
+                `}
+            >
                 <Button
                     variant="outlined"
+                    fullWidth
                     onClick={() => {
                         window.location.href = libraryUrl;
                     }}

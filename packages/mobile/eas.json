@@ -2,12 +2,13 @@
 {
     "cli": {
         "version": ">= 5.2.0",
+        "appVersionSource": "local", // app.config.js has the version and the build number
         "promptToConfigurePushNotifications": false
     },
     "build": {
         "base": {
-            "node": "16.14.0",
-            "yarn": "1.22.19"
+            "node": "24.15.0",
+            "pnpm": "11.29.0"
         },
         "developer": {
             "extends": "base",

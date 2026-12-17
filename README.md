@@ -2,9 +2,19 @@
 
 A cross-platform version of BloomReader (with reduced feature set)
 
-Not a monorepo right now because of lots of pain getting all the dependencies to work right (both when fully hoisted and with some nohoist). Just having separate packages co-existing inside the same repo.
+`packages/shared`, `packages/web` and `packages/mobile` are one pnpm workspace, managed with [Vite+](https://viteplus.dev/guide/) (`vp`). `packages/electron-demo` is an old experiment outside the workspace, with its own yarn 1 lockfile and Node 16.
 
 # Getting Started
+
+Install [Vite+](https://viteplus.dev/guide/), then in the root of the repo:
+
+```bash
+vp install
+vp run build # shared, then web, then mobile
+vp run lint
+vp run test
+vp run dev   # the web app in a desktop browser (run `vp run mock-data` in packages/web once first)
+```
 
 [PLEASE CLICK HERE ](https://github.com/BloomBooks/BloomReader-Lite/blob/master/packages/mobile/README.md) to read the mobile package's README for detailed instructions on getting started
 

@@ -1,10 +1,9 @@
-import * as FileSystem from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { Platform, ToastAndroid } from "react-native";
 // import email from "react-native-email";
 // import I18n from "../i18n/i18n";
 
-const errorLogPath =
-    FileSystem.documentDirectory + "/bloomreader-lite-errors.log";
+const errorLogFile = new File(Paths.document, "bloomreader-lite-errors.log");
 const issuesEmailAddress = "issues@bloomlibrary.org";
 
 interface Options {
@@ -58,9 +57,8 @@ async function writeToErrorLog(message: string): Promise<void> {
 
     // TODO: Enable me
 
-    // TODO: We'd really like to append to the file instead, but it doesn't seem like that's supported in the FileSystem class.
-    // Need an alternative way. For now, we just overwrite it all the time.
-    FileSystem.writeAsStringAsync(errorLogPath, wrapMessage(message));
+    // TODO: Append to the file instead (write() takes { append: true }), and keep it from growing without limit.
+    await errorLogFile.write(wrapMessage(message));
 
     // BloomReader-RN
     //   const logExists = await RNFS.exists(errorLogPath);
@@ -79,6 +77,6 @@ function wrapMessage(message: string): string {
 
 export function castUnknownErrorToString(err: unknown): string {
     if (err === null) return "null";
-    else if (err == undefined) return "undefined";
+    else if (err === undefined) return "undefined";
     else return err.toString();
 }

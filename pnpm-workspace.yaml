@@ -1,0 +1,39 @@
+# packages/electron-demo is not in the workspace: it needs Node 16 and keeps its own yarn.lock.
+packages:
+    - packages/mobile
+    - packages/shared
+    - packages/web
+
+# The isolated layout puts packages in node_modules/.pnpm/<long name>/, and the paths of React Native's C++ sources then
+# exceed the 260 characters that Android's build tools can handle on Windows.
+nodeLinker: hoisted
+
+# Versions that more than one package uses.
+catalog:
+    "@types/node": ^24.19.4
+    typescript: ~7.0.2
+    vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+    vite-plus: 1.10.0
+
+overrides:
+    # Vite+ brings its own build of Vite. Plugins must use that one, not a second copy.
+    vite: "catalog:"
+
+# Supply-chain hardening, as in the other Bloom repos.
+
+# Delay adoption of newly published versions by 7 days (10080 minutes), so that a compromised release has time to be
+# noticed and withdrawn.
+minimumReleaseAge: 10080
+
+# bloom-player is our own package.
+minimumReleaseAgeExclude:
+    - bloom-player
+
+# Reject git, file and url sources in transitive dependencies.
+blockExoticSubdeps: true
+
+# Fail the install when a dependency wants to run an install script that is not decided below.
+strictDepBuilds: true
+allowBuilds:
+    # Installed only on macOS. The package includes the compiled file that its script would build.
+    fsevents: false

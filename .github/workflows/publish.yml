@@ -68,12 +68,12 @@ jobs:
               working-directory: ./
 
             - name: Checkout repository
-              uses: actions/checkout@v3
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             # Documentation: https://github.com/marketplace/actions/download-workflow-artifact
             - name: Download artifact
               id: download-artifact
-              uses: dawidd6/action-download-artifact@v2
+              uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
               with:
                   run_id: ${{ inputs.runId }}
                   path: ./packages/mobile/artifacts
@@ -94,9 +94,9 @@ jobs:
               working-directory: packages/mobile
 
             - name: Setup EAS
-              uses: expo/expo-github-action@v8
+              uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
               with:
-                  eas-version: latest
+                  eas-version: 28.2.0
                   token: ${{ secrets.EXPO_TOKEN }}
 
             - name: "EAS Submit"

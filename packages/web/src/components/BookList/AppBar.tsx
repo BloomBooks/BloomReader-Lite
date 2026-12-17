@@ -57,7 +57,7 @@ export function BloomReaderAppBar() {
     // ENHANCE: Rewrite the "sx" prop (from Material UI documentation) into "css" prop.
     return (
         <>
-            <AppBar position="fixed">
+            <AppBar position="sticky">
                 <Toolbar
                     css={css`
                         background-color: ${darkTheme.palette.background

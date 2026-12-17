@@ -1,3 +1,5 @@
+// The analytics calls are not implemented yet. The commented-out code is from BloomReader-RN.
+/* oxlint-disable no-unused-vars */
 // import Analytics from "@segment/analytics-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { readExternalBloomDir } from "./FileUtil";

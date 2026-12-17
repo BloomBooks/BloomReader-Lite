@@ -2,6 +2,7 @@ import { MessageToBackend } from "bloom-reader-lite-shared/dist/toBackend/messag
 import {
     GetBookCollectionRequest,
     GetThumbnailRequest,
+    UnpackZipFileRequest,
 } from "bloom-reader-lite-shared/dist/toBackend/requests";
 import { FrontendApi } from "./Api";
 
@@ -53,6 +54,24 @@ class MockBackend {
         }
     }
 
+    public unpackZipFile(request: UnpackZipFileRequest) {
+        // The mock-data script has already extracted each book into a folder beside its .bloompub file.
+        const bookFolder = new URL(
+            request.zipFilePath.replace(/\.bloompub$/, ""),
+            window.location.href
+        );
+
+        toFrontend().respond({
+            messageType: "unpack-zip-file-response",
+            requestId: request.id,
+            success: true,
+            origZip: request.zipFilePath,
+            indexPath: `${bookFolder.href}/${encodeURIComponent(
+                "The Moon and the Cap.htm"
+            )}`,
+        });
+    }
+
     private static async getImageAsBase64(
         imageUrl: string
     ): Promise<string | null> {
@@ -96,6 +115,9 @@ function messageHandler(event: MessageEvent) {
             break;
         case "get-thumbnail":
             mockBackend.getThumbnail(data);
+            break;
+        case "unpack-zip-file":
+            mockBackend.unpackZipFile(data);
             break;
         default:
             break;

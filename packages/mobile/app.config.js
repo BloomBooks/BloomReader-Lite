@@ -9,15 +9,11 @@ export default {
     name: getAppName(),
     slug: "bloom-reader-lite-mobile", // Used in Expo URLs or the project name in Expo Go, I think. I don't think it needs to vary based on release channel.
     version: "0.1.0",
+    platforms: ["android", "ios"], // packages/web is a separate app, not Expo's web build of this one
     owner: "bloombooks",
     orientation: "portrait",
     icon: "./assets/BloomIcon.png",
     userInterfaceStyle: "light",
-    splash: {
-        image: "./assets/BloomIcon.png",
-        resizeMode: "contain",
-        backgroundColor: "#ffffff",
-    },
     assetBundlePatterns: ["**/*"],
     ios: {
         supportsTablet: true,
@@ -33,19 +29,20 @@ export default {
         //     "backgroundColor": "#ffffff"
         // }
     },
-    web: {
-        favicon: "./assets/favicon.png",
-    },
     extra: {
         eas: {
             projectId: "1fb41809-af21-48d4-9a9b-f39d83c209f1",
         },
     },
     plugins: [
+        "expo-updates",
+        "./plugins/withShortObjectPaths",
         [
-            "expo-updates",
+            "expo-splash-screen",
             {
-                username: "bloombooks",
+                image: "./assets/BloomIcon.png",
+                resizeMode: "contain",
+                backgroundColor: "#ffffff",
             },
         ],
     ],
@@ -55,9 +52,6 @@ export default {
     },
     runtimeVersion: {
         policy: "appVersion",
-    },
-    experiments: {
-        tsconfigPaths: true,
     },
 };
 

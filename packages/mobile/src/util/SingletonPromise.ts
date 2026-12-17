@@ -30,7 +30,7 @@ export default class SingletonPromise<T> {
     return new Promise((resolve, reject) => {
       this.resolveCallbacks.push(resolve);
       this.rejectCallbacks.push(reject);
-      if (this.mainPromise == null) {
+      if (this.mainPromise === null) {
         this.mainPromise = this.asyncFn();
         this.mainPromise
           .then(value => {
