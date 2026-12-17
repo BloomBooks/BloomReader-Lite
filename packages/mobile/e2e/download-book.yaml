@@ -49,8 +49,9 @@ appId: org.sil.bloomreaderlite.preview
       timeout: 60000
 - takeScreenshot: 9-downloaded-book-in-list
 - tapOn: ".*Spider, Spider.*"
+# Only the book's cover has this text, so it shows that Bloom Player opened the book.
 - extendedWaitUntil:
-      notVisible: ".*Get more books from our library"
+      visible: ".*Animal Stories.*"
       timeout: 60000
 - waitForAnimationToEnd:
       timeout: 10000
