@@ -1,6 +1,6 @@
 # Plan
 
-Written 2026-11-19, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 7).
+Written 2026-11-19 and last updated 2026-12-17, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 7).
 
 The goal is an app that looks and behaves like the Android app Bloom Reader. [docs/android-reference](docs/android-reference/README.md) describes that app from its source and lists, feature by feature, where this project stands against it. The feature lists below are a summary; that folder is the detail.
 
@@ -17,6 +17,7 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 - Confirm that EAS Build works with the pnpm workspace. Metro and a local Gradle build do; no EAS build has been run since the move from yarn 1.
 - Run the updated CI workflows, and replace the 2023 `EXPO_TOKEN` secret if it has expired.
 - Delete the stale dependabot branches on origin.
+- Reevaluate oxlint versus ESLint once typescript-eslint supports TypeScript 7 and higher. Oxlint comes with vite+ and works with TypeScript 7, but ESLint has more rules and plugins, and Expo provides a ready-made config for it.
 
 ### Windows
 
