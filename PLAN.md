@@ -13,9 +13,9 @@ There are four targets, and they ship in this order:
 
 Work that only one target needs waits for that target's turn.
 
-The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. No physical device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
+The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The release build has also downloaded a book from Bloom Library, listed it and opened it, with the `download-book` Maestro script. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. No physical device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
-iOS appears to be slightly ahead of Android. The book download handler only fires on iOS, the App Store Connect app already exists, the Google Play submission has not been started, and every device bug in [TODO.md](TODO.md) is Android-only.
+iOS appears to be slightly ahead of Android. The App Store Connect app already exists, the Google Play submission has not been started, and every device bug in [TODO.md](TODO.md) is Android-only.
 
 ## 1. Still needed to be fully up to date
 
@@ -39,7 +39,6 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Features that only Android needs
 
-- Downloading a book from Bloom Library on Android. The handler in `WebviewHost.tsx` only fires on iOS.
 - Reading the old Bloom folder.
 
 ### Features that are stubbed or missing on every target

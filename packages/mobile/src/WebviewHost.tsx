@@ -289,8 +289,9 @@ export const WebviewHost: FunctionComponent = () => {
                 // allowUniversalAccessFromFileURLs={true}
                 //
                 // This is intended for the Find on Bloom Library scenario.
+                // On Android this needs the patch to react-native-webview in patches/, without which the WebView saves
+                // the file to the public Downloads folder instead.
                 onFileDownload={async (event: FileDownloadEvent) => {
-                    // This function only gets called on iOS.
                     return downloadBookAsync(event.nativeEvent.downloadUrl);
                 }}
             />
