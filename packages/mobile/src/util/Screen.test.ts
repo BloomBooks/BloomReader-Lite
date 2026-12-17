@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { screenAt } from "./Screen";
+import { backAction, screenAt } from "./Screen";
 
 test.each([
     ["file:///cache/web/index.html?booksUrlRoot=file%3A%2F%2F", "book-list"],
@@ -13,4 +13,12 @@ test.each([
     ["about:blank", "book-list"],
 ])("%s is the %s screen", (url, screen) => {
     expect(screenAt(url)).toBe(screen);
+});
+
+test.each([
+    ["book-list", "leave-app"],
+    ["book", "show-book-list"],
+    ["library", "back-in-library"],
+] as const)("Back on the %s screen does %s", (screen, action) => {
+    expect(backAction(screen)).toBe(action);
 });

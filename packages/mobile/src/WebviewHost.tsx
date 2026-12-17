@@ -24,7 +24,7 @@ import {
 } from "./models/BookCollection";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
-import { screenAt } from "./util/Screen";
+import { backAction, screenAt } from "./util/Screen";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
@@ -79,8 +79,9 @@ export const WebviewHost: FunctionComponent = () => {
         const subscription = BackHandler.addEventListener(
             "hardwareBackPress",
             () => {
-                if (screen === "book-list") return false; // leaves the app
-                if (screen === "book") showBookList();
+                const action = backAction(screen);
+                if (action === "leave-app") return false;
+                if (action === "show-book-list") showBookList();
                 else goBackInLibrary();
                 return true;
             }

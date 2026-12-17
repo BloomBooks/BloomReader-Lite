@@ -6,3 +6,9 @@ export function screenAt(url: string): Screen {
     if (protocol === "http:" || protocol === "https:") return "library";
     return pathname.endsWith("/bloomplayer.htm") ? "book" : "book-list";
 }
+
+/** What Android's Back button does on each screen. */
+export function backAction(screen: Screen): "leave-app" | "show-book-list" | "back-in-library" {
+    if (screen === "book-list") return "leave-app";
+    return screen === "book" ? "show-book-list" : "back-in-library";
+}
