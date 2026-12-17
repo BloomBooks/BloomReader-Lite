@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { Platform, ToastAndroid } from "react-native";
 // import email from "react-native-email";
 // import I18n from "../i18n/i18n";

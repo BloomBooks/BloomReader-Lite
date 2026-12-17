@@ -80,7 +80,8 @@ export const BookList: FunctionComponent = () => {
 
     const itemTouch = (item: BookOrShelf) => {
         if (selectedItem) clearSelectedItem();
-        else isShelf(item) ? openShelf(item) : openBook(item);
+        else if (isShelf(item)) openShelf(item);
+        else openBook(item);
     };
 
     const openBook = async (book: Book) => {

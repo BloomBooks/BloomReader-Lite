@@ -6,8 +6,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SafeAreaView, StyleSheet, useWindowDimensions } from "react-native";
-import { RootSiblingParent } from "react-native-root-siblings";
+import { StyleSheet, useWindowDimensions } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
 import { WebviewHost } from "./src/WebviewHost";
@@ -24,7 +24,7 @@ export default function App() {
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
     );
-    const webviewRef = useRef<WebView>(null);
+    const webviewRef = useRef<WebView<object>>(null);
 
     // Besides height and width, the object also contains scale and fontsize,
     // should we ever have need of them.
@@ -85,24 +85,24 @@ export default function App() {
     }
 
     return (
-        <RootSiblingParent>
-            <BloomContext.Provider
-                value={{
-                    bookCollection,
-                    setBookCollection: (newBookCollection: BookCollection) => {
-                        console.log(
-                            "Setting book collection: " +
-                                JSON.stringify(newBookCollection)
-                        );
-                        setBookCollection(newBookCollection);
-                    },
-                    drawerLockMode,
-                    setDrawerLockMode: (
-                        lockMode: "unlocked" | "locked-closed"
-                    ) => setDrawerLockMode(lockMode),
-                    activeWebviewRef: webviewRef,
-                }}
-            >
+        <BloomContext.Provider
+            value={{
+                bookCollection,
+                setBookCollection: (newBookCollection: BookCollection) => {
+                    console.log(
+                        "Setting book collection: " +
+                            JSON.stringify(newBookCollection)
+                    );
+                    setBookCollection(newBookCollection);
+                },
+                drawerLockMode,
+                setDrawerLockMode: (
+                    lockMode: "unlocked" | "locked-closed"
+                ) => setDrawerLockMode(lockMode),
+                activeWebviewRef: webviewRef,
+            }}
+        >
+            <SafeAreaProvider>
                 <SafeAreaView
                     style={styles.container}
                     onLayout={onLayoutRootView}
@@ -110,7 +110,7 @@ export default function App() {
                     <WebviewHost />
                     <StatusBar style="auto" />
                 </SafeAreaView>
-            </BloomContext.Provider>
-        </RootSiblingParent>
+            </SafeAreaProvider>
+        </BloomContext.Provider>
     );
 }

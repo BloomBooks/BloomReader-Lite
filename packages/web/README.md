@@ -12,7 +12,7 @@ Normally you can just start it by running the steps in [packages/mobile](https:/
 
 To debug the web app only on your computer, you can use `yarn dev`. This can be handy to debug CSS or other issues where a browser inspector is handy, but an inspector is not available in the E2E context (e.g. for the mobile app, Expo Dev Client can give you an inspector for the native elements but you can't debug inside the webview).
 You can use [MockBackend.ts](https://github.com/BloomBooks/BloomReader-Lite/blob/master/packages/web/src/api/MockBackend.ts) to fake backend responses for development purposes.
-I recommend manually copying any mock books you need for development into ./mock-data/Books/
+Run `yarn mock-data` once to unpack the sample book into ./mock-data/Books/, where the mock backend looks for it. Then run `yarn dev` and open http://localhost:5173/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1
 
 ## Styling
 

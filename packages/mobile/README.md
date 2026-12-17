@@ -27,7 +27,8 @@ BloomReaderLite requires custom native code, so you cannot use the default Expo 
     -   Go to the ["Local Build"](https://github.com/BloomBooks/BloomReader-Lite/actions/workflows/build-local.yml) Github action workflow, then click "Run workflow" and start a "developer" channel build. Look in the artifacts, download the one for the desired platform, and unzip it to get the APK or IPA file.
     -   Run the "Cloud Build" github action workflow, then look in our [expo.dev account for the build](https://expo.dev/accounts/bloombooks/projects/bloom-reader-lite-mobile/builds) (uses [Expo quota](https://expo.dev/pricing)).
     -   On your development machine, run `yarn eas:build:android` or `yarn eas:build:ios` (or equivalently, `npx eas-cli build --platform [android|ios] --profile developer`), then look in our [expo.dev account for the build](https://expo.dev/accounts/bloombooks/projects/bloom-reader-lite-mobile/builds) (uses [Expo quota](https://expo.dev/pricing)).
-    -   You could build it locally using `yarn npx eas-cli build --platform [android|ios] --profile developer --local`. However, Android builds only work on Linux or MacOS, and iOS builds only work on MacOS.
+    -   You could build it locally using `yarn npx eas-cli build --platform [android|ios] --profile developer --local`. However, `eas-cli --local` Android builds only work on Linux or MacOS, and iOS builds only work on MacOS.
+    -   For Android, including on Windows, run `yarn start:android` with a device or emulator connected. It needs the Android SDK and a JDK. It generates the gitignored `android` folder, builds the developer app, installs it, and starts the Expo server.
 
 ### 2: Transfer to phone
 

@@ -1,11 +1,10 @@
 import { MessageToBackend } from "@shared/toBackend/messages";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { FunctionComponent, useEffect, useState } from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 // import { Snackbar } from "react-native-paper";
-import "react-native-url-polyfill/auto";
 import { WebView } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -15,7 +14,6 @@ import { BloomContext } from "./BloomContext";
 import { useApi } from "./api/api";
 import { handleMessageReceived } from "@shared/handleMessageReceived";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
-import { URL } from "react-native-url-polyfill";
 import { Locations } from "./constants/Locations";
 import { useNotifyFrontend } from "./hooks/toFrontendHooks";
 import {
@@ -185,8 +183,8 @@ export const WebviewHost: FunctionComponent = (props) => {
 
     return (
         <>
-            <WebView
-                ref={(ref) => (webviewRef.current = ref)}
+            <WebView<object>
+                ref={webviewRef}
                 style={styles.webViewStyles}
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error

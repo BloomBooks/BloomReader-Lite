@@ -45,7 +45,7 @@ window.bloomReaderLite?.toFrontend?.respond(${JSON.stringify(message)})
  */
 function doActionOnFrontend(
     jsCode: string,
-    webview: WebView | undefined | null
+    webview: WebView<object> | undefined | null
 ) {
     if (!webview) {
         console.warn(

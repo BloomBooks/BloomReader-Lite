@@ -6,7 +6,7 @@ import {
     Shelf,
 } from "@shared/models/BookOrShelf";
 import { nameFromPath } from "@shared/util/FileUtil";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 import { unzip } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";

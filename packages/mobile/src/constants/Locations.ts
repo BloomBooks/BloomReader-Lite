@@ -1,4 +1,4 @@
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { Path } from "../util/Path";
 
 export const BLOOM_PLAYER_FOLDER = FileSystem.cacheDirectory + "bloomPlayer";

@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import I18n from "@shared/i18n/i18n";
 import {
     BookCollection,
     BookCollectionWithNewBook,
@@ -12,8 +11,7 @@ import {
     isShelf,
     recursiveListForShelf,
 } from "@shared/models/BookOrShelf";
-import * as FileSystem from "expo-file-system";
-import Toast from "react-native-root-toast";
+import * as FileSystem from "expo-file-system/legacy";
 import { Locations } from "../constants/Locations";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
@@ -65,10 +63,7 @@ export async function updateBookListFormatIfNeeded(
     console.log("oldFormatVersion: " + oldFormatVersion);
     if (oldFormatVersion == COLLECTION_FORMAT_VERSION) return;
 
-    // This can take some time, let the user know what we're up to
-    Toast.show(I18n.t("UpdatingBookCollectionFormat"), {
-        duration: Toast.durations.SHORT,
-    });
+    // TODO: This can take some time, so let the user know what we're up to (I18n key "UpdatingBookCollectionFormat").
 
     const oldBookList = (await readList(BOOK_LIST_KEY)) as Book[];
     const newBookList: Book[] = [];

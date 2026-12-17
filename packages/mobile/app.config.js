@@ -13,11 +13,6 @@ export default {
     orientation: "portrait",
     icon: "./assets/BloomIcon.png",
     userInterfaceStyle: "light",
-    splash: {
-        image: "./assets/BloomIcon.png",
-        resizeMode: "contain",
-        backgroundColor: "#ffffff",
-    },
     assetBundlePatterns: ["**/*"],
     ios: {
         supportsTablet: true,
@@ -42,10 +37,14 @@ export default {
         },
     },
     plugins: [
+        "expo-updates",
+        "./plugins/withShortObjectPaths",
         [
-            "expo-updates",
+            "expo-splash-screen",
             {
-                username: "bloombooks",
+                image: "./assets/BloomIcon.png",
+                resizeMode: "contain",
+                backgroundColor: "#ffffff",
             },
         ],
     ],
@@ -55,9 +54,6 @@ export default {
     },
     runtimeVersion: {
         policy: "appVersion",
-    },
-    experiments: {
-        tsconfigPaths: true,
     },
 };
 

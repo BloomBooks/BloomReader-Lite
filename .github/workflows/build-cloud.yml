@@ -50,12 +50,12 @@ jobs:
               working-directory: ./
 
             - name: Checkout repository
-              uses: actions/checkout@v3
+              uses: actions/checkout@v7
 
             - name: Setup Node
-              uses: actions/setup-node@v3
+              uses: actions/setup-node@v7
               with:
-                  node-version: 16.14.*
+                  node-version: 24.*
                   cache: yarn
                   cache-dependency-path: "**/yarn.lock"
 
@@ -66,6 +66,9 @@ jobs:
             - name: "Check for compile errors"
               # Note: Running "tsc" at the end of "yarn build" is the relevant part here.
               run: yarn build
+
+            - name: "Lint and test"
+              run: yarn lint && yarn test && yarn --cwd ../web lint
 
             - name: "Check if webapp was copied"
               id: check-webapp-copied
@@ -85,7 +88,7 @@ jobs:
                   exit 1
 
             - name: Setup EAS
-              uses: expo/expo-github-action@v8
+              uses: expo/expo-github-action@v9
               with:
                   eas-version: latest
                   token: ${{ secrets.EXPO_TOKEN }}

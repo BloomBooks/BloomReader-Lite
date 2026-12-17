@@ -2,7 +2,8 @@ export class WebviewUtil {
     public static JavaScriptInjections = {
         PostMessageWorkaround: `
 window.postMessage = function(data) {
-    window.ReactNativeWebView.postMessage(data);
+    // ReactNativeWebView.postMessage throws when it is given anything but a string, and Bloom Library posts objects.
+    window.ReactNativeWebView.postMessage(typeof data === "string" ? data : JSON.stringify(data));
 };`,
         PassConsoleLoggingToNative: `
         const customLogger = (logLevel, message, ...optionalParams) => {

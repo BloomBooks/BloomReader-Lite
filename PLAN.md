@@ -6,7 +6,7 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 
 Shipping means shipping to four targets: iOS, Android, web and Windows. Two of those targets do not exist yet. There is no web build that runs without the mobile app behind it, and `packages/electron` is only a README.
 
-Nothing here has been tested on a device. The web app and Bloom Player were run in a desktop browser against the mock backend. The mobile app type-checks, passes `expo-doctor`, and bundles for Android and iOS.
+The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. No physical device has been tried, and the iOS app has only been bundled, never run. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
 iOS appears to be slightly ahead of Android. The book download handler only fires on iOS, the App Store Connect app already exists, the Google Play submission has not been started, and every device bug in [TODO.md](TODO.md) is Android-only.
 
@@ -14,19 +14,18 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Tooling
 
-- Move from yarn 1 to vite+ (`vp`) with one workspace for all packages. That removes the `link:` dependencies, the `cd ../shared && yarn` scripts and the `@shared` alias in Babel and Metro.
+- Move from yarn 1 to vite+ (`vp`) with one workspace for all packages. That removes the `link:` dependencies, and the `cd ../shared && yarn` scripts.
 - Confirm that Expo's Metro and EAS Build work under the vite+ workspace. Workspaces were abandoned in 2023 because of hoisting problems with Expo.
 - Move to TypeScript 7, and to ESLint 10 in mobile, once typescript-eslint and Expo's lint config support them.
-- Run the updated CI workflows, replace the 2023 `EXPO_TOKEN` secret if it has expired, and add lint and type-check to CI.
+- Run the updated CI workflows, replace the 2023 `EXPO_TOKEN` secret if it has expired.
 - Delete the stale dependabot branches on origin.
 
 ### Mobile
 
 - Move off `expo-file-system/legacy` to the current `File`/`Directory` API. Seven files use the legacy one.
 - Restructure how the WebView ref is shared, so that the React 19 lint rule `react-hooks/refs` can be turned back on. The ref travels through `BloomContext`.
-- Check whether `react-native-url-polyfill` and `react-native-root-toast` are still needed.
 - Update `eas.json`: minimum CLI version and `appVersionSource`.
-- Clear the lint warnings (39 at the time of writing).
+- Clear the lint warnings (37 at the time of writing).
 
 ### Web
 
@@ -40,8 +39,8 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Prove that it runs
 
-- Make developer builds and run them on an Android and an iOS device. Check book unzip, the WebView loading from `file://`, and the safe-area layout.
-- Chase the two Android problems in [TODO.md](TODO.md): the AppBar logo not loading, and the sample book sometimes not appearing.
+- Make developer builds and run them on a physical Android device and on an iOS device. Check book unzip, the WebView loading from `file://`, and the safe-area layout.
+- Check on a physical Android device for the two problems in [TODO.md](TODO.md) that do not occur on the emulator: the AppBar logo not loading, and the sample book sometimes not appearing.
 
 ### Build the two missing targets
 
@@ -79,7 +78,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 ### Testing
 
-- Unit tests for `shared` and for each backend. There are none.
+- Unit tests for `shared` and for each backend. The only tests are those of the script that mobile injects into the WebView (`yarn test` in `packages/mobile`).
 - End-to-end tests on each platform that cover the same flows: first launch with the sample book, open and read, download from Bloom Library, delete, bookshelves, language switch.
 - Choose a tool for each target: a browser driver for web, an Electron driver for Windows, and a device-level tool for iOS and Android that can see inside the WebView.
 - Run them in CI. iOS needs a macOS runner.
