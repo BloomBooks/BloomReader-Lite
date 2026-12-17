@@ -92,11 +92,9 @@ jobs:
               working-directory: tools/eas
 
             - name: "[${{ matrix.platform }}] EAS Local Build"
-              run: ../../tools/eas/node_modules/.bin/eas build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
+              run: node ../../tools/eas/eas.mjs build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
               env:
                   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-                  # Without this, eas downloads the plugin with npx, which ignores our lockfile.
-                  EAS_LOCAL_BUILD_PLUGIN_PATH: ${{ github.workspace }}/tools/eas/node_modules/.bin/eas-cli-local-build-plugin
               # If something goes wrong, the following 2 pages are useful guides for understanding the outline of the build process:
               # https://docs.expo.dev/build-reference/android-builds/ or https://docs.expo.dev/build-reference/ios-builds/
 

@@ -93,6 +93,6 @@ jobs:
               working-directory: tools/eas
 
             - name: "EAS Cloud Build"
-              run: ../../tools/eas/node_modules/.bin/eas build --platform ${{ inputs.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive --no-wait
+              run: node ../../tools/eas/eas.mjs build --platform ${{ inputs.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive --no-wait
               env:
                   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}

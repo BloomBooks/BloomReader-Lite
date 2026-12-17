@@ -1,5 +1,5 @@
 # This folder is a project of its own, outside the main workspace, because eas-cli requires exact versions of Expo
-# packages that differ from the ones that the app uses.
+# packages that differ from the ones that the app uses. Expo advises against adding it to a project's dependencies.
 packages:
     - .
 
