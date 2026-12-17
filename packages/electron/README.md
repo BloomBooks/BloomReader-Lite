@@ -1,12 +1,28 @@
 # @bloom-reader-lite/electron
 
-The Windows app goes here: Electron wrapped around the `packages/web` frontend. Nothing is built yet.
+The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, but no backend answers the frontend's requests, so the book list stays empty.
+
+## Running it
+
+From this folder, after `vp install` in the repo root:
+
+| Command | What it does |
+| --- | --- |
+| `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`. |
+| `vp run start` | Runs the app without building the frontend first. |
+| `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
+| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, checks that the frontend rendered, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
+
+The [Windows Build](../../.github/workflows/build-windows.yml) workflow runs `package` and `smoke-test` on a Windows runner and uploads the installer and the picture. It runs by hand and on pull requests that change this folder.
+
+[electron-builder](https://www.electron.build) packages the app, configured in `electron-builder.json5`. It builds the installer from a pnpm workspace without extra setup, and BloomPUB Viewer uses it, so its signing and installer settings can be copied from there.
+
+The packaged app loads the frontend from `resources/web`, a copy of `packages/web/dist`; in development it loads `packages/web/dist` itself. See `src/main.mjs`.
 
 ## What to build
 
--   An Electron app that displays the frontend from [packages/web](../web).
 -   A backend that implements [IBloomReaderLiteApi](../shared/src/api.ts) and talks to the frontend through [window.bloomReaderLite.toFrontend.respond() or .notify()](../web/src/api/Api.ts).
--   A job in [build-local.yml](../../.github/workflows/build-local.yml) that builds the installers. It can run beside the mobile jobs, because it needs nothing from them.
+-   Signing and updates. [PLAN.md](../../PLAN.md) says what each needs.
 
 [packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.
 

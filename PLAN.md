@@ -7,7 +7,7 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Windows. Nothing exists yet but a README in `packages/electron`.
+2. Windows. `packages/electron` is a shell: it shows the web frontend in a window, but no backend answers its requests, so the book list stays empty. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 
@@ -34,7 +34,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Build the two missing targets
 
-- Windows: create `packages/electron` with its own backend, an installer, code signing and auto-update. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it.
+- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below.
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
 
 ### Features that only Android needs
@@ -81,7 +81,9 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - Google Play: the whole submission.
 - App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `ascAppId` in `eas.json` is the App Store record of the old identifier `org.sil.bloomreaderlite.preview`; change it when the record for the new one exists.
 - Android adaptive icon. The current icon is cropped.
-- Windows: a signing certificate and a place to publish installers. SIL has a shared signing action, which bloompub-viewer uses.
+- Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
+- Windows updates: decide between electron-builder's `electron-updater` and the check that bloompub-viewer makes (ask GitHub for the latest release and send the user to its download page). `electron-updater` needs a place to publish each installer with the `latest.yml` and `.blockmap` files that electron-builder already writes, such as GitHub Releases, and a `publish` setting in `electron-builder.json5`. It should come after signing, because a signed app checks that each update is signed by the same publisher.
+- Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
 

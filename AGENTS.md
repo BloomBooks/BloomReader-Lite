@@ -22,3 +22,7 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 ## Plan
 
 `PLAN.md` lists the work left before shipping to iOS, Android, web and Windows.
+
+## Issue tracker
+
+Work is tracked in YouTrack (https://issues.bloomlibrary.org). A branch's card id is the prefix of its name, such as `BL-12345` in `BL-12345-electron-shell`. Reach YouTrack with the `youtrack-api` skill.
