@@ -4,19 +4,14 @@
     "license": "MIT",
     "scripts": {
         "build": "tsc",
-        "build:clean": "yarn clean && yarn build",
+        "build:clean": "rimraf dist && tsc",
         "watch": "tsc --watch",
-        "watch:clean": "yarn clean && yarn watch",
+        "watch:clean": "rimraf dist && tsc --watch",
         "clean": "rimraf dist"
     },
-    "dependencies": {},
     "devDependencies": {
-        "rimraf": "^6.1.5",
-        "typescript": "~6.0.3"
+        "rimraf": "^6.1.4",
+        "typescript": "catalog:"
     },
-    "packageManager": "yarn@1.22.19",
-    "volta": {
-        "node": "24.15.0",
-        "yarn": "1.22.19"
-    }
+    "private": true
 }

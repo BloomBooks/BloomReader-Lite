@@ -4,17 +4,17 @@ The mobile app (an Expo/React Native driver wrapping @bloom-reader-lite/web. Han
 
 ## Initial Setup for dev machine
 
-Prerequisites: node, yarn, [volta](https://docs.volta.sh/guide/getting-started) etc.
+Prerequisite: [Vite+](https://viteplus.dev/guide/) (`vp`), which installs the right Node and pnpm. In the root of the repo:
 
 ```bash
-cd packages/mobile
+# install the dependencies of every package
+vp install
 
-# install dependencies
-yarn
-
-# Builds all prerequisites as well as this package itself
-yarn build
+# build every package
+vp run build
 ```
+
+Run the other commands in this file from `packages/mobile`.
 
 ## Initial Setup for your mobile device
 
@@ -26,9 +26,9 @@ BloomReaderLite requires custom native code, so you cannot use the default Expo 
 -   If one doesn't exist yet, you can generate a "developer" build using a variety of methods ways. Any of them are fine.
     -   Go to the ["Local Build"](https://github.com/BloomBooks/BloomReader-Lite/actions/workflows/build-local.yml) Github action workflow, then click "Run workflow" and start a "developer" channel build. Look in the artifacts, download the one for the desired platform, and unzip it to get the APK or IPA file.
     -   Run the "Cloud Build" github action workflow, then look in our [expo.dev account for the build](https://expo.dev/accounts/bloombooks/projects/bloom-reader-lite-mobile/builds) (uses [Expo quota](https://expo.dev/pricing)).
-    -   On your development machine, run `yarn eas:build:android` or `yarn eas:build:ios` (or equivalently, `npx eas-cli build --platform [android|ios] --profile developer`), then look in our [expo.dev account for the build](https://expo.dev/accounts/bloombooks/projects/bloom-reader-lite-mobile/builds) (uses [Expo quota](https://expo.dev/pricing)).
-    -   You could build it locally using `yarn npx eas-cli build --platform [android|ios] --profile developer --local`. However, `eas-cli --local` Android builds only work on Linux or MacOS, and iOS builds only work on MacOS.
-    -   For Android, including on Windows, run `yarn start:android` with a device or emulator connected. It needs the Android SDK and a JDK. It generates the gitignored `android` folder, builds the developer app, installs it, and starts the Expo server.
+    -   On your development machine, run `vp run eas:build:android` or `vp run eas:build:ios` (or equivalently, `vp dlx eas-cli build --platform [android|ios] --profile developer`), then look in our [expo.dev account for the build](https://expo.dev/accounts/bloombooks/projects/bloom-reader-lite-mobile/builds) (uses [Expo quota](https://expo.dev/pricing)).
+    -   You could build it locally using `vp dlx eas-cli build --platform [android|ios] --profile developer --local`. However, `eas-cli --local` Android builds only work on Linux or MacOS, and iOS builds only work on MacOS.
+    -   For Android, including on Windows, run `vp run start:android` with a device or emulator connected. It needs the Android SDK and a JDK. It generates the gitignored `android` folder, builds the developer app, installs it, and starts the Expo server.
 
 ### 2: Transfer to phone
 
@@ -46,7 +46,7 @@ BloomReaderLite requires custom native code, so you cannot use the default Expo 
 
 ### 4: Get the Javascript code:
 
--   On dev machine, run `yarn start` or `yarn start:expo`
+-   On dev machine, run `vp run start` or `vp run start:expo`
 -   Scan the QR code that is printed out in the dev machine's terminal
 -   (If needed) Modify Network settings according to https://stackoverflow.com/questions/47966887/expo-lan-configuration-doesnt-work-for-new-reactnative-project (Ensure "Private" not "Public", change IPv4 Interface Metric to 5 instead of Auto or 4.)
     -   Re-scan the QR code. (If needed, restart server and restart the app too)
@@ -57,20 +57,20 @@ BloomReaderLite requires custom native code, so you cannot use the default Expo 
 
 ```bash
 # install dependencies
-yarn
+vp install
 
 # serve with hot reload
-yarn start
+vp run start
 ```
 
 Any changes you make in [shared], [web], or [mobile] should be hot reloaded.
 Note: if you change the file structure in [mobile], hot reloading might not work, restart the development server if necessary.
 
-Note: `yarn start` can flaky sometimes (missing asset error when you try to run the app) because it starts up multiple watches. If it's flaky, you can instead start `yarn watch` in one terminal, wait for that to be ready, then run `yarn start:expo` in a different terminal.
+Note: `vp run start` can flaky sometimes (missing asset error when you try to run the app) because it starts up multiple watches. If it's flaky, you can instead start `vp run watch` in one terminal, wait for that to be ready, then run `vp run start:expo` in a different terminal.
 
 ## Build loop for phone
 
--   Ensure Expo server running on dev machine (yarn start)
+-   Ensure Expo server running on dev machine (vp run start)
 -   Open the custom Expo app on phone
 -   Using your phone's camera or QR Scanner, scan the QR code that the Expo server on the dev machine printed out.
     Or, if you've already done this, just select it from the list of recents
@@ -80,14 +80,14 @@ Note: `yarn start` can flaky sometimes (missing asset error when you try to run 
 
 -   Error in network response: Ensure network settings correct (see "Modify Network Setup" in Initial Setup)
 -   "Cannot connect to Metro": It times out really quickly. Reload the app on your phone.
--   See if clearing the cache will help. `yarn start --clear`. For further cache clearing, refer to [this guide](https://docs.expo.dev/troubleshooting/clear-cache-windows/)
+-   See if clearing the cache will help. `vp run start --clear`. For further cache clearing, refer to [this guide](https://docs.expo.dev/troubleshooting/clear-cache-windows/)
 -   Try Android Studio's "Logcat" if you have issues on the Android app (especially on non-development builds) that you can't debug from Javascript. Open up Android Studio, connect the Android device via cable or use an emulator, View -> Tool Windows -> Logcat
 
 ## Debugging bloom-player
 
 -   Go to a bloom-player repo at the desired revision.
--   yarn build-dev. (This builds an unminified version)
--   Use "yarn link [...]", or copy the contents of bloom-player's dist/bloomPlayer.js to this repo's assets/web-dist/bloomPlayer/bloomPlayerMin.jsAsset
+-   pnpm build-dev. (This builds an unminified version)
+-   Copy the contents of bloom-player's dist/bloomPlayer.js to this repo's assets/web-dist/bloomPlayer/bloomPlayerMin.jsAsset
 -   Reload the app
 -   Edit this file (bloomPlayerMin.jsAsset) as needed for debugging purposes.
 -   Reload the app every time this file changes.
@@ -98,12 +98,12 @@ Note: `yarn start` can flaky sometimes (missing asset error when you try to run 
 
 -   It's only necessary to do a new custom build if new native code is added
     -   This includes both installing packages that have native Android code or native iOS code, as well as if you write your own custom native module.
--   Otherwise, just doing `yarn start` from your dev machine is sufficient to deliver simpler changes like Typescript code changes or adding a new JS-only module.
--   Precondition: If not already logged in, run `yarn expo login`
+-   Otherwise, just doing `vp run start` from your dev machine is sufficient to deliver simpler changes like Typescript code changes or adding a new JS-only module.
+-   Precondition: If not already logged in, run `vp exec expo login`
 -   Android:
-    -   Run `yarn npx eas-cli build --profile development --platform android`
+    -   Run `vp dlx eas-cli build --profile development --platform android`
 -   iOS
-    -   Run `yarn npx eas-cli build --profile development --platform ios`
+    -   Run `vp dlx eas-cli build --profile development --platform ios`
     -   You can probably get by without an Apple Developer account if nothing needs to change. When it prompts you if you want to login, you can select "no". Assuming no new iOS devices have been registered to be allowed to use the internal distribution build, then the next question will be "All your registered devices are present in the Provisioning Profile. Would you like to reuse the profile?" You can select "yes" for that. If not, you most likely want to add the newly registered devices to the provisioning profile. Follow the prompts for that.
 -   You can also substitute "--platform all" to build both at once. (FYI, this will be billed as 2 builds, not 1)
 -   Further Reading: https://docs.expo.dev/development/create-development-builds/
@@ -125,7 +125,7 @@ Use the "Publish" workflow to publish to the app stores
 
 Much (but not all) of the app store information (such as the app's description) can be submitted via the store.config.json file. It's best if you keep everything up-to-date there.
 
-You can update app store metadata via `yarn npx eas-cli metadata:push`. Maybe you could do `yarn npx eas-cli metadata:pull` first and see if there's any changes that were manually made that should be saved in store.config.json first though.
+You can update app store metadata via `vp dlx eas-cli metadata:push`. Maybe you could do `vp dlx eas-cli metadata:pull` first and see if there's any changes that were manually made that should be saved in store.config.json first though.
 
 Note that every time before you publish to the app store, the BUILD number needs to be increased. Note that the BUILD number is not the same as the VERSION number (the version number is what real users see in the app store). The BUILD number is normally just a single integer.
 
@@ -144,7 +144,7 @@ To register a new device, have the owner of that device visit an Expo register-d
 If you need to generate a new link:
 
 -   Precondition: You will need to have an Apple Developer account you can sign in to.
--   Run `yarn npx eas-cli device:create`
+-   Run `vp dlx eas-cli device:create`
 -   You'll be prompted to login to your Apple Developer account if you aren't already.
 -   Send the QR code or link to any iOS devices you want to be able to access this. On the device, open the QR code/link, download the profile, then install the profile. (https://docs.expo.dev/build/internal-distribution/#22-configure-app-signing-credentials-for-ios)
 -   See [instructions to re-sign a build](https://github.com/expo/eas-cli#eas-buildresign) (or do a full re-build).
@@ -162,13 +162,13 @@ Each unique package identifier needs it own keystores/credentials.
 
 If you need to generate new keystores or credentials... well, you can't do it in non-interactive mode on the Github action runner. So you should do that from your local machine.
 
-You can generate the Android keystores by running `yarn npx eas-cli build --local --platform android --profile {desiredProfile}`.
+You can generate the Android keystores by running `vp dlx eas-cli build --local --platform android --profile {desiredProfile}`.
 If you're on a Windows machine, it'll let you enter the keystore dialog and then it'll fail when it starts building (because only Linux + Mac are supported). Even though it doesn't finish building, the keystore will still be generated and you're good to go.
 
-For iOS, if you're on a windows machine, you can start a cloud build (`yarn npx eas-cli build -platform ios --profile {desiredProfile}`), fill out the dialogs, and then when it starts uploading your build to the cloud, you can cancel it. It'll still save the credential information and now your non-interactive builds on the Github action runner will be able to pick up the information.
+For iOS, if you're on a windows machine, you can start a cloud build (`vp dlx eas-cli build --platform ios --profile {desiredProfile}`), fill out the dialogs, and then when it starts uploading your build to the cloud, you can cancel it. It'll still save the credential information and now your non-interactive builds on the Github action runner will be able to pick up the information.
 
 ### Tunnel
 
 This will make it so that your phone and your dev machine don't have to be on the same network. In fact, a colleague on the other side of the country can test your local changes this way!
-`yarn start:expo --tunnel`
+`vp run start:expo --tunnel`
 more troubleshooting may be needed afterwards.

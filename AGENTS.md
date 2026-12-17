@@ -12,10 +12,11 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 
 ## Running things
 
-- Use `corepack yarn`, not a bare `yarn`. The packages pin yarn 1.22 in `packageManager`; a newer yarn rewrites `yarn.lock`.
-- Each package under `packages/` installs on its own. There is no workspace.
-- Web app in a desktop browser: in `packages/web`, `corepack yarn mock-data`, then `corepack yarn dev`.
-- Mobile checks that need no device: in `packages/mobile`, `corepack yarn build`, `npx expo-doctor`, `npx expo export --platform all`.
+- Use vite+ (`vp`, https://viteplus.dev/guide/) from the repo root: `vp install`, `vp run build`, `vp run lint`, `vp run test`. `packages/shared`, `packages/web` and `packages/mobile` are one pnpm workspace with one `pnpm-lock.yaml`. Do not run yarn or npm in them.
+- `packages/electron-demo` is outside the workspace. It needs Node 16 and keeps yarn 1.22 (`corepack yarn`).
+- `pnpm-workspace.yaml` holds back package versions younger than 7 days. Wait for them, or lower the requested range; do not add exclusions. `expo-doctor` then reports Expo patches that are too new to install, which is expected.
+- Web app in a desktop browser: in `packages/web`, `vp run mock-data`, then `vp run dev`.
+- Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
 
 ## Plan
 

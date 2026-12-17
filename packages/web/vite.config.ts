@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin } from "vite-plus";
 
 const contentTypes: Record<string, string> = {
     ".css": "text/css",
@@ -60,10 +60,6 @@ export default defineConfig({
     },
     server: {
         open: "/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1", // That is, ../mock-data/Books
-    },
-    resolve: {
-        // preserveSymlinks is needed or else local packages added via "yarn add link:[path]" or packages that have been "yarn link"ed won't work
-        preserveSymlinks: true,
     },
     optimizeDeps: {
         // Pre-bundling would cache this package, so that rebuilding packages/shared had no effect on a running dev server.

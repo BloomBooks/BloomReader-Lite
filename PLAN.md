@@ -14,8 +14,7 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Tooling
 
-- Move from yarn 1 to vite+ (`vp`) with one workspace for all packages. That removes the `link:` dependencies, and the `cd ../shared && yarn` scripts.
-- Confirm that Expo's Metro and EAS Build work under the vite+ workspace. Workspaces were abandoned in 2023 because of hoisting problems with Expo.
+- Confirm that EAS Build works with the pnpm workspace. Metro and a local Gradle build do; no EAS build has been run since the move from yarn 1.
 - Move to TypeScript 7, and to ESLint 10 in mobile, once typescript-eslint and Expo's lint config support them.
 - Run the updated CI workflows, replace the 2023 `EXPO_TOKEN` secret if it has expired.
 - Delete the stale dependabot branches on origin.

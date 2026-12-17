@@ -1,7 +1,6 @@
-import assert from "node:assert/strict";
-import { test } from "node:test";
 import vm from "node:vm";
-import { WebviewUtil } from "./WebviewUtil.ts";
+import { expect, test } from "vite-plus/test";
+import { WebviewUtil } from "./WebviewUtil";
 
 /** Runs the injected script the way the WebView does, and returns what the page's window.postMessage sends to native. */
 function postFromPage(data: unknown): unknown[] {
@@ -27,10 +26,10 @@ function postFromPage(data: unknown): unknown[] {
 
 test("a string message from the page reaches native unchanged", () => {
     const message = JSON.stringify({ messageType: "get-book-collection" });
-    assert.deepEqual(postFromPage(message), [message]);
+    expect(postFromPage(message)).toEqual([message]);
 });
 
 test("an object message from the page reaches native as JSON", () => {
     const message = { messageType: "go_home" };
-    assert.deepEqual(postFromPage(message), [JSON.stringify(message)]);
+    expect(postFromPage(message)).toEqual([JSON.stringify(message)]);
 });

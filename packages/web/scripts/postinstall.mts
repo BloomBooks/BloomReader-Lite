@@ -1,11 +1,15 @@
 /**
- * This script should be run from the root of where you run "yarn" from.
+ * Copies Bloom Player into ./public. Run it from packages/web.
  */
 
 import fs from "fs";
+import { findPackageJSON } from "node:module";
+import path from "path";
 
 const logPrefix = "[postinstall.mts]";
-const nodeModulePath = "./node_modules/bloom-player/dist";
+const bloomPlayerPackageJson = findPackageJSON("bloom-player", import.meta.url);
+if (!bloomPlayerPackageJson) throw new Error("bloom-player is not installed");
+const nodeModulePath = path.join(path.dirname(bloomPlayerPackageJson), "dist");
 const bloomPlayerAssetFolderPath = "./public/bloom-player/";
 const filesToNotCopy: string[] = [];
 

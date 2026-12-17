@@ -1,0 +1,18 @@
+{
+    "name": "bloom-reader-lite",
+    "private": true,
+    "license": "MIT",
+    "scripts": {
+        "build": "vp run -r build",
+        "dev": "vp run bloom-reader-lite-web#dev",
+        "lint": "vp run -r lint",
+        "test": "vp run -r test"
+    },
+    "devDependencies": {
+        "vite-plus": "catalog:"
+    },
+    "engines": {
+        "node": ">=24.11.0"
+    },
+    "packageManager": "pnpm@11.29.0"
+}

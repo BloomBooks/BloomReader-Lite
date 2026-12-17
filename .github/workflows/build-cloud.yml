@@ -52,23 +52,24 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
 
-            - name: Setup Node
-              uses: actions/setup-node@v7
+            - name: Setup Vite+
+              uses: voidzero-dev/setup-vp@v1
               with:
-                  node-version: 24.*
-                  cache: yarn
-                  cache-dependency-path: "**/yarn.lock"
+                  node-version-file: .node-version
+                  cache: true
+                  run-install: false
 
-            - name: yarn install
-              # run: yarn --frozen-lockfile # TODO: --frozen-lockfile is erroring out, saying it must be updated. But it doesn't do that on my local machine. Why does it do that on the Github runner? Both seem to be using the same yarn version, 1.22.19
-              run: yarn
+            - name: "Install dependencies"
+              run: vp install --frozen-lockfile
+              working-directory: ./
 
-            - name: "Check for compile errors"
-              # Note: Running "tsc" at the end of "yarn build" is the relevant part here.
-              run: yarn build
+            - name: "Build and check for compile errors"
+              run: vp run -r build
+              working-directory: ./
 
             - name: "Lint and test"
-              run: yarn lint && yarn test && yarn --cwd ../web lint
+              run: vp run -r lint && vp run -r test
+              working-directory: ./
 
             - name: "Check if webapp was copied"
               id: check-webapp-copied
