@@ -131,22 +131,30 @@ export async function openBookForReading(
     return unzip(bookFilePath, OPEN_BOOK_DIR);
 }
 
+let tempFileCount = 0;
+
 /**
- * Copies a book to a temporary file whose path has no percent signs, and returns that path.
- * react-native-zip-archive throws an error when it is given a percent-encoded URL, even a valid one.
+ * Calls `readBook` with a path to the book that has no percent signs. react-native-zip-archive throws an error when it is
+ * given a percent-encoded URL, even a valid one, so such a book is copied to a temporary file that is deleted afterwards.
+ * A book can be opened while a downloaded one is imported, so each copy has a file of its own.
  */
-async function copyToPathWithoutPercent(bookFilePath: string): Promise<string> {
-    const tempPath = Path.join(Locations.CacheFolder, "temp.bloompub");
+async function withPathWithoutPercent<T>(
+    bookFilePath: string,
+    readBook: (path: string) => Promise<T>
+): Promise<T> {
+    if (!bookFilePath.includes("%")) return readBook(bookFilePath);
+
+    const tempPath = Path.join(Locations.CacheFolder, `temp-${++tempFileCount}.bloompub`);
     await new File(bookFilePath).copy(new File(tempPath), { overwrite: true });
-    return tempPath;
+    try {
+        return await readBook(tempPath);
+    } finally {
+        safeUnlink(tempPath);
+    }
 }
 
-export async function safeOpenBookForReading(bookFilePath: string) {
-    if (bookFilePath.includes("%")) {
-        bookFilePath = await copyToPathWithoutPercent(bookFilePath);
-    }
-
-    return openBookForReading(bookFilePath);
+export function safeOpenBookForReading(bookFilePath: string) {
+    return withPathWithoutPercent(bookFilePath, openBookForReading);
 }
 
 export async function getThumbnail(
@@ -239,14 +247,12 @@ export function deleteBooksAndShelves(items: BookOrShelf[]) {
 //     return OPEN_BOOK_DIR;
 //   }
 
-async function extractBookToTmp(inPath: string): Promise<string> {
-    let filename = nameFromPath(inPath);
-    if (filename.includes("%")) {
-        filename = "TEMP_BOOK";
-        inPath = await copyToPathWithoutPercent(inPath);
-    }
+function extractBookToTmp(inPath: string): Promise<string> {
+    return withPathWithoutPercent(inPath, unzipToTmp);
+}
 
-    const outPath = Path.join(Locations.CacheFolder, `${filename}_FILES/`);
+async function unzipToTmp(inPath: string): Promise<string> {
+    const outPath = Path.join(Locations.CacheFolder, `${nameFromPath(inPath)}_FILES/`);
     safeUnlink(outPath);
     return "file://" + (await unzip(inPath, outPath));
 }
