@@ -4,7 +4,7 @@ Written 2026-11-19 and last updated 2026-12-17, after the dependencies were brou
 
 The goal is an app that looks and behaves like the Android app Bloom Reader. [docs/android-reference](docs/android-reference/README.md) describes that app from its source and lists, feature by feature, where this project stands against it. The feature lists below are a summary; that folder is the detail.
 
-Shipping means shipping to four targets: iOS, Android, web and Windows. Two of those targets do not exist yet. There is no web build that runs without the mobile app behind it, and `packages/electron` is only a README.
+Shipping means shipping to four targets: iOS, Android, web and Windows. Two of those targets are not usable yet. There is no web build that runs without the mobile app behind it, and the Windows app in `packages/electron` is a shell: it shows the web frontend in a window, but no backend answers its requests, so the book list stays empty. The Windows Build workflow packages it as an unsigned installer.
 
 The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. No physical device has been tried, and the iOS app has only been bundled, never run. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
@@ -29,7 +29,7 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 ### Build the two missing targets
 
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
-- Windows: create `packages/electron` with its own backend, an installer, code signing and auto-update. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it.
+- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below.
 
 ### Features that are stubbed or missing on every target
 
@@ -73,7 +73,9 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - Google Play: the whole submission.
 - App Store: screenshots and remaining metadata. `store.config.json` still says "Bloom Reader Preview".
 - Android adaptive icon. The current icon is cropped.
-- Windows: a signing certificate and a place to publish installers. SIL has a shared signing action, which bloompub-viewer uses.
+- Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
+- Windows updates: decide between electron-builder's `electron-updater` and the check that bloompub-viewer makes (ask GitHub for the latest release and send the user to its download page). `electron-updater` needs a place to publish each installer with the `latest.yml` and `.blockmap` files that electron-builder already writes, such as GitHub Releases, and a `publish` setting in `electron-builder.json5`. It should come after signing, because a signed app checks that each update is signed by the same publisher.
+- Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
 

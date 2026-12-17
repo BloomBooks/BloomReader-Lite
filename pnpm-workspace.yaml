@@ -1,5 +1,6 @@
 # tools/eas is not in the workspace. See the comment in its pnpm-workspace.yaml.
 packages:
+    - packages/electron
     - packages/mobile
     - packages/shared
     - packages/web
@@ -37,5 +38,10 @@ blockExoticSubdeps: true
 # Fail the install when a dependency wants to run an install script that is not decided below.
 strictDepBuilds: true
 allowBuilds:
+    # Its script downloads the Electron binary, which it also downloads the first time it runs. Skipping the script
+    # keeps that download off the machines that never run packages/electron.
+    electron: false
+    # electron-builder uses it only for Squirrel installers. packages/electron makes an NSIS installer.
+    electron-winstaller: false
     # Installed only on macOS. The package includes the compiled file that its script would build.
     fsevents: false

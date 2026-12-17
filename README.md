@@ -2,7 +2,7 @@
 
 A cross-platform version of BloomReader (with reduced feature set)
 
-`packages/shared`, `packages/web` and `packages/mobile` are one pnpm workspace, managed with [Vite+](https://viteplus.dev/guide/) (`vp`). `packages/electron` is where the Windows app will go.
+`packages/shared`, `packages/web`, `packages/mobile` and `packages/electron` are one pnpm workspace, managed with [Vite+](https://viteplus.dev/guide/) (`vp`). `packages/electron` is the Windows app; so far it only shows the web frontend in a window. See [its README](packages/electron/README.md).
 
 # Getting Started
 
