@@ -27,4 +27,4 @@
 
 -   Apple App Store submission:
     -   Fill out remaining information on AppStoreConnect website like screenshots, etc.
-    -   When ready to do it for real, create a real app with bundle identifier "org.sil.bloomreaderlite" instead of "org.sil.bloomreaderlite.preview"
+    -   When ready to do it for real, create a real app with bundle identifier "org.sil.bloom.reader" instead of "org.sil.bloom.reader.preview"

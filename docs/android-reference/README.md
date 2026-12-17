@@ -1,6 +1,6 @@
 # Android Bloom Reader: the reference for this project
 
-Bloom Reader Lite exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
 
 ## What is in this folder
 
@@ -29,7 +29,7 @@ Nothing in this project has been compared with the Android app on a screen yet. 
 - An Android emulator or a phone connected with `adb`. `adb exec-out screencap -p` gives a screenshot of any state of the real app, and the same command works for a build of this project, so the two can be compared image against image. This needs Android Studio or the Android command-line tools.
 - The [Google Play listing](https://play.google.com/store/apps/details?id=org.sil.bloom.reader) has four screenshots (book list, a cover, a story page, a quiz). They are small and predate the "Get more books from our library" button.
 
-## Where Bloom Reader Lite stands against the Android app
+## Where this project stands against the Android app
 
 Checked against this repository on 2026-11-19. "Lite" means the code in `packages/web` and `packages/mobile`.
 

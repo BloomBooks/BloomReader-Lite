@@ -30,7 +30,7 @@ env:
     MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000" # milliseconds
     RELEASE_CHANNEL: alpha
     SIMULATOR: iPhone 17
-    APP_NAME: BloomReaderLite # The Xcode project's name, which expo prebuild makes from the app's name
+    APP_NAME: BRPreview # The Xcode project's name, which expo prebuild makes from the app's name
     APP_FOLDER: ${{ github.workspace }}/ios-simulator-app
     RESULTS: ${{ github.workspace }}/ios-simulator-results
 
