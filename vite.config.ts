@@ -6,7 +6,6 @@ export default defineConfig({
         plugins: ["typescript", "react", "unicorn", "oxc"],
         categories: { correctness: "error" },
         ignorePatterns: [
-            "packages/electron-demo",
             "**/android",
             "**/ios",
             "**/dist",

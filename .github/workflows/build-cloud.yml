@@ -88,11 +88,11 @@ jobs:
                   echo "The file does not exist at assets/web-dist/index.html"
                   exit 1
 
-            - name: Setup EAS
-              uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
-              with:
-                  eas-version: 28.2.0
-                  token: ${{ secrets.EXPO_TOKEN }}
+            - name: Install EAS
+              run: vp install --frozen-lockfile
+              working-directory: tools/eas
 
             - name: "EAS Cloud Build"
-              run: eas build --platform ${{ inputs.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive --no-wait
+              run: node ../../tools/eas/eas.mjs build --platform ${{ inputs.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive --no-wait
+              env:
+                  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
