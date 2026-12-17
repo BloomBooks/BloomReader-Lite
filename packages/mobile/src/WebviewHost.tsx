@@ -39,12 +39,10 @@ export const WebviewHost: FunctionComponent = () => {
     const bloomContext = React.useContext(BloomContext);
     const webviewRef = bloomContext.activeWebviewRef;
 
-    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // Keeps track of what URL the webview has active (AKA "loaded").
+    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the WebView shows
     const [pageTitle, setPageTitle] = useState("");
     const screen = screenAt(activeUrl);
 
-    // Used by Find on BLORG scenario
-    // const [canWebviewGoBack, setCanWebviewGoBack] = React.useState(false);
     const [downloadStarted, setDownloadStarted] = React.useState(false);
     const [downloadProgress, setDownloadProgress] = React.useState(0);
     const [downloadComplete, setDownloadComplete] = React.useState(false);
