@@ -1,0 +1,23 @@
+# This folder is a project of its own, outside the main workspace, because eas-cli requires exact versions of Expo
+# packages that differ from the ones that the app uses.
+packages:
+    - .
+
+# The same supply-chain hardening as the main workspace. See ../../pnpm-workspace.yaml.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+    # Optional. The logger works without it.
+    dtrace-provider: false
+    # The package includes compiled files for macOS, Linux and Windows.
+    node-pty: false
+    # Its script only prints a warning about version numbers.
+    protobufjs: false
+
+# Security fixes for packages that eas-cli and its plugin pin to older versions.
+overrides:
+    node-forge: ^1.4.4
+    semver@7: ^7.8.6
+    tar: ^8.0.2
+    ws@8: ^8.23.0

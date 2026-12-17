@@ -1,0 +1,11 @@
+{
+    "name": "bloom-reader-lite-eas",
+    "description": "The Expo build tools that the GitHub workflows run. Keep both packages at the same version.",
+    "private": true,
+    "license": "MIT",
+    "dependencies": {
+        "eas-cli": "28.2.0",
+        "eas-cli-local-build-plugin": "28.2.0"
+    },
+    "packageManager": "pnpm@11.29.0"
+}

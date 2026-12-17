@@ -1,4 +1,4 @@
-# packages/electron-demo is not in the workspace: it needs Node 16 and keeps its own yarn.lock.
+# tools/eas is not in the workspace. See the comment in its pnpm-workspace.yaml.
 packages:
     - packages/mobile
     - packages/shared
@@ -18,6 +18,8 @@ catalog:
 overrides:
     # Vite+ brings its own build of Vite. Plugins must use that one, not a second copy.
     vite: "catalog:"
+    # Security fixes. Remove this when @expo/fingerprint asks for version 11 itself.
+    "@expo/fingerprint>minimatch": ^11.0.8
 
 # Supply-chain hardening, as in the other Bloom repos.
 

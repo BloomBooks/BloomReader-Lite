@@ -87,14 +87,16 @@ jobs:
                   echo "The file does not exist at assets/web-dist/index.html"
                   exit 1
 
-            - name: "[${{ matrix.platform }}] Setup EAS"
-              uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
-              with:
-                  eas-version: 28.2.0
-                  token: ${{ secrets.EXPO_TOKEN }}
+            - name: "[${{ matrix.platform }}] Install EAS"
+              run: vp install --frozen-lockfile
+              working-directory: tools/eas
 
             - name: "[${{ matrix.platform }}] EAS Local Build"
-              run: eas build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
+              run: ../../tools/eas/node_modules/.bin/eas build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
+              env:
+                  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+                  # Without this, eas downloads the plugin with npx, which ignores our lockfile.
+                  EAS_LOCAL_BUILD_PLUGIN_PATH: ${{ github.workspace }}/tools/eas/node_modules/.bin/eas-cli-local-build-plugin
               # If something goes wrong, the following 2 pages are useful guides for understanding the outline of the build process:
               # https://docs.expo.dev/build-reference/android-builds/ or https://docs.expo.dev/build-reference/ios-builds/
 
@@ -105,44 +107,3 @@ jobs:
                   path: packages/mobile/build-*
 
             # ENHANCE: You could have it automatically upload to Diawi: https://github.com/marketplace/actions/upload-diawi
-
-    build-electron:
-        name: electron (${{ matrix.platform }}) binaries
-        runs-on: ${{ matrix.os }}
-        strategy:
-            matrix:
-                #platform: [win, mac, unix]
-                platform: [unix]
-                include:
-                    # - os: windows-latest
-                    #   platform: win
-                    #- os: macos-latest
-                    #  platform: mac
-                    - os: ubuntu-latest
-                      platform: unix
-        defaults:
-            run:
-                working-directory: packages/electron-demo
-
-        steps:
-            - name: Checkout repository
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-            - name: Setup Node
-              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-              with:
-                  node-version: 16.14.*
-                  cache: yarn
-                  cache-dependency-path: "packages/electron-demo/yarn.lock"
-
-            - name: "[electron] yarn install"
-              run: yarn
-
-            - name: "[electron] Build"
-              run: yarn build
-
-            - name: "[electron] Upload binary"
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-              with:
-                  name: BloomReaderLite-${{ matrix.platform }}-${{ inputs.releaseChannel }}
-                  path: packages/electron-demo/output/*

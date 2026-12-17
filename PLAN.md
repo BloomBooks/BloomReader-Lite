@@ -14,14 +14,10 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Tooling
 
-- Confirm that EAS Build works with the pnpm workspace. Metro and a local Gradle build do; no EAS build has been run since the move from yarn 1.
-- Run the updated CI workflows, and replace the 2023 `EXPO_TOKEN` secret if it has expired.
+- Renew the expired Apple provisioning profile for the `alpha` build, and the certificate if that has expired too. Until then, no signed iOS build can be made. The Local Build workflow builds the Android app, and the Expo sign-in with the 2023 `EXPO_TOKEN` secret still works.
+- Run the cloud build and publish workflows, which have not been run since they were updated.
 - Delete the stale dependabot branches on origin.
 - Reevaluate oxlint versus ESLint once typescript-eslint supports TypeScript 7 and higher. Oxlint comes with vite+ and works with TypeScript 7, but ESLint has more rules and plugins, and Expo provides a ready-made config for it.
-
-### Windows
-
-- Delete `packages/electron-demo` (Electron 7, webpack 4) when the real Electron package exists. That also removes the Node 16 job from CI.
 
 ## 2. Work left before shipping
 
@@ -33,7 +29,7 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 ### Build the two missing targets
 
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
-- Windows: create `packages/electron` with its own backend, an installer, code signing and auto-update. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model.
+- Windows: create `packages/electron` with its own backend, an installer, code signing and auto-update. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it.
 
 ### Features that are stubbed or missing on every target
 
@@ -77,7 +73,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - Google Play: the whole submission.
 - App Store: screenshots and remaining metadata. `store.config.json` still says "Bloom Reader Preview".
 - Android adaptive icon. The current icon is cropped.
-- Windows: a signing certificate and a place to publish installers.
+- Windows: a signing certificate and a place to publish installers. SIL has a shared signing action, which bloompub-viewer uses.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
 
