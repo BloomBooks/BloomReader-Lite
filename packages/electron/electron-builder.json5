@@ -1,0 +1,23 @@
+// https://www.electron.build/configuration
+{
+    appId: "org.sil.bloom.reader.preview",
+    directories: {
+        output: "release",
+    },
+    // The main process has no dependencies of its own, so the app needs only this folder's code.
+    files: ["src/**"],
+    extraResources: [
+        // The frontend that packages/web builds. src/main.mjs loads it from resources/web.
+        { from: "../web/dist", to: "web" },
+    ],
+    // electron-builder makes the Windows .ico from this 512x512 PNG.
+    icon: "../mobile/assets/BloomIcon.png",
+    win: {
+        target: [{ target: "nsis", arch: ["x64"] }],
+    },
+    nsis: {
+        oneClick: false,
+        allowToChangeInstallationDirectory: true,
+        artifactName: "BR-Preview-Setup-${version}.${ext}",
+    },
+}
