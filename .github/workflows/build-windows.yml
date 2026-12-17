@@ -2,11 +2,15 @@ name: Windows Build
 on:
     workflow_dispatch:
     pull_request:
-        # The app packages the frontend that packages/web and packages/shared build.
+        # The files that go into the installer or the build: the frontend that packages/web and packages/shared build,
+        # the icon, and the toolchain.
         paths:
             - packages/electron/**
             - packages/shared/**
             - packages/web/**
+            - packages/mobile/assets/BloomIcon.png
+            - .node-version
+            - package.json
             - pnpm-lock.yaml
             - pnpm-workspace.yaml
             - .github/workflows/build-windows.yml

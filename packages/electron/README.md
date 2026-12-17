@@ -11,9 +11,9 @@ From this folder, after `vp install` in the repo root:
 | `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`. |
 | `vp run start` | Runs the app without building the frontend first. |
 | `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
-| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, checks that the frontend rendered, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
+| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, checks that the frontend rendered and that the library button sends Bloom Library to the browser instead of replacing the app, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
 
-The [Windows Build](../../.github/workflows/build-windows.yml) workflow runs `package` and `smoke-test` on a Windows runner and uploads the installer and the picture. It runs by hand and on pull requests that change this folder.
+The [Windows Build](../../.github/workflows/build-windows.yml) workflow runs `package` and `smoke-test` on a Windows runner and uploads the installer and the picture. It runs by hand and on pull requests that change this folder or the files it packages, such as `packages/web`.
 
 [electron-builder](https://www.electron.build) packages the app, configured in `electron-builder.json5`. It builds the installer from a pnpm workspace without extra setup, and BloomPUB Viewer uses it, so its signing and installer settings can be copied from there.
 
