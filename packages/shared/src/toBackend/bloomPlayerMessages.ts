@@ -6,10 +6,7 @@ export type BloomPlayerMessage =
     | LogErrorMessage
     | BackButtonClickedMessage;
 
-export type BloomPlayerMessageTypes =
-    | "sendAnalytics"
-    | "logError"
-    | "backButtonClicked";
+export type BloomPlayerMessageTypes = BloomPlayerMessage["messageType"];
 
 export type SendAnalyticsMessage = {
     messageType: "sendAnalytics";
