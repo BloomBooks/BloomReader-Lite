@@ -246,11 +246,14 @@ export const BookList: FunctionComponent = () => {
             url: bookIndexUrl,
             centerVertically: "true",
             showBackButton: "true",
+            allowToggleAppBar: "true",
+            initiallyShowAppBar: "false",
+            hideFullScreenButton: "true",
             independent: "false",
             host: "bloomreaderlite",
         };
         // Additional params that might possibly be useful, or might not
-        // &useOriginalPageSize=true&allowToggleAppBar=true&lang=en&hideFullScreenButton=false
+        // &useOriginalPageSize=true&lang=en
 
         const queryParamsString = Object.entries(queryParams)
             .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)

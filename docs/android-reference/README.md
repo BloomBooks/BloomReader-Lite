@@ -72,8 +72,8 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Android | Lite |
 |---|---|
 | bloom-player `^2.20.1` | bloom-player `^2.22.0` |
-| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | Sends `centerVertically=true`, `showBackButton=true`, `independent=false`, `host=bloomreaderlite`. The other three are not sent. |
-| `backButtonClicked` closes the reader | Not handled. The reader replaces the book list page and there is no way back. |
+| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, with `host=bloomreaderlite` |
+| `backButtonClicked` closes the reader | Shows the book list again, as does Android's Back button |
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
 | `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
@@ -87,10 +87,10 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 | Android | Lite |
 |---|---|
-| Its own screen with an app bar and a "My Books" home action | The library site replaces the whole app page |
+| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. |
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
-| Back goes back within the site, then leaves the screen | No back |
-| Handles the page's `go_home` and `close_keyboard` messages | Not handled |
+| Back goes back within the site, then leaves the screen | The same |
+| Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only |
 | Links with `external=true` open in the device's browser | Not handled |
 | A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS only, through `onFileDownload`. Nothing on Android, web or Windows. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |

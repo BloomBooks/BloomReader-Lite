@@ -12,6 +12,8 @@ export interface IBloomReaderLiteApi extends IBloomPlayerApi {
     deleteBook(request: DeleteBookRequest): Promise<void>;
     getBookCollection(request: GetBookCollectionRequest): void;
     getThumbnail(request: GetThumbnailRequest): void;
+    /** Leaves the book or the library and shows the book list. */
+    showBookList(): void;
     unpackZipFile(request: UnpackZipFileRequest): Promise<void>;
 }
 

@@ -17,12 +17,30 @@ appId: org.sil.bloomreaderlite.preview
       timeout: 30000
       optional: true
 - tapOn:
-      point: "40%,20%"
+      point: "40%,26%"
 - inputText: "Adel"
 - extendedWaitUntil:
       visible: "Adele"
       timeout: 60000
 - takeScreenshot: 5-library-languages
+- tapOn: "Back"
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 30000
+- tapOn: ".*Get more books from our library"
+- extendedWaitUntil:
+      notVisible: ".*Get more books from our library"
+      timeout: 120000
+- extendedWaitUntil:
+      visible: "Language[?]"
+      timeout: 30000
+      optional: true
+- tapOn:
+      point: "40%,26%"
+- inputText: "Adel"
+- extendedWaitUntil:
+      visible: "Adele"
+      timeout: 60000
 - tapOn: "Adele"
 - extendedWaitUntil:
       visible: ".*Ɛfɩya Ɛfɩya.*"
@@ -34,15 +52,17 @@ appId: org.sil.bloomreaderlite.preview
       timeout: 60000
 - takeScreenshot: 7-library-book
 - tapOn: ".*Download.*"
-# Nothing on the screen says when a download has finished, and there is no way back to the list from the library.
+# Nothing on the screen says when a download has finished.
 # So this waits a minute for a text that never appears.
 - extendedWaitUntil:
       visible: "The download has finished"
       timeout: 60000
       optional: true
 - takeScreenshot: 8-after-download
-- stopApp
-- launchApp
+- tapOn: "My Books"
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 30000
 # The list shows the English title of the same book.
 - extendedWaitUntil:
       visible: ".*Spider, Spider.*"
