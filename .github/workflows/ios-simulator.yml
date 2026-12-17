@@ -136,14 +136,20 @@ jobs:
 
             # One command runs them all, because Maestro takes minutes to start and the simulator's screen goes to sleep meanwhile.
             # download-book uses the live Bloom Library site, so its failure is only a warning.
+            # Maestro prints a "[Passed] <name>" line for each script only when it runs more than one; for one script,
+            # its exit status says whether it passed.
             - name: Run the scripts
               env:
-                  TESTS: ${{ inputs.tests || 'all' }}
+                  TESTS: ${{ inputs.tests }}
               run: |
                   if [ "$TESTS" = all ]; then names="read-sample-book download-book"; else names="$TESTS"; fi
                   maestro test --test-output-dir "$RESULTS" $(printf 'e2e/%s.yaml ' $names) 2>&1 | tee "$RESULTS/maestro.log"
+                  status=${PIPESTATUS[0]}
+                  passed() {
+                      if [ "$TESTS" = all ]; then grep -qF "[Passed] $1" "$RESULTS/maestro.log"; else [ "$status" = 0 ]; fi
+                  }
                   for name in $names; do
-                      if ! grep -qF "[Passed] $name" "$RESULTS/maestro.log"; then
+                      if ! passed "$name"; then
                           if [ "$name" = download-book ]; then
                               echo "::warning::Downloading a book failed. This uses the live Bloom Library site, so look at the screenshots to see whether the app is at fault."
                           else
