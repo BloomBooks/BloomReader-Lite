@@ -39,3 +39,9 @@ strictDepBuilds: true
 allowBuilds:
     # Installed only on macOS. The package includes the compiled file that its script would build.
     fsevents: false
+
+# On Android, react-native-webview saves a download to the public Downloads folder and never tells the app. The patch
+# makes it send onFileDownload instead when the app handles that event, as it does on iOS, so that the app can download
+# a book from Bloom Library itself. When updating react-native-webview, check whether it does this without the patch.
+patchedDependencies:
+    react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch
