@@ -29,9 +29,6 @@ export default {
         //     "backgroundColor": "#ffffff"
         // }
     },
-    web: {
-        favicon: "./assets/favicon.png",
-    },
     extra: {
         eas: {
             projectId: "1fb41809-af21-48d4-9a9b-f39d83c209f1",

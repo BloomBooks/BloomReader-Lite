@@ -38,11 +38,6 @@ interface MetaData {
     features?: BookFeatures[];
 }
 
-export function createDirectories(): void {
-    ensureFolder(PRIVATE_BOOKS_DIR);
-    ensureFolder(THUMBS_DIR);
-}
-
 // Caches thumbnail and extracts metadata for BookCollection
 export async function importBookFile(filepath: string): Promise<Book> {
     const tmpBookPath = await extractBookToTmp(filepath);
@@ -136,20 +131,19 @@ export async function openBookForReading(
     return unzip(bookFilePath, OPEN_BOOK_DIR);
 }
 
+/**
+ * Copies a book to a temporary file whose path has no percent signs, and returns that path.
+ * react-native-zip-archive throws an error when it is given a percent-encoded URL, even a valid one.
+ */
+async function copyToPathWithoutPercent(bookFilePath: string): Promise<string> {
+    const tempPath = Path.join(Locations.CacheFolder, "temp.bloompub");
+    await new File(bookFilePath).copy(new File(tempPath), { overwrite: true });
+    return tempPath;
+}
+
 export async function safeOpenBookForReading(bookFilePath: string) {
     if (bookFilePath.includes("%")) {
-        const from = bookFilePath;
-
-        // react-native-zip-archive throws an error if bookFilePath is a valid percent-encoded URL.
-        // It would be understandable to throw an error on invalid URL's that contain percent chucked into random places,
-        // but these appear to be a valid URL, and Expo FileSystem doesn't crash on them
-        //
-        // To work around this, rename them to something without percent signs before passing them to react-native-zip-archive
-        bookFilePath = Path.join(Locations.CacheFolder, "temp.bloompub");
-
-        await new File(from).copy(new File(bookFilePath), {
-            overwrite: true,
-        });
+        bookFilePath = await copyToPathWithoutPercent(bookFilePath);
     }
 
     return openBookForReading(bookFilePath);
@@ -248,22 +242,8 @@ export function deleteBooksAndShelves(items: BookOrShelf[]) {
 async function extractBookToTmp(inPath: string): Promise<string> {
     let filename = nameFromPath(inPath);
     if (filename.includes("%")) {
-        // react-native-zip-archive throws an error if bookFilePath is a valid percent-encoded URL.
-        // It would be understandable to throw an error on invalid URL's that contain percent chucked into random places,
-        // but these appear to be a valid URL, and Expo FileSystem doesn't crash on them
-        //
-        // To work around this, rename them to something without percent signs before passing them to react-native-zip-archive
         filename = "TEMP_BOOK";
-        const intermediatePath = Path.join(
-            Locations.CacheFolder,
-            "temp.bloompub"
-        );
-
-        await new File(inPath).copy(new File(intermediatePath), {
-            overwrite: true,
-        });
-
-        inPath = intermediatePath;
+        inPath = await copyToPathWithoutPercent(inPath);
     }
 
     const outPath = Path.join(Locations.CacheFolder, `${filename}_FILES/`);

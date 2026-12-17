@@ -12,15 +12,9 @@ import {
     recursiveListForShelf,
 } from "@shared/models/BookOrShelf";
 import { File } from "expo-file-system";
-import { Locations } from "../constants/Locations";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
-import {
-    ensureFolder,
-    isBookFile,
-    isShelfFile,
-    listFileNames,
-} from "../util/FileUtil";
+import { isBookFile, isShelfFile } from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
@@ -204,13 +198,6 @@ async function readList(key: string): Promise<BookOrShelf[]> {
 
 async function writeList(key: string, list: object[]): Promise<void> {
     await AsyncStorage.setItem(key, JSON.stringify(list));
-}
-
-// added in new repo
-export async function initRootCollection() {
-    ensureFolder(Locations.BooksFolder);
-    const bookPaths = listFileNames(Locations.BooksFolder);
-    console.log("bookpaths: " + JSON.stringify(bookPaths));
 }
 
 // let subscribers: (() => void)[] = [];

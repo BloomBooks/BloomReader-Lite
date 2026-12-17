@@ -65,7 +65,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 ### Testing
 
-- Unit tests for `shared` and for each backend. The only tests are those of the script that mobile injects into the WebView (`yarn test` in `packages/mobile`).
+- Unit tests for `shared` and for each backend. The only tests are those of the script that mobile injects into the WebView (`vp run test`).
 - End-to-end tests on each platform that cover the same flows: first launch with the sample book, open and read, download from Bloom Library, delete, bookshelves, language switch.
 - Choose a tool for each target: a browser driver for web, an Electron driver for Windows, and a device-level tool for iOS and Android that can see inside the WebView.
 - Run them in CI. iOS needs a macOS runner.

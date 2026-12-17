@@ -94,24 +94,6 @@ export const WebviewHost: FunctionComponent = () => {
         });
     }, [bloomContext.bookCollection, handleReplyToFrontEnd]);
 
-    // const styles = EStyleSheet.create({
-    //     container: {
-    //         flex: 1,
-    //         height: windowSize.height,
-    //         width: windowSize.width,
-    //         backgroundColor: "#fff",
-    //     },
-    //     snackbar: {
-    //         bottom: "4.5rem",
-    //         marginHorizontal: Spacing.ExtraLarge,
-    //         // ENHANCE: In BR Android, this slightly overlaps DownloadProgressView,
-    //         // appears above it, and the overlapping area has an even darker color.
-    //     },
-    //     hidden: {
-    //         display: "none",
-    //     },
-    // });
-
     const downloadBookAsync = async (bloomPubUrl: string) => {
         const fileName = Path.getFileName(bloomPubUrl);
 
@@ -226,9 +208,7 @@ export const WebviewHost: FunctionComponent = () => {
                         console.warn(e);
 
                         // data is an arbitrary string. There's no guarantee that the producer of the message
-                        // needs to be produce a JSON-parseable string.
-                        // (For example, from BLORG we seem to receive an "[object Object]" string, which looks like an object getting toString()'d
-                        // instead of JSON.stringified.  It can't be recovered via JSON.parse)
+                        // needs to produce a JSON-parseable string.
                         //
                         //  Anyway, so if there's an error, we'll just swallow and ignore this unrecognized message.
                         return;

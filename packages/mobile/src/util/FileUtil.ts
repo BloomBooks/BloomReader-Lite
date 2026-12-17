@@ -74,17 +74,6 @@ export function extension(filepath: string): string {
     return filepath.slice(filepath.lastIndexOf(".") + 1).toLocaleLowerCase();
 }
 
-export async function readAssetContentsAsync(
-    asset: Asset
-): Promise<string | null> {
-    await asset.downloadAsync();
-
-    if (!asset.localUri) {
-        return null;
-    }
-    return new File(asset.localUri).text();
-}
-
 export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     const { asset, to } = options;
 
@@ -106,6 +95,11 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
                 asset.name
             }\nEncoded: ${encodeURI(asset.name)}`
         );
+    }
+    if (asset.localUri && !asset.localUri.includes(":")) {
+        // When expo-updates is not serving the assets, expo-asset treats an Android image as already downloaded and
+        // gives the name of its drawable resource. File needs a URI, so make downloadAsync copy the image to a file.
+        asset.downloaded = false;
     }
     await asset.downloadAsync();
 
