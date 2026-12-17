@@ -15,6 +15,7 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Use vite+ (`vp`, https://viteplus.dev/guide/) from the repo root: `vp install`, `vp run build`, `vp run lint`, `vp run test`. `packages/shared`, `packages/web` and `packages/mobile` are one pnpm workspace with one `pnpm-lock.yaml`. Do not run yarn or npm in them.
 - `packages/electron-demo` is outside the workspace. It needs Node 16 and keeps yarn 1.22 (`corepack yarn`).
 - `pnpm-workspace.yaml` holds back package versions younger than 7 days. Wait for them, or lower the requested range; do not add exclusions. `expo-doctor` then reports Expo patches that are too new to install, which is expected.
+- In `.github/workflows`, pin every action from another repo to a full commit hash, with its version in a comment: `uses: actions/checkout@<40-character hash> # v7.0.1`. A tag such as `@v7` can be moved to different code at any time. Pin tools that a workflow installs, such as `eas-version`, to an exact version, never `latest`. Choose releases that are at least 7 days old, because the age rule in `pnpm-workspace.yaml` does not cover workflows.
 - Web app in a desktop browser: in `packages/web`, `vp run mock-data`, then `vp run dev`.
 - Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
 
