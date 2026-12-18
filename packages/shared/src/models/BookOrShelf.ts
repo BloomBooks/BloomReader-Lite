@@ -12,7 +12,8 @@ export const bookSchema = z.object({
     features: z.array(z.string()),
     thumbPath: z.string().optional(),
     modifiedAt: z.number(),
-    tags: z.array(z.string()),
+    // A book's meta.json and a shelf's file may have no tags.
+    tags: z.array(z.string()).default([]),
 });
 export type Book = z.infer<typeof bookSchema>;
 
@@ -23,7 +24,8 @@ export const shelfSchema = z.object({
     color: z.string(),
     filepath: z.string(),
     modifiedAt: z.number(),
-    tags: z.array(z.string()),
+    // A book's meta.json and a shelf's file may have no tags.
+    tags: z.array(z.string()).default([]),
 });
 export type Shelf = z.infer<typeof shelfSchema>;
 

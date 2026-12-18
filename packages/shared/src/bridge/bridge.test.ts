@@ -275,6 +275,32 @@ describe("a name that is one of Object's own properties", () => {
     });
 });
 
+describe("a collection whose items have no tags", () => {
+    test("reaches the frontend, with empty tags", async () => {
+        const collection = collectionWithTitle("A book");
+        const { tags: _bookTags, ...bookWithoutTags } = collection.books[0];
+        const shelfWithoutTags = {
+            id: "s",
+            label: [{ en: "Shelf" }],
+            color: "blue",
+            filepath: "/books/s.bloomshelf",
+            modifiedAt: 1,
+        };
+        const { client } = connect(
+            handlers({
+                getBookCollection: async () =>
+                    ({
+                        books: [bookWithoutTags],
+                        shelves: [shelfWithoutTags],
+                    }) as unknown as BookCollection,
+            })
+        );
+        const received = await client.methods.getBookCollection();
+        expect(received.books[0].tags).toEqual([]);
+        expect(received.shelves[0].tags).toEqual([]);
+    });
+});
+
 describe("a book title with quotes and backslashes", () => {
     test("survives a request's round trip", async () => {
         const { client } = connect(
