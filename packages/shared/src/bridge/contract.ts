@@ -90,17 +90,15 @@ export type FrontendEventHandlers = {
     [E in FrontendEventName]?: (params: FrontendEventParams<E>) => void;
 };
 
-// These use Object.hasOwn, because a name from a message may be one of Object's own, such as "constructor".
-export function isMethodName(name: string): name is MethodName {
-    return Object.hasOwn(contract.methods, name);
-}
-
-export function isBackendEventName(name: string): name is BackendEventName {
-    return Object.hasOwn(contract.backendEvents, name);
-}
-
-export function isFrontendEventName(name: string): name is FrontendEventName {
-    return Object.hasOwn(contract.frontendEvents, name);
+/**
+ * Whether a name from a message is in one part of the contract. It uses Object.hasOwn, because the name may be one of
+ * Object's own, such as "constructor".
+ */
+export function isNameIn<T extends object>(
+    part: T,
+    name: string
+): name is keyof T & string {
+    return Object.hasOwn(part, name);
 }
 
 /** How long the client waits for a method's response, when the method says. */

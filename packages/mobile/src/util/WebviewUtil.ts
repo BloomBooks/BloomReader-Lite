@@ -1,4 +1,5 @@
 import { BRIDGE_VERSION } from "@shared/bridge/envelope";
+import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
     // Pieces of beforeContentLoaded's script, which work only inside it (they call its postToNative).
@@ -35,8 +36,6 @@ window.postMessage = function(data) {
                     ? { v: ${BRIDGE_VERSION}, kind: "request", id: "library-" + Date.now(), method: "showBookList" }
                     : { messageType })),
         };`,
-        LastLineWorkaround:
-            "\ntrue; // note: this is required, or you'll sometimes get silent failures",
     };
 
     /**
@@ -58,7 +57,7 @@ ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
 } else {
 ${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
 }
-${WebviewUtil.JavaScriptInjections.LastLineWorkaround}`;
+${SCRIPT_LAST_LINE}`;
     }
 
     public static log(

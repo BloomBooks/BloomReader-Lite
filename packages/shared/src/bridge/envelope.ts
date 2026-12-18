@@ -92,8 +92,11 @@ export function parseEnvelope(
     return parsed.data;
 }
 
-export function serialize(envelope: Envelope): string {
-    return JSON.stringify(envelope);
+type WithoutVersion<T> = T extends unknown ? Omit<T, "v"> : never;
+
+/** Writes an envelope as the string that a transport sends, with the version. */
+export function serialize(envelope: WithoutVersion<Envelope>): string {
+    return JSON.stringify({ v: BRIDGE_VERSION, ...envelope });
 }
 
 export function preview(raw: unknown): string {

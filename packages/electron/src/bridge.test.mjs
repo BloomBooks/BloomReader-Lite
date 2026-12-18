@@ -7,7 +7,6 @@ function fakes() {
     const handlers = new Map();
     const ipcMain = {
         handle: vi.fn((channel, handler) => handlers.set(channel, handler)),
-        removeHandler: vi.fn((channel) => handlers.delete(channel)),
     };
     const webContents = { send: vi.fn() };
     const invoke = (/** @type {unknown} */ sender, /** @type {unknown} */ message) => {
@@ -15,7 +14,7 @@ function fakes() {
         if (!handler) throw new Error(`No handler registered for '${bridgeChannel}'`);
         return handler({ sender }, message);
     };
-    return { ipcMain, webContents, invoke, handlers };
+    return { ipcMain, webContents, invoke };
 }
 
 describe("createMainTransport", () => {
@@ -41,12 +40,6 @@ describe("createMainTransport", () => {
         const { ipcMain, webContents } = fakes();
         createMainTransport(ipcMain, webContents).send("hello");
         expect(webContents.send).toHaveBeenCalledWith(bridgeChannel, "hello");
-    });
-
-    it("stops handling the channel when closed", () => {
-        const { ipcMain, webContents, handlers } = fakes();
-        createMainTransport(ipcMain, webContents).close();
-        expect(handlers.has(bridgeChannel)).toBe(false);
     });
 });
 

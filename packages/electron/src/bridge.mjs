@@ -7,7 +7,7 @@ export const bridgeChannel = "bloom-reader-lite:bridge";
 /**
  * A Transport (packages/shared/src/bridge/transport.ts) between the main process and the frontend in one window.
  * Messages from any other page, such as Bloom Library's, are refused.
- * @param {Pick<import("electron").IpcMain, "handle" | "removeHandler">} ipcMain
+ * @param {Pick<import("electron").IpcMain, "handle">} ipcMain
  * @param {Pick<import("electron").WebContents, "send">} webContents The frontend's.
  */
 export function createMainTransport(ipcMain, webContents) {
@@ -27,6 +27,5 @@ export function createMainTransport(ipcMain, webContents) {
                 callbacks.delete(callback);
             };
         },
-        close: () => ipcMain.removeHandler(bridgeChannel),
     };
 }

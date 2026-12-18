@@ -7,6 +7,7 @@ import {
     displayName,
 } from "bloom-reader-lite-shared/dist/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
+import { describeError } from "bloom-reader-lite-shared/dist/bridge/envelope";
 import { backend } from "../../api/backend";
 
 export interface IProps {
@@ -38,7 +39,7 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
             } catch (e) {
                 // TODO: I guess you could set it to a placeholder error image
                 console.warn(
-                    `Thumbnail "${props.book.thumbPath}" not found. Reason: ${e instanceof Error ? e.message : String(e)}`
+                    `Thumbnail "${props.book.thumbPath}" not found. Reason: ${describeError(e)}`
                 );
             }
         }

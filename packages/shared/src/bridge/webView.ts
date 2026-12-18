@@ -10,6 +10,10 @@ import { Listeners, Transport } from "./transport";
  * Native to page: the host injects webViewDeliveryScript(message), which calls `window.bloomReaderLite.receive`.
  */
 
+/** The last line of every script that the native host injects into the WebView. */
+export const SCRIPT_LAST_LINE =
+    "true; // note: this is required, or you'll sometimes get silent failures";
+
 /** What the frontend puts on its window for the native host to call. */
 export type BloomReaderLiteWindowObject = {
     receive(message: string): void;
@@ -47,5 +51,5 @@ export function webViewDeliveryScript(message: string): string {
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
     return `if (window.location.protocol === "file:") { window.bloomReaderLite?.receive?.(${literal}); }
-true; // note: this is required, or you'll sometimes get silent failures`;
+${SCRIPT_LAST_LINE}`;
 }

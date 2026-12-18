@@ -18,6 +18,13 @@ export const bloomPlayerMessageSchema = z.discriminatedUnion("messageType", [
 export type BloomPlayerMessage = z.infer<typeof bloomPlayerMessageSchema>;
 export type BloomPlayerMessageType = BloomPlayerMessage["messageType"];
 
+/** A field of a message that has not been checked yet, or undefined when it has none. */
+export function fieldOf(data: unknown, name: string): unknown {
+    return typeof data === "object" && data !== null && name in data
+        ? (data as Record<string, unknown>)[name]
+        : undefined;
+}
+
 export type BloomPlayerHandlers = {
     [T in BloomPlayerMessageType]?: (
         message: Extract<BloomPlayerMessage, { messageType: T }>
@@ -34,12 +41,8 @@ export function receiveBloomPlayerMessage(
 ): void {
     const parsed = bloomPlayerMessageSchema.safeParse(data);
     if (!parsed.success) {
-        const messageType =
-            typeof data === "object" && data !== null && "messageType" in data
-                ? String(data.messageType)
-                : "no messageType";
         console.log(
-            `[Bloom Player] Ignored a message that the app does not know (${messageType}).`
+            `[Bloom Player] Ignored a message that the app does not know (${fieldOf(data, "messageType") ?? "no messageType"}).`
         );
         return;
     }
