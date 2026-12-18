@@ -93,15 +93,12 @@ export const WebviewHost: FunctionComponent = () => {
     // on mount effects
     useEffect(() => {
         const loadAsync = async () => {
-            const updatedCollection = await syncCollectionAndFetch();
-            bloomContext.setBookCollection(updatedCollection);
+            await syncCollectionAndFetch();
 
             // TODO: run checkForBooksToImport (see BloomReader-RN)
         };
 
         loadAsync();
-        // Only on mount: the context's value is a new object on every render of App, and this effect causes one.
-        // oxlint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     const handleReplyToFrontEnd = useNotifyFrontend();
@@ -114,11 +111,6 @@ export const WebviewHost: FunctionComponent = () => {
     useEffect(() => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
         if (screen !== "book-list") return;
-
-        // ENHANCE: How would we send this whenever the collection changes?
-        // Maybe we need to subscribe to changes, and maybe BookCollection needs to keep track of who's subscribing to it?
-        // Or maybe with a custom hook.
-        console.log("The collection changed... hopefully.");
 
         handleReplyToFrontEnd({
             messageType: "book-collection-changed",
@@ -168,11 +160,7 @@ export const WebviewHost: FunctionComponent = () => {
 
         console.log("Download complete.");
 
-        const newCollection = await importBookToCollection(
-            filePath,
-            "AppHostedLibraryDownload"
-        );
-        bloomContext.setBookCollection(newCollection);
+        await importBookToCollection(filePath, "AppHostedLibraryDownload");
     };
 
     return (
