@@ -6,6 +6,7 @@ import {
 import { Locations } from "../constants/Locations";
 import { emptyDownloadsFolder } from "../storage/downloadBook";
 import { importSampleBooks } from "../storage/SampleBooks";
+import { allFinished } from "./allFinished";
 import { copyAssetAsync, ensureFolder, safeUnlink } from "./FileUtil";
 import { Path } from "./Path";
 
@@ -13,7 +14,8 @@ export default async function startupTasks(): Promise<void> {
     console.log("startupTasks(): starting.");
 
     emptyDownloadsFolder();
-    await Promise.all([
+    // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
+    await allFinished([
         loadWebBundleAsync(),
         loadBloomPlayerAsync(),
         importSampleBooks(),
