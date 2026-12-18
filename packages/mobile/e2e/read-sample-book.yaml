@@ -1,0 +1,29 @@
+# Opens the sample book from the book list and turns its pages.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloomreaderlite.preview
+---
+- launchApp:
+      clearState: true
+- extendedWaitUntil:
+      visible: "The Moon and the Cap"
+      timeout: 120000
+# iOS puts the icon, an invisible character, at the start of this label.
+- assertVisible: ".*Get more books from our library"
+- takeScreenshot: 1-book-list
+- tapOn: "The Moon and the Cap"
+- extendedWaitUntil:
+      visible: ".*Writer: Noni.*"
+      timeout: 60000
+- takeScreenshot: 2-cover
+- swipe:
+      direction: LEFT
+- extendedWaitUntil:
+      visible: ".*All of us went to the fun fair.*"
+      timeout: 15000
+- takeScreenshot: 3-page-1
+- swipe:
+      direction: LEFT
+- extendedWaitUntil:
+      visible: ".*Father bought brother fancy glasses.*"
+      timeout: 15000
+- takeScreenshot: 4-page-2
