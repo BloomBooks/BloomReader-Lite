@@ -19,7 +19,7 @@ describe("parseMonitorSetting", () => {
         expect(parseMonitorSetting("3", 3)).toEqual({ choice: "monitor", monitor: 3 });
     });
     it("places the window normally when the setting is missing, a typo, or a monitor that is not there", () => {
-        for (const setting of [undefined, "", "headles", "1.5", "4", "-1"]) {
+        for (const setting of [undefined, "", "headles", "1.5", "1e0", "0x2", "4", "-1"]) {
             expect(parseMonitorSetting(setting, 3).choice).toBe("normal");
         }
     });

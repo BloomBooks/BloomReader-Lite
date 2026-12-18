@@ -16,8 +16,9 @@ export const monitorVariable = "BLOOM_AUTOMATION_MONITOR";
 export function parseMonitorSetting(setting, monitorCount) {
     const trimmed = setting?.trim();
     if (trimmed?.toLowerCase() === "headless" || trimmed === "0") return { choice: "off-every-monitor" };
-    const monitor = Number(trimmed);
-    if (trimmed && Number.isInteger(monitor) && monitor >= 1 && monitor <= monitorCount) {
+    // Whole numbers in plain digits only, as BloomDesktop reads them: not "1.0", "1e0" or "0x1".
+    const monitor = /^\d+$/.test(trimmed ?? "") ? Number(trimmed) : NaN;
+    if (monitor >= 1 && monitor <= monitorCount) {
         return { choice: "monitor", monitor };
     }
     return { choice: "normal" };
