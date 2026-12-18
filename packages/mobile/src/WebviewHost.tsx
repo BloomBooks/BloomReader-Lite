@@ -25,6 +25,7 @@ import { downloadBookFile } from "./storage/downloadBook";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
 import { backAction, screenAt } from "./util/Screen";
+import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
@@ -189,9 +190,9 @@ export const WebviewHost: FunctionComponent = () => {
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
-                injectedJavaScriptBeforeContentLoaded={
-                    WebviewUtil.BeforeContentLoaded
-                }
+                injectedJavaScriptBeforeContentLoaded={WebviewUtil.beforeContentLoaded(
+                    BRIDGE_TOKEN
+                )}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -227,6 +228,7 @@ export const WebviewHost: FunctionComponent = () => {
                         event.nativeEvent,
                         Platform.OS,
                         Locations.WebRootFolder,
+                        BRIDGE_TOKEN,
                         apiHandler
                     )
                 }

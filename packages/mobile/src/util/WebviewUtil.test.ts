@@ -2,6 +2,10 @@ import vm from "node:vm";
 import { describe, expect, test, vi } from "vite-plus/test";
 import { WebviewUtil } from "./WebviewUtil";
 
+const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+/** A message as the app's own pages send it. */
+const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, message });
+
 /** A page's window, as far as the injected scripts use it. */
 function fakePage(protocol: string) {
     const received: string[] = [];
@@ -24,7 +28,7 @@ function fakePage(protocol: string) {
     const ownConsole = { log: () => {} };
     const context = { window, console: ownConsole };
     // The WebView runs this before the page's content loads.
-    vm.runInNewContext(WebviewUtil.BeforeContentLoaded, context);
+    vm.runInNewContext(WebviewUtil.beforeContentLoaded(token), context);
     return { window, context, received, ownPostMessage, ownConsole };
 }
 
@@ -33,19 +37,42 @@ describe("the script injected before a page loads", () => {
         const page = fakePage("file:");
         const message = JSON.stringify({ messageType: "get-book-collection" });
         page.window.postMessage(message);
-        expect(page.received).toEqual([message]);
+        expect(page.received).toEqual([wrapped(message)]);
     });
 
     test("an object message from the app's page reaches native as JSON", () => {
         const page = fakePage("file:");
         const message = { messageType: "go_home" };
         page.window.postMessage(message);
-        expect(page.received).toEqual([JSON.stringify(message)]);
+        expect(page.received).toEqual([wrapped(JSON.stringify(message))]);
+    });
+
+    test("a console message from the app's page reaches native with the token", () => {
+        const page = fakePage("file:");
+        (page.context.console as unknown as Console).warn("hi");
+        expect(page.received).toHaveLength(1);
+        const { bridgeToken, message } = JSON.parse(page.received[0]);
+        expect(bridgeToken).toBe(token);
+        expect(JSON.parse(message)).toMatchObject({
+            messageType: "console-log",
+            logLevel: "warn",
+            message: "hi",
+        });
+    });
+
+    test("the app's page cannot read the token from its window", () => {
+        const page = fakePage("file:");
+        const globals = Object.getOwnPropertyNames(page.context).map((name) =>
+            String((page.context as Record<string, unknown>)[name])
+        );
+        expect(globals.join("\n")).not.toContain(token);
+        expect(JSON.stringify(page.window)).not.toContain(token);
     });
 
     test("a message from Bloom Library reaches native as a message type", () => {
         const page = fakePage("https:");
         page.window.ParentProxy?.postMessage("go_home");
+        // A remote page's messages carry no token.
         expect(page.received).toEqual([
             JSON.stringify({ messageType: "go_home" }),
         ]);

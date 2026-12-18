@@ -3,7 +3,7 @@ export class WebviewUtil {
         PostMessageWorkaround: `
 window.postMessage = function(data) {
     // ReactNativeWebView.postMessage throws when it is given anything but a string, and Bloom Library posts objects.
-    window.ReactNativeWebView.postMessage(typeof data === "string" ? data : JSON.stringify(data));
+    postToNative(typeof data === "string" ? data : JSON.stringify(data));
 };`,
         PassConsoleLoggingToNative: `
         const customLogger = (logLevel, message, ...optionalParams) => {
@@ -12,7 +12,7 @@ window.postMessage = function(data) {
                 const error = message;
                 message = error.name + ": " + error.message + "\\n" + error.stack;
             }
-            window.ReactNativeWebView.postMessage(JSON.stringify({'messageType': 'console-log', logLevel, message, optionalParams}));
+            postToNative(JSON.stringify({'messageType': 'console-log', logLevel, message, optionalParams}));
         }
         console = {
             ...console,
@@ -33,21 +33,26 @@ window.postMessage = function(data) {
     };
 
     /**
-     * The script that goes into every page before its content loads. The app's own pages (file://) get the bridge;
-     * a remote page such as Bloom Library gets only ParentProxy, so the app does not replace the page's own
-     * window.postMessage and console. Bloom Player must not see ParentProxy, because it would then use it in place
-     * of window.postMessage.
-     * This is not what keeps a remote page from the app's files: such a page can reach window.ReactNativeWebView
-     * whatever is injected, so the app checks the sender of each message (see bridgeAccess).
+     * The script that goes into every page before its content loads. The app's own pages (file://) get the bridge,
+     * which sends each message wrapped with the app's token as `{ bridgeToken, message }` (see receiveMessage's
+     * unwrap). The token is held only in this script's closure, so the page's own code cannot read it from a global.
+     * A remote page such as Bloom Library gets only ParentProxy, so the app does not replace the page's own
+     * window.postMessage and console, and its messages carry no token. Bloom Player must not see ParentProxy,
+     * because it would then use it in place of window.postMessage.
+     * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
      */
-    public static BeforeContentLoaded = `
+    public static beforeContentLoaded(bridgeToken: string): string {
+        return `
 if (window.location.protocol === "file:") {
+const postToNative = (message) =>
+    window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
 ${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
 ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
 } else {
 ${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
 }
 ${WebviewUtil.JavaScriptInjections.LastLineWorkaround}`;
+    }
 
     /**
      * The script that calls a method of the frontend's `window.bloomReaderLite.toFrontend` with one argument.
