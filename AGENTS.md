@@ -20,6 +20,12 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
 - Testing on real Android phones, on the team's BrowserStack account, and reproducing bugs that show only when expo-updates does not serve the assets: see [docs/testing-on-real-phones.md](docs/testing-on-real-phones.md).
 
+## About React useEffect
+
+Before you write a `useEffect`, read `.claude/skills/react-useeffect`. If you then decide that an effect is warranted, add a comment that says why it is necessary.
+
+When the effect should run only on mount (and optionally clean up on unmount), use the `useMountEffect` helper in `packages/shared/src/util/useMountEffect.ts` rather than a bare `useEffect(..., [])`. The mobile app imports it from `@shared/util/useMountEffect`, and the web app from `bloom-reader-lite-shared/dist/util/useMountEffect`. It states the "run on mount" intent, and it holds oxlint's one `react/exhaustive-deps` suppression, so no other code needs one.
+
 ## Plan
 
 `PLAN.md` lists the work left before shipping to iOS, Android, web and Windows.
