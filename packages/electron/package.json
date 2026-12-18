@@ -2,7 +2,7 @@
     "name": "bloom-reader-lite-electron",
     "productName": "BR Preview",
     "version": "0.1.0",
-    "description": "The Windows app of Bloom Reader",
+    "description": "The desktop app of Bloom Reader, built with Electron",
     "license": "MIT",
     "author": "SIL Global",
     "homepage": "https://github.com/BloomBooks/BloomReader-Lite",

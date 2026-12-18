@@ -1,6 +1,6 @@
 # @bloom-reader-lite/electron
 
-The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left and Alt+Home do what Back and My Books do, because a keyboard cannot Tab from the site into the bar, and so do a keyboard's own Back and Home keys and a mouse's Back button, which Windows sends to the window as app commands. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
+The desktop app: Electron wrapped around the `packages/web` frontend. Windows is its first platform; macOS and Linux come later and have no builds yet ([PLAN.md](../../PLAN.md) records the decision). So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left and Alt+Home do what Back and My Books do, because a keyboard cannot Tab from the site into the bar, and so do a keyboard's own Back and Home keys and a mouse's Back button, which Windows sends to the window as app commands. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
 
 ## Running it
 

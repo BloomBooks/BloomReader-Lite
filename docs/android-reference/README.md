@@ -1,6 +1,6 @@
 # Android Bloom Reader: the reference for this project
 
-This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and desktop (an Electron app, starting on Windows). The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
 
 ## What is in this folder
 
@@ -44,7 +44,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Title is the `title` string in `meta.json`; file name when that is missing | Uses `allTitles["en"]`, then `title` |
 | Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | `localeCompare` on the display name |
 | Two files with the same title both appear | Removes the older of two books with the same file name |
-| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site; on Windows it opens the site over the book list, which stays loaded underneath. |
+| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site; in the desktop app it opens the site over the book list, which stays loaded underneath. |
 | Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | Tap opens the book. No long press, no selection. |
 | Delete asks "Delete from device?" with "Delete now" | `deleteBook` throws "not implemented" |
 | Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | None of it |
@@ -87,12 +87,12 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 | Android | Lite |
 |---|---|
-| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. On Windows the bar belongs to the app and sits above the site; its title follows the page, as on Android. Alt+Left and Alt+Home, a keyboard's Back and Home keys and a mouse's Back button stand in for Android's Back button and the home action, since a keyboard cannot Tab into the bar. |
+| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. In the desktop app the bar belongs to the app and sits above the site; its title follows the page, as on Android. Alt+Left and Alt+Home, a keyboard's Back and Home keys and a mouse's Back button stand in for Android's Back button and the home action, since a keyboard cannot Tab into the bar. |
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
 | Back goes back within the site, then leaves the screen | The same |
-| Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only. Windows has no on-screen keyboard to close. |
-| Links with `external=true` open in the device's browser | Windows: the same, in `packages/electron/src/library.mjs`. Not handled on iOS and Android. |
-| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app downloads the file straight into the books folder with `expo-file-system`, not through a system download manager. Nothing on web or Windows. |
+| Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only. The desktop app has no on-screen keyboard to close. |
+| Links with `external=true` open in the device's browser | Desktop: the same, in `packages/electron/src/library.mjs`. Not handled on iOS and Android. |
+| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app downloads the file straight into the books folder with `expo-file-system`, not through a system download manager. Nothing on web or desktop. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |
 | "Book download is complete" with READ NOW; "Book downloads are complete" with VIEW BOOKS | Commented out |
 | Analytics event `Download Book` | Not sent |
@@ -118,7 +118,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ## Decisions needed
 
-These Android features depend on Android itself. Each needs a decision for iOS, web and Windows: build an equivalent, or leave it out.
+These Android features depend on Android itself. Each needs a decision for iOS, web and desktop: build an equivalent, or leave it out.
 
 - Receive books via WiFi. It needs UDP broadcast and a small HTTP server on the device.
 - Receive books via USB and "Find lost books". Both depend on a public `Bloom` folder that a computer can write to.
