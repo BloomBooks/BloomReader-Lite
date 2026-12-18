@@ -7,7 +7,7 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Windows. `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
+2. Desktop, starting with Windows. The desktop target is the Electron app in `packages/electron`. Electron can also run on macOS and Linux, but only Windows has builds and checks; macOS and Linux come later, and macOS will need a Developer ID certificate and notarization. So far `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 
@@ -33,7 +33,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Build the two missing targets
 
-- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the site's messages (`handleMessageReceived`).
+- Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the site's messages (`handleMessageReceived`).
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
 
 ### Features that only Android needs
@@ -71,7 +71,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 - Unit tests for `shared` and for each backend. The only tests are those of the script that mobile injects into the WebView (`vp run test`).
 - End-to-end tests on each platform that cover the same flows: first launch with the sample book, open and read, download from Bloom Library, delete, bookshelves, language switch.
-- Choose a tool for each target: a browser driver for web, an Electron driver for Windows, and a device-level tool for iOS and Android that can see inside the WebView.
+- Choose a tool for each target: a browser driver for web, an Electron driver for desktop, and a device-level tool for iOS and Android that can see inside the WebView.
 - Run them in CI. The iOS Simulator workflow runs two Maestro scripts from `packages/mobile/e2e`, only when someone starts it by hand. Decide which checks run on pull requests for all platforms together.
 
 ### Release

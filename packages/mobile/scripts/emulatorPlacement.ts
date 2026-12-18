@@ -1,6 +1,6 @@
 // How scripts/startEmulator.ts starts the Android emulator for one setting of BLOOM_AUTOMATION_MONITOR. The setting is
 // read by packages/electron's windowPlacement.mjs, which says what its values mean, so that one setting places the
-// windows of BloomDesktop, the Windows app and the emulator:
+// windows of BloomDesktop, the desktop app and the emulator:
 //
 //   a monitor number     the emulator's window opens near the top left of that monitor
 //   "headless" or "0"    the emulator runs with -no-window, so it has no window
