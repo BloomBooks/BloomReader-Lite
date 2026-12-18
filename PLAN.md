@@ -21,7 +21,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Tooling
 
-- Renew the expired Apple provisioning profile for the `alpha` build, and the certificate if that has expired too. Until then, no signed iOS build can be made. The Local Build workflow builds the Android app, and the Expo sign-in with the 2023 `EXPO_TOKEN` secret still works.
+- Turn the automatic iOS alpha builds back on, by removing the `platforms` line in `.github/workflows/build.yml`.
 - Run the cloud build and publish workflows, which have not been run since they were updated.
 - Reevaluate oxlint versus ESLint once typescript-eslint supports TypeScript 7 and higher. Oxlint comes with vite+ and works with TypeScript 7, but ESLint has more rules and plugins, and Expo provides a ready-made config for it.
 
