@@ -1,7 +1,12 @@
-import { IBloomReaderLiteApi } from "@shared/api";
-import { handleMessageReceived } from "@shared/handleMessageReceived";
-import { MessageToBackend } from "@shared/toBackend/messages";
 import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
+
+/** Where receiveMessage sends a message that may be handled. */
+export type MessageReceivers = {
+    /** A bridge message (packages/shared/src/bridge), as the string that arrived. */
+    bridge: (message: string) => void;
+    /** A message of Bloom Player's own, which is not a bridge message. */
+    bloomPlayer: (data: unknown) => void;
+};
 
 /**
  * Handles a message that a page in the WebView posted, if the page that posted it may send it.
@@ -11,12 +16,14 @@ import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
+ * @param receivers Bridge messages go to the bridge's server, which checks them against the contract. Other messages
+ * are Bloom Player's, which only the app's own pages may send.
  */
 export function receiveMessage(
     nativeEvent: { data?: string; url?: string | null } | undefined,
     webRootFolder: string,
     bridgeToken: string,
-    api: IBloomReaderLiteApi
+    receivers: MessageReceivers
 ): void {
     if (!nativeEvent?.data) {
         // At startup we get a completely spurious
@@ -38,28 +45,36 @@ export function receiveMessage(
         return;
     }
 
-    // TODO: Should theoretically do real runtime validation of the events,
-    // not just "as ..."
-    let data: MessageToBackend;
+    let data: unknown;
     try {
-        data = JSON.parse(message) as MessageToBackend;
+        data = JSON.parse(message);
     } catch (e) {
+        // A page can post any string, so one that is not JSON is logged and dropped.
         console.log("Unrecognized message: " + message);
         console.warn(e);
-
-        // data is an arbitrary string. There's no guarantee that the producer of the message
-        // needs to produce a JSON-parseable string.
-        //
-        //  Anyway, so if there's an error, we'll just swallow and ignore this unrecognized message.
         return;
     }
 
-    if (!mayHandle(access, data?.messageType)) {
-        drop(String(data?.messageType));
+    if (typeof data === "object" && data !== null && "kind" in data) {
+        // A bridge message. Its server checks the rest; the method is read here only to check the access.
+        const method = "method" in data ? data.method : undefined;
+        if (!mayHandle(access, method)) {
+            drop(String(method));
+            return;
+        }
+        receivers.bridge(message);
         return;
     }
 
-    handleMessageReceived(data, api);
+    if (access !== "full") {
+        const messageType =
+            typeof data === "object" && data !== null && "messageType" in data
+                ? data.messageType
+                : undefined;
+        drop(String(messageType));
+        return;
+    }
+    receivers.bloomPlayer(data);
 }
 
 /**

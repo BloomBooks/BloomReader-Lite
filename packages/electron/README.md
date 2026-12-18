@@ -34,7 +34,7 @@ The packaged app loads the frontend from `resources/web`, a copy of `packages/we
 
 ## What to build
 
--   A backend that implements [IBloomReaderLiteApi](../shared/src/api.ts) and talks to the frontend through [window.bloomReaderLite.toFrontend.respond() or .notify()](../web/src/api/Api.ts).
+-   A backend: handlers for the methods of the bridge's contract ([packages/shared/src/bridge](../shared/src/bridge/contract.ts)), given to `createServer` with the transport that [src/bridge.mjs](src/bridge.mjs) makes. The frontend's window already has the preload ([src/bridgePreload.cjs](src/bridgePreload.cjs)) that is the page's half; until the backend exists, each of the frontend's requests fails at once.
 -   Signing and updates. [PLAN.md](../../PLAN.md) says what each needs.
 
 [packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.

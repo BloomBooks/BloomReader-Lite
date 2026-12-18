@@ -1,9 +1,23 @@
-This is a way for us to share types between the frontend (web) and the backends (mobile and electron).
-This includes types for the postMessages that are passed across the window
-It also includes a common API that all backends (e.g. mobile and electron) should implement
-This is still kind of a rough draft, don't feel like the design or engineering is 100% locked in.
-Right now this is accomplished using through tsconfig's "paths" field in the consuming packages.
+Code that the frontend (packages/web) and the backends (packages/mobile, the mock backend in packages/web, and later
+packages/electron and a browser backend) share: the book models, i18n, and the bridge between the frontend and a backend.
+The other packages build against `dist`, so run `vp run build` here after a change.
 
-One potential issue right now is that all the packages in the repo should be coordinated and kept in sync,
-which means it's problematic if you want to make a breaking change to the API types in just mobile but don't want to deal with it in electron yet.
-But hey, unless you publish separate packages to NPM, that's probably what you're going to live with for a lot of solutions
+## The bridge (src/bridge)
+
+- `contract.ts` defines every method, with its params and result, and every event, as zod schemas. The types come
+  from the schemas, and both sides check what arrives against them.
+- Every message is an envelope, `{ v, kind: "request" | "response" | "event", id, method, params | result | error }`,
+  sent as a string of JSON. A request always gets one response: its result, or an error with a code and a message.
+- `createClient(transport)` gives the frontend one typed async function per method, each with a timeout.
+  `createServer(transport, handlers)` gives a backend the parsing, the `try` and the reply: a handler is
+  `async (params) => result`. `sendEvent` sends an event to the frontend.
+- A `Transport` is `{ send(string), onMessage(callback) }`. `transport.ts` has an in-process pair for the mock backend
+  and for tests, `webView.ts` the React Native WebView's page half and the script with which the native host
+  delivers a message. The native host's half is in packages/mobile/src/api/webViewHostTransport.ts, and Electron's in
+  packages/electron/src/bridge.mjs and bridgePreload.cjs.
+- Bloom Player's messages are not bridge messages. `bloomPlayerMessages.ts` has their schema, and logs any message that
+  the app does not know or does not handle.
+
+To add a method, add it to `contract.ts`. Each backend's handlers then fail to compile until they have it.
+
+`vp run test` runs the tests.

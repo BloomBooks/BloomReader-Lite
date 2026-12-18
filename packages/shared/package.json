@@ -3,15 +3,21 @@
     "version": "0.0.0",
     "license": "MIT",
     "scripts": {
-        "build": "tsc",
-        "build:clean": "rimraf dist && tsc",
+        "build": "tsc && tsc -p tsconfig.test.json",
+        "build:clean": "rimraf dist && tsc && tsc -p tsconfig.test.json",
         "watch": "tsc --watch",
         "watch:clean": "rimraf dist && tsc --watch",
-        "clean": "rimraf dist"
+        "clean": "rimraf dist",
+        "test": "vp test run"
     },
     "devDependencies": {
+        "@types/node": "catalog:",
         "rimraf": "^6.1.4",
-        "typescript": "catalog:"
+        "typescript": "catalog:",
+        "vite-plus": "catalog:"
     },
-    "private": true
+    "private": true,
+    "dependencies": {
+        "zod": "^4.6.7"
+    }
 }
