@@ -77,6 +77,31 @@ Note: `vp run start` can flaky sometimes (missing asset error when you try to ru
     Or, if you've already done this, just select it from the list of recents
 -   If working, it should say "Bundling" and shortly thereafter the app should start running on the phone.
 
+## Android emulator
+
+Agents and test runs start the Android emulator with `vp run emulator`, not with the SDK's `emulator` command or Android Studio, so that it stays off the developer's screen and never takes the focus. The script takes BloomDesktop's `--automation` and `--dont-disturb` switches, as the Windows app in `packages/electron` does, so one setting of the environment variable `BLOOM_AUTOMATION_MONITOR` places the windows of all three:
+
+| `BLOOM_AUTOMATION_MONITOR`                                                        | The emulator                                     |
+| --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `headless` or `0`                                                                 | runs with `-no-window`, so it has no window      |
+| a monitor number from 1, counted left to right (not as Windows Settings numbers them) | opens its window near the top left of that monitor |
+| not set, or anything else                                                         | opens its window where it was last               |
+
+The script prints how it numbered the monitors. A monitor number works only on Windows. On Windows, the emulator does not take the focus: until Android has booted, the script keeps every program but the user from changing the window in front (a click or Alt+Tab still works), and the emulator's console has no window.
+
+The script runs until the emulator stops, and Ctrl+C shuts the emulator down. It prints `<serial> has booted <avd>.` when Android is ready, so run it in the background and wait for that line. It starts the AVD given by `--avd <name>`, otherwise by `ANDROID_AVD`, otherwise the first that `emulator -list-avds` lists. Options after `--` go to the emulator, for example `vp run emulator --avd Pixel_7_API_33 -- -no-snapshot-save`. The emulator's output goes to `emulator-<avd>-<time>.log` in the temp folder.
+
+-   The app needs a recent Android System WebView. An Android 13 (API 33) image works; on an API 31 Google APIs image, whose WebView is version 91, the app shows a blank page.
+-   With no window, the emulator draws with software graphics, so it cannot load a snapshot that a run with a window saved, and its first start is a cold boot of several minutes.
+
+### Maestro scripts
+
+`e2e` holds Maestro scripts, which the iOS Simulator workflow runs. To run them on the Android emulator:
+
+1.  Start the emulator as above, in the background.
+2.  Build and install a release build whose package is `org.sil.bloomreaderlite.preview`, the one that the scripts' `appId` names. That is the build you get with `RELEASE_CHANNEL` unset: `npx expo prebuild --platform android`, then `gradlew assembleRelease -PreactNativeArchitectures=x86_64` in `android` (it needs a JDK, such as Android Studio's `jbr`; the architecture option builds only what the emulator runs), then `adb install -r android/app/build/outputs/apk/release/app-release.apk`. On Windows the build fails in a checkout whose path is long, such as an Orca worktree, because the C++ builds' paths pass 260 characters; build in a checkout with a short path, such as `git worktree add --detach C:\b`.
+3.  Install the Maestro version that `.github/workflows/ios-simulator.yml` pins, and run `maestro test e2e/read-sample-book.yaml e2e/download-book.yaml`. On Windows, set `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8` first; otherwise Maestro reads the scripts' non-English text as question marks.
+
 ## Troubleshooting
 
 -   Error in network response: Ensure network settings correct (see "Modify Network Setup" in Initial Setup)
