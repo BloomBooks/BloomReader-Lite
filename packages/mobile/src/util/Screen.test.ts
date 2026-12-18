@@ -16,9 +16,15 @@ test.each([
 });
 
 test.each([
-    ["book-list", "leave-app"],
-    ["book", "show-book-list"],
-    ["library", "back-in-library"],
-] as const)("Back on the %s screen does %s", (screen, action) => {
-    expect(backAction(screen)).toBe(action);
-});
+    ["book-list", false, "leave-app"],
+    ["book", false, "show-book-list"],
+    ["book", true, "show-book-list"],
+    ["library", true, "back-in-library"],
+    // On the library's first page, the WebView has no page before it.
+    ["library", false, "show-book-list"],
+] as const)(
+    "Back on the %s screen, when the WebView can go back is %s, does %s",
+    (screen, canGoBack, action) => {
+        expect(backAction(screen, canGoBack)).toBe(action);
+    }
+);

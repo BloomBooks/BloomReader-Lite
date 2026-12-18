@@ -41,6 +41,7 @@ export const WebviewHost: FunctionComponent = () => {
 
     const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the WebView shows
     const [pageTitle, setPageTitle] = useState("");
+    const [canGoBack, setCanGoBack] = useState(false);
     const screen = screenAt(activeUrl);
 
     const [downloadStarted, setDownloadStarted] = React.useState(false);
@@ -68,26 +69,23 @@ export const WebviewHost: FunctionComponent = () => {
         visit: visit.toString(),
     });
 
-    // The book list is the page before the library's first page, so this also leaves the library.
-    const goBackInLibrary = useCallback(
-        () => webviewRef.current?.goBack(),
-        [webviewRef]
-    );
+    // Returns false when Back should leave the app.
+    const goBack = useCallback(() => {
+        const action = backAction(screen, canGoBack);
+        if (action === "leave-app") return false;
+        if (action === "show-book-list") showBookList();
+        else webviewRef.current?.goBack();
+        return true;
+    }, [screen, canGoBack, showBookList, webviewRef]);
 
     // Android's Back button
     useEffect(() => {
         const subscription = BackHandler.addEventListener(
             "hardwareBackPress",
-            () => {
-                const action = backAction(screen);
-                if (action === "leave-app") return false;
-                if (action === "show-book-list") showBookList();
-                else goBackInLibrary();
-                return true;
-            }
+            goBack
         );
         return () => subscription.remove();
-    }, [screen, showBookList, goBackInLibrary]);
+    }, [goBack]);
 
     console.log({ uri });
 
@@ -184,7 +182,7 @@ export const WebviewHost: FunctionComponent = () => {
             {screen === "library" && (
                 <LibraryBar
                     title={pageTitle}
-                    onBack={goBackInLibrary}
+                    onBack={goBack}
                     onMyBooks={showBookList}
                 />
             )}
@@ -223,6 +221,7 @@ export const WebviewHost: FunctionComponent = () => {
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     setActiveUrl(event.url);
+                    setCanGoBack(event.canGoBack);
                     // Until a page has a title, Android gives its address.
                     setPageTitle(
                         event.title && !event.url.endsWith(event.title)
