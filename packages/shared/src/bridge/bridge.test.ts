@@ -158,6 +158,19 @@ describe("a request", () => {
         await expect(call).rejects.toMatchObject({ code: "timeout" });
     });
 
+    test("for openBook waits longer than other methods", async () => {
+        vi.useFakeTimers();
+        const [frontend] = createInProcessTransportPair();
+        const client = createClient(frontend, { timeoutMs: 5000 });
+        const settled = vi.fn();
+        const call = client.methods.openBook({ bookPath: "big.bloompub" });
+        call.catch(settled);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(settled).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(5 * 60_000);
+        await expect(call).rejects.toMatchObject({ code: "timeout" });
+    });
+
     test("whose transport fails to send fails at once", async () => {
         const transport: Transport = {
             send: () => Promise.reject(new Error("No handler registered")),
@@ -223,6 +236,42 @@ describe("an invalid message is dropped and logged", () => {
         );
         await vi.waitFor(() => expect(warn).toHaveBeenCalled());
         expect(warn.mock.calls[0][0]).toContain("Dropped a response");
+    });
+});
+
+describe("a name that is one of Object's own properties", () => {
+    test.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+        "as an event to the server, %s, is dropped and logged, not thrown",
+        async (name) => {
+            const warn = quietWarnings();
+            const [frontend, backend] = createInProcessTransportPair();
+            createServer(backend, handlers());
+            frontend.send(JSON.stringify({ v: 1, kind: "event", method: name, params: {} }));
+            await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+            expect(warn.mock.calls[0][0]).toContain("does not have");
+        }
+    );
+
+    test.each(["constructor", "toString", "__proto__", "hasOwnProperty"])(
+        "as an event to the client, %s, is dropped and logged, not thrown",
+        async (name) => {
+            const warn = quietWarnings();
+            const { backend } = connect();
+            backend.send(JSON.stringify({ v: 1, kind: "event", method: name, params: {} }));
+            await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+            expect(warn.mock.calls[0][0]).toContain("does not have");
+        }
+    );
+
+    test("as a method gets unknown-method", async () => {
+        quietWarnings();
+        const [frontend, backend] = createInProcessTransportPair();
+        createServer(backend, handlers());
+        const replies: string[] = [];
+        frontend.onMessage((m) => replies.push(m));
+        frontend.send(JSON.stringify({ v: 1, kind: "request", id: "1", method: "constructor" }));
+        await vi.waitFor(() => expect(replies).toHaveLength(1));
+        expect(JSON.parse(replies[0]).error.code).toBe("unknown-method");
     });
 });
 
