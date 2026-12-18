@@ -1,7 +1,7 @@
 # Testing on real phones
 
 The team's BrowserStack App Automate account runs the Maestro flows in `packages/mobile/e2e` on real Android phones
-and iPhones. It is a shared account with 5 sessions at a time for the whole team, so run one session at a time, only
+and iPhones. It is a shared account with 5 sessions at a time for the whole team, so consider limiting how many sessions you use, run only
 the phones and repeats that the question needs, and say how many device-minutes you used.
 
 ## Build an APK
