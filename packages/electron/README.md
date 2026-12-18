@@ -37,7 +37,7 @@ The packaged app loads the frontend from `resources/web`, a copy of `packages/we
 -   A backend: handlers for the methods of the bridge's contract ([packages/shared/src/bridge](../shared/src/bridge/contract.ts)), given to `createServer` with the transport that [src/bridge.mjs](src/bridge.mjs) makes. The frontend's window already has the preload ([src/bridgePreload.cjs](src/bridgePreload.cjs)) that is the page's half; until the backend exists, each of the frontend's requests fails at once.
 -   Signing and updates. [PLAN.md](../../PLAN.md) says what each needs.
 
-[packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.
+The rules for the books, such as reading `meta.json`, choosing a book's HTML file and changing the collection, are in [packages/shared/src/books](../shared/src/books); a backend reads and writes the files and calls them. The frontend names each book by an id that the backend gives it, never by a path. [packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.
 
 ## What BloomPUB Viewer can teach us
 

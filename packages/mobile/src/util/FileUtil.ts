@@ -1,3 +1,4 @@
+import { htmlFileOfBook } from "@shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import SingletonPromise from "./SingletonPromise";
@@ -128,13 +129,11 @@ export function listFileNames(folderPath: string): string[] {
  * Finds the first HTM file in the book
  */
 export function findHtmFile(bookFolderPath: string): string {
-    const directoryContents = listFileNames(`file://${bookFolderPath}`);
-    const htmFiles = directoryContents.filter((filename) =>
-        filename.endsWith(".htm")
+    const htmFilename = htmlFileOfBook(
+        listFileNames(`file://${bookFolderPath}`)
     );
-    if (htmFiles.length === 0) {
+    if (!htmFilename) {
         throw new Error("Couldn't find any HTM files in book");
     }
-    const htmFilename = htmFiles[0];
     return htmFilename;
 }

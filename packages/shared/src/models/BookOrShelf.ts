@@ -1,29 +1,30 @@
 import { z } from "zod";
 import { currentLang } from "../i18n/i18n";
-import { nameFromPath } from "../util/FileUtil";
 import type { BookCollection } from "./BookCollection";
 
-// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
+/**
+ * A book as the frontend sees it. It holds no file path: a backend gives each book an opaque `id`, and the frontend
+ * names the book by that id when it asks the backend to open it or for its thumbnail. What a backend stores about a
+ * book is a StoredBook (src/books/storedCollection.ts).
+ */
 export const bookSchema = z.object({
-    filepath: z.string(), // Used as the unique identifier
+    id: z.string(),
     title: z.string(),
     allTitles: z.record(z.string(), z.string()),
     // The values of BookFeatures, and any other feature that a book's meta.json lists.
     features: z.array(z.string()),
-    thumbPath: z.string().optional(),
-    modifiedAt: z.number(),
+    // Whether the backend has a thumbnail for the book, which getThumbnail gives.
+    hasThumbnail: z.boolean(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
 });
 export type Book = z.infer<typeof bookSchema>;
 
-// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
+/** A shelf as the frontend sees it. Its `id` is the one in its .bloomshelf file. */
 export const shelfSchema = z.object({
-    id: z.string(), // Used as the unique identifier
+    id: z.string(),
     label: z.array(z.record(z.string(), z.string())),
     color: z.string(),
-    filepath: z.string(),
-    modifiedAt: z.number(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
 });
@@ -31,11 +32,12 @@ export type Shelf = z.infer<typeof shelfSchema>;
 
 export type BookOrShelf = Book | Shelf;
 
+/** A shelf has a label and a book has none. Both have an id. */
 export function isShelf(bookOrShelf: BookOrShelf): bookOrShelf is Shelf {
-    return !!(<Shelf>bookOrShelf).id;
+    return "label" in bookOrShelf;
 }
 
-// If you update this interface, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
+// If you update this enum, increment COLLECTION_FORMAT_VERSION in packages/mobile/src/models/BookCollection.ts
 export enum BookFeatures {
     talkingBook = "talkingBook",
     blind = "blind",
@@ -46,10 +48,24 @@ export enum BookFeatures {
     // otherInteractiveActivities = "other interactive activities"
 }
 
+/** Anything that a `bookshelf:` tag can put on a shelf: a book or a shelf, as the frontend or a backend holds it. */
+export interface Tagged {
+    tags?: string[];
+}
+
+/** A shelf, as the frontend or a backend holds it. */
+export interface ShelfLike extends Tagged {
+    id: string;
+}
+
+/**
+ * Whether an item goes directly on a shelf. With no shelf, whether it goes at the top level, which holds the items
+ * that name no shelf or a shelf that the collection does not have.
+ */
 export function goesOnShelf(
-    item: BookOrShelf,
-    shelf: Shelf | undefined,
-    shelves: Shelf[]
+    item: Tagged,
+    shelf: ShelfLike | undefined,
+    shelves: ShelfLike[]
 ): boolean {
     const parentShelfId = getParentShelfId(item.tags);
     if (shelf) return shelf.id === parentShelfId;
@@ -60,7 +76,7 @@ export function goesOnShelf(
         );
 }
 
-function getParentShelfId(tags: string[]): string | null {
+function getParentShelfId(tags: string[] | undefined): string | null {
     if (!tags) return null;
     const shelfTag = tags.find((tag) => tag.startsWith("bookshelf:"));
     return shelfTag ? shelfTag.replace(/^bookshelf:/, "") : null;
@@ -83,11 +99,17 @@ function bookDisplayName(book: Book, language: string): string {
     return name ? name : book.title;
 }
 
+/** The books and shelves of a collection, as the frontend or a backend holds them. */
+interface CollectionOf<B extends Tagged, S extends ShelfLike> {
+    books: B[];
+    shelves: S[];
+}
+
 // Only includes direct children of shelf
-export function collectionForShelf(
-    shelf: Shelf | undefined,
-    collection: BookCollection
-): BookCollection {
+export function collectionForShelf<B extends Tagged, S extends ShelfLike>(
+    shelf: ShelfLike | undefined,
+    collection: CollectionOf<B, S>
+): CollectionOf<B, S> {
     return {
         shelves: collection.shelves.filter((subShelf) =>
             goesOnShelf(subShelf, shelf, collection.shelves)
@@ -99,18 +121,22 @@ export function collectionForShelf(
 }
 
 // Includes contents of sub-shelves
-export function recursiveListForShelf(
-    shelf: Shelf,
-    collection: BookCollection
-): BookOrShelf[] {
+export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
+    shelf: S,
+    collection: CollectionOf<B, S>
+): (B | S)[] {
     const shelfCollection = collectionForShelf(shelf, collection);
     const extendedList = shelfCollection.shelves.reduce(
         (list, shelf) => list.concat(recursiveListForShelf(shelf, collection)),
-        [] as BookOrShelf[]
+        [] as (B | S)[]
     );
     return [shelf, ...shelfCollection.books, ...extendedList];
 }
 
+/**
+ * The shelves and books directly on a shelf, or at the top level, sorted by the name that the user sees. The
+ * backend has already left out duplicate books (see removeDuplicateBooks in src/books/storedCollection.ts).
+ */
 export function sortedListForShelf(
     shelf: Shelf | undefined,
     collection: BookCollection
@@ -119,30 +145,5 @@ export function sortedListForShelf(
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
-    const prunedList = removeDuplicateBooks(list);
-    return prunedList.sort((a, b) =>
-        displayName(a).localeCompare(displayName(b))
-    );
-}
-
-// The book collection is sourced from multiple directories, and there may
-// be duplicates between them. Only show the newest of two books with the same
-// filename
-function removeDuplicateBooks(items: BookOrShelf[]): BookOrShelf[] {
-    return items.reduce((items, item) => {
-        if (!isShelf(item)) {
-            const duplicateIndex = items.findIndex(
-                (i) => nameFromPath(i.filepath) === nameFromPath(item.filepath)
-            );
-            if (duplicateIndex >= 0) {
-                const duplicate = items[duplicateIndex];
-                const winner =
-                    item.modifiedAt > duplicate.modifiedAt ? item : duplicate;
-                items[duplicateIndex] = winner;
-                return items;
-            }
-        }
-        items.push(item);
-        return items;
-    }, [] as BookOrShelf[]);
+    return list.sort((a, b) => displayName(a).localeCompare(displayName(b)));
 }

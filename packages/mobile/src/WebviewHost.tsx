@@ -15,6 +15,7 @@ import { receiveBloomPlayerMessage } from "@shared/bridge/bloomPlayerMessages";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
 import { bridgeEventHandlers, useBridgeHandlers } from "./api/api";
+import { frontendCollection } from "./api/bookIds";
 import { receiveMessage } from "./api/receiveMessage";
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
@@ -127,7 +128,11 @@ export const WebviewHost: FunctionComponent = () => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
         if (screen !== "book-list") return;
 
-        sendEvent(transport, "collectionChanged", bloomContext.bookCollection);
+        sendEvent(
+            transport,
+            "collectionChanged",
+            frontendCollection(bloomContext.bookCollection)
+        );
     }, [bloomContext.bookCollection, transport, screen]);
 
     const downloadBookAsync = async (bloomPubUrl: string) => {
