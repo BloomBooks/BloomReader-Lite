@@ -3,7 +3,7 @@
 
 import { ipcMain, shell, WebContentsView } from "electron";
 import path from "node:path";
-import { libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
+import { libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
 
 // The height of the bar in packages/mobile/src/components/LibraryBar.tsx, which follows Android's app bar.
 const barHeight = 56;
@@ -28,10 +28,24 @@ function act(messageType) {
     else if (messageType === "go_home") closeLibrary();
 }
 
+/** An event handler that does what `toMessageType` says its event stands for, and nothing for any other event. */
+function actOn(toMessageType) {
+    return (event, input) => {
+        const messageType = toMessageType(input);
+        if (!messageType) return;
+        event.preventDefault();
+        act(messageType);
+    };
+}
+
+// A keyboard's Back and Home keys and a mouse's Back button reach the window as app commands.
+const onAppCommand = actOn(libraryAppCommand);
+
 function closeLibrary() {
     const { window, bar, site, layout } = open;
     open = undefined;
     window.off("resize", layout);
+    window.off("app-command", onAppCommand);
     window.contentView.removeChildView(site);
     window.contentView.removeChildView(bar);
     site.webContents.close();
@@ -75,15 +89,8 @@ export function openLibrary(window, url) {
             shell.openExternal(linkUrl);
         }
     });
-    // A keyboard cannot Tab from one view into another, so the bar's buttons also have the keys that browsers use.
-    for (const view of [site, bar]) {
-        view.webContents.on("before-input-event", (event, input) => {
-            const messageType = libraryKeyAction(input);
-            if (!messageType) return;
-            event.preventDefault();
-            act(messageType);
-        });
-    }
+    // A keyboard cannot Tab from one view into another, so the bar's buttons also have the Alt keys that browsers use.
+    for (const view of [site, bar]) view.webContents.on("before-input-event", actOn(libraryKeyAction));
     site.webContents.on("page-title-updated", showTitle);
     bar.webContents.on("did-finish-load", showTitle);
 
@@ -91,6 +98,7 @@ export function openLibrary(window, url) {
     window.contentView.addChildView(bar);
     layout();
     window.on("resize", layout);
+    window.on("app-command", onAppCommand);
     bar.webContents.loadFile(path.join(import.meta.dirname, "libraryBar.html"));
     site.webContents.loadURL(url);
     // The keyboard goes to the library, not to the book list hidden under it.
