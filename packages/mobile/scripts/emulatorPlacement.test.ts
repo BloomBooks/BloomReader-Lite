@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { emulatorLaunch, parseMonitorSetting, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
+import { emulatorLaunch, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
 
 // Left to right: a monitor on the left, the primary in the middle, one on the right.
 const left: Monitor = { bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
@@ -8,36 +8,23 @@ const right: Monitor = { bounds: { x: 2560, y: 200, width: 1280, height: 1024 },
 // In the order that the operating system lists them, which is not left to right.
 const monitors = [primary, right, left];
 
-describe("parseMonitorSetting", () => {
-    it("runs the emulator with no window for headless or 0", () => {
-        expect(parseMonitorSetting("headless", 3)).toEqual({ choice: "no-window" });
-        expect(parseMonitorSetting(" HEADLESS ", 3)).toEqual({ choice: "no-window" });
-        expect(parseMonitorSetting("0", 3)).toEqual({ choice: "no-window" });
-        // No monitors need to be known for that.
-        expect(parseMonitorSetting("headless", 0)).toEqual({ choice: "no-window" });
+describe("emulatorLaunch", () => {
+    it("runs the emulator with no window for headless or 0, with or without known monitors", () => {
+        for (const setting of ["headless", " HEADLESS ", "0"]) {
+            expect(emulatorLaunch(setting, monitors)).toEqual({ choice: "no-window" });
+            expect(emulatorLaunch(setting, [])).toEqual({ choice: "no-window" });
+        }
     });
-    it("reads a monitor that exists", () => {
-        expect(parseMonitorSetting("3", 3)).toEqual({ choice: "monitor", monitor: 3 });
+    it("counts monitors left to right, and puts the window inside the working area of the one asked for", () => {
+        expect(emulatorLaunch("1", monitors)).toEqual({ choice: "monitor", monitor: 1, windowPosition: { x: -1880, y: 40 } });
+        expect(emulatorLaunch("2", monitors)).toMatchObject({ windowPosition: { x: 200, y: 40 } });
+        expect(emulatorLaunch("3", monitors)).toMatchObject({ windowPosition: { x: 2600, y: 240 } });
     });
     it("starts the emulator normally when the setting is missing, a typo, or a monitor that is not there", () => {
         for (const setting of [undefined, "", "headles", "1.5", "1e0", "0x2", "4", "-1"]) {
-            expect(parseMonitorSetting(setting, 3)).toEqual({ choice: "normal" });
+            expect(emulatorLaunch(setting, monitors)).toEqual({ choice: "normal" });
         }
-    });
-});
-
-describe("emulatorLaunch", () => {
-    it("adds -no-window for headless, and leaves the window's position alone", () => {
-        expect(emulatorLaunch("headless", monitors)).toEqual({ choice: "no-window", args: ["-no-window"] });
-    });
-    it("counts monitors left to right, and puts the window inside the working area of the one asked for", () => {
-        expect(emulatorLaunch("1", monitors)).toEqual({ choice: "monitor", args: [], windowPosition: { x: -1880, y: 40 } });
-        expect(emulatorLaunch("2", monitors).windowPosition).toEqual({ x: 200, y: 40 });
-        expect(emulatorLaunch("3", monitors).windowPosition).toEqual({ x: 2600, y: 240 });
-    });
-    it("starts the emulator normally when nothing is asked for, or the monitors are unknown", () => {
-        expect(emulatorLaunch(undefined, monitors)).toEqual({ choice: "normal", args: [] });
-        expect(emulatorLaunch("1", [])).toEqual({ choice: "normal", args: [] });
+        expect(emulatorLaunch("1", [])).toEqual({ choice: "normal" });
     });
 });
 

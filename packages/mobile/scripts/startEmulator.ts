@@ -5,9 +5,8 @@
  *
  *   --automation    BLOOM_AUTOMATION_MONITOR says where the emulator's window goes, or that it has none (see
  *                   emulatorPlacement.ts). Without this switch the variable is ignored.
- *   --dont-disturb  on Windows, the emulator does not take the focus: until it has booted, lockForeground.ps1 keeps
- *                   every program but the user from changing the window in front, and the emulator's console has no
- *                   window. Without this switch the emulator's window may come to the front as it opens.
+ *   --dont-disturb  on Windows, the emulator does not take the focus (see lockForeground.ps1, and the spawn below).
+ *                   Without this switch the emulator's window may come to the front as it opens.
  *   --avd <name>    the AVD to start; otherwise ANDROID_AVD, otherwise the first one that `emulator -list-avds` lists
  *   -- <options>    more options for the emulator's command line, such as -- -no-snapshot
  *
@@ -20,12 +19,20 @@ import { execFileSync, spawn } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { describeLaunch, emulatorLaunch, type Monitor, monitorVariable, withWindowPosition } from "./emulatorPlacement.ts";
+import {
+    describeLaunch,
+    emulatorLaunch,
+    type Monitor,
+    monitorVariable,
+    opensOffEveryMonitor,
+    withWindowPosition,
+} from "./emulatorPlacement.ts";
 
 const logPrefix = "[startEmulator.ts]";
 const exe = process.platform === "win32" ? ".exe" : "";
 // adb can wait minutes for an emulator that is still starting to answer.
 const adbTimeout = 15_000;
+const bootTimeoutMessage = "Android did not finish booting within 10 minutes.";
 
 const [ownArgs, emulatorExtraArgs] = splitAtDoubleDash(process.argv.slice(2));
 const sdk = findSdk();
@@ -38,25 +45,27 @@ if (alreadyRunning) {
     // An earlier run started it, and may still be waiting for it. This run prints the same line once it has booted, so
     // that a caller waiting for that line works either way, then ends without stopping it.
     console.info(`${logPrefix}: ${alreadyRunning} is already running ${avd}, so this script leaves it where it is.`);
-    console.info(`${logPrefix}: ${await waitForBoot(() => {})} has booted ${avd}.`);
+    console.info(`${logPrefix}: ${(await waitForBoot(alreadyRunning)) ?? fail(bootTimeoutMessage)} has booted ${avd}.`);
     process.exit(0);
 }
 
 const automation = ownArgs.includes("--automation");
 const setting = automation ? process.env[monitorVariable] : undefined;
-const monitors = automation ? listMonitors() : [];
-const launch = emulatorLaunch(setting, monitors);
-if (automation) console.info(`${logPrefix}: ${describeLaunch(setting, monitors)}`);
-if (launch.windowPosition) placeWindow(avd, launch.windowPosition);
-
+const headless = opensOffEveryMonitor(setting);
 const dontDisturb = ownArgs.includes("--dont-disturb");
-// An emulator with no window has nothing to bring to the front.
-const foregroundLock = dontDisturb && process.platform === "win32" && launch.choice !== "no-window" ? await lockForeground() : undefined;
+// An emulator with no window has nothing to bring to the front. The lock helper starts first, so that its PowerShell
+// starts while the other one lists the monitors.
+const lockStarting = dontDisturb && process.platform === "win32" && !headless ? lockForeground() : undefined;
+const monitors = automation && !headless ? listMonitors() : [];
+const launch = emulatorLaunch(setting, monitors);
+if (automation) console.info(`${logPrefix}: ${describeLaunch(setting, launch, monitors)}`);
+if (launch.choice === "monitor") placeWindow(avd, launch.windowPosition);
+const foregroundLock = await lockStarting;
 
 // A name of its own for each run, so that one run's log does not overwrite another's.
 const logPath = path.join(os.tmpdir(), `emulator-${avd}-${new Date().toISOString().replace(/[:.]/g, "-")}.log`);
 const log = fs.createWriteStream(logPath);
-const args = ["-avd", avd, ...launch.args, ...emulatorExtraArgs];
+const args = ["-avd", avd, ...(launch.choice === "no-window" ? ["-no-window"] : []), ...emulatorExtraArgs];
 console.info(`${logPrefix}: ${emulatorPath} ${args.join(" ")}  (output in ${logPath})`);
 // With windowsHide and no inherited output handles, Node gives the emulator a console that has no window. emulator.exe
 // starts qemu-system-x86_64.exe, a console program, which shares that console. With no console to share, qemu would get
@@ -66,6 +75,7 @@ const emulator = spawn(emulatorPath, args, { stdio: ["ignore", "pipe", "pipe"], 
 emulator.stdout.pipe(log);
 emulator.stderr.pipe(log);
 // Set once Android has booted; the handlers below read it.
+// The initializer keeps the linter's prefer-const from misreading the assignment after the top-level await.
 let serial: string | undefined = undefined;
 emulator.on("exit", (code) => {
     console.info(`${logPrefix}: The emulator stopped${serial ? "" : " while starting"} (exit code ${code}). See ${logPath}.`);
@@ -79,7 +89,12 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
     });
 }
 
-serial = await waitForBoot(stopEmulator);
+const booted = await waitForBoot();
+if (!booted) {
+    stopEmulator();
+    fail(bootTimeoutMessage);
+}
+serial = booted;
 foregroundLock?.stdin.end();
 console.info(`${logPrefix}: ${serial} has booted ${avd}.`);
 
@@ -206,19 +221,19 @@ function stopEmulator() {
 }
 
 /**
- * Waits for the emulator running `avd` to appear in `adb devices`, then for Android on it to finish booting, and returns
- * its serial. After 10 minutes it calls `onTimeout` and ends the script.
+ * Waits for the emulator running `avd` to appear in `adb devices`, unless its serial is given, then for Android on it to
+ * finish booting, and returns its serial; undefined after 10 minutes.
  */
-async function waitForBoot(onTimeout: () => void): Promise<string> {
+async function waitForBoot(knownSerial?: string): Promise<string | undefined> {
     // A cold boot with software graphics, as with -no-window, can take several minutes.
     const deadline = Date.now() + 10 * 60_000;
+    let device = knownSerial;
     while (Date.now() < deadline) {
-        const device = serialRunning(avd);
+        device ??= serialRunning(avd);
         if (device && adb(device, "shell", "getprop", "sys.boot_completed") === "1") return device;
         await new Promise((resolve) => setTimeout(resolve, 2000));
     }
-    onTimeout();
-    fail(`Android did not finish booting within 10 minutes.`);
+    return undefined;
 }
 
 function fail(message: string): never {

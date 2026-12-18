@@ -11,10 +11,8 @@ Add-Type -Namespace BloomReaderLite -Name Foreground -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
 "@
 $LSFW_LOCK = 1
-$LSFW_UNLOCK = 2
 
 if ([BloomReaderLite.Foreground]::LockSetForegroundWindow($LSFW_LOCK)) { "locked" } else { "not locked" }
 [Console]::Out.Flush()
 # ReadToEnd returns when startEmulator.ts closes this process's input, or ends.
 [void][Console]::In.ReadToEnd()
-[void][BloomReaderLite.Foreground]::LockSetForegroundWindow($LSFW_UNLOCK)

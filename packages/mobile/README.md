@@ -88,7 +88,7 @@ Agents and test runs start the Android emulator with `vp run emulator`, not with
 | a monitor number from 1, counted left to right (not as Windows Settings numbers them) | opens its window near the top left of that monitor |
 | not set, or anything else                                                         | opens its window where it was last               |
 
-The script prints how it numbered the monitors. A monitor number works only on Windows. On Windows, the emulator does not take the focus: until Android has booted, the script keeps every program but the user from changing the window in front (a click or Alt+Tab still works), and the emulator's console has no window.
+The script prints how it numbered the monitors. A monitor number works only on Windows. On Windows, the emulator does not take the focus.
 
 The script runs until the emulator stops, and Ctrl+C shuts the emulator down. It prints `<serial> has booted <avd>.` when Android is ready, so run it in the background and wait for that line. It starts the AVD given by `--avd <name>`, otherwise by `ANDROID_AVD`, otherwise the first that `emulator -list-avds` lists. Options after `--` go to the emulator, for example `vp run emulator --avd Pixel_7_API_33 -- -no-snapshot-save`. The emulator's output goes to `emulator-<avd>-<time>.log` in the temp folder.
 
@@ -100,8 +100,8 @@ The script runs until the emulator stops, and Ctrl+C shuts the emulator down. It
 `e2e` holds Maestro scripts, which the iOS Simulator workflow runs. To run them on the Android emulator:
 
 1.  Start the emulator as above, in the background.
-2.  Build and install a release build whose package is `org.sil.bloomreaderlite.preview`, the one that the scripts' `appId` names. That is the build you get with `RELEASE_CHANNEL` unset: `npx expo prebuild --platform android`, then `gradlew assembleRelease -PreactNativeArchitectures=x86_64` in `android` (it needs a JDK, such as Android Studio's `jbr`; the architecture option builds only what the emulator runs), then `adb install -r android/app/build/outputs/apk/release/app-release.apk`. On Windows the build fails in a checkout whose path is long, such as an Orca worktree, because the C++ builds' paths pass 260 characters; build in a checkout with a short path, such as `git worktree add --detach C:\b`.
-3.  Install the Maestro version that `.github/workflows/ios-simulator.yml` pins, and run `maestro test e2e/read-sample-book.yaml e2e/download-book.yaml`. On Windows, set `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8` first; otherwise Maestro reads the scripts' non-English text as question marks.
+2.  Build a release APK as `docs/testing-on-real-phones.md` ("Build an APK") says, with `RELEASE_CHANNEL` unset so that its package is the one the scripts' `appId` names. `gradlew assembleRelease -PreactNativeArchitectures=x86_64` builds only what the emulator runs. Install it with `adb install -r android/app/build/outputs/apk/release/app-release.apk`.
+3.  Install the Maestro version that `.github/workflows/ios-simulator.yml` pins, and run the scripts, for example `maestro test e2e/read-sample-book.yaml`. On Windows, set `JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8` first; otherwise Maestro reads the scripts' non-English text as question marks.
 
 ## Troubleshooting
 
