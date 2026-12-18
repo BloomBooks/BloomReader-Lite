@@ -18,7 +18,7 @@ Run the other commands in this file from `packages/mobile`.
 
 ## Initial Setup for your mobile device
 
-BloomReaderLite requires custom native code, so you cannot use the default Expo Go app. Instead, use a "custom build".
+This app requires custom native code, so you cannot use the default Expo Go app. Instead, use a "custom build".
 
 ### 1: Find a custom development build
 
@@ -44,6 +44,7 @@ BloomReaderLite requires custom native code, so you cannot use the default Expo 
 
 -   Install the .APK or .IPA file (there may be a ton of security warnings to dismiss since you're installing from outside of the app store and from an unknown developer) and open the app.
 -   Once you've installed the developer build, you normally do not need to re-install the app every time you make changes. The only time you need to re-install are if you install new native packages. See "Creating new custom build" section for more details.
+-   When the app's name or identifier in `app.config.js` changes, a checkout that already has the gitignored `android` or `ios` folder keeps building the old app, because `vp run start:android` and `vp run start:ios` generate those folders only when they are missing. Regenerate them once with `RELEASE_CHANNEL=developer npx expo prebuild --clean`. Then uninstall the developer build that has the old identifier: every developer build registers the same `exp+bloom-reader-lite-mobile` URL scheme, which Expo derives from `slug`, so the QR code from `vp run start:expo` could open the old one. The `slug` stays as it is because it names the project on expo.dev.
 
 ### 4: Get the Javascript code:
 

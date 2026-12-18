@@ -55,8 +55,10 @@ export default {
     },
 };
 
+// expo prebuild names the Xcode project after the app, without spaces; APP_NAME in .github/workflows/ios-simulator.yml
+// must match it.
 function getAppName() {
-    const baseAppName = "Bloom Reader Lite";
+    const baseAppName = "BR Preview";
     switch (releaseChannel) {
         case "developer":
             return `${baseAppName} (Dev)`;
@@ -75,12 +77,12 @@ function getAppName() {
     }
 }
 
-// Returns the "bundleIdentifier" (iOS) or "package" identifier (Android)
-// It's handy to have separate ones for
-// Wait, for submitting to the app stores... don't we want them to all be under basePackageIdentifier?
-// Well, as long as "eas submit" doesn't set the env variable, I think it'd work ok.
+// Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).
+// The scripts in e2e use the identifier of an alpha build.
 function getPackageIdentifier() {
-    const basePackageIdentifier = "org.sil.bloomreaderlite";
+    // The Android app Bloom Reader is "org.sil.bloom.reader". Keep ".preview" until this app is ready to replace it,
+    // so that nothing here can touch the real one.
+    const basePackageIdentifier = "org.sil.bloom.reader.preview";
     switch (releaseChannel) {
         case "developer":
         case "beta-internal":
@@ -99,11 +101,7 @@ function getPackageIdentifier() {
         case "beta":
         case "release":
         case undefined:
-            // Eventually we want it to return basePackageIdentifier when we're ready for the real thing,
-            // but right now we use "org.sil.bloomreaderlite.preview" instead to make sure we don't
-            // accidentally mess anything up on our real desired package identifier
-            //return basePackageIdentifier;
-            return "org.sil.bloomreaderlite.preview";
+            return basePackageIdentifier;
         default:
             console.warn("Unknown releaseChannel " + releaseChannel);
             return basePackageIdentifier;
