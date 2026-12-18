@@ -22,6 +22,15 @@ window.postMessage = function(data) {
             warn: (msg, ...optionalParams) => customLogger('warn', msg, ...optionalParams),
             error: (msg, ...optionalParams) => customLogger('error', msg, ...optionalParams),
         };`,
+        // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides.
+        // Bloom Player must not see that object, because it would then use it in place of window.postMessage.
+        BloomLibraryMessages: `
+        if (window.location.protocol !== "file:") {
+            window.ParentProxy = {
+                postMessage: (messageType) =>
+                    window.ReactNativeWebView.postMessage(JSON.stringify({ messageType })),
+            };
+        }`,
         LastLineWorkaround:
             "\ntrue; // note: this is required, or you'll sometimes get silent failures",
     };
