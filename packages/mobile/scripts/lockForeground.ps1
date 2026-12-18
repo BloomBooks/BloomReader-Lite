@@ -7,8 +7,7 @@
 # typed or clicked since. An agent's emulator often qualifies, because the agent runs inside the program in front, such
 # as the developer's terminal. LockSetForegroundWindow takes that away from everyone but the user: a click or Alt still
 # changes the window in front. It works only for a process that could take the focus itself; when it fails, the
-# emulator could not take the focus either. Windows lifts the lock when this process ends, so the lock lasts only while
-# the window opens, not for the whole boot.
+# emulator could not take the focus either. Windows lifts the lock when this process ends.
 
 Add-Type -Namespace BloomReaderLite -Name Foreground -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
@@ -32,7 +31,7 @@ while ((Get-Date) -lt $deadline -and (Get-Process -Id $emulatorId -ErrorAction S
     if (Get-Process -Id $ids -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) {
         Start-Sleep -Seconds $afterWindowSeconds
         "window"
-        exit
+        break
     }
     Start-Sleep -Milliseconds 500
 }

@@ -19,6 +19,7 @@ import { execFileSync, spawn } from "child_process";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import readline from "readline";
 import {
     avdFolders,
     describeLaunch,
@@ -144,7 +145,8 @@ function listMonitors(): Monitor[] {
 
 /**
  * Starts lockForeground.ps1, which keeps the lock until the emulator whose process id it reads has opened its window,
- * and waits until it has tried to lock.
+ * and waits until it has tried to lock. Returns the helper while it holds the lock; undefined when it could not lock,
+ * because the helper has then ended.
  */
 async function lockForeground() {
     const helper = path.join(import.meta.dirname, "lockForeground.ps1");
@@ -152,25 +154,24 @@ async function lockForeground() {
         stdio: ["pipe", "pipe", "inherit"],
         windowsHide: true,
     });
+    const lines = readline.createInterface({ input: lock.stdout });
     const firstLine = await new Promise<string>((resolve) => {
-        let text = "";
-        lock.stdout.on("data", (chunk) => {
-            text += chunk;
-            if (text.includes("\n")) resolve(text.trim());
-        });
-        lock.on("exit", () => resolve(text.trim()));
+        lines.once("line", (line) => resolve(line.trim()));
+        lock.on("exit", () => resolve(""));
     });
-    lock.stdout.on("data", (chunk) => {
-        if (String(chunk).includes("window")) {
+    if (firstLine !== "locked") {
+        // lockForeground.ps1 and the emulator are both this script's children, so they get the same right to the focus.
+        console.info(
+            `${logPrefix}: The window in front could not be locked (${firstLine || "lockForeground.ps1 failed"}), so the emulator cannot take the focus anyway.`,
+        );
+        return undefined;
+    }
+    console.info(`${logPrefix}: Until the emulator's window is open, only the user can change the window in front.`);
+    lines.on("line", (line) => {
+        if (line.trim() === "window") {
             console.info(`${logPrefix}: The emulator's window is open, so other programs can bring their windows to the front again.`);
         }
     });
-    console.info(
-        firstLine === "locked"
-            ? `${logPrefix}: Until the emulator's window is open, only the user can change the window in front.`
-            : // lockForeground.ps1 and the emulator are both this script's children, so they get the same right to the focus.
-              `${logPrefix}: The window in front could not be locked (${firstLine || "lockForeground.ps1 failed"}), so the emulator cannot take the focus anyway.`,
-    );
     return lock;
 }
 
