@@ -1,14 +1,14 @@
 // REFERENCE: https://docs.expo.dev/build-reference/eas-json/
 {
     "cli": {
-        "version": ">= 5.2.0",
+        "version": ">= 28.2.0",
         "appVersionSource": "local", // app.config.js has the version and the build number
         "promptToConfigurePushNotifications": false
     },
     "build": {
         "base": {
-            "node": "24.15.0",
-            "pnpm": "11.29.0"
+            "node": "24.24.0",
+            "pnpm": "11.29.1"
         },
         "developer": {
             "extends": "base",
