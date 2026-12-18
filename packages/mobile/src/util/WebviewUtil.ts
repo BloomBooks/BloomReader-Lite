@@ -23,17 +23,49 @@ window.postMessage = function(data) {
             error: (msg, ...optionalParams) => customLogger('error', msg, ...optionalParams),
         };`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides.
-        // Bloom Player must not see that object, because it would then use it in place of window.postMessage.
         BloomLibraryMessages: `
-        if (window.location.protocol !== "file:") {
-            window.ParentProxy = {
-                postMessage: (messageType) =>
-                    window.ReactNativeWebView.postMessage(JSON.stringify({ messageType })),
-            };
-        }`,
+        window.ParentProxy = {
+            postMessage: (messageType) =>
+                window.ReactNativeWebView.postMessage(JSON.stringify({ messageType })),
+        };`,
         LastLineWorkaround:
             "\ntrue; // note: this is required, or you'll sometimes get silent failures",
     };
+
+    /**
+     * The script that goes into every page before its content loads. The app's own pages (file://) get the bridge;
+     * a remote page such as Bloom Library gets only ParentProxy, so the app does not replace the page's own
+     * window.postMessage and console. Bloom Player must not see ParentProxy, because it would then use it in place
+     * of window.postMessage.
+     * This is not what keeps a remote page from the app's files: such a page can reach window.ReactNativeWebView
+     * whatever is injected, so the app checks the sender of each message (see bridgeAccess).
+     */
+    public static BeforeContentLoaded = `
+if (window.location.protocol === "file:") {
+${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
+${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
+} else {
+${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
+}
+${WebviewUtil.JavaScriptInjections.LastLineWorkaround}`;
+
+    /**
+     * The script that calls a method of the frontend's `window.bloomReaderLite.toFrontend` with one argument.
+     * It does nothing unless the page is one of the app's own (file://), because the WebView may be showing a remote
+     * page by the time a reply arrives, and such a page could define `bloomReaderLite` to catch it. A page cannot
+     * redefine `location`.
+     * The argument is written as JSON, so no string in it, such as a book title, can end the call and run as script.
+     */
+    public static frontendCall(
+        method: "notify" | "respond",
+        argument: unknown
+    ): string {
+        return `
+if (window.location.protocol === "file:") {
+    window.bloomReaderLite?.toFrontend?.${method}(${JSON.stringify(argument)});
+}
+${WebviewUtil.JavaScriptInjections.LastLineWorkaround}`;
+    }
 
     public static log(
         logLevel: string,
