@@ -128,6 +128,10 @@ importers:
         version: 1.10.0(@types/node@24.19.4)(@vitest/ui@5.1.2)(jiti@2.7.0)(terser@5.51.4)(typescript@7.0.2)
 
   packages/shared:
+    dependencies:
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
     devDependencies:
       rimraf:
         specifier: ^6.1.4

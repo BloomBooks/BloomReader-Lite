@@ -1,18 +1,17 @@
-import {
-    BookCollection,
-    emptyBookCollection,
-} from "@shared/models/BookCollection";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
 import { WebviewHost } from "./src/WebviewHost";
-import { subscribeToCollectionChanges } from "./src/models/BookCollection";
+import {
+    getCurrentCollection,
+    subscribeToCollectionChanges,
+} from "./src/models/BookCollection";
 import startupTasks from "./src/util/StartupTasks";
 
 // Keep the splash screen visible while we fetch resources
@@ -23,9 +22,6 @@ export default function App() {
     const [drawerLockMode, setDrawerLockMode] = useState<
         "unlocked" | "locked-closed"
     >("unlocked");
-    const [bookCollection, setBookCollection] = useState<BookCollection>(
-        emptyBookCollection()
-    );
     const webviewRef = useRef<WebView<object>>(null);
 
     // Besides height and width, the object also contains scale and fontsize,
@@ -42,13 +38,14 @@ export default function App() {
     });
 
     // The book list follows every change to the collection, so no code that changes it needs to tell the list.
-    // An effect, because the collection is a store outside React, and the subscription must end when App unmounts.
-    // Not useSyncExternalStore, because BookCollection keeps no copy of the current collection for it to read.
-    // It subscribes before startupTasks, which imports the sample book.
-    useMountEffect(() => subscribeToCollectionChanges(setBookCollection));
+    const bookCollection = useSyncExternalStore(
+        subscribeToCollectionChanges,
+        getCurrentCollection
+    );
 
-    // componentDidMount effects
-    useEffect(() => {
+    // An effect, because startupTasks prepares storage outside React before the app can show anything,
+    // and the cleanup must reset appIsReady when hot reload remounts App.
+    useMountEffect(() => {
         async function prepare() {
             try {
                 // Pre-load fonts, make any API calls you need to do here
@@ -76,7 +73,7 @@ export default function App() {
             // when the component unmounts.
             setAppIsReady(false);
         };
-    }, []);
+    });
 
     const onLayoutRootView = useCallback(async () => {
         if (appIsReady) {

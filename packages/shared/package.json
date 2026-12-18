@@ -9,6 +9,9 @@
         "watch:clean": "rimraf dist && tsc --watch",
         "clean": "rimraf dist"
     },
+    "peerDependencies": {
+        "react": "19.3.0"
+    },
     "devDependencies": {
         "rimraf": "^6.1.4",
         "typescript": "catalog:"
