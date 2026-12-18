@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { destinationOf, libraryTitle, opensInBrowser } from "./navigation.mjs";
+import { destinationOf, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
 
 const bookList = "file:///C:/app/resources/web/index.html";
 const book = "file:///C:/app/resources/web/bloom-player/bloomplayer.htm?url=x";
@@ -33,5 +33,22 @@ describe("libraryTitle", () => {
     it("shows Bloom Reader until the page has a title of its own", () => {
         expect(libraryTitle("", library)).toBe("Bloom Reader");
         expect(libraryTitle("alpha.bloomlibrary.org/app-hosted-v1/langs", library)).toBe("Bloom Reader");
+    });
+});
+
+describe("libraryKeyAction", () => {
+    const key = (key, modifiers = {}) => ({ type: "keyDown", key, ...modifiers });
+    it("reads the browsers' Back and Home keys", () => {
+        expect(libraryKeyAction(key("ArrowLeft", { alt: true }))).toBe("library-back");
+        expect(libraryKeyAction(key("BrowserBack"))).toBe("library-back");
+        expect(libraryKeyAction(key("Home", { alt: true }))).toBe("go_home");
+        expect(libraryKeyAction(key("BrowserHome"))).toBe("go_home");
+    });
+    it("leaves other keys to the page", () => {
+        expect(libraryKeyAction(key("ArrowLeft"))).toBeUndefined();
+        expect(libraryKeyAction(key("Home"))).toBeUndefined();
+        expect(libraryKeyAction(key("ArrowLeft", { alt: true, control: true }))).toBeUndefined();
+        expect(libraryKeyAction(key("Tab"))).toBeUndefined();
+        expect(libraryKeyAction({ ...key("ArrowLeft", { alt: true }), type: "keyUp" })).toBeUndefined();
     });
 });

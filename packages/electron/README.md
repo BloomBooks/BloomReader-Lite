@@ -1,6 +1,6 @@
 # @bloom-reader-lite/electron
 
-The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
+The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left (or the keyboard's Back key) and Alt+Home (or its Home page key) do what Back and My Books do, because a keyboard cannot Tab from the site into the bar. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
 
 ## Running it
 
@@ -12,7 +12,7 @@ From this folder, after `vp install` in the repo root:
 | `vp run start` | Runs the app without building the frontend first. |
 | `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
 | `vp run test` | Runs the unit tests (`src/*.test.mjs`). |
-| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, in automation mode without taking focus. It checks that the frontend rendered, that the library button opens Bloom Library in the app without replacing the book list, that the library bar shows the page's title, and that the library bar's Back and My Books close it again; it saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
+| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe` in automation mode without taking focus, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). It checks that the book list renders and that Bloom Library works inside the app; the list of checks is at the top of `src/smokeTestHarness.mjs`. Run `vp run package` first. |
 
 ## Runs that should not get in the way
 
