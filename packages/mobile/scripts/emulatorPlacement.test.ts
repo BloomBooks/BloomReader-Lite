@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { emulatorLaunch, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
+import { avdFolder, emulatorLaunch, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
 
 // Left to right: a monitor on the left, the primary in the middle, one on the right.
 const left: Monitor = { bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
@@ -25,6 +25,16 @@ describe("emulatorLaunch", () => {
             expect(emulatorLaunch(setting, monitors)).toEqual({ choice: "normal" });
         }
         expect(emulatorLaunch("1", [])).toEqual({ choice: "normal" });
+    });
+});
+
+describe("avdFolder", () => {
+    it("follows the path in the AVD's .ini, which a moved AVD keeps", () => {
+        const ini = "avd.ini.encoding=UTF-8\r\npath=D:\\AVDs\\Pixel.avd\r\npath.rel=avd\\Pixel.avd\r\ntarget=android-33\r\n";
+        expect(avdFolder(ini)).toBe("D:\\AVDs\\Pixel.avd");
+    });
+    it("finds no folder in an .ini that lacks the path line", () => {
+        expect(avdFolder("path.rel=avd\\Pixel.avd\ntarget=android-33\n")).toBeUndefined();
     });
 });
 

@@ -63,6 +63,14 @@ export function withWindowPosition(iniText: string, position: { x: number; y: nu
     return result.join("\n") + "\n";
 }
 
+/**
+ * The folder that holds an AVD's files, from the `path` line of the `<avd>.ini` that the SDK keeps for it, which follows
+ * an AVD moved to another folder or drive. The emulator cannot start an AVD whose .ini lacks it.
+ */
+export function avdFolder(avdIni: string): string | undefined {
+    return /^path\s*=\s*(.+?)\s*$/m.exec(avdIni)?.[1];
+}
+
 /** One line for the log: what the variable said, what the launcher does with it, and the monitors as it numbers them. */
 export function describeLaunch(setting: string | undefined, launch: EmulatorLaunch, monitors: Monitor[]): string {
     const value = setting === undefined ? "(not set)" : `'${setting}'`;

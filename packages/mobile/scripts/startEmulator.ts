@@ -20,6 +20,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import {
+    avdFolder,
     describeLaunch,
     emulatorLaunch,
     type Monitor,
@@ -40,12 +41,18 @@ const emulatorPath = path.join(sdk, "emulator", `emulator${exe}`);
 const adbPath = path.join(sdk, "platform-tools", `adb${exe}`);
 
 const avd = optionValue(ownArgs, "--avd") ?? process.env.ANDROID_AVD ?? firstAvd();
-const alreadyRunning = serialRunning(avd);
-if (alreadyRunning) {
+// The serial of the emulator's console, once adb lists it, which is before Android has booted; and whether it has.
+// waitForBoot sets both, and the handlers below read them.
+let serial = serialRunning(avd);
+let booted = false;
+// Set once this script has asked the emulator to shut down.
+let shutdownAsked = false;
+if (serial) {
     // An earlier run started it, and may still be waiting for it. This run prints the same line once it has booted, so
     // that a caller waiting for that line works either way, then ends without stopping it.
-    console.info(`${logPrefix}: ${alreadyRunning} is already running ${avd}, so this script leaves it where it is.`);
-    console.info(`${logPrefix}: ${(await waitForBoot(alreadyRunning)) ?? fail(bootTimeoutMessage)} has booted ${avd}.`);
+    console.info(`${logPrefix}: ${serial} is already running ${avd}, so this script leaves it where it is.`);
+    if (!(await waitForBoot())) fail(bootTimeoutMessage);
+    console.info(`${logPrefix}: ${serial} has booted ${avd}.`);
     process.exit(0);
 }
 
@@ -74,27 +81,16 @@ console.info(`${logPrefix}: ${emulatorPath} ${args.join(" ")}  (output in ${logP
 const emulator = spawn(emulatorPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: dontDisturb });
 emulator.stdout.pipe(log);
 emulator.stderr.pipe(log);
-// Set once Android has booted; the handlers below read it.
-// The initializer keeps the linter's prefer-const from misreading the assignment after the top-level await.
-let serial: string | undefined = undefined;
 emulator.on("exit", (code) => {
-    console.info(`${logPrefix}: The emulator stopped${serial ? "" : " while starting"} (exit code ${code}). See ${logPath}.`);
-    process.exit(serial ? 0 : 1);
+    console.info(`${logPrefix}: The emulator stopped${booted ? "" : " while starting"} (exit code ${code}). See ${logPath}.`);
+    process.exit(booted ? 0 : 1);
 });
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
-    process.on(signal, () => {
-        // Asks the emulator to shut down as it would from its own window; the exit handler above then ends this script.
-        if (serial) adb(serial, "emu", "kill");
-        else stopEmulator();
-    });
-}
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, shutdown);
 
-const booted = await waitForBoot();
-if (!booted) {
-    stopEmulator();
+if (!(await waitForBoot())) {
+    shutdown();
     fail(bootTimeoutMessage);
 }
-serial = booted;
 foregroundLock?.stdin.end();
 console.info(`${logPrefix}: ${serial} has booted ${avd}.`);
 
@@ -170,8 +166,16 @@ async function lockForeground() {
 
 /** Writes the window's position where the emulator reads it when it starts: the AVD's emulator-user.ini. */
 function placeWindow(avdName: string, position: { x: number; y: number }) {
-    const avdHome = process.env.ANDROID_AVD_HOME ?? path.join(os.homedir(), ".android", "avd");
-    const iniPath = path.join(avdHome, `${avdName}.avd`, "emulator-user.ini");
+    // Where the emulator looks for AVDs, in its own order.
+    const androidHome = process.env.ANDROID_EMULATOR_HOME ?? process.env.ANDROID_USER_HOME ?? path.join(os.homedir(), ".android");
+    const avdHome = process.env.ANDROID_AVD_HOME ?? path.join(androidHome, "avd");
+    const avdIniPath = path.join(avdHome, `${avdName}.ini`);
+    const folder = fs.existsSync(avdIniPath) ? avdFolder(fs.readFileSync(avdIniPath, "utf8")) : undefined;
+    if (!folder || !fs.existsSync(folder)) {
+        console.info(`${logPrefix}: ${avdIniPath} names no folder that exists, so the emulator's window opens where it was last.`);
+        return;
+    }
+    const iniPath = path.join(folder, "emulator-user.ini");
     const before = fs.existsSync(iniPath) ? fs.readFileSync(iniPath, "utf8") : "";
     fs.writeFileSync(iniPath, withWindowPosition(before, position));
 }
@@ -207,8 +211,17 @@ function serialRunning(avdName: string): string | undefined {
 }
 
 /**
- * Stops an emulator that has not booted, so cannot be asked to shut down. On Windows that takes taskkill /T: qemu,
- * which emulator.exe starts, is outside the job object that Node puts its children in, and would outlive emulator.exe.
+ * Asks the emulator to shut down through its console, as its own window would, so that it can save its state; the exit
+ * handler then ends this script. An emulator whose console does not answer, or a second request, gets stopped instead.
+ */
+function shutdown() {
+    if (!shutdownAsked && serial && adb(serial, "emu", "kill").startsWith("OK")) shutdownAsked = true;
+    else stopEmulator();
+}
+
+/**
+ * Stops the emulator at once. On Windows that takes taskkill /T: qemu, which emulator.exe starts, is outside the job
+ * object that Node puts its children in, and would outlive emulator.exe.
  */
 function stopEmulator() {
     if (process.platform === "win32" && emulator.pid) {
@@ -221,19 +234,19 @@ function stopEmulator() {
 }
 
 /**
- * Waits for the emulator running `avd` to appear in `adb devices`, unless its serial is given, then for Android on it to
- * finish booting, and returns its serial; undefined after 10 minutes.
+ * Waits for the emulator running `avd` to appear in `adb devices`, setting `serial`, then for Android on it to finish
+ * booting, setting `booted`. Returns `booted`, which is still false after 10 minutes.
  */
-async function waitForBoot(knownSerial?: string): Promise<string | undefined> {
+async function waitForBoot(): Promise<boolean> {
     // A cold boot with software graphics, as with -no-window, can take several minutes.
     const deadline = Date.now() + 10 * 60_000;
-    let device = knownSerial;
     while (Date.now() < deadline) {
-        device ??= serialRunning(avd);
-        if (device && adb(device, "shell", "getprop", "sys.boot_completed") === "1") return device;
+        serial ??= serialRunning(avd);
+        booted = !!serial && adb(serial, "shell", "getprop", "sys.boot_completed") === "1";
+        if (booted) return true;
         await new Promise((resolve) => setTimeout(resolve, 2000));
     }
-    return undefined;
+    return false;
 }
 
 function fail(message: string): never {
