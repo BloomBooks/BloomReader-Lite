@@ -1,5 +1,5 @@
 import { MessageToBackend } from "@shared/toBackend/messages";
-import { DownloadProgress, DownloadTask, File } from "expo-file-system";
+import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { FunctionComponent, useCallback, useEffect, useState } from "react";
@@ -22,6 +22,7 @@ import {
     importBookToCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
+import { downloadBookFile } from "./storage/downloadBook";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
 import { backAction, screenAt } from "./util/Screen";
@@ -153,16 +154,13 @@ export const WebviewHost: FunctionComponent = () => {
             );
         };
         setDownloadStarted(true);
-        const downloadTask = File.createDownloadTask(
+        const downloaded = await downloadBookFile(
             bloomPubUrl,
-            new File(filePath),
-            { onProgress: onProgressCallback }
+            filePath,
+            onProgressCallback,
+            setDownloadTask
         );
-        setDownloadTask(downloadTask);
-        // Rejects when the server answers with an error status.
-        const downloadedFile = await downloadTask.downloadAsync();
-
-        if (!downloadedFile) return; // paused
+        if (!downloaded) return; // paused
 
         setDownloadComplete(true);
         setDownloadProgress(1.0); // just in case
@@ -288,8 +286,9 @@ export const WebviewHost: FunctionComponent = () => {
                 // allowUniversalAccessFromFileURLs={true}
                 //
                 // This is intended for the Find on Bloom Library scenario.
+                // On Android this needs the patch to react-native-webview in patches/, without which the WebView saves
+                // the file to the public Downloads folder instead.
                 onFileDownload={async (event: FileDownloadEvent) => {
-                    // This function only gets called on iOS.
                     return downloadBookAsync(event.nativeEvent.downloadUrl);
                 }}
             />

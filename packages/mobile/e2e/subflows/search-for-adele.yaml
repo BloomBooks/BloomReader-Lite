@@ -1,0 +1,33 @@
+# Opens Bloom Library from the book list and searches for the language Adele.
+appId: org.sil.bloom.reader.preview
+---
+- tapOn: ".*Get more books from our library"
+- extendedWaitUntil:
+      notVisible: ".*Get more books from our library"
+      timeout: 120000
+# This page lists over 1000 languages, which is often more than Maestro can read on iOS. So this gives the page time to
+# load without insisting on its text, and finds the search box by its place.
+- extendedWaitUntil:
+      visible: "Language[?]"
+      timeout: 30000
+      optional: true
+# On Android the page draws its list again when it has loaded the favorite languages, which empties the search box.
+- runFlow:
+      when:
+          platform: Android
+      commands:
+          - extendedWaitUntil:
+                visible: ".*more languages"
+                timeout: 30000
+- tapOn:
+      point: "40%,26%"
+- inputText: "Adel"
+# Otherwise the Android keyboard can replace the word that it is still composing when the page is tapped.
+- runFlow:
+      when:
+          platform: Android
+      commands:
+          - hideKeyboard
+- extendedWaitUntil:
+      visible: "Adele"
+      timeout: 60000
