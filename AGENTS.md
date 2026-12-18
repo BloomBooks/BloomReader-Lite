@@ -18,6 +18,7 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Run `eas-cli` with `vp run eas` in `packages/mobile`, after `vp install` in `tools/eas`. That folder is a pnpm project of its own; its `pnpm-workspace.yaml` says why, so do not add `eas-cli` to the main workspace. To update it, change both versions in `tools/eas/package.json`, run `vp install` there, and check whether each entry under `overrides` is still needed.
 - Web app in a desktop browser: in `packages/web`, `vp run mock-data`, then `vp run dev`.
 - Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
+- Testing on real Android phones, on the team's BrowserStack account, and reproducing bugs that show only when expo-updates does not serve the assets: see [docs/testing-on-real-phones.md](docs/testing-on-real-phones.md).
 
 ## Plan
 

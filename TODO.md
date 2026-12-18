@@ -17,6 +17,8 @@
 
 -   Add unit tests
 
+-   The Maestro flows in `packages/mobile/e2e` each hard-code the app id, so renaming the app can miss one (PR 31 did). Read the id from one place, such as a Maestro environment variable that the runner sets from `app.config.js`.
+
 -   Google Play Store submission:
 
     -   Needs to be done in its entirety.
