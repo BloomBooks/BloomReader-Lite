@@ -2,18 +2,20 @@ import { MessageToBackend } from "@shared/toBackend/messages";
 import { DownloadProgress, DownloadTask, File } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
-import { FunctionComponent, useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { FunctionComponent, useCallback, useEffect, useState } from "react";
+import { BackHandler, StyleSheet } from "react-native";
 // import { Snackbar } from "react-native-paper";
 import { WebView } from "react-native-webview";
 import {
     FileDownloadEvent,
     ShouldStartLoadRequest,
+    WebViewNavigation,
 } from "react-native-webview/lib/WebViewTypes";
 import { BloomContext } from "./BloomContext";
 import { useApi } from "./api/api";
 import { handleMessageReceived } from "@shared/handleMessageReceived";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
+import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
 import { useNotifyFrontend } from "./hooks/toFrontendHooks";
 import {
@@ -22,6 +24,7 @@ import {
 } from "./models/BookCollection";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
+import { backAction, screenAt } from "./util/Screen";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
@@ -36,10 +39,11 @@ export const WebviewHost: FunctionComponent = () => {
     const bloomContext = React.useContext(BloomContext);
     const webviewRef = bloomContext.activeWebviewRef;
 
-    const [activeUrl, setActiveUrl] = useState<URL>(new URL(WEB_BUNDLE_PATH)); // Keeps track of what URL the webview has active (AKA "loaded").
+    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the WebView shows
+    const [pageTitle, setPageTitle] = useState("");
+    const [canGoBack, setCanGoBack] = useState(false);
+    const screen = screenAt(activeUrl);
 
-    // Used by Find on BLORG scenario
-    // const [canWebviewGoBack, setCanWebviewGoBack] = React.useState(false);
     const [downloadStarted, setDownloadStarted] = React.useState(false);
     const [downloadProgress, setDownloadProgress] = React.useState(0);
     const [downloadComplete, setDownloadComplete] = React.useState(false);
@@ -55,9 +59,33 @@ export const WebviewHost: FunctionComponent = () => {
         );
     }
 
+    // The WebView loads its source again only when the URL changes, so each visit to the book list needs a URL of its own.
+    // A script in the page cannot do this, because a page from the web may not go to a file.
+    const [visit, setVisit] = useState(1);
+    const showBookList = useCallback(() => setVisit((v) => v + 1), []);
+
     const uri = createUrlSafely(WEB_BUNDLE_PATH, {
         booksUrlRoot: Locations.BooksFolder,
+        visit: visit.toString(),
     });
+
+    // Returns false when Back should leave the app.
+    const goBack = useCallback(() => {
+        const action = backAction(screen, canGoBack);
+        if (action === "leave-app") return false;
+        if (action === "show-book-list") showBookList();
+        else webviewRef.current?.goBack();
+        return true;
+    }, [screen, canGoBack, showBookList, webviewRef]);
+
+    // Android's Back button
+    useEffect(() => {
+        const subscription = BackHandler.addEventListener(
+            "hardwareBackPress",
+            goBack
+        );
+        return () => subscription.remove();
+    }, [goBack]);
 
     console.log({ uri });
 
@@ -80,9 +108,12 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    const apiHandler = useApi();
+    const apiHandler = useApi(showBookList);
 
     useEffect(() => {
+        // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
+        if (screen !== "book-list") return;
+
         // ENHANCE: How would we send this whenever the collection changes?
         // Maybe we need to subscribe to changes, and maybe BookCollection needs to keep track of who's subscribing to it?
         // Or maybe with a custom hook.
@@ -92,7 +123,7 @@ export const WebviewHost: FunctionComponent = () => {
             messageType: "book-collection-changed",
             bookCollection: bloomContext.bookCollection,
         });
-    }, [bloomContext.bookCollection, handleReplyToFrontEnd]);
+    }, [bloomContext.bookCollection, handleReplyToFrontEnd, screen]);
 
     const downloadBookAsync = async (bloomPubUrl: string) => {
         const fileName = Path.getFileName(bloomPubUrl);
@@ -148,6 +179,13 @@ export const WebviewHost: FunctionComponent = () => {
 
     return (
         <>
+            {screen === "library" && (
+                <LibraryBar
+                    title={pageTitle}
+                    onBack={goBack}
+                    onMyBooks={showBookList}
+                />
+            )}
             <WebView<object>
                 ref={webviewRef}
                 style={styles.webViewStyles}
@@ -158,6 +196,7 @@ export const WebviewHost: FunctionComponent = () => {
                     WebviewUtil.JavaScriptInjections.PostMessageWorkaround +
                     WebviewUtil.JavaScriptInjections
                         .PassConsoleLoggingToNative +
+                    WebviewUtil.JavaScriptInjections.BloomLibraryMessages +
                     WebviewUtil.JavaScriptInjections.LastLineWorkaround
                 }
                 scalesPageToFit={true}
@@ -180,8 +219,15 @@ export const WebviewHost: FunctionComponent = () => {
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
-                onLoad={(event) => {
-                    setActiveUrl(new URL(event.nativeEvent.url));
+                onNavigationStateChange={(event: WebViewNavigation) => {
+                    setActiveUrl(event.url);
+                    setCanGoBack(event.canGoBack);
+                    // Until a page has a title, Android gives its address.
+                    setPageTitle(
+                        event.title && !event.url.endsWith(event.title)
+                            ? event.title
+                            : "Bloom Reader"
+                    );
                 }}
                 onMessage={(event) => {
                     if (!event.nativeEvent || !event.nativeEvent.data) {
@@ -222,11 +268,8 @@ export const WebviewHost: FunctionComponent = () => {
                     const urlStr = event.url;
                     const url = new URL(urlStr);
 
-                    const isInReadMode =
-                        activeUrl.pathname.endsWith("/bloomplayer.htm");
-
                     // Goal: If a book has a normal hyperlink (not file:///), it should open in the OS's browser, not the webview.
-                    if (isInReadMode && url.protocol !== "file:") {
+                    if (screen === "book" && url.protocol !== "file:") {
                         Linking.openURL(event.url);
                         console.log(
                             "[WebviewHost] Opening URL in default browser instead of webview. URL: " +

@@ -43,7 +43,6 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 
 ### Features that are stubbed or missing on every target
 
-- Back button from Bloom Player to the book list.
 - Delete book. `deleteBook` throws "not implemented".
 - Download progress and "book added" messages. The UI for these is commented out.
 - Point "Get more books" at bloomlibrary.org instead of alpha.bloomlibrary.org.
