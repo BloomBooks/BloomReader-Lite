@@ -7,7 +7,7 @@
     "author": "SIL Global",
     "homepage": "https://github.com/BloomBooks/BloomReader-Lite",
     "repository": "https://github.com/BloomBooks/BloomReader-Lite",
-    "main": "src/main.mjs",
+    "main": "src/index.mjs",
     "type": "module",
     "private": true,
     "scripts": {

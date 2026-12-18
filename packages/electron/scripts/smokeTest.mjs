@@ -1,5 +1,6 @@
 /**
- * Launches the packaged app from release/win-unpacked and checks that its window shows the frontend.
+ * Launches the packaged app from release/win-unpacked under src/smokeTestHarness.mjs, which checks that its window shows
+ * the frontend and that the library button goes to the browser.
  * Run `vp run package` first. The app saves a picture of its window to the path given as the first argument,
  * or to release/smoke-test.png.
  */
