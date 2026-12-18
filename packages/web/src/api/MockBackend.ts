@@ -22,7 +22,7 @@ export function installMockApi() {
 class MockBackend {
     public getBookCollection(request: GetBookCollectionRequest) {
         const bookCollection = JSON.parse(
-            `{"books":[{"filepath":"../mock-data/Books/The_Moon_and_the_Cap.bloompub","title":"The Moon and the Cap","allTitles":{"en":"        The Moon and the Cap","fr":"La lune et la casquette"},"tags":["topic:Story Book"],"features":[],"thumbPath":"../mock-data/Books/The_Moon_and_the_Cap/thumbnail.png","modifiedAt":1693406201.6894588,"brandingProjectName":"SIL-International","bloomdVersion":0}],"shelves":[]}`
+            `{"books":[{"filepath":"../mock-data/Books/The_Moon_and_the_Cap.bloompub","title":"The Moon and the Cap","allTitles":{"bo":"ཟླ་དཀར་དང་ཞྭ་མོ།།","en":"The Moon and the Cap","fr":"La lune et la casquette"},"tags":["topic:Story Book"],"features":["activity","quiz"],"thumbPath":"../mock-data/Books/The_Moon_and_the_Cap/thumbnail.jpg","modifiedAt":1693406201.6894588,"brandingProjectName":"Sample-Book","bloomdVersion":1}],"shelves":[]}`
         );
 
         toFrontend().respond({
@@ -42,7 +42,7 @@ class MockBackend {
                 requestId: request.id,
                 success: true,
                 data: base64,
-                format: "png",
+                format: "jpg",
             });
         } else {
             toFrontend().respond({
