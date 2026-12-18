@@ -64,12 +64,13 @@ vi.mock("react-native", () => ({
     ToastAndroid: {},
 }));
 
-const { downloadBookFile } = await import("./downloadBook");
-
 const bookPath = "file:///documents/Books/Spider.bloompub";
 
-function download(result: typeof outcome.of) {
+// A fresh copy of the module for each call, as when the app has just started.
+async function download(result: typeof outcome.of) {
     outcome.of = result;
+    vi.resetModules();
+    const { downloadBookFile } = await import("./downloadBook");
     return downloadBookFile(
         "https://example.org/Spider.bloompub",
         bookPath,
@@ -98,7 +99,7 @@ test("a paused download leaves the book as it was", async () => {
     expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
 
-test("a download removes what an earlier download left when the app stopped in the middle of it", async () => {
+test("the first download after the app starts removes what a download left when the app stopped in the middle of it", async () => {
     files.set("file:///documents/bl-downloads/7.bloompub", "part of a book");
     expect(await download("complete")).toBe(true);
     expect([...files]).toEqual([[bookPath, "the new book"]]);

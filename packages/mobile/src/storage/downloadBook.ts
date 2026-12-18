@@ -4,7 +4,6 @@ import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 
 let downloadCount = 0;
-let downloadsInProgress = 0;
 
 /**
  * Downloads a book into a file of its own, and moves it over `bookPath` only once the whole book has arrived. So a
@@ -18,11 +17,12 @@ export async function downloadBookFile(
     onProgress: (progress: DownloadProgress) => void,
     onTaskCreated: (task: DownloadTask) => void
 ): Promise<boolean> {
-    // As on Android, the folder is emptied when no download is using it. This removes what a download left when the
-    // app stopped in the middle of it.
-    if (downloadsInProgress === 0) safeUnlink(Locations.DownloadsFolder);
-    ensureFolder(Locations.DownloadsFolder);
-    downloadsInProgress++;
+    // Each download deletes its own file when it ends, so a file is left in the folder only when the app stopped in the
+    // middle of a download. The first download after the app starts removes those files.
+    if (downloadCount === 0) {
+        safeUnlink(Locations.DownloadsFolder);
+        ensureFolder(Locations.DownloadsFolder);
+    }
     const downloadPath = Path.join(
         Locations.DownloadsFolder,
         `${++downloadCount}.bloompub`
@@ -37,7 +37,6 @@ export async function downloadBookFile(
         await downloadFile.move(new File(bookPath), { overwrite: true });
         return true;
     } finally {
-        downloadsInProgress--;
         // Not downloadFile.uri, which a move changes to bookPath.
         safeUnlink(downloadPath);
     }
