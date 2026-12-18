@@ -8,6 +8,7 @@
 //
 // Kept apart from the launcher so that tests can call it.
 
+import path from "path";
 import { monitorsLeftToRight, monitorVariable, parseMonitorSetting } from "../../electron/src/windowPlacement.mjs";
 
 export { monitorVariable, opensOffEveryMonitor } from "../../electron/src/windowPlacement.mjs";
@@ -64,11 +65,14 @@ export function withWindowPosition(iniText: string, position: { x: number; y: nu
 }
 
 /**
- * The folder that holds an AVD's files, from the `path` line of the `<avd>.ini` that the SDK keeps for it, which follows
- * an AVD moved to another folder or drive. The emulator cannot start an AVD whose .ini lacks it.
+ * The folders that may hold an AVD's files, in the order that the emulator tries them, from the `<avd>.ini` that the SDK
+ * keeps for it in `avdHome`: its `path` line, which follows an AVD moved to another folder or drive, then its `path.rel`
+ * line, which is relative to the Android home folder above `avdHome` and follows a moved home.
  */
-export function avdFolder(avdIni: string): string | undefined {
-    return /^path\s*=\s*(.+?)\s*$/m.exec(avdIni)?.[1];
+export function avdFolders(avdIni: string, avdHome: string): string[] {
+    const absolute = /^path\s*=\s*(.+?)\s*$/m.exec(avdIni)?.[1];
+    const relative = /^path\.rel\s*=\s*(.+?)\s*$/m.exec(avdIni)?.[1];
+    return [absolute, relative && path.join(path.dirname(avdHome), relative)].filter((folder): folder is string => !!folder);
 }
 
 /** One line for the log: what the variable said, what the launcher does with it, and the monitors as it numbers them. */

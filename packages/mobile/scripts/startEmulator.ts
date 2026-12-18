@@ -20,7 +20,7 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import {
-    avdFolder,
+    avdFolders,
     describeLaunch,
     emulatorLaunch,
     type Monitor,
@@ -157,7 +157,7 @@ async function lockForeground() {
     });
     console.info(
         firstLine === "locked"
-            ? `${logPrefix}: Until the emulator has booted, only the user can change the window in front.`
+            ? `${logPrefix}: Until Android finishes booting, only the user can change the window in front.`
             : // lockForeground.ps1 and the emulator are both this script's children, so they get the same right to the focus.
               `${logPrefix}: The window in front could not be locked (${firstLine || "lockForeground.ps1 failed"}), so the emulator cannot take the focus anyway.`,
     );
@@ -166,13 +166,22 @@ async function lockForeground() {
 
 /** Writes the window's position where the emulator reads it when it starts: the AVD's emulator-user.ini. */
 function placeWindow(avdName: string, position: { x: number; y: number }) {
-    // Where the emulator looks for AVDs, in its own order.
-    const androidHome = process.env.ANDROID_EMULATOR_HOME ?? process.env.ANDROID_USER_HOME ?? path.join(os.homedir(), ".android");
-    const avdHome = process.env.ANDROID_AVD_HOME ?? path.join(androidHome, "avd");
-    const avdIniPath = path.join(avdHome, `${avdName}.ini`);
-    const folder = fs.existsSync(avdIniPath) ? avdFolder(fs.readFileSync(avdIniPath, "utf8")) : undefined;
-    if (!folder || !fs.existsSync(folder)) {
-        console.info(`${logPrefix}: ${avdIniPath} names no folder that exists, so the emulator's window opens where it was last.`);
+    // The folders where the emulator looks for an AVD's .ini, in its own order; it uses the first that has one. An AVD
+    // laid out in some way that this lookup misses starts where its window was last, which is harmless.
+    const { ANDROID_AVD_HOME, ANDROID_EMULATOR_HOME, ANDROID_USER_HOME, ANDROID_SDK_HOME } = process.env;
+    const avdIni = [
+        ANDROID_AVD_HOME,
+        ANDROID_EMULATOR_HOME && path.join(ANDROID_EMULATOR_HOME, "avd"),
+        ANDROID_USER_HOME && path.join(ANDROID_USER_HOME, "avd"),
+        ANDROID_SDK_HOME && path.join(ANDROID_SDK_HOME, ".android", "avd"),
+        path.join(os.homedir(), ".android", "avd"),
+    ]
+        .filter((home): home is string => !!home)
+        .map((home) => path.join(home, `${avdName}.ini`))
+        .find((iniPath) => fs.existsSync(iniPath));
+    const folder = avdIni && avdFolders(fs.readFileSync(avdIni, "utf8"), path.dirname(avdIni)).find((candidate) => fs.existsSync(candidate));
+    if (!folder) {
+        console.info(`${logPrefix}: Cannot find the folder of ${avdName}, so the emulator's window opens where it was last.`);
         return;
     }
     const iniPath = path.join(folder, "emulator-user.ini");

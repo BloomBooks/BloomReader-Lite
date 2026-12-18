@@ -1,5 +1,6 @@
+import path from "path";
 import { describe, expect, it } from "vite-plus/test";
-import { avdFolder, emulatorLaunch, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
+import { avdFolders, emulatorLaunch, withWindowPosition, type Monitor } from "./emulatorPlacement.ts";
 
 // Left to right: a monitor on the left, the primary in the middle, one on the right.
 const left: Monitor = { bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
@@ -28,13 +29,14 @@ describe("emulatorLaunch", () => {
     });
 });
 
-describe("avdFolder", () => {
-    it("follows the path in the AVD's .ini, which a moved AVD keeps", () => {
-        const ini = "avd.ini.encoding=UTF-8\r\npath=D:\\AVDs\\Pixel.avd\r\npath.rel=avd\\Pixel.avd\r\ntarget=android-33\r\n";
-        expect(avdFolder(ini)).toBe("D:\\AVDs\\Pixel.avd");
+describe("avdFolders", () => {
+    const avdHome = path.join("E:", "home", ".android", "avd");
+    it("tries the path line, which follows a moved AVD, then path.rel under the Android home, which follows a moved home", () => {
+        const ini = "avd.ini.encoding=UTF-8\r\npath=D:\\AVDs\\Pixel.avd\r\npath.rel=avd/Pixel.avd\r\ntarget=android-33\r\n";
+        expect(avdFolders(ini, avdHome)).toEqual(["D:\\AVDs\\Pixel.avd", path.join(avdHome, "Pixel.avd")]);
     });
-    it("finds no folder in an .ini that lacks the path line", () => {
-        expect(avdFolder("path.rel=avd\\Pixel.avd\ntarget=android-33\n")).toBeUndefined();
+    it("offers no folder from an .ini that has neither line", () => {
+        expect(avdFolders("target=android-33\n", avdHome)).toEqual([]);
     });
 });
 
