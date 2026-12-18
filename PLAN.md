@@ -78,9 +78,9 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 ### Release
 
-- Switch the app identifier from `org.sil.bloomreaderlite.preview` to the real one and generate credentials.
+- Switch the app identifier from `org.sil.bloom.reader.preview` to the real one and generate credentials. The Android app Bloom Reader is `org.sil.bloom.reader`. To reach its users as an update, this app needs that same identifier, the same signing key, a higher version code, and a way to pick up the books that they already have.
 - Google Play: the whole submission.
-- App Store: screenshots and remaining metadata. `store.config.json` still says "Bloom Reader Preview".
+- App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `ascAppId` in `eas.json` is the App Store record of the old identifier `org.sil.bloomreaderlite.preview`; change it when the record for the new one exists.
 - Android adaptive icon. The current icon is cropped.
 - Windows: a signing certificate and a place to publish installers. SIL has a shared signing action, which bloompub-viewer uses.
 - Web: domain, hosting and deployment.
