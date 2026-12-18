@@ -6,6 +6,15 @@ import { Path } from "../util/Path";
 let downloadCount = 0;
 
 /**
+ * Removes what a download left when the app stopped in the middle of it. Each download deletes its own file when it
+ * ends, so this is run once, when the app starts.
+ */
+export function emptyDownloadsFolder(): void {
+    safeUnlink(Locations.DownloadsFolder);
+    ensureFolder(Locations.DownloadsFolder);
+}
+
+/**
  * Downloads a book into a file of its own, and moves it over `bookPath` only once the whole book has arrived. So a
  * download that fails or is cancelled leaves an earlier copy of the same book as it was. Android Bloom Reader does the
  * same with its bl-downloads folder.
@@ -17,12 +26,6 @@ export async function downloadBookFile(
     onProgress: (progress: DownloadProgress) => void,
     onTaskCreated: (task: DownloadTask) => void
 ): Promise<boolean> {
-    // Each download deletes its own file when it ends, so a file is left in the folder only when the app stopped in the
-    // middle of a download. The first download after the app starts removes those files.
-    if (downloadCount === 0) {
-        safeUnlink(Locations.DownloadsFolder);
-        ensureFolder(Locations.DownloadsFolder);
-    }
     const downloadPath = Path.join(
         Locations.DownloadsFolder,
         `${++downloadCount}.bloompub`
