@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { destinationOf, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
+import { destinationOf, libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
 
 const bookList = "file:///C:/app/resources/web/index.html";
 const book = "file:///C:/app/resources/web/bloom-player/bloomplayer.htm?url=x";
@@ -40,9 +40,11 @@ describe("libraryKeyAction", () => {
     const key = (key, modifiers = {}) => ({ type: "keyDown", key, ...modifiers });
     it("reads the browsers' Back and Home keys", () => {
         expect(libraryKeyAction(key("ArrowLeft", { alt: true }))).toBe("library-back");
-        expect(libraryKeyAction(key("BrowserBack"))).toBe("library-back");
         expect(libraryKeyAction(key("Home", { alt: true }))).toBe("go_home");
-        expect(libraryKeyAction(key("BrowserHome"))).toBe("go_home");
+    });
+    it("leaves a keyboard's own Back and Home keys to the app commands they also send", () => {
+        expect(libraryKeyAction(key("BrowserBack"))).toBeUndefined();
+        expect(libraryKeyAction(key("BrowserHome"))).toBeUndefined();
     });
     it("leaves other keys to the page", () => {
         expect(libraryKeyAction(key("ArrowLeft"))).toBeUndefined();
@@ -50,5 +52,13 @@ describe("libraryKeyAction", () => {
         expect(libraryKeyAction(key("ArrowLeft", { alt: true, control: true }))).toBeUndefined();
         expect(libraryKeyAction(key("Tab"))).toBeUndefined();
         expect(libraryKeyAction({ ...key("ArrowLeft", { alt: true }), type: "keyUp" })).toBeUndefined();
+    });
+});
+
+describe("libraryAppCommand", () => {
+    it("reads the Back and Home app commands", () => {
+        expect(libraryAppCommand("browser-backward")).toBe("library-back");
+        expect(libraryAppCommand("browser-home")).toBe("go_home");
+        expect(libraryAppCommand("browser-forward")).toBeUndefined();
     });
 });

@@ -2,8 +2,8 @@
 // It checks that the window shows the frontend and saves a picture of it to that path. Then it checks that the "Get more
 // books" button opens Bloom Library in the app, that the library bar shows the page's title, that a link marked
 // external=true goes to the browser, that Back steps back through the library, and that Back, My Books, the site's
-// go_home and the keys Alt+Left and Alt+Home lead back to the book list, each moving the keyboard focus along. It quits
-// with 0 when all is well or 1 when not.
+// go_home, the keys Alt+Left and Alt+Home, and the Back app command lead back to the book list, each moving
+// the keyboard focus along. It quits with 0 when all is well or 1 when not.
 
 import { app, shell } from "electron";
 import fs from "node:fs";
@@ -65,6 +65,8 @@ async function checkWindow(window) {
         go_home: (_bar, site) => site.webContents.executeJavaScript(`window.ParentProxy.postMessage("go_home");`),
         "Alt+Left": (_bar, site) => site.webContents.sendInputEvent({ type: "keyDown", keyCode: "Left", modifiers: ["alt"] }),
         "Alt+Home": (_bar, site) => site.webContents.sendInputEvent({ type: "keyDown", keyCode: "Home", modifiers: ["alt"] }),
+        // What Windows sends the window for a keyboard's Back key and a mouse's Back button.
+        "the Back app command": () => window.emit("app-command", { preventDefault() {} }, "browser-backward"),
     };
     for (const [leave, leaveLibrary] of Object.entries(leaveBy)) {
         const bar = await openLibrary(window);
@@ -83,6 +85,7 @@ async function checkWindow(window) {
         }
         if (focusedLast !== window.webContents) throw new Error(`the keyboard did not go back to the book list after ${leave}`);
     }
+    if (window.listenerCount("app-command")) throw new Error("the closed library still listens for app commands");
     console.log("Smoke test passed: the book list rendered, and the library opened in the app and worked from its bar, its keys and the site.");
     console.log(`Screenshot: ${screenshotPath}`);
     app.exit(0);
