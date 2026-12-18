@@ -35,14 +35,26 @@ vi.mock("expo-file-system", () => {
             };
         }
     }
-    class Directory {}
+    class Directory {
+        uri: string;
+        constructor(uri: string) {
+            this.uri = uri;
+        }
+        create() {}
+        delete() {
+            for (const path of files.keys())
+                if (path.startsWith(this.uri + "/")) files.delete(path);
+        }
+    }
     const Paths = {
         cache: { uri: "file:///cache" },
         document: { uri: "file:///documents" },
-        info: (path: string) => ({
-            exists: files.has(path),
-            isDirectory: false,
-        }),
+        info: (path: string) => {
+            const isDirectory = [...files.keys()].some((p) =>
+                p.startsWith(path + "/")
+            );
+            return { exists: files.has(path) || isDirectory, isDirectory };
+        },
     };
     return { File, Directory, Paths };
 });
@@ -84,4 +96,10 @@ test("a download that fails part way leaves the earlier copy of the book as it w
 test("a paused download leaves the book as it was", async () => {
     expect(await download("pause")).toBe(false);
     expect([...files]).toEqual([[bookPath, "the old book"]]);
+});
+
+test("a download removes what an earlier download left when the app stopped in the middle of it", async () => {
+    files.set("file:///documents/bl-downloads/7.bloompub", "part of a book");
+    expect(await download("complete")).toBe(true);
+    expect([...files]).toEqual([[bookPath, "the new book"]]);
 });

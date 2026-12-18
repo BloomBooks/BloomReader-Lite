@@ -1,9 +1,10 @@
 import { DownloadProgress, DownloadTask, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
-import { safeUnlink } from "../util/FileUtil";
+import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 
 let downloadCount = 0;
+let downloadsInProgress = 0;
 
 /**
  * Downloads a book into a file of its own, and moves it over `bookPath` only once the whole book has arrived. So a
@@ -17,9 +18,14 @@ export async function downloadBookFile(
     onProgress: (progress: DownloadProgress) => void,
     onTaskCreated: (task: DownloadTask) => void
 ): Promise<boolean> {
+    // As on Android, the folder is emptied when no download is using it. This removes what a download left when the
+    // app stopped in the middle of it.
+    if (downloadsInProgress === 0) safeUnlink(Locations.DownloadsFolder);
+    ensureFolder(Locations.DownloadsFolder);
+    downloadsInProgress++;
     const downloadPath = Path.join(
-        Locations.CacheFolder,
-        `download-${++downloadCount}.bloompub`
+        Locations.DownloadsFolder,
+        `${++downloadCount}.bloompub`
     );
     const downloadFile = new File(downloadPath);
     try {
@@ -27,10 +33,11 @@ export async function downloadBookFile(
         onTaskCreated(task);
         // Rejects when the server answers with an error status, or the connection fails.
         if (!(await task.downloadAsync())) return false;
-        // The cache and the books folder are on the same file system, so this renames the file in one step.
+        // The two folders are on the same file system, so this renames the file in one step.
         await downloadFile.move(new File(bookPath), { overwrite: true });
         return true;
     } finally {
+        downloadsInProgress--;
         // Not downloadFile.uri, which a move changes to bookPath.
         safeUnlink(downloadPath);
     }
