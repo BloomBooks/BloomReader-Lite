@@ -19,8 +19,7 @@
         "bloom-player": "^2.22.0",
         "bloom-reader-lite-shared": "workspace:*",
         "react": "19.3.0",
-        "react-dom": "19.3.0",
-        "uuid": "^14.0.3"
+        "react-dom": "19.3.0"
     },
     "devDependencies": {
         "@types/node": "catalog:",

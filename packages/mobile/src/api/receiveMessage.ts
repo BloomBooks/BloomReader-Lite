@@ -1,3 +1,4 @@
+import { fieldOf } from "@shared/bridge/bloomPlayerMessages";
 import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
 
 /** Where receiveMessage sends a message that may be handled. */
@@ -55,9 +56,9 @@ export function receiveMessage(
         return;
     }
 
-    if (typeof data === "object" && data !== null && "kind" in data) {
+    if (fieldOf(data, "kind") !== undefined) {
         // A bridge message. Its server checks the rest; the method is read here only to check the access.
-        const method = "method" in data ? data.method : undefined;
+        const method = fieldOf(data, "method");
         if (!mayHandle(access, method)) {
             drop(String(method));
             return;
@@ -67,11 +68,7 @@ export function receiveMessage(
     }
 
     if (access !== "full") {
-        const messageType =
-            typeof data === "object" && data !== null && "messageType" in data
-                ? data.messageType
-                : undefined;
-        drop(String(messageType));
+        drop(String(fieldOf(data, "messageType")));
         return;
     }
     receivers.bloomPlayer(data);

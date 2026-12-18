@@ -4,14 +4,13 @@ import {
     contract,
     FrontendEventName,
     FrontendEventParams,
-    isBackendEventName,
+    isNameIn,
     MethodName,
     methodTimeoutMs,
     MethodParams,
     MethodResult,
 } from "./contract";
 import {
-    BRIDGE_VERSION,
     BridgeError,
     describeError,
     parseEnvelope,
@@ -37,8 +36,6 @@ export type BridgeClient = {
         event: E,
         params: FrontendEventParams<E>
     ): void;
-    /** Stops listening to the transport, and fails the requests still waiting. */
-    close(): void;
 };
 
 type Pending = {
@@ -69,7 +66,7 @@ export function createClient(
         return request;
     };
 
-    const stopListening = transport.onMessage((raw) => {
+    transport.onMessage((raw) => {
         const envelope = parseEnvelope(raw, "client");
         if (!envelope) return;
         if (envelope.kind === "response") {
@@ -98,7 +95,7 @@ export function createClient(
                     )
                 );
         } else if (envelope.kind === "event") {
-            if (!isBackendEventName(envelope.method)) {
+            if (!isNameIn(contract.backendEvents, envelope.method)) {
                 console.warn(
                     `[bridge client] Dropped an event that the contract does not have: ${envelope.method}`
                 );
@@ -142,7 +139,7 @@ export function createClient(
             };
             sendSafely(
                 transport,
-                serialize({ v: BRIDGE_VERSION, kind: "request", id, method, params }),
+                serialize({ kind: "request", id, method, params }),
                 fail
             );
         });
@@ -168,17 +165,9 @@ export function createClient(
             // An event needs no answer, so a failure to send it has nobody to tell. Logging it could send another.
             sendSafely(
                 transport,
-                serialize({ v: BRIDGE_VERSION, kind: "event", method: event, params }),
+                serialize({ kind: "event", method: event, params }),
                 () => {}
             );
-        },
-        close() {
-            stopListening();
-            for (const id of pending.keys()) {
-                settle(id)?.reject(
-                    new BridgeError("transport", "The client was closed.")
-                );
-            }
         },
     };
 }

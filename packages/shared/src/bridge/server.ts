@@ -5,11 +5,9 @@ import {
     FrontendEventHandlers,
     FrontendEventName,
     Handlers,
-    isFrontendEventName,
-    isMethodName,
+    isNameIn,
 } from "./contract";
 import {
-    BRIDGE_VERSION,
     BridgeErrorCode,
     describeError,
     parseEnvelope,
@@ -47,14 +45,13 @@ export function createServer(
         const fail = (code: BridgeErrorCode, message: string) => {
             console.warn(`[bridge server] ${method} failed (${code}): ${message}`);
             return serialize({
-                v: BRIDGE_VERSION,
                 kind: "response",
                 id,
                 method,
                 error: { code, message },
             });
         };
-        if (!isMethodName(method)) {
+        if (!isNameIn(contract.methods, method)) {
             return fail("unknown-method", `There is no method ${method}.`);
         }
         const definition = contract.methods[method];
@@ -80,7 +77,6 @@ export function createServer(
             );
         }
         return serialize({
-            v: BRIDGE_VERSION,
             kind: "response",
             id,
             method,
@@ -110,7 +106,7 @@ function receiveEvent(
     params: unknown,
     eventHandlers: FrontendEventHandlers
 ) {
-    if (!isFrontendEventName(name)) {
+    if (!isNameIn(contract.frontendEvents, name)) {
         console.warn(
             `[bridge server] Dropped an event that the contract does not have: ${name}`
         );
@@ -148,7 +144,7 @@ export function sendEvent<E extends BackendEventName>(
 ): void {
     sendSafely(
         transport,
-        serialize({ v: BRIDGE_VERSION, kind: "event", method: event, params }),
+        serialize({ kind: "event", method: event, params }),
         (e) =>
             console.warn(
                 `[bridge server] Could not send ${event}: ${describeError(e)}`
