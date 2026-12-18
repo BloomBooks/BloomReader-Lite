@@ -1,9 +1,12 @@
 // Note: Hmm, this file is broader than just BR-Lite and maybe should live elsewhere.
 // it could live in its own repository, or maybe better would be to be distributed with BloomPlayer
 
-export type BloomPlayerMessage = SendAnalyticsMessage | LogErrorMessage;
+export type BloomPlayerMessage =
+    | SendAnalyticsMessage
+    | LogErrorMessage
+    | BackButtonClickedMessage;
 
-export type BloomPlayerMessageTypes = "sendAnalytics" | "logError";
+export type BloomPlayerMessageTypes = BloomPlayerMessage["messageType"];
 
 export type SendAnalyticsMessage = {
     messageType: "sendAnalytics";
@@ -18,6 +21,10 @@ export type SendAnalyticsMessage = {
 export type LogErrorMessage = {
     messageType: "logError";
     message: string;
+};
+
+export type BackButtonClickedMessage = {
+    messageType: "backButtonClicked";
 };
 
 // TODO: Add the remaining ones.

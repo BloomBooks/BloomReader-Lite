@@ -16,7 +16,7 @@ import * as ErrorLog from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 
-export function useApi() {
+export function useApi(showBookList: () => void) {
     const bloomContext = useContext(BloomContext);
 
     const respondToFrontend = useRespondToFrontend();
@@ -106,6 +106,7 @@ export function useApi() {
                 indexPath: htmUrl,
             });
         },
+        showBookList,
         errorLog: (data: LogErrorMessage) => {
             ErrorLog.logError({
                 logMessage: data.message,

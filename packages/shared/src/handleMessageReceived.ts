@@ -23,6 +23,10 @@ export function handleMessageReceived(
             case "get-thumbnail":
                 api.getThumbnail(data);
                 break;
+            case "backButtonClicked":
+            case "go_home":
+                api.showBookList();
+                break;
             case "unpack-zip-file":
                 api.unpackZipFile(data);
                 break;
@@ -41,9 +45,6 @@ export function handleMessageReceived(
             //             canGoBack: true,
             //         })
             //     );
-            //     break;
-            // case "backButtonClicked":
-            //     props.navigation.goBack();
             //     break;
             // case "bookStats":
             //     onBookStats(data);
