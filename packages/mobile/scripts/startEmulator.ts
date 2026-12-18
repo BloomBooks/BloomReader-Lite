@@ -79,6 +79,7 @@ console.info(`${logPrefix}: ${emulatorPath} ${args.join(" ")}  (output in ${logP
 // one of its own, in a window that opens in front of the developer's (in Windows Terminal, when that is the default
 // terminal).
 const emulator = spawn(emulatorPath, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: dontDisturb });
+foregroundLock?.stdin.end(`${emulator.pid}\n`);
 emulator.stdout.pipe(log);
 emulator.stderr.pipe(log);
 emulator.on("exit", (code) => {
@@ -91,7 +92,8 @@ if (!(await waitForBoot())) {
     shutdown();
     fail(bootTimeoutMessage);
 }
-foregroundLock?.stdin.end();
+// The helper normally ended when the emulator's window opened; this lifts the lock if it never saw the window.
+foregroundLock?.kill();
 console.info(`${logPrefix}: ${serial} has booted ${avd}.`);
 
 function splitAtDoubleDash(argv: string[]): [string[], string[]] {
@@ -140,7 +142,10 @@ function listMonitors(): Monitor[] {
     return JSON.parse(json) as Monitor[];
 }
 
-/** Starts lockForeground.ps1, which keeps the lock until its input closes, and waits until it has tried to lock. */
+/**
+ * Starts lockForeground.ps1, which keeps the lock until the emulator whose process id it reads has opened its window,
+ * and waits until it has tried to lock.
+ */
 async function lockForeground() {
     const helper = path.join(import.meta.dirname, "lockForeground.ps1");
     const lock = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", helper], {
@@ -155,9 +160,14 @@ async function lockForeground() {
         });
         lock.on("exit", () => resolve(text.trim()));
     });
+    lock.stdout.on("data", (chunk) => {
+        if (String(chunk).includes("window")) {
+            console.info(`${logPrefix}: The emulator's window is open, so other programs can bring their windows to the front again.`);
+        }
+    });
     console.info(
         firstLine === "locked"
-            ? `${logPrefix}: Until Android finishes booting, only the user can change the window in front.`
+            ? `${logPrefix}: Until the emulator's window is open, only the user can change the window in front.`
             : // lockForeground.ps1 and the emulator are both this script's children, so they get the same right to the focus.
               `${logPrefix}: The window in front could not be locked (${firstLine || "lockForeground.ps1 failed"}), so the emulator cannot take the focus anyway.`,
     );
