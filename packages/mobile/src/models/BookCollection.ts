@@ -22,28 +22,34 @@ const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 export const COLLECTION_FORMAT_VERSION = "4";
 
-export async function syncCollectionAndFetch(): Promise<BookCollection> {
-    let collection = await getBookCollection();
-    collection = await syncPublicDirs(collection);
-    await writeCollection(collection);
-    return collection;
+export function syncCollectionAndFetch(): Promise<BookCollection> {
+    return changeCollection(async () => {
+        let collection = await getBookCollection();
+        collection = await syncPublicDirs(collection);
+        await writeCollection(collection);
+        return collection;
+    });
 }
 
-export async function importBookToCollection(
+export function importBookToCollection(
     filepath: string,
     importMethod: BRAnalytics.AddedBooksMethod | null
 ): Promise<BookCollectionWithNewBook> {
-    const collection = await getBookCollection();
-    const book = await BookStorage.importBookFile(filepath);
-    collection.books = collection.books.filter((b) => b.filepath !== filepath); // Remove any existing copy
-    collection.books.push(book);
-    await writeCollection(collection);
+    return changeCollection(async () => {
+        const collection = await getBookCollection();
+        const book = await BookStorage.importBookFile(filepath);
+        collection.books = collection.books.filter(
+            (b) => b.filepath !== filepath
+        ); // Remove any existing copy
+        collection.books.push(book);
+        await writeCollection(collection);
 
-    if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
-    return {
-        ...collection,
-        newBook: book,
-    };
+        if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
+        return {
+            ...collection,
+            newBook: book,
+        };
+    });
 }
 
 // export async function importBookDirToCollection(
@@ -65,33 +71,54 @@ export async function updateBookListFormatIfNeeded(
 
     // TODO: This can take some time, so let the user know what we're up to (I18n key "UpdatingBookCollectionFormat").
 
-    const oldBookList = (await readList(BOOK_LIST_KEY)) as Book[];
-    const newBookList: Book[] = [];
-    for (let i = 0; i < oldBookList.length; ++i) {
-        newBookList.push(
-            await BookStorage.importBookFile(oldBookList[i].filepath)
-        );
-    }
-    await writeCollection({
-        books: newBookList,
-        shelves: (await readList(SHELF_LIST_KEY)) as Shelf[],
+    await changeCollection(async () => {
+        const oldBookList = (await readList(BOOK_LIST_KEY)) as Book[];
+        const newBookList: Book[] = [];
+        for (let i = 0; i < oldBookList.length; ++i) {
+            newBookList.push(
+                await BookStorage.importBookFile(oldBookList[i].filepath)
+            );
+        }
+        await writeCollection({
+            books: newBookList,
+            shelves: (await readList(SHELF_LIST_KEY)) as Shelf[],
+        });
     });
 }
 
-export async function deleteBookOrShelf(
+export function deleteBookOrShelf(
     bookOrShelf: BookOrShelf
 ): Promise<BookCollection> {
-    const collection = await getBookCollection();
-    const toDelete = itemsToDelete(bookOrShelf, collection);
-    BookStorage.deleteBooksAndShelves(toDelete);
-    collection.books = collection.books.filter(
-        (b) => !toDelete.some((item) => item.filepath === b.filepath)
+    return changeCollection(async () => {
+        const collection = await getBookCollection();
+        const toDelete = itemsToDelete(bookOrShelf, collection);
+        BookStorage.deleteBooksAndShelves(toDelete);
+        collection.books = collection.books.filter(
+            (b) => !toDelete.some((item) => item.filepath === b.filepath)
+        );
+        collection.shelves = collection.shelves.filter(
+            (s) => !toDelete.some((item) => isShelf(item) && item.id === s.id)
+        );
+        await writeCollection(collection);
+        return collection;
+    });
+}
+
+// The change that runs last; each new change waits for it.
+let lastChange: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs each change to the stored collection only after the one before it has finished.
+ * Each change reads the stored collection and writes it back, so two that overlapped would lose one of them.
+ */
+function changeCollection<T>(change: () => Promise<T>): Promise<T> {
+    const result = lastChange.then(change);
+    // A change that fails must not stop the ones after it; its caller gets the error from result.
+    lastChange = result.then(
+        () => {},
+        () => {}
     );
-    collection.shelves = collection.shelves.filter(
-        (s) => !toDelete.some((item) => isShelf(item) && item.id === s.id)
-    );
-    await writeCollection(collection);
-    return collection;
+    return result;
 }
 
 function addToCollection(
@@ -204,11 +231,23 @@ async function writeCollection(collection: BookCollection): Promise<void> {
         });
     }
     // Even when saving failed, the collection in memory is the one to show.
+    currentCollection = collection;
     for (const listener of listeners) listener(collection);
 }
 
 type CollectionListener = (collection: BookCollection) => void;
 const listeners = new Set<CollectionListener>();
+
+// The collection as last written, empty until the first write.
+let currentCollection: BookCollection = emptyBookCollection();
+
+/**
+ * Returns the collection as last written. It is the same object until the collection changes, as
+ * useSyncExternalStore requires.
+ */
+export function getCurrentCollection(): BookCollection {
+    return currentCollection;
+}
 
 /**
  * Calls the listener with the new collection each time the collection changes, whatever changed it.

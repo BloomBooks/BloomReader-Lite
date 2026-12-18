@@ -2,7 +2,7 @@
 
 The cross-platform version of [Bloom Reader](https://github.com/BloomBooks/BloomReader). The goal is an app that looks and behaves like the Android app, and that will replace it. Until then it is called "BR Preview".
 
-`packages/shared`, `packages/web`, `packages/mobile` and `packages/electron` are one pnpm workspace, managed with [Vite+](https://viteplus.dev/guide/) (`vp`). `packages/electron` is the Windows app; so far it only shows the web frontend in a window. See [its README](packages/electron/README.md).
+`packages/shared`, `packages/web`, `packages/mobile` and `packages/electron` are one pnpm workspace, managed with [Vite+](https://viteplus.dev/guide/) (`vp`). `packages/electron` is the desktop app; so far it only shows the web frontend in a window. See [its README](packages/electron/README.md).
 
 # Getting Started
 

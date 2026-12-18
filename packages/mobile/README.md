@@ -80,7 +80,7 @@ Note: `vp run start` can flaky sometimes (missing asset error when you try to ru
 
 ## Android emulator
 
-Agents and test runs start the Android emulator with `vp run emulator`, not with the SDK's `emulator` command or Android Studio, so that it stays off the developer's screen and never takes the focus. The script takes BloomDesktop's `--automation` and `--dont-disturb` switches, as the Windows app in `packages/electron` does, so one setting of the environment variable `BLOOM_AUTOMATION_MONITOR` places the windows of all three:
+Agents and test runs start the Android emulator with `vp run emulator`, not with the SDK's `emulator` command or Android Studio, so that it stays off the developer's screen and never takes the focus. The script takes BloomDesktop's `--automation` and `--dont-disturb` switches, as the desktop app in `packages/electron` does, so one setting of the environment variable `BLOOM_AUTOMATION_MONITOR` places the windows of all three:
 
 | `BLOOM_AUTOMATION_MONITOR`                                                        | The emulator                                     |
 | --------------------------------------------------------------------------------- | ------------------------------------------------ |

@@ -31,13 +31,13 @@ jobs:
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             - name: Setup Vite+
-              uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+              uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
               with:
                   node-version-file: .node-version
                   cache: true
                   run-install: false
 
-            # Only the repo root, the Windows app and the packages it uses, not the mobile app's much larger tree.
+            # Only the repo root, the desktop app and the packages it uses, not the mobile app's much larger tree.
             - name: Install dependencies
               run: vp install --frozen-lockfile --filter "bloom-reader-lite-electron..." --filter bloom-reader-lite
 

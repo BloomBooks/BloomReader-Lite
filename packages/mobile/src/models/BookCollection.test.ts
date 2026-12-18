@@ -32,6 +32,7 @@ vi.mock("../util/FileUtil", () => ({
 
 const {
     deleteBookOrShelf,
+    getCurrentCollection,
     importBookToCollection,
     subscribeToCollectionChanges,
     updateBookListFormatIfNeeded,
@@ -140,4 +141,47 @@ test("tells its listeners of the books it brought up to the current format", asy
     unsubscribe();
 
     expect(seen).toEqual([[sampleBook]]);
+});
+
+test("keeps both books when two imports overlap", async () => {
+    const otherBookPath = "file:///Books/Another_Book.bloompub";
+
+    await Promise.all([
+        importBookToCollection(sampleBook.filepath, null),
+        importBookToCollection(otherBookPath, null),
+    ]);
+
+    const storedPaths = JSON.parse(stored.get("bloomreader.books.books")!).map(
+        (b: Book) => b.filepath
+    );
+    expect(storedPaths).toEqual([sampleBook.filepath, otherBookPath]);
+});
+
+test("goes on changing the collection after a change fails", async () => {
+    setItem = async () => {
+        throw new Error("storage full");
+    };
+    stored.set("bloomreader.books.books", "not JSON");
+
+    await expect(syncCollectionAndFetch()).rejects.toThrow();
+    stored.clear();
+    setItem = async (key, value) => {
+        stored.set(key, value);
+    };
+    await importBookToCollection(sampleBook.filepath, null);
+
+    expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
+        sampleBook,
+    ]);
+});
+
+test("gives the collection as last changed, the same object until it changes again", async () => {
+    const imported = await importBookToCollection(sampleBook.filepath, null);
+    const current = getCurrentCollection();
+
+    expect(current.books).toEqual(imported.books);
+    expect(getCurrentCollection()).toBe(current);
+
+    await deleteBookOrShelf(sampleBook as Book);
+    expect(getCurrentCollection().books).toEqual([]);
 });
