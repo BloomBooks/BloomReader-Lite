@@ -19,25 +19,24 @@ on:
             releaseChannel:
                 type: string
                 required: true
+            platforms:
+                type: string
+                description: 'A JSON list of the platforms to build. Without it, both android and ios build.'
+                required: false
 run-name: Local Build - ${{ inputs.releaseChannel }}
 
 jobs:
     build-mobile:
         name: ${{ matrix.platform }} binaries
         if: ${{ always() }}
-        runs-on: ${{ matrix.os }}
+        runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
         defaults:
             run:
                 working-directory: packages/mobile
 
         strategy:
             matrix:
-                platform: [android, ios]
-                include:
-                    - os: ubuntu-latest
-                      platform: android
-                    - os: macos-latest
-                      platform: ios
+                platform: ${{ fromJSON(inputs.platforms || '["android", "ios"]') }}
             fail-fast: false
         steps:
             - name: Check for EXPO_TOKEN
@@ -92,23 +91,13 @@ jobs:
               working-directory: tools/eas
 
             - name: "[${{ matrix.platform }}] EAS Local Build"
-              id: eas-build
-              # The iOS build cannot sign without the Apple distribution certificate and credentials, which
-              # we do not have yet, so its failure only warns (see the next step). Remove this
-              # continue-on-error and the warning step once the Apple credentials are available on Expo.
-              continue-on-error: ${{ matrix.platform == 'ios' }}
               run: node ../../tools/eas/eas.mjs build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
               env:
                   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
               # If something goes wrong, the following 2 pages are useful guides for understanding the outline of the build process:
               # https://docs.expo.dev/build-reference/android-builds/ or https://docs.expo.dev/build-reference/ios-builds/
 
-            - name: "[${{ matrix.platform }}] Warn that the iOS build failed"
-              if: steps.eas-build.outcome == 'failure'
-              run: echo "::warning title=iOS build failed::The iOS EAS build failed. Until the Apple distribution certificate and credentials are available, this does not fail the run, and no iOS binary is uploaded."
-
             - name: "[${{ matrix.platform }}] Upload binary"
-              if: steps.eas-build.outcome == 'success'
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
                   name: BloomReaderLite-${{ matrix.platform }}-${{ inputs.releaseChannel }}
