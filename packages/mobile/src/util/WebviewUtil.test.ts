@@ -1,5 +1,5 @@
 import vm from "node:vm";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { WebviewUtil } from "./WebviewUtil";
 
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -35,14 +35,14 @@ function fakePage(protocol: string) {
 describe("the script injected before a page loads", () => {
     test("a string message from the app's page reaches native unchanged", () => {
         const page = fakePage("file:");
-        const message = JSON.stringify({ messageType: "get-book-collection" });
+        const message = JSON.stringify({ v: 1, kind: "request", id: "1", method: "getBookCollection" });
         page.window.postMessage(message);
         expect(page.received).toEqual([wrapped(message)]);
     });
 
     test("an object message from the app's page reaches native as JSON", () => {
         const page = fakePage("file:");
-        const message = { messageType: "go_home" };
+        const message = { messageType: "backButtonClicked" };
         page.window.postMessage(message);
         expect(page.received).toEqual([wrapped(JSON.stringify(message))]);
     });
@@ -54,9 +54,10 @@ describe("the script injected before a page loads", () => {
         const { bridgeToken, message } = JSON.parse(page.received[0]);
         expect(bridgeToken).toBe(token);
         expect(JSON.parse(message)).toMatchObject({
-            messageType: "console-log",
-            logLevel: "warn",
-            message: "hi",
+            v: 1,
+            kind: "event",
+            method: "consoleLog",
+            params: { logLevel: "warn", message: "hi" },
         });
     });
 
@@ -69,12 +70,24 @@ describe("the script injected before a page loads", () => {
         expect(JSON.stringify(page.window)).not.toContain(token);
     });
 
-    test("a message from Bloom Library reaches native as a message type", () => {
+    test("Bloom Library's go_home reaches native as a request for showBookList", () => {
         const page = fakePage("https:");
         page.window.ParentProxy?.postMessage("go_home");
+        expect(page.received).toHaveLength(1);
         // A remote page's messages carry no token.
+        expect(JSON.parse(page.received[0])).toEqual({
+            v: 1,
+            kind: "request",
+            id: expect.any(String),
+            method: "showBookList",
+        });
+    });
+
+    test("any other message from Bloom Library reaches native as it came", () => {
+        const page = fakePage("https:");
+        page.window.ParentProxy?.postMessage("something_else");
         expect(page.received).toEqual([
-            JSON.stringify({ messageType: "go_home" }),
+            JSON.stringify({ messageType: "something_else" }),
         ]);
     });
 
@@ -87,64 +100,4 @@ describe("the script injected before a page loads", () => {
         expect(page.window.postMessage).toBe(page.ownPostMessage);
         expect(page.context.console).toBe(page.ownConsole);
     });
-});
-
-describe("frontendCall", () => {
-    /** Runs the script in a page with this protocol, and returns what the frontend's method received. */
-    function callFrontend(
-        protocol: string,
-        method: "notify" | "respond",
-        argument: unknown
-    ) {
-        const notify = vi.fn();
-        const respond = vi.fn();
-        const context = {
-            window: {
-                location: { protocol },
-                bloomReaderLite: { toFrontend: { notify, respond } },
-            },
-            injected: false,
-        };
-        vm.runInNewContext(
-            WebviewUtil.frontendCall(method, argument),
-            context
-        );
-        return { notify, respond, injected: context.injected };
-    }
-
-    // In a script that puts JSON in a string literal by escaping only the quotes, this title closes the string and
-    // the call, runs a statement of its own, and comments out the rest.
-    const hostileTitle = '");injected=true;//';
-
-    test("a book title with a quote reaches notify whole, and runs nothing", () => {
-        const message = JSON.stringify({
-            messageType: "book-collection-changed",
-            bookCollection: { books: [{ title: hostileTitle }] },
-        });
-        const result = callFrontend("file:", "notify", message);
-        expect(result.injected).toBe(false);
-        expect(result.notify).toHaveBeenCalledWith(message);
-        expect(JSON.parse(result.notify.mock.calls[0][0])).toEqual(
-            JSON.parse(message)
-        );
-    });
-
-    test("a book title with quotes reaches respond whole, and runs nothing", () => {
-        const response = {
-            messageType: "get-book-collection-response",
-            requestId: "1",
-            bookCollection: { books: [{ title: hostileTitle }] },
-        };
-        const result = callFrontend("file:", "respond", response);
-        expect(result.injected).toBe(false);
-        expect(result.respond).toHaveBeenCalledWith(response);
-    });
-
-    test.each(["https:", "http:", "about:", "data:"])(
-        "a page whose protocol is %s gets nothing",
-        (protocol) => {
-            const result = callFrontend(protocol, "respond", { a: 1 });
-            expect(result.respond).not.toHaveBeenCalled();
-        }
-    );
 });

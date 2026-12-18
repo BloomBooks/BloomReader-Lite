@@ -11,13 +11,15 @@ import {
     ShouldStartLoadRequest,
     WebViewNavigation,
 } from "react-native-webview/lib/WebViewTypes";
+import { receiveBloomPlayerMessage } from "@shared/bridge/bloomPlayerMessages";
+import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { useApi } from "./api/api";
+import { bridgeEventHandlers, useBridgeHandlers } from "./api/api";
 import { receiveMessage } from "./api/receiveMessage";
+import { createWebViewHostTransport } from "./api/webViewHostTransport";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
-import { useNotifyFrontend } from "./hooks/toFrontendHooks";
 import {
     importBookToCollection,
     syncCollectionAndFetch,
@@ -100,22 +102,33 @@ export const WebviewHost: FunctionComponent = () => {
         // TODO: run checkForBooksToImport (see BloomReader-RN)
     });
 
-    const handleReplyToFrontEnd = useNotifyFrontend();
-
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    const apiHandler = useApi(showBookList);
+    const [transport] = useState(createWebViewHostTransport);
+    const handlers = useBridgeHandlers(showBookList);
+    // The transport sends through the WebView, which the ref gives it once the WebView exists.
+    const attachWebView = useCallback(
+        (webView: WebView<object> | null) => {
+            webviewRef.current = webView;
+            transport.setWebView(webView);
+        },
+        [transport, webviewRef]
+    );
+
+    // The server subscribes to the transport, which is a system outside React, and its handlers read the current
+    // collection, so it is made again when they change and stopped when the component goes.
+    useEffect(() => {
+        const server = createServer(transport, handlers, bridgeEventHandlers);
+        return server.close;
+    }, [transport, handlers]);
 
     useEffect(() => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
         if (screen !== "book-list") return;
 
-        handleReplyToFrontEnd({
-            messageType: "book-collection-changed",
-            bookCollection: bloomContext.bookCollection,
-        });
-    }, [bloomContext.bookCollection, handleReplyToFrontEnd, screen]);
+        sendEvent(transport, "collectionChanged", bloomContext.bookCollection);
+    }, [bloomContext.bookCollection, transport, screen]);
 
     const downloadBookAsync = async (bloomPubUrl: string) => {
         const fileName = Path.getFileName(bloomPubUrl);
@@ -172,7 +185,7 @@ export const WebviewHost: FunctionComponent = () => {
                 />
             )}
             <WebView<object>
-                ref={webviewRef}
+                ref={attachWebView}
                 style={styles.webViewStyles}
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
@@ -213,7 +226,13 @@ export const WebviewHost: FunctionComponent = () => {
                         event.nativeEvent,
                         Locations.WebRootFolder,
                         BRIDGE_TOKEN,
-                        apiHandler
+                        {
+                            bridge: transport.deliver,
+                            bloomPlayer: (data) =>
+                                receiveBloomPlayerMessage(data, {
+                                    backButtonClicked: showBookList,
+                                }),
+                        }
                     )
                 }
                 onShouldStartLoadWithRequest={(

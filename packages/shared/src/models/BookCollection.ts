@@ -1,9 +1,11 @@
-import { Book, Shelf } from "./BookOrShelf";
+import { z } from "zod";
+import { Book, bookSchema, shelfSchema } from "./BookOrShelf";
 
-export interface BookCollection {
-    books: Book[];
-    shelves: Shelf[];
-}
+export const bookCollectionSchema = z.object({
+    books: z.array(bookSchema),
+    shelves: z.array(shelfSchema),
+});
+export type BookCollection = z.infer<typeof bookCollectionSchema>;
 
 export interface BookCollectionWithNewBook extends BookCollection {
     newBook?: Book;

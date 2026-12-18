@@ -14,11 +14,9 @@ import {
     isShelf,
     sortedListForShelf,
 } from "bloom-reader-lite-shared/dist/models/BookOrShelf";
-import { UnpackZipFileRequestBase } from "bloom-reader-lite-shared/dist/toBackend/requests";
-import { MessageToFrontend } from "bloom-reader-lite-shared/dist/toFrontend/messages";
-import { ResponseToFrontend } from "bloom-reader-lite-shared/dist/toFrontend/responses";
 import { useMountEffect } from "bloom-reader-lite-shared/dist/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
+import { backend } from "../../api/backend";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 
@@ -116,20 +114,18 @@ export const BookList: FunctionComponent = () => {
         //     bookUrl: book.filepath,
         // });
 
-        const request: UnpackZipFileRequestBase = {
-            messageType: "unpack-zip-file",
-            zipFilePath: book.filepath,
-        };
-        const response = await window.bloomReaderLite.api.requestAsync(request);
-
-        if (response.messageType !== "unpack-zip-file-response") {
-            return;
-        } else if (!response.success) {
+        let url: string;
+        try {
+            ({ url } = await backend().methods.openBook({
+                bookPath: book.filepath,
+            }));
+        } catch (e) {
             // TODO: Inform the user that extracting the book failed and tell them what to try next.
+            console.warn("Could not open the book.", e);
             return;
         }
 
-        onBookUnpacked(response.indexPath);
+        onBookUnpacked(url);
     };
 
     const openShelf = (shelf: Shelf) => {
@@ -231,41 +227,17 @@ export const BookList: FunctionComponent = () => {
     // An effect, because the book collection lives in the backend, outside React: the list asks for it once when it
     // appears, and listens for changes until it goes away.
     useMountEffect(() => {
-        const updateBookCollection = (
-            data: MessageToFrontend | ResponseToFrontend
-        ) => {
-            if (
-                data.messageType !== "book-collection-changed" &&
-                data.messageType !== "get-book-collection-response"
-            ) {
-                return;
-            }
-            setBookCollection(data.bookCollection);
-        };
         // On startup, let the backend know that we want to know the current book collection.
         // (The backend could notify us automatically when the book collection changes,
         // but the collection being initialized would happen prior to this code in web-land being ready,
         // so we should explicitly request the collection the first time we're ready)
-        window.bloomReaderLite.api
-            .requestAsync({
-                messageType: "get-book-collection",
-            })
-            .then(updateBookCollection);
+        backend()
+            .methods.getBookCollection()
+            .then(setBookCollection)
+            .catch((e) => console.warn("Could not get the books.", e));
 
         // Also subscribe to notifications whenever the book collection changes
-        window.bloomReaderLite.api.subscribe(
-            "book-collection-changed",
-            updateBookCollection
-        );
-
-        // Cleanup
-        return () => {
-            console.info("Unsubscribing from book-collection-changed.");
-            window.bloomReaderLite.api.unsubscribe(
-                "book-collection-changed",
-                updateBookCollection
-            );
-        };
+        return backend().on("collectionChanged", setBookCollection);
     });
 
     const booksJsx = list.map((item) => {
