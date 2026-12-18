@@ -4,7 +4,9 @@ import {
     contract,
     FrontendEventName,
     FrontendEventParams,
+    isBackendEventName,
     MethodName,
+    methodTimeoutMs,
     MethodParams,
     MethodResult,
 } from "./contract";
@@ -17,7 +19,7 @@ import {
 } from "./envelope";
 import { sendSafely, Transport } from "./transport";
 
-/** How long a request waits for its response, unless createClient is told otherwise. */
+/** How long a request waits for its response, unless createClient is told otherwise or the method gives its own. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
 export type BridgeClient = {
@@ -96,15 +98,15 @@ export function createClient(
                     )
                 );
         } else if (envelope.kind === "event") {
-            const schema =
-                contract.backendEvents[envelope.method as BackendEventName];
-            if (!schema) {
+            if (!isBackendEventName(envelope.method)) {
                 console.warn(
                     `[bridge client] Dropped an event that the contract does not have: ${envelope.method}`
                 );
                 return;
             }
-            const params = schema.safeParse(envelope.params);
+            const params = contract.backendEvents[envelope.method].safeParse(
+                envelope.params
+            );
             if (!params.success) {
                 console.warn(
                     `[bridge client] Dropped a ${envelope.method} event that does not fit the contract: ${params.error.message}`
@@ -123,15 +125,16 @@ export function createClient(
     const call = (method: MethodName, params: unknown) =>
         new Promise<unknown>((resolve, reject) => {
             const id = `${idPrefix}-${nextId++}`;
+            const wait = methodTimeoutMs(method) ?? timeoutMs;
             const timer = setTimeout(() => {
                 if (settle(id))
                     reject(
                         new BridgeError(
                             "timeout",
-                            `No response to ${method} in ${timeoutMs} ms.`
+                            `No response to ${method} in ${wait} ms.`
                         )
                     );
-            }, timeoutMs);
+            }, wait);
             pending.set(id, { method, resolve, reject, timer });
             const fail = (e: unknown) => {
                 if (settle(id))

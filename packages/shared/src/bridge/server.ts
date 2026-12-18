@@ -5,6 +5,7 @@ import {
     FrontendEventHandlers,
     FrontendEventName,
     Handlers,
+    isFrontendEventName,
     isMethodName,
 } from "./contract";
 import {
@@ -109,21 +110,20 @@ function receiveEvent(
     params: unknown,
     eventHandlers: FrontendEventHandlers
 ) {
-    const schema = contract.frontendEvents[name as FrontendEventName];
-    if (!schema) {
+    if (!isFrontendEventName(name)) {
         console.warn(
             `[bridge server] Dropped an event that the contract does not have: ${name}`
         );
         return;
     }
-    const checked = schema.safeParse(params);
+    const checked = contract.frontendEvents[name].safeParse(params);
     if (!checked.success) {
         console.warn(
             `[bridge server] Dropped a ${name} event that does not fit the contract: ${checked.error.message}`
         );
         return;
     }
-    const handler = eventHandlers[name as FrontendEventName];
+    const handler = eventHandlers[name];
     if (!handler) {
         console.warn(`[bridge server] No handler for the ${name} event.`);
         return;

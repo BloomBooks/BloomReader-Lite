@@ -10,7 +10,8 @@ import { bookCollectionSchema } from "../models/BookCollection";
  * - `backendEvents`: messages that a backend sends to the frontend unasked. No response.
  * - `frontendEvents`: messages that the frontend sends to a backend and needs no response to.
  *
- * A method with no params has `params: z.void()`, and one with no result has `result: z.void()`.
+ * A method with no params has `params: z.void()`, and one with no result has `result: z.void()`. A method may give
+ * `timeoutMs`, for how long the client waits for its response instead of createClient's timeout.
  */
 export const contract = {
     methods: {
@@ -27,10 +28,12 @@ export const contract = {
         /**
          * Unpacks a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
          * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL.
+         * Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
          */
         openBook: {
             params: z.object({ bookPath: z.string() }),
             result: z.object({ url: z.string() }),
+            timeoutMs: 5 * 60_000,
         },
         deleteBook: {
             params: z.object({ bookPath: z.string() }),
@@ -87,6 +90,21 @@ export type FrontendEventHandlers = {
     [E in FrontendEventName]?: (params: FrontendEventParams<E>) => void;
 };
 
+// These use Object.hasOwn, because a name from a message may be one of Object's own, such as "constructor".
 export function isMethodName(name: string): name is MethodName {
     return Object.hasOwn(contract.methods, name);
+}
+
+export function isBackendEventName(name: string): name is BackendEventName {
+    return Object.hasOwn(contract.backendEvents, name);
+}
+
+export function isFrontendEventName(name: string): name is FrontendEventName {
+    return Object.hasOwn(contract.frontendEvents, name);
+}
+
+/** How long the client waits for a method's response, when the method says. */
+export function methodTimeoutMs(method: MethodName): number | undefined {
+    const definition = contract.methods[method];
+    return "timeoutMs" in definition ? definition.timeoutMs : undefined;
 }
