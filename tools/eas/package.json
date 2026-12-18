@@ -7,5 +7,5 @@
         "eas-cli": "28.2.0",
         "eas-cli-local-build-plugin": "28.2.0"
     },
-    "packageManager": "pnpm@11.29.0"
+    "packageManager": "pnpm@11.29.1"
 }
