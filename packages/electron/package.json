@@ -1,0 +1,29 @@
+{
+    "name": "bloom-reader-lite-electron",
+    "productName": "BR Preview",
+    "version": "0.1.0",
+    "description": "The Windows app of Bloom Reader",
+    "license": "MIT",
+    "author": "SIL Global",
+    "homepage": "https://github.com/BloomBooks/BloomReader-Lite",
+    "repository": "https://github.com/BloomBooks/BloomReader-Lite",
+    "main": "src/index.mjs",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "build": "tsc",
+        "build-web": "vp run --filter bloom-reader-lite-web... build",
+        "dev": "vp run build-web && electron . --automation --dont-disturb",
+        "start": "electron .",
+        "package": "vp run build-web && electron-builder --win --publish never",
+        "smoke-test": "node scripts/smokeTest.mjs",
+        "test": "vp test run"
+    },
+    "devDependencies": {
+        "bloom-reader-lite-web": "workspace:*",
+        "electron": "45.7.0",
+        "electron-builder": "^26.18.1",
+        "@types/node": "catalog:",
+        "typescript": "catalog:"
+    }
+}

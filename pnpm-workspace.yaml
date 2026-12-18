@@ -1,5 +1,6 @@
 # tools/eas is not in the workspace. See the comment in its pnpm-workspace.yaml.
 packages:
+    - packages/electron
     - packages/mobile
     - packages/shared
     - packages/web
@@ -20,6 +21,13 @@ overrides:
     vite: "catalog:"
     # Fixes GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4. Remove this when @expo/fingerprint asks for version 11 itself.
     "@expo/fingerprint>minimatch": ^11.0.8
+    # electron-builder asks for tar 7, which has 21 high advisories that no 7.x release fixes. Remove this when
+    # electron-builder (through app-builder-lib and node-gyp) asks for version 8 itself. node-gyp 12 cannot download Node's
+    # headers with tar 8, so if packages/electron gains a native dependency, its rebuild will fail until then.
+    tar: ^8.0.2
+    # Fixes GHSA-rfgr-cjwv-66j6 in the 7.7.x that app-builder-lib pins (~7.7.3). Only 7.x is raised: babel and others
+    # still need semver 5 and 6. Remove this when app-builder-lib asks for 7.8.6 or later.
+    semver@7: ^7.8.6
 
 # Supply-chain hardening, as in the other Bloom repos.
 
@@ -37,6 +45,11 @@ blockExoticSubdeps: true
 # Fail the install when a dependency wants to run an install script that is not decided below.
 strictDepBuilds: true
 allowBuilds:
+    # Its script downloads the Electron binary, which it also downloads the first time it runs. Skipping the script
+    # keeps that download off the machines that never run packages/electron.
+    electron: false
+    # electron-builder uses it only for Squirrel installers. packages/electron makes an NSIS installer.
+    electron-winstaller: false
     # Installed only on macOS. The package includes the compiled file that its script would build.
     fsevents: false
 

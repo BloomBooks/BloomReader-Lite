@@ -1,0 +1,64 @@
+name: Windows Build
+on:
+    workflow_dispatch:
+    pull_request:
+        # The files that go into the installer or the build: the frontend that packages/web and packages/shared build,
+        # the icon, and the toolchain.
+        paths:
+            - packages/electron/**
+            - packages/shared/**
+            - packages/web/**
+            - packages/mobile/assets/BloomIcon.png
+            - .node-version
+            - package.json
+            - pnpm-lock.yaml
+            - pnpm-workspace.yaml
+            - .github/workflows/build-windows.yml
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build-windows:
+        name: Windows installer
+        runs-on: windows-latest
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Setup Vite+
+              uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+              with:
+                  node-version-file: .node-version
+                  cache: true
+                  run-install: false
+
+            # Only the repo root, the Windows app and the packages it uses, not the mobile app's much larger tree.
+            - name: Install dependencies
+              run: vp install --frozen-lockfile --filter "bloom-reader-lite-electron..." --filter bloom-reader-lite
+
+            - name: Run the unit tests
+              run: vp run test
+              working-directory: packages/electron
+
+            - name: Build the frontend and package the app
+              run: vp run package
+              working-directory: packages/electron
+
+            - name: Launch the packaged app and check that it shows the frontend
+              run: vp run smoke-test
+              working-directory: packages/electron
+
+            - name: Upload installer
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: BR-Preview-windows
+                  path: |
+                      packages/electron/release/*.exe
+                      packages/electron/release/smoke-test.png
+                  if-no-files-found: error
+                  retention-days: 14
