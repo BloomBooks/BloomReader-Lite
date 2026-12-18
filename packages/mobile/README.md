@@ -18,7 +18,7 @@ Run the other commands in this file from `packages/mobile`.
 
 ## Initial Setup for your mobile device
 
-BloomReaderLite requires custom native code, so you cannot use the default Expo Go app. Instead, use a "custom build".
+This app requires custom native code, so you cannot use the default Expo Go app. Instead, use a "custom build".
 
 ### 1: Find a custom development build
 

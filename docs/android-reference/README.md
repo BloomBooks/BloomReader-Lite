@@ -129,4 +129,4 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 
 ## Deliberate differences
 
-None recorded yet.
+- The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
