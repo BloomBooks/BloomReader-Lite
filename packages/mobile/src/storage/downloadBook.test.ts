@@ -1,9 +1,9 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // A fake file system: each path holds a string.
-const { files, download } = vi.hoisted(() => ({
+const { files, outcome } = vi.hoisted(() => ({
     files: new Map<string, string>(),
-    download: { result: "complete" as "complete" | "fail" | "pause" },
+    outcome: { of: "complete" as "complete" | "fail" | "pause" },
 }));
 
 vi.mock("expo-file-system", () => {
@@ -12,8 +12,11 @@ vi.mock("expo-file-system", () => {
         constructor(...parts: string[]) {
             this.uri = parts.join("/");
         }
-        async copy(destination: File) {
+        // Like Expo's, a move changes this file's uri to the destination.
+        async move(destination: File) {
             files.set(destination.uri, files.get(this.uri)!);
+            files.delete(this.uri);
+            this.uri = destination.uri;
         }
         delete() {
             files.delete(this.uri);
@@ -21,34 +24,47 @@ vi.mock("expo-file-system", () => {
         static createDownloadTask(_url: string, destination: File) {
             return {
                 downloadAsync: async () => {
-                    // Like Expo's, the download writes to its destination as the bytes arrive.
+                    // Like Expo's on Android, the download writes to its destination as the bytes arrive.
                     files.set(destination.uri, "part of the new book");
-                    if (download.result === "fail") throw new Error("The connection was lost");
-                    if (download.result === "pause") return null;
+                    if (outcome.of === "fail")
+                        throw new Error("The connection was lost");
+                    if (outcome.of === "pause") return null;
                     files.set(destination.uri, "the new book");
                     return destination;
                 },
             };
         }
     }
-    class Directory {
-        create() {}
-        delete() {}
-    }
+    class Directory {}
     const Paths = {
         cache: { uri: "file:///cache" },
         document: { uri: "file:///documents" },
-        info: (path: string) => ({ exists: files.has(path), isDirectory: false }),
+        info: (path: string) => ({
+            exists: files.has(path),
+            isDirectory: false,
+        }),
     };
     return { File, Directory, Paths };
 });
 vi.mock("expo-asset", () => ({ Asset: {} }));
-vi.mock("react-native", () => ({ Platform: { OS: "android" }, ToastAndroid: {} }));
+vi.mock("react-native", () => ({
+    Platform: { OS: "android" },
+    ToastAndroid: {},
+}));
 
 const { downloadBookFile } = await import("./downloadBook");
 
 const bookPath = "file:///documents/Books/Spider.bloompub";
-const doNothing = () => {};
+
+function download(result: typeof outcome.of) {
+    outcome.of = result;
+    return downloadBookFile(
+        "https://example.org/Spider.bloompub",
+        bookPath,
+        () => {},
+        () => {}
+    );
+}
 
 beforeEach(() => {
     files.clear();
@@ -56,25 +72,16 @@ beforeEach(() => {
 });
 
 test("a finished download replaces the book, and leaves no other file", async () => {
-    download.result = "complete";
-    expect(
-        await downloadBookFile("https://x/Spider.bloompub", bookPath, doNothing, doNothing),
-    ).toBe(true);
+    expect(await download("complete")).toBe(true);
     expect([...files]).toEqual([[bookPath, "the new book"]]);
 });
 
 test("a download that fails part way leaves the earlier copy of the book as it was", async () => {
-    download.result = "fail";
-    await expect(
-        downloadBookFile("https://x/Spider.bloompub", bookPath, doNothing, doNothing),
-    ).rejects.toThrow();
+    await expect(download("fail")).rejects.toThrow();
     expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
 
 test("a paused download leaves the book as it was", async () => {
-    download.result = "pause";
-    expect(
-        await downloadBookFile("https://x/Spider.bloompub", bookPath, doNothing, doNothing),
-    ).toBe(false);
+    expect(await download("pause")).toBe(false);
     expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
