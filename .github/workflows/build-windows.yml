@@ -37,7 +37,7 @@ jobs:
                   cache: true
                   run-install: false
 
-            # Only the repo root, the Windows app and the packages it uses, not the mobile app's much larger tree.
+            # Only the repo root, the desktop app and the packages it uses, not the mobile app's much larger tree.
             - name: Install dependencies
               run: vp install --frozen-lockfile --filter "bloom-reader-lite-electron..." --filter bloom-reader-lite
 
