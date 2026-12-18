@@ -4,8 +4,9 @@
     directories: {
         output: "release",
     },
-    // The main process has no dependencies of its own, so the app needs only this folder's code.
-    files: ["src/**"],
+    // The main process has no dependencies of its own, so the app needs only this folder's code. The smoke test's harness
+    // stays in, because the smoke test runs the packaged app; the unit tests do not.
+    files: ["src/**", "!src/**/*.test.mjs"],
     extraResources: [
         // The frontend that packages/web builds. src/main.mjs loads it from resources/web.
         { from: "../web/dist", to: "web" },

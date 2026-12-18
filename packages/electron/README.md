@@ -1,6 +1,6 @@
 # @bloom-reader-lite/electron
 
-The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, but no backend answers the frontend's requests, so the book list stays empty.
+The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
 
 ## Running it
 
@@ -8,16 +8,28 @@ From this folder, after `vp install` in the repo root:
 
 | Command | What it does |
 | --- | --- |
-| `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`. |
+| `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`, in automation mode without taking focus (see below). |
 | `vp run start` | Runs the app without building the frontend first. |
 | `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
-| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, checks that the frontend rendered and that the library button sends Bloom Library to the browser instead of replacing the app, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
+| `vp run test` | Runs the unit tests (`src/*.test.mjs`). |
+| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe`, in automation mode without taking focus. It checks that the frontend rendered, that the library button opens Bloom Library in the app without replacing the book list, that the library bar shows the page's title, and that the library bar's Back and My Books close it again; it saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). Run `vp run package` first. |
+
+## Runs that should not get in the way
+
+The app takes two switches from BloomDesktop, so that a development or test run does not take the developer's focus or screen:
+
+-   `--dont-disturb` shows the window without activating it.
+-   `--automation` lets the environment variable `BLOOM_AUTOMATION_MONITOR` place the window: `headless` or `0` puts it off every monitor, and a number from 1 puts it on that monitor, counting monitors from left to right (not as Windows Settings numbers them). Any other value, or none, leaves the placement to Windows.
+
+A user who starts the app gets neither switch, so the window opens in front and focused. `src/windowPlacement.mjs` works out the placement.
+
+## Building and packaging
 
 The [Windows Build](../../.github/workflows/build-windows.yml) workflow runs `package` and `smoke-test` on a Windows runner and uploads the installer and the picture. It runs by hand and on pull requests that change this folder or the files it packages, such as `packages/web`.
 
 [electron-builder](https://www.electron.build) packages the app, configured in `electron-builder.json5`. It builds the installer from a pnpm workspace without extra setup, and BloomPUB Viewer uses it, so its signing and installer settings can be copied from there.
 
-The packaged app loads the frontend from `resources/web`, a copy of `packages/web/dist`; in development it loads `packages/web/dist` itself. See `src/main.mjs`.
+The packaged app loads the frontend from `resources/web`, a copy of `packages/web/dist`; in development it loads `packages/web/dist` itself. See `src/main.mjs`. The entry point is `src/index.mjs`, which loads the smoke test's in-app half, `src/smokeTestHarness.mjs`, only when `scripts/smokeTest.mjs` asks for it.
 
 ## What to build
 

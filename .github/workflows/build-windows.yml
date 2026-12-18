@@ -41,6 +41,10 @@ jobs:
             - name: Install dependencies
               run: vp install --frozen-lockfile --filter "bloom-reader-lite-electron..." --filter bloom-reader-lite
 
+            - name: Run the unit tests
+              run: vp run test
+              working-directory: packages/electron
+
             - name: Build the frontend and package the app
               run: vp run package
               working-directory: packages/electron
@@ -57,3 +61,4 @@ jobs:
                       packages/electron/release/*.exe
                       packages/electron/release/smoke-test.png
                   if-no-files-found: error
+                  retention-days: 14
