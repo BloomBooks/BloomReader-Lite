@@ -3,6 +3,7 @@
     "compilerOptions": {
         "strict": true,
         "types": ["node"], // For scripts/
+        "allowImportingTsExtensions": true, // Node runs scripts/ as they are, so they import each other by .ts names
         "paths": {
             // The VSCode Intellisense works better this way
             "@shared/*": ["../shared/dist/*"]
