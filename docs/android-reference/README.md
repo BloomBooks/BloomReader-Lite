@@ -91,6 +91,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
 | Back goes back within the site, then leaves the screen | The same |
 | Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only. The desktop app has no on-screen keyboard to close. |
+| The site has a WebView of its own, whose `ParentProxy` handles only the site's messages | On iOS and Android the site shows in the app's one WebView. The app's own pages send a secret made at each launch with every message (`bridgeToken.ts`), and the app checks it and the page that posted each message (`bridgeAccess.ts`): it takes only `go_home` from a Bloom Library page and drops every message from any other page that is not the app's own. Replies to the app's pages run only in a `file://` page. |
 | Links with `external=true` open in the device's browser | Desktop: the same, in `packages/electron/src/library.mjs`. Not handled on iOS and Android. |
 | A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app downloads the file straight into the books folder with `expo-file-system`, not through a system download manager. Nothing on web or desktop. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |
@@ -129,4 +130,5 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 
 ## Deliberate differences
 
+- On iOS and Android, Bloom Library shows in the same WebView as the book list and Bloom Player, whereas the existing Bloom Reader gives it a screen and a WebView of its own. The app gates the WebView's messages by the page that posted them and a per-launch secret instead (see "Bloom Library and downloads" above). The site may move to a WebView of its own when the download progress bar and shelves are built, because those need the book list to stay loaded behind the library.
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.

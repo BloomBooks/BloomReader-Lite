@@ -1,8 +1,8 @@
 # Testing on real phones
 
-The team's BrowserStack App Automate account runs the Maestro flows in `packages/mobile/e2e` on real Android phones.
-It is a shared account, so run only the phones and repeats that the question needs, and say how many device-minutes
-you used.
+The team's BrowserStack App Automate account runs the Maestro flows in `packages/mobile/e2e` on real Android phones
+and iPhones. It is a shared account with 5 sessions at a time for the whole team, so consider limiting how many sessions you use, run only
+the phones and repeats that the question needs, and say how many device-minutes you used.
 
 ## Build an APK
 
@@ -41,6 +41,36 @@ The API is at `https://api-cloud.browserstack.com/app-automate/maestro/v2/`:
 
 `GET https://api-cloud.browserstack.com/app-automate/devices.json` lists the phones. It has no phones with Android 7,
 8 or 9, so those versions cannot be checked there.
+
+## Build an iPhone app
+
+An iPhone runs only an app signed for devices, which needs a Mac and the team's Apple credentials. The "Local Build"
+workflow (`.github/workflows/build-local.yml`) makes one on GitHub's macOS runner with `eas build --local`, using the
+ad-hoc provisioning profile for `org.sil.bloom.reader.preview` that is stored on Expo. It costs nothing.
+
+1. Push your branch, then start the workflow on it with the `alpha` profile:
+   `gh workflow run build-local.yml --ref <branch> -f releaseChannel=alpha`. The iOS job takes about 20 minutes.
+2. When the "ios binaries" job has passed, download its artifact:
+   `gh run download <run id> -n BloomReaderLite-ios-alpha`. It holds one `.ipa`.
+
+Never start an EAS cloud build for this (`eas build` without `--local`, or `build-cloud.yml`): those use the team's
+Expo build allowance. And never let EAS create, revoke or replace an Apple certificate or profile, which can break the
+builds of every app on the team's Apple account. The workflow runs EAS with `--non-interactive`, so EAS cannot ask to.
+If the build fails with a message about credentials, such as "Provisioning Profile has expired", stop and tell the
+developer; do not run EAS interactively to fix it.
+
+BrowserStack signs the app again for its own iPhones, so an ad-hoc profile that does not list their devices is enough.
+
+## Run a flow on an iPhone
+
+The same as for Android, with two differences:
+
+- Upload the `.ipa` with `POST app`, and start the run with `POST ios/build`.
+- Pick the iPhone by the names in `devices.json`, such as `iPhone 17-26`.
+
+The device log of an iPhone has the system's log, but none of the app's JavaScript `console` output, because a release
+build of React Native does not write it there. So a check that depends on what the JavaScript sees must show it on the
+screen, where the flow's screenshots record it, or make the flow assert on it.
 
 ## Bugs that show only when expo-updates does not serve the assets
 
