@@ -1,4 +1,4 @@
-import type { Book } from "@shared/models/BookOrShelf";
+import type { StoredBook } from "@shared/books/storedCollection";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 const stored = new Map<string, string>();
@@ -105,7 +105,7 @@ test("tells its listeners of each change to the collection, whatever made it", a
 
     await importBookToCollection(sampleBook.filepath, null);
     // The mocked BookStorage gives books only these two fields.
-    await deleteBookOrShelf(sampleBook as Book);
+    await deleteBookOrShelf(sampleBook as StoredBook);
     unsubscribe();
     await importBookToCollection(sampleBook.filepath, null);
 

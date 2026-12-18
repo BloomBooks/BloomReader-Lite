@@ -9,7 +9,7 @@ const getThumbnail = JSON.stringify({
     kind: "request",
     id: "1",
     method: "getThumbnail",
-    params: { thumbPath: "file:///data/user/0/x/files/Books/secret.png" },
+    params: { bookId: "book-1" },
 });
 /** Bloom Library's go_home, as the bridge script's ParentProxy sends it. */
 const goHome = JSON.stringify({

@@ -117,7 +117,7 @@ export const BookList: FunctionComponent = () => {
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({
-                bookPath: book.filepath,
+                bookId: book.id,
             }));
         } catch (e) {
             // TODO: Inform the user that extracting the book failed and tell them what to try next.
@@ -243,7 +243,8 @@ export const BookList: FunctionComponent = () => {
     const booksJsx = list.map((item) => {
         return (
             <div
-                key={item.filepath}
+                // A shelf's id comes from its file and a book's from the backend, so the two could be equal.
+                key={`${isShelf(item) ? "shelf" : "book"}:${item.id}`}
                 onClick={() => itemTouch(item)}
                 // onContextMenu={(e) => {
                 //     //     // TODO: Figure out longpress instead

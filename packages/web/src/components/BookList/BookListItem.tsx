@@ -15,37 +15,32 @@ export interface IProps {
     isSelected: boolean;
 }
 
-interface IThumbnail {
-    format: string;
-    data: string;
-}
-
 // export default class BookListItem extends React.PureComponent<IProps, IState> {
 export const BookListItem: FunctionComponent<IProps> = (props) => {
-    const [thumbnail, setThumbnail] = useState<IThumbnail | undefined>();
+    const [thumbnailUrl, setThumbnailUrl] = useState<string | undefined>();
+    const { id: bookId, hasThumbnail } = props.book;
 
     useEffect(() => {
         async function loadThumbnailAsync() {
-            if (!props.book.thumbPath) {
+            if (!hasThumbnail) {
                 return;
             }
 
             try {
-                setThumbnail(
-                    await backend().methods.getThumbnail({
-                        thumbPath: props.book.thumbPath,
-                    })
-                );
+                const { url } = await backend().methods.getThumbnail({
+                    bookId,
+                });
+                setThumbnailUrl(url);
             } catch (e) {
                 // TODO: I guess you could set it to a placeholder error image
                 console.warn(
-                    `Thumbnail "${props.book.thumbPath}" not found. Reason: ${describeError(e)}`
+                    `The thumbnail of book "${bookId}" was not found. Reason: ${describeError(e)}`
                 );
             }
         }
 
         loadThumbnailAsync();
-    }, [props.book.thumbPath]);
+    }, [bookId, hasThumbnail]);
 
     const book = props.book;
 
@@ -56,11 +51,8 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
                 ${props.isSelected ? styles.containerSelected : ""}
             `}
         >
-            {thumbnail && (
-                <img
-                    src={`data:image/${thumbnail.format};base64,${thumbnail.data}`}
-                    css={styles.thumbnail}
-                />
+            {thumbnailUrl && (
+                <img src={thumbnailUrl} css={styles.thumbnail} />
             )}
             <div css={styles.titleContainer}>
                 <span css={styles.title}>{displayName(book)}</span>
