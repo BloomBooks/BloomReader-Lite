@@ -1,12 +1,41 @@
 # @bloom-reader-lite/electron
 
-The Windows app goes here: Electron wrapped around the `packages/web` frontend. Nothing is built yet.
+The Windows app: Electron wrapped around the `packages/web` frontend. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left and Alt+Home do what Back and My Books do, because a keyboard cannot Tab from the site into the bar, and so do a keyboard's own Back and Home keys and a mouse's Back button, which Windows sends to the window as app commands. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
+
+## Running it
+
+From this folder, after `vp install` in the repo root:
+
+| Command | What it does |
+| --- | --- |
+| `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`, in automation mode without taking focus (see below). |
+| `vp run start` | Runs the app without building the frontend first. |
+| `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
+| `vp run build` | Type-checks the app's JavaScript against its JSDoc types with `tsc`, and emits nothing, because Electron runs the files as they are. `vp run -r build` at the repo root runs it with every other package's build. |
+| `vp run test` | Runs the unit tests (`src/*.test.mjs`). |
+| `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe` in automation mode without taking focus, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). It checks that the book list renders and that Bloom Library works inside the app; the list of checks is at the top of `src/smokeTestHarness.mjs`. Run `vp run package` first. |
+
+## Runs that should not get in the way
+
+The app takes two switches from BloomDesktop, so that a development or test run does not take the developer's focus or screen:
+
+-   `--dont-disturb` shows the window without activating it.
+-   `--automation` lets the environment variable `BLOOM_AUTOMATION_MONITOR` place the window: `headless` or `0` puts it off every monitor, and a number from 1 puts it on that monitor, counting monitors from left to right (not as Windows Settings numbers them). Any other value, or none, leaves the placement to Windows.
+
+A user who starts the app gets neither switch, so the window opens in front and focused. `src/windowPlacement.mjs` works out the placement.
+
+## Building and packaging
+
+The [Windows Build](../../.github/workflows/build-windows.yml) workflow runs `package` and `smoke-test` on a Windows runner and uploads the installer and the picture. It runs by hand and on pull requests that change this folder or the files it packages, such as `packages/web`.
+
+[electron-builder](https://www.electron.build) packages the app, configured in `electron-builder.json5`. It builds the installer from a pnpm workspace without extra setup, and BloomPUB Viewer uses it, so its signing and installer settings can be copied from there.
+
+The packaged app loads the frontend from `resources/web`, a copy of `packages/web/dist`; in development it loads `packages/web/dist` itself. See `src/main.mjs`. The entry point is `src/index.mjs`, which loads the smoke test's in-app half, `src/smokeTestHarness.mjs`, only when `scripts/smokeTest.mjs` asks for it.
 
 ## What to build
 
--   An Electron app that displays the frontend from [packages/web](../web).
 -   A backend that implements [IBloomReaderLiteApi](../shared/src/api.ts) and talks to the frontend through [window.bloomReaderLite.toFrontend.respond() or .notify()](../web/src/api/Api.ts).
--   A job in [build-local.yml](../../.github/workflows/build-local.yml) that builds the installers. It can run beside the mobile jobs, because it needs nothing from them.
+-   Signing and updates. [PLAN.md](../../PLAN.md) says what each needs.
 
 [packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.
 
