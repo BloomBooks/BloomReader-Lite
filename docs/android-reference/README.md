@@ -1,6 +1,6 @@
 # Android Bloom Reader: the reference for this project
 
-This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and desktop (an Electron app, starting on Windows). The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and desktop. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
 
 ## What is in this folder
 

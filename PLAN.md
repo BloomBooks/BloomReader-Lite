@@ -7,7 +7,7 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Desktop, which starts with Windows. The desktop target is the Electron app in `packages/electron`, and Electron can run on Windows, macOS and Linux. Windows is its first platform, so its builds and checks are for Windows only. macOS and Linux come later and have no builds yet; macOS will need a Developer ID certificate and notarization. So far `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
+2. Desktop, starting with Windows. The desktop target is the Electron app in `packages/electron`. Electron can also run on macOS and Linux, but only Windows has builds and checks; macOS and Linux come later, and macOS will need a Developer ID certificate and notarization. So far `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 

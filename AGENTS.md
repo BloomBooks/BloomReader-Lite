@@ -2,7 +2,7 @@
 
 ## The Android app is the specification
 
-This project takes the Android app Bloom Reader (https://github.com/BloomBooks/BloomReader) to iOS, web and desktop, starting the desktop app (Electron) on Windows. The goal is an app that looks and behaves like the Android one.
+This project takes the Android app Bloom Reader (https://github.com/BloomBooks/BloomReader) to iOS, web and desktop. The goal is an app that looks and behaves like the Android one.
 
 - Before you build or change anything that a user sees or that affects how books are stored, opened, downloaded or reported, read the matching section of `docs/android-reference/`. Start with `docs/android-reference/README.md`.
 - Copy values from there: sizes, colours, strings, URL parameters, message names. Do not choose your own.
