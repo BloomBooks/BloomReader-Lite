@@ -19,7 +19,8 @@
         "watch:shared": "vp run bloom-reader-lite-shared#watch",
         "watch:web": "vp run bloom-reader-lite-web#watch",
         "watch:webDist": "node scripts/copyWebDist.ts --watch",
-        "test": "vp test run"
+        "test": "vp test run",
+        "emulator": "node scripts/startEmulator.ts --automation --dont-disturb"
     },
     "dependencies": {
         "@expo/vector-icons": "^15.1.1",

@@ -49,7 +49,7 @@ export function opensOffEveryMonitor(setting) {
  * edge. This is not the number that Windows Settings shows beside each display.
  * @param {Display[]} displays
  */
-function monitorsLeftToRight(displays) {
+export function monitorsLeftToRight(displays) {
     return [...displays].sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
 }
 
