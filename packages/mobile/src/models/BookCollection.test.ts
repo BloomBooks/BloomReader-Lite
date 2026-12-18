@@ -152,7 +152,7 @@ test("keeps both books when two imports overlap", async () => {
     ]);
 
     const storedPaths = JSON.parse(stored.get("bloomreader.books.books")!).map(
-        (b: Book) => b.filepath
+        (b: StoredBook) => b.filepath
     );
     expect(storedPaths).toEqual([sampleBook.filepath, otherBookPath]);
 });
@@ -182,6 +182,6 @@ test("gives the collection as last changed, the same object until it changes aga
     expect(current.books).toEqual(imported.books);
     expect(getCurrentCollection()).toBe(current);
 
-    await deleteBookOrShelf(sampleBook as Book);
+    await deleteBookOrShelf(sampleBook as StoredBook);
     expect(getCurrentCollection().books).toEqual([]);
 });
