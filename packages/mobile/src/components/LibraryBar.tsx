@@ -1,13 +1,7 @@
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Color } from "@shared/constants/Color";
-import { FunctionComponent } from "react";
-import {
-    Image,
-    ImageSourcePropType,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+import { ComponentProps, FunctionComponent } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 /** The bar above Bloom Library. The library's site has no way back to the book list. */
 export const LibraryBar: FunctionComponent<{
@@ -18,7 +12,7 @@ export const LibraryBar: FunctionComponent<{
     <View style={styles.bar}>
         <IconButton
             label="Back"
-            icon={require("../../assets/icons/arrow-back.png")}
+            icon="arrow-back"
             onPress={onBack}
         />
         <Text style={styles.title} numberOfLines={1}>
@@ -26,7 +20,7 @@ export const LibraryBar: FunctionComponent<{
         </Text>
         <IconButton
             label="My Books"
-            icon={require("../../assets/icons/home.png")}
+            icon="home"
             onPress={onMyBooks}
         />
     </View>
@@ -34,7 +28,7 @@ export const LibraryBar: FunctionComponent<{
 
 const IconButton: FunctionComponent<{
     label: string;
-    icon: ImageSourcePropType;
+    icon: ComponentProps<typeof MaterialIcons>["name"];
     onPress: () => void;
 }> = ({ label, icon, onPress }) => (
     <Pressable
@@ -43,7 +37,7 @@ const IconButton: FunctionComponent<{
         style={styles.button}
         onPress={onPress}
     >
-        <Image source={icon} style={styles.icon} />
+        <MaterialIcons name={icon} size={24} color="white" />
     </Pressable>
 );
 
@@ -61,7 +55,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
-    icon: { width: 24, height: 24 },
     title: {
         flex: 1,
         marginHorizontal: 12,
