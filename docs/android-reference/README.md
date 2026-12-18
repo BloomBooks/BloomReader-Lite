@@ -87,7 +87,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 | Android | Lite |
 |---|---|
-| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. On Windows the bar belongs to the app and sits above the site; its title follows the page, as on Android. |
+| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. On Windows the bar belongs to the app and sits above the site; its title follows the page, as on Android. Alt+Left and Alt+Home stand in for Android's Back button and the home action, since a keyboard cannot Tab into the bar. |
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
 | Back goes back within the site, then leaves the screen | The same |
 | Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only. Windows has no on-screen keyboard to close. |

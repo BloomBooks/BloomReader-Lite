@@ -24,7 +24,8 @@ fs.rmSync(screenshotPath, { force: true });
 const result = spawnSync(exePath, ["--automation", "--dont-disturb"], {
     env: { ...process.env, BRL_SMOKE_TEST_SCREENSHOT: screenshotPath },
     stdio: "inherit",
-    timeout: 60_000,
+    // src/smokeTestHarness.mjs fails the test itself after 80 seconds, so that its reason is printed.
+    timeout: 90_000,
 });
 
 if (result.error) {

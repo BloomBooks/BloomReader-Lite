@@ -20,6 +20,21 @@ export function opensInBrowser(url) {
     return isWebsite(url) && new URL(url).searchParams.get("external") === "true";
 }
 
+/**
+ * The message of the library bar's button that a key press stands for ("library-back" or "go_home"), if any, from an
+ * Electron `before-input-event` input. The keys are the ones web browsers use for Back and Home, because a keyboard
+ * cannot Tab from the site into the bar.
+ */
+export function libraryKeyAction({ type, key, alt, control, shift, meta }) {
+    if (type !== "keyDown") return undefined;
+    if (key === "BrowserBack") return "library-back";
+    if (key === "BrowserHome") return "go_home";
+    if (!alt || control || shift || meta) return undefined;
+    if (key === "ArrowLeft") return "library-back";
+    if (key === "Home") return "go_home";
+    return undefined;
+}
+
 /** The library bar's title: the page's title, or "Bloom Reader", as on Android, until the page has a title of its own. */
 export function libraryTitle(pageTitle, url) {
     return pageTitle && !url.endsWith(pageTitle) ? pageTitle : "Bloom Reader";

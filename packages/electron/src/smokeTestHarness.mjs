@@ -1,7 +1,9 @@
 // The in-app half of scripts/smokeTest.mjs. index.mjs loads it before main.mjs when BRL_SMOKE_TEST_SCREENSHOT is set.
-// It checks that the window shows the frontend, saves a picture of it to that path, and checks that the "Get more books"
-// button opens Bloom Library in the app, that the library bar shows the page's title, and that the bar's Back and My Books
-// lead back to the book list. It quits with 0 when all is well or 1 when not.
+// It checks that the window shows the frontend and saves a picture of it to that path. Then it checks that the "Get more
+// books" button opens Bloom Library in the app, that the library bar shows the page's title, that a link marked
+// external=true goes to the browser, that Back steps back through the library, and that Back, My Books, the site's
+// go_home and the keys Alt+Left and Alt+Home lead back to the book list, each moving the keyboard focus along. It quits
+// with 0 when all is well or 1 when not.
 
 import { app, shell } from "electron";
 import fs from "node:fs";
@@ -14,7 +16,8 @@ function fail(reason) {
     app.exit(1);
 }
 
-setTimeout(() => fail("timed out"), 50_000);
+// scripts/smokeTest.mjs gives the app 90 seconds, so this must stay below that for the failure to be reported.
+setTimeout(() => fail("timed out"), 80_000);
 
 // Record the websites that the app would open in the browser, instead of opening them.
 const websitesOpened = [];
@@ -24,11 +27,19 @@ shell.openExternal = async (url) => {
 
 // Record where each page starts to go, which is known before the network answers.
 const navigationsStarted = new WeakMap();
-app.on("web-contents-created", (_event, webContents) =>
+// Record which page the app last gave the keyboard focus to. A window that --dont-disturb keeps inactive has no focus to
+// check, so the test checks what the app asked for.
+let focusedLast;
+app.on("web-contents-created", (_event, webContents) => {
     webContents.on("did-start-navigation", (details) => {
         if (details.isMainFrame) navigationsStarted.set(webContents, details.url);
-    })
-);
+    });
+    const focus = webContents.focus;
+    webContents.focus = () => {
+        focusedLast = webContents;
+        focus.call(webContents);
+    };
+});
 
 app.on("browser-window-created", (_event, window) => {
     window.webContents.on("did-fail-load", (_event, code, description, url) =>
@@ -39,22 +50,23 @@ app.on("browser-window-created", (_event, window) => {
 
 async function checkWindow(window) {
     // React renders after the page loads, so wait for the root element to fill.
-    // If it never does, the timeout above fails the test.
-    await window.webContents.executeJavaScript(`
-        new Promise((resolve) => {
-            const check = () => {
-                if (document.getElementById("root")?.childElementCount) resolve();
-                else setTimeout(check, 100);
-            };
-            check();
-        })`);
+    const rendered = () => window.webContents.executeJavaScript(`!!document.getElementById("root")?.childElementCount`);
+    if (!(await waitFor(rendered, 30_000))) throw new Error("the book list did not render");
     // Give images and fonts a moment, so that the picture shows the finished page.
     await sleep(2000);
     const image = await window.webContents.capturePage();
     fs.writeFileSync(screenshotPath, image.toPNG());
 
     const pageUrl = window.webContents.getURL();
-    for (const button of ["Back", "My Books"]) {
+    // Each way of leaving the library from its first page.
+    const leaveBy = {
+        Back: (bar) => clickBarButton(bar, "Back"),
+        "My Books": (bar) => clickBarButton(bar, "My Books"),
+        go_home: (_bar, site) => site.webContents.executeJavaScript(`window.ParentProxy.postMessage("go_home");`),
+        "Alt+Left": (_bar, site) => site.webContents.sendInputEvent({ type: "keyDown", keyCode: "Left", modifiers: ["alt"] }),
+        "Alt+Home": (_bar, site) => site.webContents.sendInputEvent({ type: "keyDown", keyCode: "Home", modifiers: ["alt"] }),
+    };
+    for (const [leave, leaveLibrary] of Object.entries(leaveBy)) {
         const bar = await openLibrary(window);
         if (window.webContents.getURL() !== pageUrl) throw new Error(`the app navigated to ${window.webContents.getURL()}`);
         if (websitesOpened.length) throw new Error(`the library button opened ${websitesOpened[0]} in the browser`);
@@ -62,23 +74,59 @@ async function checkWindow(window) {
         if (!bar || !navigationsStarted.get(site?.webContents)?.includes("bloomlibrary.org")) {
             throw new Error("the library button did not show Bloom Library under the library bar");
         }
-        if (button === "Back") {
-            // The bar shows the title of the library's page once the page has one, as on Android.
-            const barTitle = () => bar.webContents.executeJavaScript(`document.getElementById("title").textContent`);
-            const pageTitleShown = async () => (await barTitle()) === site.webContents.getTitle() && !site.webContents.isLoading();
-            if (!(await waitFor(pageTitleShown, 20_000))) {
-                throw new Error(`the library bar shows "${await barTitle()}", not the page's title "${site.webContents.getTitle()}"`);
-            }
+        if (focusedLast !== site.webContents) throw new Error("the keyboard did not go to the library when it opened");
+        // go_home needs the site's page to have loaded, which these checks wait for.
+        if (leave === "go_home") await checkInsideLibrary(window, bar, site);
+        await leaveLibrary(bar, site);
+        if (!(await waitFor(() => !libraryOpen(window)))) {
+            throw new Error(`${leave} on the library's first page did not close the library`);
         }
-        // The library is on its first page, so Back and My Books both lead to the book list.
-        await bar.webContents.executeJavaScript(`document.querySelector('[aria-label="${button}"]').click();`);
-        if (!(await waitFor(() => !window.contentView.children.length))) {
-            throw new Error(`the library bar's ${button} button did not close the library`);
-        }
+        if (focusedLast !== window.webContents) throw new Error(`the keyboard did not go back to the book list after ${leave}`);
     }
-    console.log("Smoke test passed: the book list rendered, and the library opened in the app with its page's title and closed again.");
+    console.log("Smoke test passed: the book list rendered, and the library opened in the app and worked from its bar, its keys and the site.");
     console.log(`Screenshot: ${screenshotPath}`);
     app.exit(0);
+}
+
+/**
+ * Checks what happens inside the library: the bar shows the page's title, a link marked external=true goes to the
+ * browser, and Back from a later page returns to the page before it, keeping the library open and the keyboard on it.
+ */
+async function checkInsideLibrary(window, bar, site) {
+    const barTitle = () => bar.webContents.executeJavaScript(`document.getElementById("title").textContent`);
+    const pageTitleShown = async () => (await barTitle()) === site.webContents.getTitle() && !site.webContents.isLoading();
+    if (!(await waitFor(pageTitleShown, 20_000))) {
+        throw new Error(`the library bar shows "${await barTitle()}", not the page's title "${site.webContents.getTitle()}"`);
+    }
+
+    const firstPage = site.webContents.getURL();
+    const externalLink = "https://bloomlibrary.org/about?external=true";
+    await site.webContents.executeJavaScript(`location.href = ${JSON.stringify(externalLink)};`);
+    if (!(await waitFor(() => websitesOpened.includes(externalLink)))) {
+        throw new Error("a link marked external=true did not go to the browser");
+    }
+    if (site.webContents.getURL() !== firstPage) throw new Error("a link marked external=true also changed the library's page");
+    websitesOpened.length = 0;
+
+    // A second page in the library's history, made without the network. (Chromium's Back skips an entry that a page adds
+    // itself without a click, so the main process loads it.)
+    await site.webContents.loadURL("data:text/html,<title>Second page</title>");
+    focusedLast = undefined;
+    await clickBarButton(bar, "Back");
+    await waitFor(() => !libraryOpen(window) || site.webContents.getURL() === firstPage, 20_000);
+    if (!libraryOpen(window)) throw new Error("Back on a later page of the library closed the library");
+    if (site.webContents.getURL() !== firstPage) {
+        throw new Error("Back on a later page of the library did not return to the page before");
+    }
+    if (focusedLast !== site.webContents) throw new Error("the keyboard stayed on the library bar after Back");
+}
+
+function libraryOpen(window) {
+    return window.contentView.children.length > 0;
+}
+
+function clickBarButton(bar, label) {
+    return bar.webContents.executeJavaScript(`document.querySelector('[aria-label="${label}"]').click();`);
 }
 
 /** Clicks "Get more books", which sets window.location to Bloom Library, and returns the library's bar once it loads. */

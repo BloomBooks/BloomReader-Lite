@@ -3,7 +3,7 @@
 
 import { ipcMain, shell, WebContentsView } from "electron";
 import path from "node:path";
-import { libraryTitle, opensInBrowser } from "./navigation.mjs";
+import { libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
 
 // The height of the bar in packages/mobile/src/components/LibraryBar.tsx, which follows Android's app bar.
 const barHeight = 56;
@@ -13,15 +13,20 @@ const preload = path.join(import.meta.dirname, "libraryPreload.cjs");
 let open;
 
 // Messages from the bar's buttons and from the site, through window.ParentProxy (libraryPreload.cjs).
+// The site sends go_home, as it does in Bloom Reader. Only the bar sends library-back.
 ipcMain.on("library-message", (event, messageType) => {
     if (!open) return;
-    // Only the bar's Back button sends library-back.
-    if (messageType === "library-back" && event.sender === open.bar.webContents) goBack();
-    // The site sends go_home, as it does in Bloom Reader, and so does the bar's My Books button.
-    else if (messageType === "go_home" && [open.bar.webContents, open.site.webContents].includes(event.sender)) {
-        closeLibrary();
-    }
+    const fromBar = event.sender === open.bar.webContents;
+    if (fromBar || (messageType === "go_home" && event.sender === open.site.webContents)) act(messageType);
+    // A click in the bar takes the keyboard there; it goes back to the site, which is what the keys are for.
+    if (fromBar) open?.site.webContents.focus();
 });
+
+/** Does what the bar's buttons do: "library-back" for Back, "go_home" for My Books. */
+function act(messageType) {
+    if (messageType === "library-back") goBack();
+    else if (messageType === "go_home") closeLibrary();
+}
 
 function closeLibrary() {
     const { window, bar, site, layout } = open;
@@ -31,6 +36,8 @@ function closeLibrary() {
     window.contentView.removeChildView(bar);
     site.webContents.close();
     bar.webContents.close();
+    // The keyboard goes back to the book list, which kept its own focus.
+    window.webContents.focus();
 }
 
 // Back goes to the site's page before, and from the first page to the book list, as in Bloom Reader.
@@ -68,6 +75,15 @@ export function openLibrary(window, url) {
             shell.openExternal(linkUrl);
         }
     });
+    // A keyboard cannot Tab from one view into another, so the bar's buttons also have the keys that browsers use.
+    for (const view of [site, bar]) {
+        view.webContents.on("before-input-event", (event, input) => {
+            const messageType = libraryKeyAction(input);
+            if (!messageType) return;
+            event.preventDefault();
+            act(messageType);
+        });
+    }
     site.webContents.on("page-title-updated", showTitle);
     bar.webContents.on("did-finish-load", showTitle);
 
@@ -77,4 +93,6 @@ export function openLibrary(window, url) {
     window.on("resize", layout);
     bar.webContents.loadFile(path.join(import.meta.dirname, "libraryBar.html"));
     site.webContents.loadURL(url);
+    // The keyboard goes to the library, not to the book list hidden under it.
+    site.webContents.focus();
 }
