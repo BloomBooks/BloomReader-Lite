@@ -11,6 +11,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
 import { WebviewHost } from "./src/WebviewHost";
+import { subscribeToCollectionChanges } from "./src/models/BookCollection";
 import startupTasks from "./src/util/StartupTasks";
 
 // Keep the splash screen visible while we fetch resources
@@ -38,6 +39,10 @@ export default function App() {
             width: windowSize.width,
         },
     });
+
+    // The book list follows every change to the collection, so no code that changes it needs to tell the list.
+    // It subscribes before startupTasks, which imports the sample book.
+    useEffect(() => subscribeToCollectionChanges(setBookCollection), []);
 
     // componentDidMount effects
     useEffect(() => {
@@ -89,13 +94,6 @@ export default function App() {
         <BloomContext.Provider
             value={{
                 bookCollection,
-                setBookCollection: (newBookCollection: BookCollection) => {
-                    console.log(
-                        "Setting book collection: " +
-                            JSON.stringify(newBookCollection)
-                    );
-                    setBookCollection(newBookCollection);
-                },
                 drawerLockMode,
                 setDrawerLockMode: (
                     lockMode: "unlocked" | "locked-closed"

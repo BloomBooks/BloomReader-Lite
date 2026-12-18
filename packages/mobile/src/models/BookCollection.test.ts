@@ -1,3 +1,4 @@
+import type { Book } from "@shared/models/BookOrShelf";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 const stored = new Map<string, string>();
@@ -11,6 +12,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
 vi.mock("../storage/BookStorage", () => ({
+    deleteBooksAndShelves: () => {},
     importBookFile: async (filepath: string) => ({
         filepath,
         title: "The Moon and the Cap",
@@ -28,9 +30,13 @@ vi.mock("../util/FileUtil", () => ({
     isShelfFile: () => false,
 }));
 
-const { importBookToCollection, syncCollectionAndFetch } = await import(
-    "./BookCollection"
-);
+const {
+    deleteBookOrShelf,
+    importBookToCollection,
+    subscribeToCollectionChanges,
+    updateBookListFormatIfNeeded,
+    syncCollectionAndFetch,
+} = await import("./BookCollection");
 
 const sampleBook = {
     filepath: "file:///Books/The_Moon_and_the_Cap.bloompub",
@@ -88,4 +94,50 @@ test("returns the imported book even when saving the collection fails", async ()
 
     expect(collection.newBook).toEqual(sampleBook);
     expect(collection.books).toEqual([sampleBook]);
+});
+
+test("tells its listeners of each change to the collection, whatever made it", async () => {
+    const seen: string[][] = [];
+    const unsubscribe = subscribeToCollectionChanges((collection) =>
+        seen.push(collection.books.map((b) => b.filepath))
+    );
+
+    await importBookToCollection(sampleBook.filepath, null);
+    // The mocked BookStorage gives books only these two fields.
+    await deleteBookOrShelf(sampleBook as Book);
+    unsubscribe();
+    await importBookToCollection(sampleBook.filepath, null);
+
+    expect(seen).toEqual([[sampleBook.filepath], []]);
+});
+
+test("tells its listeners of the imported book even when saving the collection fails", async () => {
+    setItem = async () => {
+        throw new Error("storage full");
+    };
+    const seen: string[][] = [];
+    const unsubscribe = subscribeToCollectionChanges((collection) =>
+        seen.push(collection.books.map((b) => b.filepath))
+    );
+
+    await importBookToCollection(sampleBook.filepath, null);
+    unsubscribe();
+
+    expect(seen).toEqual([[sampleBook.filepath]]);
+});
+
+test("tells its listeners of the books it brought up to the current format", async () => {
+    stored.set(
+        "bloomreader.books.books",
+        JSON.stringify([{ filepath: sampleBook.filepath }])
+    );
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeToCollectionChanges((collection) =>
+        seen.push(collection.books)
+    );
+
+    await updateBookListFormatIfNeeded("3");
+    unsubscribe();
+
+    expect(seen).toEqual([[sampleBook]]);
 });
