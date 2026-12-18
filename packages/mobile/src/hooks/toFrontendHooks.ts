@@ -11,12 +11,11 @@ export function useNotifyFrontend() {
     const handler = useCallback((message: MessageToFrontend) => {
         console.log("Backend -> FrontEnd:", message.messageType);
 
-        const messageStr = JSON.stringify(message).replaceAll('"', '\\"');
-        const action = `
-    window.bloomReaderLite?.toFrontend?.notify("${messageStr}");
-            `;
-
-        doActionOnFrontend(action, activeWebviewRef?.current);
+        // notify takes the message as a string of JSON.
+        doActionOnFrontend(
+            WebviewUtil.frontendCall("notify", JSON.stringify(message)),
+            activeWebviewRef?.current
+        );
     }, [activeWebviewRef]);
 
     return handler;
@@ -28,11 +27,10 @@ export function useRespondToFrontend() {
     const handler = useCallback((message: ResponseToFrontend) => {
         console.log("Backend -> FrontEnd:", message.messageType);
 
-        const action = `
-window.bloomReaderLite?.toFrontend?.respond(${JSON.stringify(message)})
-`;
-
-        doActionOnFrontend(action, activeWebviewRef?.current);
+        doActionOnFrontend(
+            WebviewUtil.frontendCall("respond", message),
+            activeWebviewRef?.current
+        );
     }, [activeWebviewRef]);
 
     return handler;
@@ -40,7 +38,7 @@ window.bloomReaderLite?.toFrontend?.respond(${JSON.stringify(message)})
 
 /**
  * Helper function to help send a message to the frontend
- * @param jsCode The Javascript code to inject which performs the action
+ * @param jsCode The Javascript code to inject which performs the action, from WebviewUtil.frontendCall
  * @param webview The webview which contains the frontend.
  */
 function doActionOnFrontend(
@@ -54,7 +52,5 @@ function doActionOnFrontend(
         return;
     }
 
-    webview.injectJavaScript(
-        jsCode + WebviewUtil.JavaScriptInjections.LastLineWorkaround
-    );
+    webview.injectJavaScript(jsCode);
 }

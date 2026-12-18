@@ -1,4 +1,3 @@
-import { MessageToBackend } from "@shared/toBackend/messages";
 import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
@@ -14,7 +13,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { BloomContext } from "./BloomContext";
 import { useApi } from "./api/api";
-import { handleMessageReceived } from "@shared/handleMessageReceived";
+import { receiveMessage } from "./api/receiveMessage";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
@@ -27,9 +26,12 @@ import { downloadBookFile } from "./storage/downloadBook";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
 import { backAction, screenAt } from "./util/Screen";
+import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
+// Never log this: it holds the token.
+const BRIDGE_SCRIPT = WebviewUtil.beforeContentLoaded(BRIDGE_TOKEN);
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 
 export const WebviewHost: FunctionComponent = () => {
@@ -175,13 +177,7 @@ export const WebviewHost: FunctionComponent = () => {
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
-                injectedJavaScriptBeforeContentLoaded={
-                    WebviewUtil.JavaScriptInjections.PostMessageWorkaround +
-                    WebviewUtil.JavaScriptInjections
-                        .PassConsoleLoggingToNative +
-                    WebviewUtil.JavaScriptInjections.BloomLibraryMessages +
-                    WebviewUtil.JavaScriptInjections.LastLineWorkaround
-                }
+                injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -212,39 +208,14 @@ export const WebviewHost: FunctionComponent = () => {
                             : "Bloom Reader"
                     );
                 }}
-                onMessage={(event) => {
-                    if (!event.nativeEvent || !event.nativeEvent.data) {
-                        // At startup we get a completely spurious
-                        // message, the source of which I have not been able to track down.
-                        // However, since it doesn't have any data format we expect, we can easily ignore it.
-                        return;
-                    }
-
-                    // TODO: Should theoretically do real runtime validation of the events,
-                    // not just "as ..."
-                    // TODO: Should make sure that this event is only coming from our code and not something malicious.
-                    //       Read https://developer.mozilla.org/en-US/docs/Web/API/Window/postMessage#security_concerns
-
-                    let data: MessageToBackend;
-                    try {
-                        data = JSON.parse(
-                            event.nativeEvent.data
-                        ) as MessageToBackend;
-                    } catch (e) {
-                        console.log(
-                            "Unrecognized message: " + event.nativeEvent.data
-                        );
-                        console.warn(e);
-
-                        // data is an arbitrary string. There's no guarantee that the producer of the message
-                        // needs to produce a JSON-parseable string.
-                        //
-                        //  Anyway, so if there's an error, we'll just swallow and ignore this unrecognized message.
-                        return;
-                    }
-
-                    handleMessageReceived(data, apiHandler);
-                }}
+                onMessage={(event) =>
+                    receiveMessage(
+                        event.nativeEvent,
+                        Locations.WebRootFolder,
+                        BRIDGE_TOKEN,
+                        apiHandler
+                    )
+                }
                 onShouldStartLoadWithRequest={(
                     event: ShouldStartLoadRequest
                 ) => {
