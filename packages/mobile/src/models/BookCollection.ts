@@ -24,7 +24,7 @@ export const COLLECTION_FORMAT_VERSION = "4";
 export async function syncCollectionAndFetch(): Promise<BookCollection> {
     let collection = await getBookCollection();
     collection = await syncPublicDirs(collection);
-    writeCollection(collection);
+    await writeCollection(collection);
     return collection;
 }
 
@@ -36,7 +36,7 @@ export async function importBookToCollection(
     const book = await BookStorage.importBookFile(filepath);
     collection.books = collection.books.filter((b) => b.filepath !== filepath); // Remove any existing copy
     collection.books.push(book);
-    writeCollection(collection);
+    await writeCollection(collection);
 
     if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
     return {
@@ -86,7 +86,7 @@ export async function deleteBookOrShelf(
     collection.shelves = collection.shelves.filter(
         (s) => !toDelete.some((item) => isShelf(item) && item.id === s.id)
     );
-    writeCollection(collection);
+    await writeCollection(collection);
     return collection;
 }
 
@@ -187,8 +187,10 @@ async function writeCollection(collection: BookCollection): Promise<void> {
     console.log(
         "writeCollection called for collection: " + JSON.stringify(collection)
     );
-    writeList(BOOK_LIST_KEY, collection.books);
-    writeList(SHELF_LIST_KEY, collection.shelves);
+    await Promise.all([
+        writeList(BOOK_LIST_KEY, collection.books),
+        writeList(SHELF_LIST_KEY, collection.shelves),
+    ]);
 }
 
 async function readList(key: string): Promise<BookOrShelf[]> {

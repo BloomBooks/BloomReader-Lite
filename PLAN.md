@@ -13,9 +13,9 @@ There are four targets, and they ship in this order:
 
 Work that only one target needs waits for that target's turn.
 
-The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The release build has also downloaded a book from Bloom Library, listed it and opened it, with the `download-book` Maestro script. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. No physical device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
+The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The release build has also downloaded a book from Bloom Library, listed it and opened it, with the `download-book` Maestro script. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. A release build of the Android app has been run on ten phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, by the `first-launch.yaml` Maestro flow: the logo and the sample book appear on every launch. No physical iOS device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
-iOS appears to be slightly ahead of Android. The App Store Connect app already exists, the Google Play submission has not been started, and every device bug in [TODO.md](TODO.md) is Android-only.
+iOS appears to be slightly ahead of Android. The App Store Connect app already exists, the Google Play submission has not been started, and the device bugs in [TODO.md](TODO.md) are Android-only.
 
 ## 1. Still needed to be fully up to date
 
@@ -30,7 +30,6 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 ### Prove that it runs
 
 - Make developer builds and run them on a physical Android device and on an iOS device. Check book unzip, the WebView loading from `file://`, and the safe-area layout.
-- Check on a physical Android device for the two problems in [TODO.md](TODO.md) that do not occur on the emulator: the AppBar logo not loading, and the sample book sometimes not appearing.
 
 ### Build the two missing targets
 
