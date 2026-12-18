@@ -2,6 +2,7 @@ import { MessageToBackend } from "@shared/toBackend/messages";
 import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
+import { useMountEffect } from "@shared/util/useMountEffect";
 import { FunctionComponent, useCallback, useEffect, useState } from "react";
 import { BackHandler, StyleSheet } from "react-native";
 // import { Snackbar } from "react-native-paper";
@@ -90,16 +91,12 @@ export const WebviewHost: FunctionComponent = () => {
 
     console.log({ uri });
 
-    // on mount effects
-    useEffect(() => {
-        const loadAsync = async () => {
-            await syncCollectionAndFetch();
-
-            // TODO: run checkForBooksToImport (see BloomReader-RN)
-        };
-
-        loadAsync();
-    }, []);
+    // An effect, because the collection must catch up with the book files on the device, outside React, when the
+    // host first appears. The book list hears of the result through its subscription to the collection.
+    useMountEffect(() => {
+        syncCollectionAndFetch();
+        // TODO: run checkForBooksToImport (see BloomReader-RN)
+    });
 
     const handleReplyToFrontEnd = useNotifyFrontend();
 

@@ -17,11 +17,38 @@ import {
 import { UnpackZipFileRequestBase } from "bloom-reader-lite-shared/dist/toBackend/requests";
 import { MessageToFrontend } from "bloom-reader-lite-shared/dist/toFrontend/messages";
 import { ResponseToFrontend } from "bloom-reader-lite-shared/dist/toFrontend/responses";
-import { FunctionComponent, useCallback, useEffect, useState } from "react";
+import { useMountEffect } from "bloom-reader-lite-shared/dist/util/useMountEffect";
+import { FunctionComponent, useState } from "react";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 
 const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
+
+// Opens the unpacked book in Bloom Player, which replaces the book list.
+function onBookUnpacked(bookIndexUrl: string) {
+    // The query params that come after the "?" in a bloomPlayer URL
+    const queryParams: Record<string, string> = {
+        url: bookIndexUrl,
+        centerVertically: "true",
+        showBackButton: "true",
+        allowToggleAppBar: "true",
+        initiallyShowAppBar: "false",
+        hideFullScreenButton: "true",
+        independent: "false",
+        host: "bloomreaderlite",
+    };
+    // Additional params that might possibly be useful, or might not
+    // &useOriginalPageSize=true&lang=en
+
+    const queryParamsString = Object.entries(queryParams)
+        .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+        .join("&");
+
+    const readUri = `${BLOOM_PLAYER_PATH}?${queryParamsString}`;
+    console.info("Read uri: " + readUri);
+
+    window.location.href = readUri;
+}
 
 // TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
@@ -201,8 +228,9 @@ export const BookList: FunctionComponent = () => {
         bookCollection
     );
 
-    // componentDidMount
-    useEffect(() => {
+    // An effect, because the book collection lives in the backend, outside React: the list asks for it once when it
+    // appears, and listens for changes until it goes away.
+    useMountEffect(() => {
         const updateBookCollection = (
             data: MessageToFrontend | ResponseToFrontend
         ) => {
@@ -238,32 +266,7 @@ export const BookList: FunctionComponent = () => {
                 updateBookCollection
             );
         };
-    }, []);
-
-    const onBookUnpacked = useCallback((bookIndexUrl: string) => {
-        // The query params that come after the "?" in a bloomPlayer URL
-        const queryParams: Record<string, string> = {
-            url: bookIndexUrl,
-            centerVertically: "true",
-            showBackButton: "true",
-            allowToggleAppBar: "true",
-            initiallyShowAppBar: "false",
-            hideFullScreenButton: "true",
-            independent: "false",
-            host: "bloomreaderlite",
-        };
-        // Additional params that might possibly be useful, or might not
-        // &useOriginalPageSize=true&lang=en
-
-        const queryParamsString = Object.entries(queryParams)
-            .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
-            .join("&");
-
-        const readUri = `${BLOOM_PLAYER_PATH}?${queryParamsString}`;
-        console.info("Read uri: " + readUri);
-
-        window.location.href = readUri;
-    }, []);
+    });
 
     const booksJsx = list.map((item) => {
         return (
