@@ -2,6 +2,7 @@ import {
     BookCollection,
     emptyBookCollection,
 } from "@shared/models/BookCollection";
+import { useMountEffect } from "@shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
@@ -11,6 +12,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
 import { WebviewHost } from "./src/WebviewHost";
+import { subscribeToCollectionChanges } from "./src/models/BookCollection";
 import startupTasks from "./src/util/StartupTasks";
 
 // Keep the splash screen visible while we fetch resources
@@ -38,6 +40,12 @@ export default function App() {
             width: windowSize.width,
         },
     });
+
+    // The book list follows every change to the collection, so no code that changes it needs to tell the list.
+    // An effect, because the collection is a store outside React, and the subscription must end when App unmounts.
+    // Not useSyncExternalStore, because BookCollection keeps no copy of the current collection for it to read.
+    // It subscribes before startupTasks, which imports the sample book.
+    useMountEffect(() => subscribeToCollectionChanges(setBookCollection));
 
     // componentDidMount effects
     useEffect(() => {
@@ -89,13 +97,6 @@ export default function App() {
         <BloomContext.Provider
             value={{
                 bookCollection,
-                setBookCollection: (newBookCollection: BookCollection) => {
-                    console.log(
-                        "Setting book collection: " +
-                            JSON.stringify(newBookCollection)
-                    );
-                    setBookCollection(newBookCollection);
-                },
                 drawerLockMode,
                 setDrawerLockMode: (
                     lockMode: "unlocked" | "locked-closed"
