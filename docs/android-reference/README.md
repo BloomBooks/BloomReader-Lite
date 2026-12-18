@@ -92,7 +92,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Back goes back within the site, then leaves the screen | The same |
 | Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only |
 | Links with `external=true` open in the device's browser | Not handled |
-| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS only, through `onFileDownload`. Nothing on Android, web or Windows. |
+| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app downloads the file straight into the books folder with `expo-file-system`, not through a system download manager. Nothing on web or Windows. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |
 | "Book download is complete" with READ NOW; "Book downloads are complete" with VIEW BOOKS | Commented out |
 | Analytics event `Download Book` | Not sent |

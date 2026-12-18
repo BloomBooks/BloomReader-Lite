@@ -1,0 +1,2 @@
+# pnpm checks each patch against a hash in pnpm-lock.yaml, so a patch must have the same line endings on every machine.
+patches/*.patch text eol=lf
