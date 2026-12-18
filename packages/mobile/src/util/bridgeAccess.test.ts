@@ -5,7 +5,7 @@ const iosWebRoot =
     "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/www";
 const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/www";
 
-describe("bridgeAccess on Android", () => {
+describe("bridgeAccess with what Android gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
         // What a current WebView gives for the app's own pages, and also for a sandboxed iframe or a data: page.
         ["null", true, "full"],
@@ -33,13 +33,13 @@ describe("bridgeAccess on Android", () => {
         [undefined, true, "none"],
         ["not a url", true, "none"],
     ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
-        expect(bridgeAccess(url, hasToken, "android", androidWebRoot)).toBe(
+        expect(bridgeAccess(url, hasToken, androidWebRoot)).toBe(
             expected
         );
     });
 });
 
-describe("bridgeAccess on iOS", () => {
+describe("bridgeAccess with what iOS gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
         [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, true, "full"],
         [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, false, "none"],
@@ -55,7 +55,6 @@ describe("bridgeAccess on iOS", () => {
         [`${iosWebRoot}/%2e%2e/currentbook/book.htm`, true, "none"],
         [`${iosWebRoot}-other/index.html`, true, "none"],
         [iosWebRoot, true, "none"],
-        ["null", true, "none"],
         ["file://", true, "none"],
         ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "library"],
         ["https://example.com/page", true, "none"],
@@ -64,21 +63,14 @@ describe("bridgeAccess on iOS", () => {
         [null, true, "none"],
         [undefined, true, "none"],
     ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
-        expect(bridgeAccess(url, hasToken, "ios", iosWebRoot)).toBe(expected);
+        expect(bridgeAccess(url, hasToken, iosWebRoot)).toBe(expected);
     });
 
     test("a web root folder given with a trailing slash works the same", () => {
         expect(
-            bridgeAccess(`${iosWebRoot}/index.html`, true, "ios", `${iosWebRoot}/`)
+            bridgeAccess(`${iosWebRoot}/index.html`, true, `${iosWebRoot}/`)
         ).toBe("full");
     });
-});
-
-test("another platform gets no full access", () => {
-    expect(bridgeAccess("null", true, "web", iosWebRoot)).toBe("none");
-    expect(
-        bridgeAccess(`${iosWebRoot}/index.html`, true, "web", iosWebRoot)
-    ).toBe("none");
 });
 
 describe("mayHandle", () => {

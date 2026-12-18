@@ -2,7 +2,7 @@ import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { FunctionComponent, useCallback, useEffect, useState } from "react";
-import { BackHandler, Platform, StyleSheet } from "react-native";
+import { BackHandler, StyleSheet } from "react-native";
 // import { Snackbar } from "react-native-paper";
 import { WebView } from "react-native-webview";
 import {
@@ -29,6 +29,8 @@ import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 
+// Never log this: it holds the token.
+const BRIDGE_SCRIPT = WebviewUtil.beforeContentLoaded(BRIDGE_TOKEN);
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 
 export const WebviewHost: FunctionComponent = () => {
@@ -190,9 +192,7 @@ export const WebviewHost: FunctionComponent = () => {
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
-                injectedJavaScriptBeforeContentLoaded={WebviewUtil.beforeContentLoaded(
-                    BRIDGE_TOKEN
-                )}
+                injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -226,7 +226,6 @@ export const WebviewHost: FunctionComponent = () => {
                 onMessage={(event) =>
                     receiveMessage(
                         event.nativeEvent,
-                        Platform.OS,
                         Locations.WebRootFolder,
                         BRIDGE_TOKEN,
                         apiHandler

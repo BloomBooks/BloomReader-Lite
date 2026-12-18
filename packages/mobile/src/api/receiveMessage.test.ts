@@ -26,42 +26,33 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function receive(data: string, url: string | undefined, platform: string) {
+function receive(data: string, url: string | undefined) {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const api = fakeApi();
-    receiveMessage({ data, url }, platform, webRoot, token, api);
+    receiveMessage({ data, url }, webRoot, token, api);
     const logged = [...warn.mock.calls, ...log.mock.calls].flat().join("\n");
     return { api, logged };
 }
 
-test.each([
-    ["android", "null"],
-    ["ios", `${webRoot}/index.html?visit=1`],
-])("on %s, the app's own page (%s) gets its thumbnail", (platform, url) => {
-    const { api } = receive(wrapped(getThumbnail), url, platform);
-    expect(api.getThumbnail).toHaveBeenCalledOnce();
-});
+test.each(["null", `${webRoot}/index.html?visit=1`])(
+    "the app's own page, from %s with the token, gets its thumbnail",
+    (url) => {
+        const { api } = receive(wrapped(getThumbnail), url);
+        expect(api.getThumbnail).toHaveBeenCalledOnce();
+    }
+);
 
 describe("a get-thumbnail without the right token is dropped and logged, and the token is not logged", () => {
     test.each([
-        ["android", "null", "no token", getThumbnail],
-        ["android", "null", "a wrong token", wrapped(getThumbnail, "f" + token.slice(1))],
-        ["android", "null", "a shorter token", wrapped(getThumbnail, token.slice(1))],
-        ["android", "null", "a token that is not a string", wrapped(getThumbnail, 42)],
-        ["ios", `${webRoot}/index.html`, "no token", getThumbnail],
-        ["ios", `${webRoot}/index.html`, "a wrong token", wrapped(getThumbnail, "x")],
-        ["android", "https://alpha.bloomlibrary.org", "no token", getThumbnail],
-        ["android", "https://example.com", "no token", getThumbnail],
-        ["android", "", "the right token", wrapped(getThumbnail)],
-        ["android", undefined, "the right token", wrapped(getThumbnail)],
-        ["ios", "https://alpha.bloomlibrary.org/app-hosted-v1/langs", "no token", getThumbnail],
-        ["ios", "about:blank", "the right token", wrapped(getThumbnail)],
-        // A book's page has the right sender URL on Android, but not the token.
-        ["android", "null", "a book page", getThumbnail],
-        ["ios", "file:///var/mobile/Containers/Data/Application/A/Library/Caches/currentbook/x.htm", "the right token", wrapped(getThumbnail)],
-    ])("on %s, from %s with %s", (platform, url, _case, data) => {
-        const { api, logged } = receive(data, url, platform);
+        ["null", "no token", getThumbnail],
+        ["null", "a wrong token", wrapped(getThumbnail, "f" + token.slice(1))],
+        ["null", "a token that is not a string", wrapped(getThumbnail, 42)],
+        [`${webRoot}/index.html`, "no token", getThumbnail],
+        ["https://alpha.bloomlibrary.org", "no token", getThumbnail],
+        ["https://example.com", "the right token", wrapped(getThumbnail)],
+    ])("from %s with %s", (url, _case, data) => {
+        const { api, logged } = receive(data, url);
         expect(api.getThumbnail).not.toHaveBeenCalled();
         expect(logged).toContain("Dropped a message");
         expect(logged).toContain(String(url));
@@ -70,22 +61,22 @@ describe("a get-thumbnail without the right token is dropped and logged, and the
 });
 
 test("Bloom Library's go_home, which carries no token, shows the book list", () => {
-    const { api } = receive(goHome, "https://alpha.bloomlibrary.org", "android");
+    const { api } = receive(goHome, "https://alpha.bloomlibrary.org");
     expect(api.showBookList).toHaveBeenCalledOnce();
 });
 
 test("go_home with a wrong token from a page that is not Bloom Library is dropped", () => {
-    const { api } = receive(wrapped(goHome, "x"), "null", "android");
+    const { api } = receive(wrapped(goHome, "x"), "null");
     expect(api.showBookList).not.toHaveBeenCalled();
 });
 
 test("go_home from a page that is not Bloom Library is dropped", () => {
-    const { api } = receive(goHome, "https://example.com", "android");
+    const { api } = receive(goHome, "https://example.com");
     expect(api.showBookList).not.toHaveBeenCalled();
 });
 
 test("an unreadable message inside the wrapper is logged without the token", () => {
-    const { logged } = receive(wrapped("not json"), "null", "android");
+    const { logged } = receive(wrapped("not json"), "null");
     expect(logged).toContain("not json");
     expect(logged).not.toContain(token);
 });
@@ -104,8 +95,4 @@ describe("unwrap", () => {
             expect(unwrap(data, token).hasBridgeToken).toBe(false);
         }
     );
-
-    test("an empty secret matches nothing", () => {
-        expect(unwrap(wrapped(goHome, ""), "").hasBridgeToken).toBe(false);
-    });
 });

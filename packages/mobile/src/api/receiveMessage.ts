@@ -6,7 +6,7 @@ import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
 /**
  * Handles a message that a page in the WebView posted, if the page that posted it may send it.
  * Any page in the WebView, Bloom Library's included, can post to the app, so each message is checked against the
- * page that posted it and the token that only the app's own pages hold. A message that fails the check is logged
+ * page that posted it and the token that only the bridge script in the app's own pages holds. A message that fails the check is logged
  * and dropped.
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
@@ -14,7 +14,6 @@ import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
  */
 export function receiveMessage(
     nativeEvent: { data?: string; url?: string | null } | undefined,
-    platform: string,
     webRootFolder: string,
     bridgeToken: string,
     api: IBloomReaderLiteApi
@@ -28,12 +27,7 @@ export function receiveMessage(
 
     const senderUrl = nativeEvent.url;
     const { message, hasBridgeToken } = unwrap(nativeEvent.data, bridgeToken);
-    const access = bridgeAccess(
-        senderUrl,
-        hasBridgeToken,
-        platform,
-        webRootFolder
-    );
+    const access = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
     const drop = (messageType: string) =>
         console.warn(
             `[receiveMessage] Dropped a message (${messageType}) from ${String(senderUrl)}, which has ${access} access.`
@@ -92,20 +86,8 @@ export function unwrap(
     ) {
         return {
             message: parsed.message,
-            hasBridgeToken: sameSecret(parsed.bridgeToken, bridgeToken),
+            hasBridgeToken: parsed.bridgeToken === bridgeToken,
         };
     }
     return { message: data, hasBridgeToken: false };
-}
-
-/** Compares in a time that does not depend on where the strings first differ. */
-function sameSecret(given: unknown, secret: string): boolean {
-    if (typeof given !== "string" || !secret || given.length !== secret.length) {
-        return false;
-    }
-    let difference = 0;
-    for (let i = 0; i < secret.length; i++) {
-        difference |= given.charCodeAt(i) ^ secret.charCodeAt(i);
-    }
-    return difference === 0;
 }

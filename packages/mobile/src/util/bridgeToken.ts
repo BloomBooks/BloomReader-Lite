@@ -1,8 +1,10 @@
 import { uuid } from "expo-modules-core";
 
 /**
- * A secret made at each launch of the app. Only the script that the app injects into its own (file://) pages holds
- * it, and those pages send it with every message, so the app can tell them from any other page in the WebView.
+ * A secret made at each launch of the app. Only the bridge script that the app injects into its own (file://) pages
+ * holds it, and that script sends it with every message, so the app can tell those pages from remote pages,
+ * sandboxed iframes and data: pages. It does not tell the app's code from other script in those pages, such as a
+ * book's: any script there can post through the bridge script.
  * Android gives the same sender URL ("null") for the app's pages as for a sandboxed iframe or a data: page, so the
  * token is what tells them apart there.
  * The UUIDs come from a cryptographic source: expo-modules-core makes them natively, with `UUID.randomUUID()`

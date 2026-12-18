@@ -1,5 +1,6 @@
 export class WebviewUtil {
-    public static JavaScriptInjections = {
+    // Pieces of beforeContentLoaded's script, which work only inside it (they call its postToNative).
+    private static JavaScriptInjections = {
         PostMessageWorkaround: `
 window.postMessage = function(data) {
     // ReactNativeWebView.postMessage throws when it is given anything but a string, and Bloom Library posts objects.
