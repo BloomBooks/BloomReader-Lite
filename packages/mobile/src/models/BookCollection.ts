@@ -72,7 +72,10 @@ export async function updateBookListFormatIfNeeded(
             await BookStorage.importBookFile(oldBookList[i].filepath)
         );
     }
-    await writeList(BOOK_LIST_KEY, newBookList);
+    await writeCollection({
+        books: newBookList,
+        shelves: (await readList(SHELF_LIST_KEY)) as Shelf[],
+    });
 }
 
 export async function deleteBookOrShelf(
@@ -194,13 +197,30 @@ async function writeCollection(collection: BookCollection): Promise<void> {
             writeList(SHELF_LIST_KEY, collection.shelves),
         ]);
     } catch (err) {
-        // Callers have the collection in memory, so the book list can still show it.
         logError({
             logMessage:
                 "Could not save the book collection: " +
                 castUnknownErrorToString(err),
         });
     }
+    // Even when saving failed, the collection in memory is the one to show.
+    for (const listener of listeners) listener(collection);
+}
+
+type CollectionListener = (collection: BookCollection) => void;
+const listeners = new Set<CollectionListener>();
+
+/**
+ * Calls the listener with the new collection each time the collection changes, whatever changed it.
+ * Returns the function that stops the calls.
+ */
+export function subscribeToCollectionChanges(
+    listener: CollectionListener
+): () => void {
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
 }
 
 async function readList(key: string): Promise<BookOrShelf[]> {
@@ -211,40 +231,3 @@ async function readList(key: string): Promise<BookOrShelf[]> {
 async function writeList(key: string, list: object[]): Promise<void> {
     await AsyncStorage.setItem(key, JSON.stringify(list));
 }
-
-// let subscribers: (() => void)[] = [];
-// function subscribeToCollectionChanges(callback: () => void) {
-//     subscribers.push(callback);
-// }
-
-// function unsubscribeToCollectionChanges(callback: () => void) {
-//     subscribers = subscribers.filter((x) => x !== callback);
-// }
-
-// import { useEffect, useState } from "react";
-
-// /**
-//  * A react-y wrapper around BookCollection.
-//  * If you use this, you should try to make sure that this is the only book collection used.
-//  */
-// export function useBookCollection() {
-//     const [bookCollection, setBookCollection] = useState<BookCollection>(
-//         emptyBookCollection()
-//     );
-
-//     // Initial load
-//     useEffect(() => {
-//         const loadCollectionAsync = async () => {
-//             setBookCollection(await getBookCollection());
-//         };
-
-//         loadCollectionAsync();
-//     }, []);
-
-//     useEffect(() => {
-//         // ENHANCE: You could enhance it not to write it back to storage if we just read it from async storage
-//         // (I think this would only be at initial loading time),
-//         // but I don't think it's a big deal to have that extraneous write in there.
-//         writeCollection(bookCollection);
-//     }, [bookCollection]);
-// }
