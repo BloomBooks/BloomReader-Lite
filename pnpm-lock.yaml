@@ -33,6 +33,9 @@ importers:
 
   packages/electron:
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
       bloom-reader-lite-web:
         specifier: workspace:*
         version: link:../web
@@ -42,6 +45,9 @@ importers:
       electron-builder:
         specifier: ^26.18.1
         version: 26.18.1(electron-builder-squirrel-windows@26.18.1)(supports-color@8.1.1)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   packages/mobile:
     dependencies:

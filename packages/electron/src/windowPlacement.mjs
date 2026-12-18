@@ -12,7 +12,19 @@
 
 export const monitorVariable = "BLOOM_AUTOMATION_MONITOR";
 
-/** Reads one value of BLOOM_AUTOMATION_MONITOR: { choice: "normal" | "monitor" | "off-every-monitor", monitor }. */
+/** @typedef {{ x: number, y: number, width: number, height: number }} Rectangle */
+/** @typedef {{ bounds: Rectangle, workArea: Rectangle }} Display An Electron Display, or anything with its bounds. */
+/** @typedef {{ width: number, height: number }} Size */
+/**
+ * @typedef {{ choice: "monitor", monitor: number } | { choice: "normal" | "off-every-monitor", monitor?: undefined }} MonitorSetting
+ */
+
+/**
+ * Reads one value of BLOOM_AUTOMATION_MONITOR.
+ * @param {string | undefined} setting
+ * @param {number} monitorCount
+ * @returns {MonitorSetting}
+ */
 export function parseMonitorSetting(setting, monitorCount) {
     const trimmed = setting?.trim();
     if (trimmed?.toLowerCase() === "headless" || trimmed === "0") return { choice: "off-every-monitor" };
@@ -24,7 +36,10 @@ export function parseMonitorSetting(setting, monitorCount) {
     return { choice: "normal" };
 }
 
-/** Whether a setting puts the window off every monitor, which needs no knowledge of the monitors. */
+/**
+ * Whether a setting puts the window off every monitor, which needs no knowledge of the monitors.
+ * @param {string | undefined} setting
+ */
 export function opensOffEveryMonitor(setting) {
     return parseMonitorSetting(setting, 0).choice === "off-every-monitor";
 }
@@ -32,14 +47,20 @@ export function opensOffEveryMonitor(setting) {
 /**
  * The monitors in the order that the variable numbers them: left to right, and top first for two at the same left
  * edge. This is not the number that Windows Settings shows beside each display.
+ * @param {Display[]} displays
  */
 function monitorsLeftToRight(displays) {
     return [...displays].sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
 }
 
 /**
- * The window's bounds for a setting. For normal placement that is only `size`, with no position, so that Windows places it. `displays` and
- * `primary` are Electron Display objects, or anything with the same `bounds` and `workArea`.
+ * The window's bounds for a setting. For normal placement that is only `size`, with no position, so that Windows places
+ * it.
+ * @param {string | undefined} setting
+ * @param {Display[]} displays
+ * @param {Display} primary
+ * @param {Size} size
+ * @returns {Rectangle | Size}
  */
 export function windowBounds(setting, displays, primary, size) {
     const { choice, monitor } = parseMonitorSetting(setting, displays.length);
@@ -70,7 +91,11 @@ export function windowBounds(setting, displays, primary, size) {
     return size;
 }
 
-/** One line for the log: what the variable said, and the monitors numbered as the variable numbers them. */
+/**
+ * One line for the log: what the variable said, and the monitors numbered as the variable numbers them.
+ * @param {string | undefined} setting
+ * @param {Display[]} displays
+ */
 export function describeMonitorSetting(setting, displays) {
     const { choice, monitor } = parseMonitorSetting(setting, displays.length);
     const what = {

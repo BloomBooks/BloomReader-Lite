@@ -4,5 +4,5 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("ParentProxy", {
-    postMessage: (messageType) => ipcRenderer.send("library-message", String(messageType)),
+    postMessage: (/** @type {unknown} */ messageType) => ipcRenderer.send("library-message", String(messageType)),
 });

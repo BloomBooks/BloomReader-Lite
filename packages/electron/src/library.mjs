@@ -9,7 +9,10 @@ import { libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } fro
 const barHeight = 56;
 const preload = path.join(import.meta.dirname, "libraryPreload.cjs");
 
-/** The library that is open, if any: { window, bar, site, layout }. The app has one window, so it has at most one. */
+/**
+ * The library that is open, if any. The app has one window, so it has at most one.
+ * @type {{ window: import("electron").BrowserWindow, bar: WebContentsView, site: WebContentsView, layout: () => void } | undefined}
+ */
 let open;
 
 // Messages from the bar's buttons and from the site, through window.ParentProxy (libraryPreload.cjs).
@@ -22,13 +25,21 @@ ipcMain.on("library-message", (event, messageType) => {
     if (fromBar) open?.site.webContents.focus();
 });
 
-/** Does what the bar's buttons do: "library-back" for Back, "go_home" for My Books. */
+/**
+ * Does what the bar's buttons do: "library-back" for Back, "go_home" for My Books.
+ * @param {string} messageType
+ */
 function act(messageType) {
     if (messageType === "library-back") goBack();
     else if (messageType === "go_home") closeLibrary();
 }
 
-/** An event handler that does what `toMessageType` says its event stands for, and nothing for any other event. */
+/**
+ * An event handler that does what `toMessageType` says its event stands for, and nothing for any other event.
+ * @template T
+ * @param {(input: T) => string | undefined} toMessageType
+ * @returns {(event: { preventDefault(): void }, input: T) => void}
+ */
 function actOn(toMessageType) {
     return (event, input) => {
         const messageType = toMessageType(input);
@@ -42,6 +53,7 @@ function actOn(toMessageType) {
 const onAppCommand = actOn(libraryAppCommand);
 
 function closeLibrary() {
+    if (!open) return;
     const { window, bar, site, layout } = open;
     open = undefined;
     window.off("resize", layout);
@@ -56,11 +68,16 @@ function closeLibrary() {
 
 // Back goes to the site's page before, and from the first page to the book list, as in Bloom Reader.
 function goBack() {
+    if (!open) return;
     const history = open.site.webContents.navigationHistory;
     if (history.canGoBack()) history.goBack();
     else closeLibrary();
 }
 
+/**
+ * @param {import("electron").BrowserWindow} window
+ * @param {string} url
+ */
 export function openLibrary(window, url) {
     if (open) closeLibrary();
     const bar = new WebContentsView({ webPreferences: { preload } });

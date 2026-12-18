@@ -9,6 +9,8 @@ const right = { bounds: { x: 2560, y: 200, width: 1280, height: 1024 }, workArea
 const displays = [primary, right, left];
 const size = { width: 1000, height: 750 };
 
+/** @typedef {import("./windowPlacement.mjs").Rectangle} Rectangle */
+
 describe("parseMonitorSetting", () => {
     it("puts the window off every monitor for headless or 0", () => {
         expect(parseMonitorSetting("headless", 3).choice).toBe("off-every-monitor");
@@ -47,7 +49,7 @@ describe("windowBounds", () => {
         expect(windowBounds("1", [small], small, size)).toEqual({ x: 0, y: 0, width: 800, height: 560 });
     });
     it("puts the window below every monitor, in line with the primary", () => {
-        const bounds = windowBounds("headless", displays, primary, size);
+        const bounds = /** @type {Rectangle} */ (windowBounds("headless", displays, primary, size));
         expect(bounds).toEqual({ x: 0, y: 1440 + 750 * 4 + 1000, width: 1000, height: 750 });
         for (const { bounds: monitor } of displays) {
             expect(bounds.y).toBeGreaterThan(monitor.y + monitor.height);
@@ -55,6 +57,6 @@ describe("windowBounds", () => {
     });
     it("never goes further down than Windows allows", () => {
         const tall = { ...primary, bounds: { ...primary.bounds, height: 40000 } };
-        expect(windowBounds("0", [tall], tall, size).y).toBe(32000);
+        expect(/** @type {Rectangle} */ (windowBounds("0", [tall], tall, size)).y).toBe(32000);
     });
 });

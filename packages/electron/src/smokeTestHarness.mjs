@@ -9,8 +9,14 @@ import { app, shell } from "electron";
 import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const screenshotPath = process.env.BRL_SMOKE_TEST_SCREENSHOT;
+// index.mjs loads this file only when the variable is set.
+const screenshotPath = /** @type {string} */ (process.env.BRL_SMOKE_TEST_SCREENSHOT);
 
+/** @typedef {import("electron").BrowserWindow} BrowserWindow */
+/** @typedef {import("electron").WebContentsView} WebContentsView */
+/** @typedef {import("electron").WebContents} WebContents */
+
+/** @param {string} reason */
 function fail(reason) {
     console.error(`Smoke test failed: ${reason}`);
     app.exit(1);
@@ -20,15 +26,18 @@ function fail(reason) {
 setTimeout(() => fail("timed out"), 80_000);
 
 // Record the websites that the app would open in the browser, instead of opening them.
+/** @type {string[]} */
 const websitesOpened = [];
 shell.openExternal = async (url) => {
     websitesOpened.push(url);
 };
 
 // Record where each page starts to go, which is known before the network answers.
+/** @type {WeakMap<WebContents, string>} */
 const navigationsStarted = new WeakMap();
 // Record which page the app last gave the keyboard focus to. A window that --dont-disturb keeps inactive has no focus to
 // check, so the test checks what the app asked for.
+/** @type {WebContents | undefined} */
 let focusedLast;
 app.on("web-contents-created", (_event, webContents) => {
     webContents.on("did-start-navigation", (details) => {
@@ -48,6 +57,7 @@ app.on("browser-window-created", (_event, window) => {
     window.webContents.once("did-finish-load", () => checkWindow(window).catch((error) => fail(error.message)));
 });
 
+/** @param {BrowserWindow} window */
 async function checkWindow(window) {
     // React renders after the page loads, so wait for the root element to fill.
     const rendered = () => window.webContents.executeJavaScript(`!!document.getElementById("root")?.childElementCount`);
@@ -59,6 +69,7 @@ async function checkWindow(window) {
 
     const pageUrl = window.webContents.getURL();
     // Each way of leaving the library from its first page.
+    /** @type {Record<string, (bar: WebContentsView, site: WebContentsView) => unknown>} */
     const leaveBy = {
         Back: (bar) => clickBarButton(bar, "Back"),
         "My Books": (bar) => clickBarButton(bar, "My Books"),
@@ -72,8 +83,8 @@ async function checkWindow(window) {
         const bar = await openLibrary(window);
         if (window.webContents.getURL() !== pageUrl) throw new Error(`the app navigated to ${window.webContents.getURL()}`);
         if (websitesOpened.length) throw new Error(`the library button opened ${websitesOpened[0]} in the browser`);
-        const site = window.contentView.children.find((view) => view !== bar);
-        if (!bar || !navigationsStarted.get(site?.webContents)?.includes("bloomlibrary.org")) {
+        const site = libraryViews(window).find((view) => view !== bar);
+        if (!bar || !site || !navigationsStarted.get(site.webContents)?.includes("bloomlibrary.org")) {
             throw new Error("the library button did not show Bloom Library under the library bar");
         }
         if (focusedLast !== site.webContents) throw new Error("the keyboard did not go to the library when it opened");
@@ -94,6 +105,9 @@ async function checkWindow(window) {
 /**
  * Checks what happens inside the library: the bar shows the page's title, a link marked external=true goes to the
  * browser, and Back from a later page returns to the page before it, keeping the library open and the keyboard on it.
+ * @param {BrowserWindow} window
+ * @param {WebContentsView} bar
+ * @param {WebContentsView} site
  */
 async function checkInsideLibrary(window, bar, site) {
     const barTitle = () => bar.webContents.executeJavaScript(`document.getElementById("title").textContent`);
@@ -124,22 +138,36 @@ async function checkInsideLibrary(window, bar, site) {
     if (focusedLast !== site.webContents) throw new Error("the keyboard stayed on the library bar after Back");
 }
 
+/** @param {BrowserWindow} window */
 function libraryOpen(window) {
     return window.contentView.children.length > 0;
 }
 
+/**
+ * The library's bar and site, which are the only views that the app adds to its window.
+ * @param {BrowserWindow} window
+ */
+function libraryViews(window) {
+    return /** @type {WebContentsView[]} */ (window.contentView.children);
+}
+
+/**
+ * @param {WebContentsView} bar
+ * @param {string} label
+ */
 function clickBarButton(bar, label) {
     return bar.webContents.executeJavaScript(`document.querySelector('[aria-label="${label}"]').click();`);
 }
 
 /** Clicks "Get more books", which sets window.location to Bloom Library, and returns the library's bar once it loads. */
+/** @param {BrowserWindow} window */
 async function openLibrary(window) {
     await window.webContents.executeJavaScript(`
         [...document.querySelectorAll("button")]
             .find((button) => button.textContent.includes("Get more books"))
             .click();`);
     const findBar = () =>
-        window.contentView.children.find(
+        libraryViews(window).find(
             (view) => view.webContents.getURL().endsWith("libraryBar.html") && !view.webContents.isLoading()
         );
     await waitFor(findBar);
@@ -147,6 +175,10 @@ async function openLibrary(window) {
 }
 
 /** Checks a condition, which may be async, every 100 ms for up to `milliseconds`, and returns whether it came true. */
+/**
+ * @param {() => unknown} condition
+ * @param {number} [milliseconds]
+ */
 async function waitFor(condition, milliseconds = 5000) {
     for (let waited = 0; waited < milliseconds; waited += 100) {
         if (await condition()) return true;

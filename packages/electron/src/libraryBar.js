@@ -1,7 +1,14 @@
 // The library bar's buttons. library.mjs handles the messages, and calls setTitle when the site's page changes.
-document.getElementById("back").addEventListener("click", () => window.ParentProxy.postMessage("library-back"));
-document.getElementById("home").addEventListener("click", () => window.ParentProxy.postMessage("go_home"));
+// libraryPreload.cjs provides window.ParentProxy.
+const page = /** @type {any} */ (window);
 
-window.setTitle = (title) => {
-    document.getElementById("title").textContent = title;
+/** @param {string} id */
+const element = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+
+element("back").addEventListener("click", () => page.ParentProxy.postMessage("library-back"));
+element("home").addEventListener("click", () => page.ParentProxy.postMessage("go_home"));
+
+/** @param {string} title */
+page.setTitle = (title) => {
+    element("title").textContent = title;
 };

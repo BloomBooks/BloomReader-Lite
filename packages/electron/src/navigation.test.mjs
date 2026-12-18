@@ -37,6 +37,10 @@ describe("libraryTitle", () => {
 });
 
 describe("libraryKeyAction", () => {
+    /**
+     * @param {string} key
+     * @param {{ alt?: boolean, control?: boolean }} [modifiers]
+     */
     const key = (key, modifiers = {}) => ({ type: "keyDown", key, ...modifiers });
     it("reads the browsers' Back and Home keys", () => {
         expect(libraryKeyAction(key("ArrowLeft", { alt: true }))).toBe("library-back");

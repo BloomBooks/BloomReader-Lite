@@ -11,6 +11,7 @@ From this folder, after `vp install` in the repo root:
 | `vp run dev` | Builds `packages/shared` and `packages/web`, then runs the app with Electron from `node_modules`, in automation mode without taking focus (see below). |
 | `vp run start` | Runs the app without building the frontend first. |
 | `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
+| `vp run build` | Type-checks the app's JavaScript against its JSDoc types with `tsc`, and emits nothing, because Electron runs the files as they are. `vp run -r build` at the repo root runs it with every other package's build. |
 | `vp run test` | Runs the unit tests (`src/*.test.mjs`). |
 | `vp run smoke-test` | Launches `release/win-unpacked/BR Preview.exe` in automation mode without taking focus, and saves a picture of the window to `release/smoke-test.png` (or to the path given as its argument). It checks that the book list renders and that Bloom Library works inside the app; the list of checks is at the top of `src/smokeTestHarness.mjs`. Run `vp run package` first. |
 
