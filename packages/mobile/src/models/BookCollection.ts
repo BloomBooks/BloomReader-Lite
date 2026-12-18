@@ -14,6 +14,7 @@ import {
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
+import { castUnknownErrorToString, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile } from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
@@ -187,10 +188,19 @@ async function writeCollection(collection: BookCollection): Promise<void> {
     console.log(
         "writeCollection called for collection: " + JSON.stringify(collection)
     );
-    await Promise.all([
-        writeList(BOOK_LIST_KEY, collection.books),
-        writeList(SHELF_LIST_KEY, collection.shelves),
-    ]);
+    try {
+        await Promise.all([
+            writeList(BOOK_LIST_KEY, collection.books),
+            writeList(SHELF_LIST_KEY, collection.shelves),
+        ]);
+    } catch (err) {
+        // Callers have the collection in memory, so the book list can still show it.
+        logError({
+            logMessage:
+                "Could not save the book collection: " +
+                castUnknownErrorToString(err),
+        });
+    }
 }
 
 async function readList(key: string): Promise<BookOrShelf[]> {
