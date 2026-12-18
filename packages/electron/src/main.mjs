@@ -1,7 +1,23 @@
-// The Electron main process. For now it only shows the frontend from packages/web; no backend answers its requests yet.
+// The Electron main process. It shows the frontend from packages/web and opens Bloom Library in the app (library.mjs);
+// no backend answers the frontend's requests yet.
 
-import { app, BrowserWindow, shell } from "electron";
+import { app, BrowserWindow, screen, shell } from "electron";
 import path from "node:path";
+import { openLibrary } from "./library.mjs";
+import { destinationOf } from "./navigation.mjs";
+import { describeMonitorSetting, monitorVariable, opensOffEveryMonitor, windowBounds } from "./windowPlacement.mjs";
+
+// Switches that BloomDesktop also takes. --automation, for a run that the developer is not driving by hand, lets
+// BLOOM_AUTOMATION_MONITOR choose where the window goes (windowPlacement.mjs). --dont-disturb shows the window without
+// taking the keyboard focus from whatever the developer is doing.
+const automation = app.commandLine.hasSwitch("automation");
+const dontDisturb = app.commandLine.hasSwitch("dont-disturb");
+const monitorSetting = automation ? process.env[monitorVariable] : undefined;
+// Chromium stops painting a window that no monitor shows, so a window off every monitor needs that check turned off.
+if (opensOffEveryMonitor(monitorSetting)) {
+    app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
+}
+const windowSize = { width: 1000, height: 750 };
 
 function frontendIndexPath() {
     // electron-builder.json5 copies packages/web/dist to resources/web.
@@ -10,33 +26,30 @@ function frontendIndexPath() {
         : path.join(import.meta.dirname, "..", "..", "web", "dist", "index.html");
 }
 
-/** Returns whether the URL was a website's, and so went to the user's browser. */
-function openWebsiteInBrowser(url) {
-    const isWebsite = url.startsWith("https:") || url.startsWith("http:");
-    if (isWebsite) {
-        shell.openExternal(url);
-    }
-    return isWebsite;
-}
-
 function createWindow() {
+    const displays = screen.getAllDisplays();
+    if (automation) console.log(describeMonitorSetting(monitorSetting, displays));
     const window = new BrowserWindow({
-        width: 1000,
-        height: 750,
+        ...windowBounds(monitorSetting, displays, screen.getPrimaryDisplay(), windowSize),
+        show: !dontDisturb,
     });
+    if (dontDisturb) window.once("ready-to-show", () => window.showInactive());
     window.removeMenu();
 
-    // Websites open in the user's browser. Without these handlers, a link with a target would open a new Electron
-    // window, and a page that sets window.location (the "Get more books" button) would replace the app, which has no
-    // Back button to return to it.
+    // A link with a target would otherwise open a new Electron window. Every website, Bloom Library included, goes to the
+    // user's browser instead: only the "Get more books" button, which navigates, opens the library in the app.
     window.webContents.setWindowOpenHandler(({ url }) => {
-        openWebsiteInBrowser(url);
+        if (destinationOf(window.webContents.getURL(), url) !== "app") shell.openExternal(url);
         return { action: "deny" };
     });
+    // The "Get more books" button sets window.location to Bloom Library. The library opens over the book list instead
+    // of replacing it, under a bar that leads back to it.
     window.webContents.on("will-navigate", (event, url) => {
-        if (openWebsiteInBrowser(url)) {
-            event.preventDefault();
-        }
+        const destination = destinationOf(window.webContents.getURL(), url);
+        if (destination === "app") return;
+        event.preventDefault();
+        if (destination === "library") openLibrary(window, url);
+        else shell.openExternal(url);
     });
 
     window.loadFile(frontendIndexPath());

@@ -7,7 +7,7 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Windows. `packages/electron` is a shell: it shows the web frontend in a window, but no backend answers its requests, so the book list stays empty. The Windows Build workflow packages it as an unsigned installer.
+2. Windows. `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 
@@ -34,7 +34,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Build the two missing targets
 
-- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below.
+- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the site's messages (`handleMessageReceived`).
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
 
 ### Features that only Android needs

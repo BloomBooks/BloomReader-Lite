@@ -12,10 +12,11 @@
     "private": true,
     "scripts": {
         "build-web": "vp run --filter bloom-reader-lite-web... build",
-        "dev": "vp run build-web && electron .",
+        "dev": "vp run build-web && electron . --automation --dont-disturb",
         "start": "electron .",
         "package": "vp run build-web && electron-builder --win --publish never",
-        "smoke-test": "node scripts/smokeTest.mjs"
+        "smoke-test": "node scripts/smokeTest.mjs",
+        "test": "vp test run"
     },
     "devDependencies": {
         "bloom-reader-lite-web": "workspace:*",

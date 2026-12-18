@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vite-plus/test";
+import { destinationOf, libraryTitle, opensInBrowser } from "./navigation.mjs";
+
+const bookList = "file:///C:/app/resources/web/index.html";
+const book = "file:///C:/app/resources/web/bloom-player/bloomplayer.htm?url=x";
+const library = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
+
+describe("destinationOf", () => {
+    it("shows Bloom Library in the app when the book list goes to a website", () => {
+        expect(destinationOf(bookList, library)).toBe("library");
+    });
+    it("sends a website linked from a book to the browser", () => {
+        expect(destinationOf(book, "https://example.org/")).toBe("browser");
+    });
+    it("lets the app's own pages load in the window", () => {
+        expect(destinationOf(bookList, book)).toBe("app");
+        expect(destinationOf(book, bookList)).toBe("app");
+    });
+});
+
+describe("opensInBrowser", () => {
+    it("is true only for a website whose external parameter is true", () => {
+        expect(opensInBrowser("https://bloomlibrary.org/about?external=true")).toBe(true);
+        expect(opensInBrowser("https://bloomlibrary.org/about?external=false")).toBe(false);
+        expect(opensInBrowser(library)).toBe(false);
+    });
+});
+
+describe("libraryTitle", () => {
+    it("shows the page's title", () => {
+        expect(libraryTitle("Bloom Library", library)).toBe("Bloom Library");
+    });
+    it("shows Bloom Reader until the page has a title of its own", () => {
+        expect(libraryTitle("", library)).toBe("Bloom Reader");
+        expect(libraryTitle("alpha.bloomlibrary.org/app-hosted-v1/langs", library)).toBe("Bloom Reader");
+    });
+});

@@ -1,6 +1,6 @@
 /**
  * Launches the packaged app from release/win-unpacked under src/smokeTestHarness.mjs, which checks that its window shows
- * the frontend and that the library button goes to the browser.
+ * the frontend and that the library button opens Bloom Library in the app and its bar closes it again.
  * Run `vp run package` first. The app saves a picture of its window to the path given as the first argument,
  * or to release/smoke-test.png.
  */
@@ -19,7 +19,9 @@ if (!fs.existsSync(exePath)) {
 }
 fs.rmSync(screenshotPath, { force: true });
 
-const result = spawnSync(exePath, [], {
+// Like any automation run, it keeps the focus off the app's window, and puts the window where BLOOM_AUTOMATION_MONITOR
+// says (src/windowPlacement.mjs).
+const result = spawnSync(exePath, ["--automation", "--dont-disturb"], {
     env: { ...process.env, BRL_SMOKE_TEST_SCREENSHOT: screenshotPath },
     stdio: "inherit",
     timeout: 60_000,
