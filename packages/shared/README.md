@@ -1,6 +1,21 @@
 Code that the frontend (packages/web) and the backends (packages/mobile, the mock backend in packages/web, and later
-packages/electron and a browser backend) share: the book models, i18n, and the bridge between the frontend and a backend.
+packages/electron and a browser backend) share: the book models, the rules for a backend's books, i18n, and the bridge
+between the frontend and a backend.
 The other packages build against `dist`, so run `vp run build` here after a change.
+
+## The book rules (src/books)
+
+Plain functions over data, which never touch a file, so every backend gives the same answers. Each backend does its own
+reading and writing (packages/mobile uses expo-file-system, react-native-zip-archive and AsyncStorage) and calls them:
+
+- `bookMeta.ts` reads a book's `meta.json`, works out its features, and makes the `StoredBook` that a backend keeps.
+- `htmlFile.ts` chooses a book's HTML file from the names of the files in it.
+- `storedCollection.ts` holds what a backend stores about its books and shelves (`StoredCollection`, with paths), and
+  the rules that change it: adding a book, merging, deleting a book or a shelf, dropping items whose files are gone,
+  and removing duplicate books. `collectionForFrontend` makes the collection that the frontend sees, with an opaque
+  id for each book in place of its path.
+
+The models in `src/models` are what the frontend sees: no paths, only ids.
 
 ## The bridge (src/bridge)
 

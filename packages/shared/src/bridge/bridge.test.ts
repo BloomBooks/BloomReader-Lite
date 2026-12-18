@@ -14,11 +14,11 @@ function collectionWithTitle(title: string): BookCollection {
     return {
         books: [
             {
-                filepath: "/books/a.bloompub",
+                id: "b1",
                 title,
                 allTitles: { en: title },
                 features: ["talkingBook", "quiz"],
-                modifiedAt: 1,
+                hasThumbnail: true,
                 tags: [],
             },
         ],
@@ -29,8 +29,8 @@ function collectionWithTitle(title: string): BookCollection {
 function handlers(overrides: Partial<Handlers> = {}): Handlers {
     return {
         getBookCollection: async () => collectionWithTitle("A book"),
-        getThumbnail: async () => ({ data: "AAAA", format: "png" }),
-        openBook: async ({ bookPath }) => ({ url: `file:///open/${bookPath}` }),
+        getThumbnail: async () => ({ url: "data:image/png;base64,AAAA" }),
+        openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
         showBookList: async () => {},
         ...overrides,
     };
@@ -57,8 +57,8 @@ describe("a request", () => {
     test("gets the handler's result", async () => {
         const { client } = connect();
         await expect(
-            client.methods.openBook({ bookPath: "a.bloompub" })
-        ).resolves.toEqual({ url: "file:///open/a.bloompub" });
+            client.methods.openBook({ bookId: "b1" })
+        ).resolves.toEqual({ url: "file:///open/b1" });
     });
 
     test("to a method with no result resolves", async () => {
@@ -77,7 +77,7 @@ describe("a request", () => {
                 },
             })
         );
-        const call = client.methods.openBook({ bookPath: "a.bloompub" });
+        const call = client.methods.openBook({ bookId: "b1" });
         await expect(call).rejects.toBeInstanceOf(BridgeError);
         await expect(call).rejects.toMatchObject({
             code: "handler-error",
@@ -105,8 +105,8 @@ describe("a request", () => {
         const openBook = vi.fn(async () => ({ url: "x" }));
         const { client } = connect(handlers({ openBook }));
         await expect(
-            client.methods.openBook({ bookPath: 42 } as unknown as {
-                bookPath: string;
+            client.methods.openBook({ bookId: 42 } as unknown as {
+                bookId: string;
             })
         ).rejects.toMatchObject({ code: "invalid-params" });
         expect(openBook).not.toHaveBeenCalled();
@@ -117,11 +117,11 @@ describe("a request", () => {
         const { client } = connect(
             handlers({
                 getThumbnail: async () =>
-                    ({ data: "AAAA" }) as unknown as { data: string; format: string },
+                    ({ data: "AAAA" }) as unknown as { url: string },
             })
         );
         await expect(
-            client.methods.getThumbnail({ thumbPath: "t.png" })
+            client.methods.getThumbnail({ bookId: "b1" })
         ).rejects.toMatchObject({ code: "invalid-result" });
     });
 
@@ -161,7 +161,7 @@ describe("a request", () => {
         const [frontend] = createInProcessTransportPair();
         const client = createClient(frontend, { timeoutMs: 5000 });
         const settled = vi.fn();
-        const call = client.methods.openBook({ bookPath: "big.bloompub" });
+        const call = client.methods.openBook({ bookId: "big" });
         call.catch(settled);
         await vi.advanceTimersByTimeAsync(60_000);
         expect(settled).not.toHaveBeenCalled();
@@ -186,8 +186,8 @@ describe("a request", () => {
     test("each of two at once gets its own result", async () => {
         const { client } = connect();
         const [a, b] = await Promise.all([
-            client.methods.openBook({ bookPath: "a" }),
-            client.methods.openBook({ bookPath: "b" }),
+            client.methods.openBook({ bookId: "a" }),
+            client.methods.openBook({ bookId: "b" }),
         ]);
         expect(a.url).toBe("file:///open/a");
         expect(b.url).toBe("file:///open/b");
@@ -282,8 +282,6 @@ describe("a collection whose items have no tags", () => {
             id: "s",
             label: [{ en: "Shelf" }],
             color: "blue",
-            filepath: "/books/s.bloomshelf",
-            modifiedAt: 1,
         };
         const { client } = connect(
             handlers({

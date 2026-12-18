@@ -1,0 +1,236 @@
+import { describe, expect, test } from "vite-plus/test";
+import {
+    StoredBook,
+    StoredCollection,
+    StoredShelf,
+    collectionForFrontend,
+    isUpToDate,
+    itemsToDelete,
+    mergeIntoCollection,
+    removeDuplicateBooks,
+    withBook,
+    withoutItems,
+    withoutMissingFiles,
+} from "./storedCollection";
+
+function book(filepath: string, fields: Partial<StoredBook> = {}): StoredBook {
+    return {
+        filepath,
+        title: filepath,
+        allTitles: {},
+        features: [],
+        modifiedAt: 1,
+        tags: [],
+        ...fields,
+    };
+}
+
+function shelf(id: string, fields: Partial<StoredShelf> = {}): StoredShelf {
+    return {
+        id,
+        label: [{ en: id }],
+        color: "blue",
+        filepath: `file:///Books/${id}.bloomshelf`,
+        modifiedAt: 1,
+        tags: [],
+        ...fields,
+    };
+}
+
+const paths = (collection: StoredCollection) =>
+    collection.books.map((b) => b.filepath);
+
+describe("withBook", () => {
+    test("adds a book at the end", () => {
+        const collection = { books: [book("a")], shelves: [] };
+        expect(paths(withBook(collection, book("b")))).toEqual(["a", "b"]);
+    });
+
+    test("puts a book in place of the one from the same file, and leaves the collection it was given as it was", () => {
+        const collection = {
+            books: [book("a"), book("b", { title: "old" })],
+            shelves: [],
+        };
+        const result = withBook(collection, book("b", { title: "new" }));
+        expect(result.books.map((b) => b.title)).toEqual(["a", "new"]);
+        expect(collection.books[1].title).toBe("old");
+    });
+});
+
+test("mergeIntoCollection replaces books by file and shelves by id, and adds the rest", () => {
+    const collection = {
+        books: [book("a"), book("b", { title: "old" })],
+        shelves: [shelf("s1", { color: "old" }), shelf("s2")],
+    };
+    const result = mergeIntoCollection(collection, {
+        books: [book("b", { title: "new" }), book("c")],
+        shelves: [shelf("s1", { color: "new" })],
+    });
+    expect(result.books.map((b) => [b.filepath, b.title])).toEqual([
+        ["a", "a"],
+        ["b", "new"],
+        ["c", "c"],
+    ]);
+    expect(result.shelves.map((s) => [s.id, s.color])).toEqual([
+        ["s2", "blue"],
+        ["s1", "new"],
+    ]);
+});
+
+describe("deleting", () => {
+    const outer = shelf("outer");
+    const inner = shelf("inner", { tags: ["bookshelf:outer"] });
+    const onOuter = book("on-outer", { tags: ["bookshelf:outer"] });
+    const onInner = book("on-inner", { tags: ["bookshelf:inner"] });
+    const loose = book("loose");
+    const collection = {
+        books: [onOuter, onInner, loose],
+        shelves: [outer, inner],
+    };
+
+    test("a book deletes only that book", () => {
+        expect(itemsToDelete(loose, collection)).toEqual([loose]);
+    });
+
+    test("a shelf deletes the shelf, what is on it and what is on the shelves inside it", () => {
+        expect(itemsToDelete(outer, collection)).toEqual([
+            outer,
+            onOuter,
+            inner,
+            onInner,
+        ]);
+    });
+
+    test("withoutItems leaves out books by file and shelves by id", () => {
+        const result = withoutItems(collection, [inner, onInner]);
+        expect(paths(result)).toEqual(["on-outer", "loose"]);
+        expect(result.shelves).toEqual([outer]);
+    });
+});
+
+test("withoutMissingFiles keeps the items in the app's own folders and those whose files are still there", () => {
+    const collection = {
+        books: [
+            book("file:///Books/mine.bloompub"),
+            book("file:///Bloom/still-there.bloompub"),
+            book("file:///Bloom/gone.bloompub"),
+        ],
+        shelves: [
+            shelf("gone", { filepath: "file:///Bloom/gone.bloomshelf" }),
+            shelf("mine", { filepath: "file:///Books/mine.bloomshelf" }),
+        ],
+    };
+    const result = withoutMissingFiles(
+        collection,
+        ["file:///Bloom/still-there.bloompub"],
+        ["file:///Books"]
+    );
+    expect(paths(result)).toEqual([
+        "file:///Books/mine.bloompub",
+        "file:///Bloom/still-there.bloompub",
+    ]);
+    expect(result.shelves.map((s) => s.id)).toEqual(["mine"]);
+});
+
+describe("isUpToDate", () => {
+    const existing = book("a", { modifiedAt: 5 });
+
+    test("is true when the file was last changed when the item was read", () => {
+        expect(isUpToDate(existing, 5)).toBe(true);
+    });
+
+    test.each([
+        ["a new file", undefined, 5],
+        ["a changed file", existing, 6],
+        ["a file with no modification time", existing, undefined],
+        ["a file with modification time 0", book("a", { modifiedAt: 0 }), 0],
+    ])("is false for %s", (_, item, time) => {
+        expect(isUpToDate(item, time)).toBe(false);
+    });
+});
+
+describe("removeDuplicateBooks", () => {
+    test("keeps the newer of two books whose files have the same name, in the place of the first", () => {
+        const books = [
+            book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
+            book("file:///Books/Sun.bloompub"),
+            book("file:///Bloom/Moon.bloompub", { modifiedAt: 2 }),
+        ];
+        expect(removeDuplicateBooks(books).map((b) => b.filepath)).toEqual([
+            "file:///Bloom/Moon.bloompub",
+            "file:///Books/Sun.bloompub",
+        ]);
+    });
+
+    test("keeps the first of two books of the same age", () => {
+        const books = [
+            book("file:///Books/Moon.bloompub", { title: "first" }),
+            book("file:///Bloom/Moon.bloompub", { title: "second" }),
+        ];
+        expect(removeDuplicateBooks(books).map((b) => b.title)).toEqual([
+            "first",
+        ]);
+    });
+});
+
+describe("collectionForFrontend", () => {
+    test("gives no paths, names each book by its id, and says whether it has a thumbnail", () => {
+        const collection = {
+            books: [
+                book("file:///Books/a.bloompub", {
+                    title: "A",
+                    allTitles: { en: "A" },
+                    features: ["talkingBook"],
+                    thumbPath: "file:///thumbs/a.jpg",
+                    tags: ["topic:Story Book"],
+                    brandingProjectName: "Default",
+                    bloomdVersion: 1,
+                }),
+                book("file:///Books/b.bloompub", { tags: undefined }),
+            ],
+            shelves: [shelf("s", { tags: undefined })],
+        };
+        const result = collectionForFrontend(
+            collection,
+            (b) => `id of ${b.filepath}`
+        );
+        expect(result).toEqual({
+            books: [
+                {
+                    id: "id of file:///Books/a.bloompub",
+                    title: "A",
+                    allTitles: { en: "A" },
+                    features: ["talkingBook"],
+                    hasThumbnail: true,
+                    tags: ["topic:Story Book"],
+                },
+                {
+                    id: "id of file:///Books/b.bloompub",
+                    title: "file:///Books/b.bloompub",
+                    allTitles: {},
+                    features: [],
+                    hasThumbnail: false,
+                    tags: [],
+                },
+            ],
+            shelves: [
+                { id: "s", label: [{ en: "s" }], color: "blue", tags: [] },
+            ],
+        });
+    });
+
+    test("leaves out duplicate books", () => {
+        const collection = {
+            books: [
+                book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
+                book("file:///Bloom/Moon.bloompub", { modifiedAt: 2 }),
+            ],
+            shelves: [],
+        };
+        expect(
+            collectionForFrontend(collection, (b) => b.filepath).books.map(
+                (b) => b.id
+            )
+        ).toEqual(["file:///Bloom/Moon.bloompub"]);
+    });
+});
