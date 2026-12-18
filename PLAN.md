@@ -82,6 +82,11 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `ascAppId` in `eas.json` is the App Store record of the old identifier `org.sil.bloomreaderlite.preview`; change it when the record for the new one exists.
 - Android adaptive icon. The current icon is cropped.
 - Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
+- Before a Windows installer is signed or published:
+  - Take the smoke test out of the installer. `electron-builder.json5` packages everything under `src/**`, so `src/smokeTestHarness.mjs` ships with the app, and setting `BRL_SMOKE_TEST_SCREENSHOT` switches it on.
+  - Keep every window's and view's `webPreferences` stated in full. `main.mjs` and `library.mjs` now state `contextIsolation`, `sandbox` and `nodeIntegration`, which are Electron's defaults; any setting added later should be stated there too.
+  - Serve the frontend and the books from a custom scheme, registered with `protocol.handle`, instead of `file://`, so that a page can reach only the files that the app chooses to serve.
+  - Give the library's view a session partition of its own, so that Bloom Library's cookies and storage stay apart from the app's, and a permission handler (`setPermissionRequestHandler`) that refuses what the site does not need.
 - Windows updates: decide between electron-builder's `electron-updater` and the check that bloompub-viewer makes (ask GitHub for the latest release and send the user to its download page). `electron-updater` needs a place to publish each installer with the `latest.yml` and `.blockmap` files that electron-builder already writes, such as GitHub Releases, and a `publish` setting in `electron-builder.json5`. It should come after signing, because a signed app checks that each update is signed by the same publisher.
 - Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.

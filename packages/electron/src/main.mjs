@@ -32,6 +32,8 @@ function createWindow() {
     const window = new BrowserWindow({
         ...windowBounds(monitorSetting, displays, screen.getPrimaryDisplay(), windowSize),
         show: !dontDisturb,
+        // Electron's defaults, stated so that a change to them shows in a review.
+        webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
     if (dontDisturb) window.once("ready-to-show", () => window.showInactive());
     window.removeMenu();

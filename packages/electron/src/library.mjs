@@ -7,7 +7,14 @@ import { libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } fro
 
 // The height of the bar in packages/mobile/src/components/LibraryBar.tsx, which follows Android's app bar.
 const barHeight = 56;
-const preload = path.join(import.meta.dirname, "libraryPreload.cjs");
+// For the bar and the site. Apart from the preload, these are Electron's defaults, stated so that a change to them shows
+// in a review.
+const webPreferences = {
+    preload: path.join(import.meta.dirname, "libraryPreload.cjs"),
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+};
 
 /**
  * The library that is open, if any. The app has one window, so it has at most one.
@@ -80,8 +87,8 @@ function goBack() {
  */
 export function openLibrary(window, url) {
     if (open) closeLibrary();
-    const bar = new WebContentsView({ webPreferences: { preload } });
-    const site = new WebContentsView({ webPreferences: { preload } });
+    const bar = new WebContentsView({ webPreferences });
+    const site = new WebContentsView({ webPreferences });
 
     const layout = () => {
         const { width, height } = window.getContentBounds();
