@@ -1,6 +1,6 @@
 # Android Bloom Reader: the reference for this project
 
-Bloom Reader Lite exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and Windows. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
 
 ## What is in this folder
 
@@ -29,7 +29,7 @@ Nothing in this project has been compared with the Android app on a screen yet. 
 - An Android emulator or a phone connected with `adb`. `adb exec-out screencap -p` gives a screenshot of any state of the real app, and the same command works for a build of this project, so the two can be compared image against image. This needs Android Studio or the Android command-line tools.
 - The [Google Play listing](https://play.google.com/store/apps/details?id=org.sil.bloom.reader) has four screenshots (book list, a cover, a story page, a quiz). They are small and predate the "Get more books from our library" button.
 
-## Where Bloom Reader Lite stands against the Android app
+## Where this project stands against the Android app
 
 Checked against this repository on 2026-11-19. "Lite" means the code in `packages/web` and `packages/mobile`.
 
@@ -44,7 +44,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Title is the `title` string in `meta.json`; file name when that is missing | Uses `allTitles["en"]`, then `title` |
 | Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | `localeCompare` on the display name |
 | Two files with the same title both appear | Removes the older of two books with the same file name |
-| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site. |
+| "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site; on Windows it opens the site over the book list, which stays loaded underneath. |
 | Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | Tap opens the book. No long press, no selection. |
 | Delete asks "Delete from device?" with "Delete now" | `deleteBook` throws "not implemented" |
 | Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | None of it |
@@ -72,8 +72,8 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Android | Lite |
 |---|---|
 | bloom-player `^2.20.1` | bloom-player `^2.22.0` |
-| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | Sends `centerVertically=true`, `showBackButton=true`, `independent=false`, `host=bloomreaderlite`. The other three are not sent. |
-| `backButtonClicked` closes the reader | Not handled. The reader replaces the book list page and there is no way back. |
+| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, with `host=bloomreaderlite` |
+| `backButtonClicked` closes the reader | Shows the book list again, as does Android's Back button |
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
 | `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
@@ -87,12 +87,12 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 | Android | Lite |
 |---|---|
-| Its own screen with an app bar and a "My Books" home action | The library site replaces the whole app page |
+| Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. On Windows the bar belongs to the app and sits above the site; its title follows the page, as on Android. Alt+Left and Alt+Home, a keyboard's Back and Home keys and a mouse's Back button stand in for Android's Back button and the home action, since a keyboard cannot Tab into the bar. |
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
-| Back goes back within the site, then leaves the screen | No back |
-| Handles the page's `go_home` and `close_keyboard` messages | Not handled |
-| Links with `external=true` open in the device's browser | Not handled |
-| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS only, through `onFileDownload`. Nothing on Android, web or Windows. |
+| Back goes back within the site, then leaves the screen | The same |
+| Handles the page's `go_home` and `close_keyboard` messages | Handles `go_home` only. Windows has no on-screen keyboard to close. |
+| Links with `external=true` open in the device's browser | Windows: the same, in `packages/electron/src/library.mjs`. Not handled on iOS and Android. |
+| A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app downloads the file straight into the books folder with `expo-file-system`, not through a system download manager. Nothing on web or Windows. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The code for it is commented out |
 | "Book download is complete" with READ NOW; "Book downloads are complete" with VIEW BOOKS | Commented out |
 | Analytics event `Download Book` | Not sent |
@@ -129,4 +129,4 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 
 ## Deliberate differences
 
-None recorded yet.
+- The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.

@@ -1,6 +1,6 @@
-# Opens the sample book from the book list and turns its pages.
+# Opens the sample book from the book list, turns its pages, and goes back to the list.
 # The app ID is the one that app.config.js gives an alpha build.
-appId: org.sil.bloomreaderlite.preview
+appId: org.sil.bloom.reader.preview
 ---
 - launchApp:
       clearState: true
@@ -27,3 +27,15 @@ appId: org.sil.bloomreaderlite.preview
       visible: ".*Father bought brother fancy glasses.*"
       timeout: 15000
 - takeScreenshot: 4-page-2
+# A tap on the page shows the bar that has the back arrow.
+- tapOn:
+      point: "50%,50%"
+- extendedWaitUntil:
+      visible: "(Go )?Back"
+      timeout: 15000
+- takeScreenshot: 4b-top-bar
+- tapOn: "(Go )?Back"
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 30000
+- takeScreenshot: 4c-back-at-book-list

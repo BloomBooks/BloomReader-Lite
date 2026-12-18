@@ -23,6 +23,7 @@
         "emulator": "node scripts/startEmulator.ts --automation --dont-disturb"
     },
     "dependencies": {
+        "@expo/vector-icons": "^15.1.1",
         "@react-native-async-storage/async-storage": "2.2.0",
         "bloom-reader-lite-shared": "workspace:*",
         "expo": "^58.1.2",

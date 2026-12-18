@@ -5,7 +5,7 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 
 ---
 
-## 2026-12-18 — Android release build fails in an Orca worktree: paths too long
-- **Cut:** `gradlew assembleRelease` in `packages/mobile/android` of `C:\dev\_worktrees\BloomReader-Lite\<branch>` fails in the C++ builds of expo-updates and expo-modules-core with `ninja: error: mkdir(...): No such file or directory`, because CMake's object paths pass 260 characters. `subst` to a short drive does not help: React Native's codegen then fails with "this and base files have different roots". A second worktree at `C:\b`, with its own `vp install`, builds.
-- **Idea:** a script that builds the emulator APK in a short-path worktree of the current commit, or a Gradle setting that shortens the CMake build folders.
-- **Context:** BL-17544, building an APK to run the Maestro scripts on a headless emulator. `packages/mobile/README.md` ("Maestro scripts") describes the workaround.
+## 2026-12-17 — The Android build fails in an Orca worktree on Windows
+- **Cut:** `expo run:android` from `C:\dev\_worktrees\BloomReader-Lite\<branch>` fails in `:expo-updates:buildCMakeRelWithDebInfo` with `ninja: error: mkdir(...vendor/bspatch): No such file or directory`, because the worktree path makes the object paths of library modules too long. `withShortObjectPaths` only shortens the app module's. A `subst` drive does not help: codegen then fails with "this and base files have different roots".
+- **Idea:** apply `CMAKE_OBJECT_PATH_MAX` to every native library module too (a `subprojects` block in the root `build.gradle` from the plugin), or document building from a short detached worktree such as `C:\w\<name>`.
+- **Context:** BL-17544-android-download; worked around with `git worktree add --detach C:\w\bra`.

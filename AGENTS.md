@@ -19,7 +19,12 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Web app in a desktop browser: in `packages/web`, `vp run mock-data`, then `vp run dev`.
 - Start the Android emulator with `vp run emulator` in `packages/mobile`, never with the SDK's `emulator` command: the script keeps the emulator off the developer's screen and focus, as the developer's `BLOOM_AUTOMATION_MONITOR` says (`headless` for no window). It runs until the emulator stops, so run it in the background and wait for its "has booted" line. `packages/mobile/README.md` ("Android emulator") says how, and how to run the Maestro scripts in `packages/mobile/e2e` on it.
 - Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
+- Testing on real Android phones, on the team's BrowserStack account, and reproducing bugs that show only when expo-updates does not serve the assets: see [docs/testing-on-real-phones.md](docs/testing-on-real-phones.md).
 
 ## Plan
 
 `PLAN.md` lists the work left before shipping to iOS, Android, web and Windows.
+
+## Issue tracker
+
+Work is tracked in YouTrack (https://issues.bloomlibrary.org). A branch's card id is the prefix of its name, such as `BL-12345` in `BL-12345-electron-shell`. Reach YouTrack with the `youtrack-api` skill.

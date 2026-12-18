@@ -1,0 +1,19 @@
+# Launches the app as if newly installed, and checks that the sample book is in the list, then again after a relaunch.
+# A logo that fails to load looks the same as a loaded one to Maestro, so the screenshots are the check of the logo.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloom.reader.preview
+---
+- launchApp:
+      clearState: true
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 120000
+- takeScreenshot: first-launch-1-book-list
+- assertVisible: "The Moon and the Cap"
+- stopApp
+# The second launch reads the collection that the first one saved.
+- launchApp
+- extendedWaitUntil:
+      visible: "The Moon and the Cap"
+      timeout: 60000
+- takeScreenshot: first-launch-2-relaunch

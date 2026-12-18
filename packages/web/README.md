@@ -1,6 +1,6 @@
 # @bloom-reader-lite/web
 
-The web-based frontend of BloomReaderLite.
+The web-based frontend of the app, which the mobile app shows in a WebView and which also runs in a browser.
 
 Any native-specific requests should be handled by a separate backend package implementing [shared/IBloomReaderLiteApi](https://github.com/BloomBooks/BloomReader-Lite/blob/master/packages/shared/src/api.ts).
 

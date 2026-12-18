@@ -7,15 +7,15 @@ The goal is an app that looks and behaves like the Android app Bloom Reader. [do
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Windows. Nothing exists yet but a README in `packages/electron`.
+2. Windows. `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 
 Work that only one target needs waits for that target's turn.
 
-The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. No physical device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
+The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The release build has also downloaded a book from Bloom Library, listed it and opened it, with the `download-book` Maestro script. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. A release build of the Android app has been run on ten phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, by the `first-launch.yaml` Maestro flow: the logo and the sample book appear on every launch. No physical iOS device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
-iOS appears to be slightly ahead of Android. The book download handler only fires on iOS, the App Store Connect app already exists, the Google Play submission has not been started, and every device bug in [TODO.md](TODO.md) is Android-only.
+iOS appears to be slightly ahead of Android. The App Store Connect app already exists, the Google Play submission has not been started, and the device bugs in [TODO.md](TODO.md) are Android-only.
 
 ## 1. Still needed to be fully up to date
 
@@ -30,21 +30,18 @@ iOS appears to be slightly ahead of Android. The book download handler only fire
 ### Prove that it runs
 
 - Make developer builds and run them on a physical Android device and on an iOS device. Check book unzip, the WebView loading from `file://`, and the safe-area layout.
-- Check on a physical Android device for the two problems in [TODO.md](TODO.md) that do not occur on the emulator: the AppBar logo not loading, and the sample book sometimes not appearing.
 
 ### Build the two missing targets
 
-- Windows: create `packages/electron` with its own backend, an installer, code signing and auto-update. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it.
+- Windows: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the site's messages (`handleMessageReceived`).
 - Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
 
 ### Features that only Android needs
 
-- Downloading a book from Bloom Library on Android. The handler in `WebviewHost.tsx` only fires on iOS.
 - Reading the old Bloom folder.
 
 ### Features that are stubbed or missing on every target
 
-- Back button from Bloom Player to the book list.
 - Delete book. `deleteBook` throws "not implemented".
 - Download progress and "book added" messages. The UI for these is commented out.
 - Point "Get more books" at bloomlibrary.org instead of alpha.bloomlibrary.org.
@@ -79,11 +76,18 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 ### Release
 
-- Switch the app identifier from `org.sil.bloomreaderlite.preview` to the real one and generate credentials.
+- Switch the app identifier from `org.sil.bloom.reader.preview` to the real one and generate credentials. The Android app Bloom Reader is `org.sil.bloom.reader`. To reach its users as an update, this app needs that same identifier, the same signing key, a higher version code, and a way to pick up the books that they already have.
 - Google Play: the whole submission.
-- App Store: screenshots and remaining metadata. `store.config.json` still says "Bloom Reader Preview".
+- App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `ascAppId` in `eas.json` is the App Store record of the old identifier `org.sil.bloomreaderlite.preview`; change it when the record for the new one exists.
 - Android adaptive icon. The current icon is cropped.
-- Windows: a signing certificate and a place to publish installers. SIL has a shared signing action, which bloompub-viewer uses.
+- Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
+- Before a Windows installer is signed or published:
+  - Take the smoke test out of the installer. `electron-builder.json5` packages everything under `src/**`, so `src/smokeTestHarness.mjs` ships with the app, and setting `BRL_SMOKE_TEST_SCREENSHOT` switches it on. The smoke test runs the packaged app, so it then needs a build of its own that includes the harness, made before the build that is signed.
+  - Keep every window's and view's `webPreferences` stated in full. `main.mjs` and `library.mjs` now state `contextIsolation`, `sandbox` and `nodeIntegration`, which are Electron's defaults; any setting added later should be stated there too.
+  - Serve the frontend and the books from a custom scheme, registered with `protocol.handle`, instead of `file://`, so that a page can reach only the files that the app chooses to serve.
+  - Give the library's view a session partition of its own, so that Bloom Library's cookies and storage stay apart from the app's, and a permission handler (`setPermissionRequestHandler`) that refuses what the site does not need.
+- Windows updates: decide between electron-builder's `electron-updater` and the check that bloompub-viewer makes (ask GitHub for the latest release and send the user to its download page). `electron-updater` needs a place to publish each installer with the `latest.yml` and `.blockmap` files that electron-builder already writes, such as GitHub Releases, and a `publish` setting in `electron-builder.json5`. It should come after signing, because a signed app checks that each update is signed by the same publisher.
+- Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
 

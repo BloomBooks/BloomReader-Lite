@@ -5,11 +5,7 @@
 -   Find on BLORG: Snacks/toasts or other UI affordances for the download progress and to let them know when the download is completed
 -   Change the status bar color
 -   AppBar needs some padding - amount TBD
--   Android - bloom-reader-against-dark.png logo in AppBar doesn't load (broken image icon appears in its place)
-    -   Note: After adding expo-updates, I see (in AndroidStudio Logcat) errors like "Failed to copy asset null" and "Failed to download asset with key 8e3a10e157f75ada21ab742c022d5430". Could very possibly be related to this!
-    -   Note: I added a temporary console.info when setAppReady is set to true, but I don't see it printing out! But it's surely happening. I wonder what that means.
 -   Android - status bar needs to be moved down
--   Android - it seems to me the sample book doesn't always load?
 -   Drawer needs to be closed
 -   Drawer menu items need to be implemented
 -   Bookshelves need to be implemented
@@ -21,10 +17,12 @@
 
 -   Add unit tests
 
+-   The Maestro flows in `packages/mobile/e2e` each hard-code the app id, so renaming the app can miss one (PR 31 did). Read the id from one place, such as a Maestro environment variable that the runner sets from `app.config.js`.
+
 -   Google Play Store submission:
 
     -   Needs to be done in its entirety.
 
 -   Apple App Store submission:
     -   Fill out remaining information on AppStoreConnect website like screenshots, etc.
-    -   When ready to do it for real, create a real app with bundle identifier "org.sil.bloomreaderlite" instead of "org.sil.bloomreaderlite.preview"
+    -   The switch to the real identifier is under "Release" in PLAN.md.
