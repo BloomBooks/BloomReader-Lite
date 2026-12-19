@@ -1,5 +1,7 @@
 /** @jsxImportSource @emotion/react **/
 import { css } from "@emotion/react";
+import LocalFloristOutlinedIcon from "@mui/icons-material/LocalFloristOutlined";
+import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import {
     Book,
@@ -7,7 +9,7 @@ import {
     displayName,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
-import { FormattedMessage } from "react-intl";
+import { useIntl } from "react-intl";
 import { describeError } from "bloom-reader-shared/dist/bridge/envelope";
 import { backend } from "../../api/backend";
 
@@ -47,6 +49,8 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
     }, [bookId, hasThumbnail, modifiedAt]);
 
     const book = props.book;
+    const isTalkingBook = book.features.includes(BookFeatures.talkingBook);
+    const intl = useIntl();
 
     return (
         <div
@@ -56,31 +60,43 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
                 ${props.isSelected ? styles.containerSelected : ""}
             `}
         >
-            {thumbnailUrl && (
+            {/* Until the thumbnail comes, and for a book without one, the Bloom icon, as in the existing Bloom Reader. */}
+            {thumbnailUrl ? (
                 <img src={thumbnailUrl} css={styles.thumbnail} />
+            ) : (
+                <LocalFloristOutlinedIcon
+                    data-testid="no-thumbnail-icon"
+                    css={styles.thumbnail}
+                />
             )}
             <div css={styles.titleContainer}>
                 <span css={styles.title}>{displayName(book)}</span>
-                {props.book.features.includes(BookFeatures.talkingBook) && (
-                    <span>
-                        <FormattedMessage id="app.bookList.talkingBook" />
-                    </span>
-                    // TODO: IMPLEMENT ME
-                    // <Icon
-                    //     name="md-volume-high"
-                    //     color={ThemeColors.speakerIcon}
-                    // />
-                )}
+                <div css={styles.featureIcons}>
+                    {/* It keeps its place when hidden, so that every row has the same height, as in the existing
+                        Bloom Reader. */}
+                    <VolumeUpIcon
+                        data-testid="speaker-icon"
+                        aria-label={intl.formatMessage({
+                            id: "app.bookList.talkingBook",
+                        })}
+                        aria-hidden={!isTalkingBook}
+                        css={styles.speakerIcon}
+                        style={{
+                            visibility: isTalkingBook ? "visible" : "hidden",
+                        }}
+                    />
+                </div>
             </div>
         </div>
     );
 };
 
+// The layout of the existing Bloom Reader's book_list_content.xml, in CSS pixels for its dp.
 const styles = {
     container: css`
         display: flex;
         flex-direction: row;
-        padding: 8px;
+        margin-top: 16px;
         background-color: white;
     `,
     containerHighlighted: css`
@@ -92,19 +108,36 @@ const styles = {
     titleContainer: css`
         display: flex;
         flex-direction: column;
-        padding-inline-start: 8px;
+        margin-top: -2px;
         flex: 1;
+        min-width: 0;
     `,
+    // textAppearanceListItem: 16sp, black at 87%.
     title: css`
-        font-size: 20px;
-        margin-bottom: 4px;
-        color: black;
-        flex: 1;
-        flex-wrap: wrap;
+        margin-inline-start: 16px;
+        font-size: 16px;
+        color: rgba(0, 0, 0, 0.87);
+        overflow-wrap: anywhere;
     `,
     thumbnail: css`
+        flex-shrink: 0;
+        box-sizing: border-box;
         width: 64px;
         height: 64px;
+        margin-inline-start: 16px;
+        padding: 2px;
+        object-fit: contain;
+        color: ${Color.bloomRed};
+    `,
+    featureIcons: css`
+        display: flex;
+        padding-top: 6px;
+    `,
+    speakerIcon: css`
+        height: 10px;
+        width: 10px;
+        margin-inline-start: 16px;
+        color: ${Color.speakerIcon};
     `,
 };
 

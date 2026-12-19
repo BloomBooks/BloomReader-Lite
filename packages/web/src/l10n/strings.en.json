@@ -1,7 +1,7 @@
 {
     "app.bookList.talkingBook": {
         "message": "Talking Book",
-        "description": "Shown under the title of a book that has recorded audio."
+        "description": "What a screen reader says for the speaker icon under the title of a book that has recorded audio."
     },
     "app.bookList.bookAdded": {
         "message": "{title} added or updated",
