@@ -18,11 +18,7 @@ export function SelectionAppBar(props: {
 }) {
     const intl = useIntl();
     return (
-        <AppBar
-            position="sticky"
-            // A click on the bar is not a tap outside the rows.
-            onClick={(e) => e.stopPropagation()}
-        >
+        <AppBar position="sticky">
             <Toolbar
                 css={css`
                     background-color: ${Color.primary};

@@ -72,7 +72,7 @@ export const WebviewHost: FunctionComponent = () => {
     // Carries the bridge's messages to and from the book list's page.
     const [transport] = useState(createWebViewHostTransport);
 
-    // Whether the book list has books selected, as it last said.
+    // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
     const [selecting, setSelecting] = useState(false);
 
     // Returns false when Back should leave the app.
@@ -196,11 +196,9 @@ export const WebviewHost: FunctionComponent = () => {
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
-                onNavigationStateChange={(event: WebViewNavigation) => {
-                    // A page that the WebView newly shows has no books selected.
-                    if (event.url !== activeUrl) setSelecting(false);
-                    setActiveUrl(event.url);
-                }}
+                onNavigationStateChange={(event: WebViewNavigation) =>
+                    setActiveUrl(event.url)
+                }
                 onMessage={onMessage}
                 onShouldStartLoadWithRequest={(
                     event: ShouldStartLoadRequest

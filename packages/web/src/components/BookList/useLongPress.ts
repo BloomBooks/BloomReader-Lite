@@ -44,9 +44,7 @@ export function useLongPress() {
         onPointerLeave: cancel,
         // A long press in a WebView would otherwise select the row's text or open a menu.
         onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
-        onClick: (e: { stopPropagation(): void }) => {
-            // The row handles its own clicks, so the list does not take one as a tap outside the rows.
-            e.stopPropagation();
+        onClick: () => {
             if (longPressed.current) longPressed.current = false;
             else onTap();
         },
