@@ -47,6 +47,7 @@ export const WebviewHost: FunctionComponent = () => {
     const [downloading, setDownloading] = useState(false);
     const appScreen = screenAt(activeUrl);
     const screen = library ? "library" : appScreen;
+    const coveredByLibrary = library !== undefined && !downloading;
 
     if (!webviewRef) {
         throw new Error(
@@ -154,7 +155,12 @@ export const WebviewHost: FunctionComponent = () => {
         <View style={styles.host}>
             <WebView<object>
                 ref={attachWebView}
-                style={styles.webViewStyles}
+                // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
+                // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
+                // Android counts a transparent view as not visible to the user; marking the WebView unimportant for
+                // accessibility does not keep its page out of the tree that Maestro reads. While a download runs, its bar
+                // shows below Bloom Library in this WebView, so the WebView stays visible then.
+                style={[styles.webViewStyles, coveredByLibrary && styles.hidden]}
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
@@ -278,6 +284,9 @@ const styles = StyleSheet.create({
     },
     webViewStyles: {
         flex: 1,
+    },
+    hidden: {
+        opacity: 0,
     },
     library: {
         position: "absolute",
