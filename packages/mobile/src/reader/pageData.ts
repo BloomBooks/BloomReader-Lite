@@ -8,9 +8,14 @@ export type KeyValueStorage = {
     setItem(key: string, value: string): Promise<void>;
 };
 
-/** The storage key of a book's page data. A book keeps its file path when it is downloaded again. */
-export function pageDataKey(bookPath: string): string {
-    return `bloomreader.pageData:${bookPath}`;
+/**
+ * The storage key of a book's page data: its path inside the books folder, which it keeps when it is downloaded again.
+ * Not the whole path, because iOS moves the app's folders to a new path when the app is updated.
+ */
+export function pageDataKey(bookPath: string, booksFolder: string): string {
+    const folder = booksFolder.endsWith("/") ? booksFolder : `${booksFolder}/`;
+    const inFolder = bookPath.startsWith(folder) ? bookPath.slice(folder.length) : bookPath;
+    return `bloomreader.pageData:${inFolder}`;
 }
 
 /**
@@ -18,7 +23,8 @@ export function pageDataKey(bookPath: string): string {
  * the book is opened again (`restorePageData`), so that a reader's answers in a book's quizzes survive closing it and
  * the app.
  */
-export function createPageDataStore(storage: KeyValueStorage) {
+export function createPageDataStore(storage: KeyValueStorage, booksFolder: string) {
+    const storageKey = (bookPath: string) => pageDataKey(bookPath, booksFolder);
     // The book opened last. Its data is read once when it opens, and each value is added to that copy.
     let openBook: { path: string; data: Promise<PageData> } | undefined;
     // Each write waits for the one before, so that the last value of a key is the one saved.
@@ -26,7 +32,7 @@ export function createPageDataStore(storage: KeyValueStorage) {
 
     const read = async (bookPath: string): Promise<PageData> => {
         try {
-            const json = await storage.getItem(pageDataKey(bookPath));
+            const json = await storage.getItem(storageKey(bookPath));
             const data: unknown = json ? JSON.parse(json) : {};
             return typeof data === "object" && data !== null ? (data as PageData) : {};
         } catch (e) {
@@ -56,7 +62,7 @@ export function createPageDataStore(storage: KeyValueStorage) {
                 .then(async () => {
                     const data = await book.data;
                     data[key] = value;
-                    await storage.setItem(pageDataKey(book.path), JSON.stringify(data));
+                    await storage.setItem(storageKey(book.path), JSON.stringify(data));
                 })
                 .catch((e) => console.warn("Could not save the book's page data.", e));
             return writes;
