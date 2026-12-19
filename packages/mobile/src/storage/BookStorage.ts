@@ -20,6 +20,8 @@ import { castUnknownErrorToString, logError } from "../util/ErrorLog";
 import {
     ensureFolder,
     extension,
+    isBookFile,
+    isShelfFile,
     listFileNames,
     nameifyPath,
     readExternalBloomDir,
@@ -73,12 +75,8 @@ export async function importShelfFile(filepath: string): Promise<StoredShelf> {
     return { ...fileContents, filepath, modifiedAt };
 }
 
-export function privateStorageDirs() {
-    return [PRIVATE_BOOKS_DIR];
-}
-
 async function storageDirs() {
-    const dirs = privateStorageDirs();
+    const dirs = [PRIVATE_BOOKS_DIR];
     if (Platform.OS === "android") {
         console.warn(
             "Skipping androidExternalStorageDirs, not implemented yet."
@@ -96,19 +94,19 @@ async function storageDirs() {
 }
 
 /**
- * Based off BloomReader-RN's corresponding version
- * @returns A promise of an array of strings. The strings represent the filepaths.
+ * The book and shelf files in the books folders: the app's own, and any other that it can read. Each is the URL that
+ * the folder's listing gives it.
  */
-export async function getPublicDirFiles(): Promise<string[]> {
-    const dirPaths = (await storageDirs()).filter(
-        (path) => path !== PRIVATE_BOOKS_DIR
-    );
-    let files: string[] = [];
-    for (let i = 0; i < dirPaths.length; ++i) {
-        if (new Directory(dirPaths[i]).exists)
-            files = files.concat(listFileNames(dirPaths[i]));
-    }
-    return files;
+export async function getBookFolderFiles(): Promise<string[]> {
+    return (await storageDirs()).flatMap((dirPath) => {
+        const dir = new Directory(dirPath);
+        if (!dir.exists) return [];
+        return dir
+            .list()
+            .filter((entry) => entry instanceof File)
+            .map((entry) => entry.uri)
+            .filter((uri) => isBookFile(uri) || isShelfFile(uri));
+    });
 }
 
 /**
@@ -195,18 +193,16 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
     return new File(htmPath).text();
 }
 
-//   export function deleteBooksAndShelves(items: BookOrShelf[]) {
-//     items.forEach(item => {
-//       rnfsSafeUnlink(item.filepath);
-//       if (!isShelf(item) && item.thumbPath) rnfsSafeUnlink(item.thumbPath);
-//     });
-//   }
-
+/**
+ * Deletes each item's file and each book's thumbnail. It also deletes the unpacked copy of the book opened last, which
+ * may be one of the deleted books; opening any book makes that copy again, so nothing is lost when it was another.
+ */
 export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     items.forEach((item) => {
         safeUnlink(item.filepath);
         if (!isShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
     });
+    safeUnlink(OPEN_BOOK_DIR);
 }
 
 //   export function openBookFolderPath(): string {

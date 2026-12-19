@@ -25,7 +25,20 @@ test.each([
 ] as const)(
     "Back on the %s screen, when the WebView can go back is %s, does %s",
     (screen, canGoBack, action) => {
-        expect(backAction(screen, canGoBack)).toBe(action);
+        expect(backAction(screen, canGoBack, false)).toBe(action);
+    }
+);
+
+test.each([
+    ["book-list", true, "end-selection"],
+    ["book-list", false, "leave-app"],
+    // Only the book list selects books.
+    ["book", true, "show-book-list"],
+    ["library", true, "show-book-list"],
+] as const)(
+    "Back on the %s screen, when books are selected is %s, does %s",
+    (screen, selecting, action) => {
+        expect(backAction(screen, false, selecting)).toBe(action);
     }
 );
 

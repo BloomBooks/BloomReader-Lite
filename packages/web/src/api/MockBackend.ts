@@ -58,6 +58,12 @@ const mockHandlers: Handlers = {
     cancelDownloads: () => {},
 
     showToast: ({ message }) => console.info(`[toast] ${message}`),
+
+    // The mock backend's collection is fixed, so it deletes nothing.
+    deleteBook: ({ bookId }) =>
+        console.info(`The mock backend does not delete "${bookId}".`),
+    // A browser has no Back button that the mock backend could answer.
+    setSelecting: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

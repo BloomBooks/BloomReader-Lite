@@ -8,6 +8,7 @@ import { emptyDownloadsFolder } from "../storage/downloadBook";
 import { importSampleBooks } from "../storage/SampleBooks";
 import { allFinished } from "./allFinished";
 import { copyAssetAsync, ensureFolder, safeUnlink } from "./FileUtil";
+import { oncePerAppVersion } from "./oncePerAppVersion";
 import { Path } from "./Path";
 
 export default async function startupTasks(): Promise<void> {
@@ -18,7 +19,8 @@ export default async function startupTasks(): Promise<void> {
     await allFinished([
         loadWebBundleAsync(),
         loadBloomPlayerAsync(),
-        importSampleBooks(),
+        // A reader who deletes the sample book keeps it deleted until the next update.
+        oncePerAppVersion("bloomreader.sampleBooksAppVersion", importSampleBooks),
     ]);
 
     console.log("startupTasks(): done.");
