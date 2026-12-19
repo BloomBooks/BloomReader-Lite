@@ -4,13 +4,13 @@ import { Home } from "./components/Home";
 import { LocalizationProvider } from "./l10n/LocalizationProvider";
 import { getQueryParam } from "./util/UrlUtil";
 
-function App() {
+function App({ uiLanguage }: { uiLanguage: string }) {
     const booksUrlRoot = getQueryParam("booksUrlRoot") ?? "../Books";
 
     console.info({ booksUrlRoot });
 
     return (
-        <LocalizationProvider>
+        <LocalizationProvider uiLanguage={uiLanguage}>
             <ThemeProvider theme={bloomLightTheme}>
                 <Home booksUrlRoot={booksUrlRoot} />
             </ThemeProvider>

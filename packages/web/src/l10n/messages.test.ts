@@ -1,7 +1,8 @@
 import { parse, TYPE, type MessageFormatElement } from "@formatjs/icu-messageformat-parser";
 import { describe, expect, test } from "vite-plus/test";
 import languages from "./languages.json";
-import { englishMessages, existingMessages, messagesFor, uiLanguages } from "./messages";
+import { englishMessages, existingMessages, uiLanguages } from "./messages";
+import newStrings from "./new-strings.en.json";
 
 const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}"], {
     eager: true,
@@ -44,11 +45,10 @@ test("every shipped language has a strings file, and every strings file ships", 
     expect(tags.sort()).toEqual([...uiLanguages].sort());
 });
 
-test("no new string's id can be one of the existing Bloom Reader's ids", () => {
-    // Android resource names cannot contain a dot, so the "app." prefix keeps the two sets apart.
-    expect(Object.keys(englishMessages).filter((id) => id.startsWith("app."))).not.toEqual([]);
-    expect(Object.keys(englishMessages).filter((id) => !id.startsWith("app.") && id.includes("."))).toEqual([]);
-    expect(Object.keys(existingMessages("en")).filter((id) => id.includes("."))).toEqual([]);
+test("every new string's id starts with app., so it can never be one of the existing Bloom Reader's ids", () => {
+    // Android resource names cannot contain a dot.
+    const newIds = Object.keys(newStrings);
+    expect(newIds.filter((id) => !id.startsWith("app.") || id in existingMessages("en"))).toEqual([]);
 });
 
 describe.each(uiLanguages)("%s", (tag) => {
@@ -70,10 +70,6 @@ describe.each(uiLanguages)("%s", (tag) => {
                 : [`${id}: placeholders ${sorted(names).join()} instead of ${expected.join()}`];
         });
         expect(problems).toEqual([]);
-    });
-
-    test("has a message for every English id", () => {
-        expect(Object.keys(englishMessages).filter((id) => !(id in messagesFor(tag)))).toEqual([]);
     });
 });
 

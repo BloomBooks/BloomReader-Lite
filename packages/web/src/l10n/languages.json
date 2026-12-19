@@ -14,13 +14,13 @@
         { "tag": "ru", "crowdin": "ru" },
         { "tag": "sw", "crowdin": "sw" },
         { "tag": "vi", "crowdin": "vi" },
-        { "tag": "zh-CN", "crowdin": "zh-CN" }
+        { "tag": "zh-Hans", "crowdin": "zh-CN" }
     ],
     "aliases": {
         "in": "id",
         "fa-AF": "prs",
         "ps-AF": "pbu",
-        "zh": "zh-CN"
+        "zh": "zh-Hans"
     },
     "rightToLeft": ["pbu", "prs"]
 }

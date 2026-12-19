@@ -2,23 +2,22 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { FormattedMessage } from "react-intl";
 import { afterEach, expect, test, vi } from "vite-plus/test";
+import { LocalizationProvider } from "./LocalizationProvider";
+import { setUpUiLanguage } from "./messages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.resetModules();
-});
+afterEach(() => vi.unstubAllGlobals());
 
-/** Loads the provider as a page would on a device whose languages are these, and shows one existing and one new string. */
+/** Starts the UI as on a device whose languages are these, and shows one existing and one new string. */
 async function showOnDevice(languages: string[]) {
     vi.stubGlobal("navigator", { ...navigator, languages, language: languages[0] });
-    const { LocalizationProvider } = await import("./LocalizationProvider");
+    const uiLanguage = setUpUiLanguage();
     const container = document.createElement("div");
     const root = createRoot(container);
     await act(async () =>
         root.render(
-            <LocalizationProvider>
+            <LocalizationProvider uiLanguage={uiLanguage}>
                 <FormattedMessage id="get_more_books" />|<FormattedMessage id="app.bookList.talkingBook" />
             </LocalizationProvider>,
         ),

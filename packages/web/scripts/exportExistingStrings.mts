@@ -30,18 +30,19 @@ if (!token) {
     process.exit(1);
 }
 
-async function api(apiPath: string, body?: unknown): Promise<{ data: { url: string } }> {
+/** Asks Crowdin for a download and returns its URL. */
+async function downloadUrl(apiPath: string, body?: unknown): Promise<string> {
     const response = await fetch(API + apiPath, {
         method: body ? "POST" : "GET",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: body ? JSON.stringify(body) : undefined,
     });
     if (!response.ok) throw new Error(`${apiPath}: ${response.status} ${response.statusText}`);
-    return (await response.json()) as { data: { url: string } };
+    return ((await response.json()) as { data: { url: string } }).data.url;
 }
 
-async function save(tag: string, url: string) {
-    const response = await fetch(url);
+async function save(tag: string, url: Promise<string>) {
+    const response = await fetch(await url);
     const xml = await response.text();
     // A failed download must never replace a good file.
     if (!response.ok || !xml.includes("<resources")) throw new Error(`${tag}: download failed`);
@@ -50,25 +51,19 @@ async function save(tag: string, url: string) {
 }
 
 fs.mkdirSync(outFolder, { recursive: true });
-const failed: string[] = [];
-const jobs: [string, () => Promise<{ data: { url: string } }>][] = [
-    ["en", () => api(`/files/${FILE_ID}/download`)],
-    ...languages.languages.map(
-        ({ tag, crowdin }) =>
-            [tag, () => api("/translations/exports", { targetLanguageId: crowdin, fileIds: [FILE_ID] })] as [
-                string,
-                () => Promise<{ data: { url: string } }>,
-            ],
+const tags = ["en", ...languages.languages.map(({ tag }) => tag)];
+const results = await Promise.allSettled([
+    save("en", downloadUrl(`/files/${FILE_ID}/download`)),
+    ...languages.languages.map(({ tag, crowdin }) =>
+        save(tag, downloadUrl("/translations/exports", { targetLanguageId: crowdin, fileIds: [FILE_ID] })),
     ),
-];
-for (const [tag, request] of jobs) {
-    try {
-        await save(tag, (await request()).data.url);
-    } catch (e) {
-        console.error(`  ${tag}: ${e instanceof Error ? e.message : e}`);
-        failed.push(tag);
-    }
-}
+]);
+const failed = tags.filter((tag, i) => {
+    const result = results[i];
+    if (result.status === "fulfilled") return false;
+    console.error(`  ${tag}: ${result.reason instanceof Error ? result.reason.message : result.reason}`);
+    return true;
+});
 if (failed.length) {
     console.error(`INCOMPLETE: not refreshed: ${failed.join(", ")}`);
     process.exit(1);
