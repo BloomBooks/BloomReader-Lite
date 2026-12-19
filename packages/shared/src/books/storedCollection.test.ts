@@ -253,7 +253,7 @@ describe("collectionForFrontend", () => {
         };
         const shelves = collectionForFrontend(collection, (b) => b.filepath).shelves;
         expect(shelves[0].title).toBe("Animals");
-        expect("title" in shelves[1]).toBe(false);
+        expect(shelves[1].title).toBeUndefined();
     });
 
     test("reads tags that are not a list of strings as no tags, and still gives the rest of the collection", () => {

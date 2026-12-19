@@ -105,7 +105,7 @@ function collection(...books: Book[]): BookCollection {
 }
 
 const row = (bookId: string) =>
-    container.querySelector(`[data-book-id="${bookId}"] > div`)!;
+    container.querySelector(`[data-item-key="book:${bookId}"] > div`)!;
 const highlighted = (bookId: string) =>
     getComputedStyle(row(bookId)).backgroundColor === Color.newBookHighlight;
 
@@ -179,7 +179,7 @@ test("a book that cannot be opened says so in one message, and the book list sta
     openBook.mockRejectedValue(new Error("The book could not be unpacked."));
     const before = window.location.href;
     await act(async () =>
-        container.querySelector<HTMLElement>('[data-book-id="book-1"]')!.click()
+        container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click()
     );
     expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
     expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);
