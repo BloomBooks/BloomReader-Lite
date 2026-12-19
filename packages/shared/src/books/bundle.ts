@@ -15,6 +15,8 @@ export type FileSink = {
 const BLOCK = 512;
 // How much of an entry is read at a time, so that a large book never has to fit in memory.
 const CHUNK = 256 * 1024;
+// The most that a GNU long name or a pax header may hold. They hold a name, and are read whole.
+const MAX_NAME_ENTRY = 64 * 1024;
 
 /**
  * Unpacks the books and shelves of a Bloom bundle, a tar archive such as the existing Bloom Reader makes and reads, and
@@ -54,6 +56,8 @@ export async function unpackBundle(
         const padding = (BLOCK - (header.size % BLOCK)) % BLOCK;
 
         if (header.type === "L" || header.type === "x") {
+            if (header.size > MAX_NAME_ENTRY)
+                throw new Error("The bundle has a name entry that is too large.");
             const data = await readExactly(header.size + padding);
             const value = data.subarray(0, header.size);
             nextName =

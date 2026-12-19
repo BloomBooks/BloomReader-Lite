@@ -81,10 +81,14 @@ export function ensureFolder(folderPath: string): void {
 }
 
 /**
- * Returns the names, not URL-encoded, of the files and folders directly inside a folder
+ * Returns the names, not URL-encoded, of the files directly inside a folder, without its folders, so that a folder
+ * whose name ends in ".htm" is never taken for a book's HTML file.
  */
 export function listFileNames(folderPath: string): string[] {
-    return new Directory(folderPath).list().map((entry) => entry.name);
+    return new Directory(folderPath)
+        .list()
+        .filter((entry) => entry instanceof File)
+        .map((entry) => entry.name);
 }
 
 /**
