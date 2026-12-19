@@ -31,7 +31,6 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getBookCollection: async () => collectionWithTitle("A book"),
         getThumbnail: async () => ({ data: "AAAA", format: "png" }),
         openBook: async ({ bookPath }) => ({ url: `file:///open/${bookPath}` }),
-        deleteBook: async () => {},
         showBookList: async () => {},
         ...overrides,
     };
@@ -73,16 +72,16 @@ describe("a request", () => {
         quietWarnings();
         const { client } = connect(
             handlers({
-                deleteBook: async () => {
-                    throw new Error("Deleting a book is not implemented yet.");
+                openBook: async () => {
+                    throw new Error("The book could not be unpacked.");
                 },
             })
         );
-        const call = client.methods.deleteBook({ bookPath: "a.bloompub" });
+        const call = client.methods.openBook({ bookPath: "a.bloompub" });
         await expect(call).rejects.toBeInstanceOf(BridgeError);
         await expect(call).rejects.toMatchObject({
             code: "handler-error",
-            message: "Deleting a book is not implemented yet.",
+            message: "The book could not be unpacked.",
         });
     });
 
@@ -133,7 +132,7 @@ describe("a request", () => {
         const replies: string[] = [];
         frontend.onMessage((m) => replies.push(m));
         frontend.send(
-            JSON.stringify({ v: 1, kind: "request", id: "1", method: "formatDisk" })
+            JSON.stringify({ kind: "request", id: "1", method: "formatDisk" })
         );
         await vi.waitFor(() => expect(replies).toHaveLength(1));
         expect(JSON.parse(replies[0])).toMatchObject({
@@ -172,7 +171,9 @@ describe("a request", () => {
 
     test("whose transport fails to send fails at once", async () => {
         const transport: Transport = {
-            send: () => Promise.reject(new Error("No handler registered")),
+            send: () => {
+                throw new Error("No handler registered");
+            },
             onMessage: () => () => {},
         };
         const client = createClient(transport, { timeoutMs: 60_000 });
@@ -197,8 +198,7 @@ describe("an invalid message is dropped and logged", () => {
     test.each([
         ["not JSON", "not json"],
         ["JSON that is not an envelope", JSON.stringify({ messageType: "go_home" })],
-        ["another version", JSON.stringify({ v: 2, kind: "request", id: "1", method: "showBookList" })],
-        ["a request without an id", JSON.stringify({ v: 1, kind: "request", method: "showBookList" })],
+        ["a request without an id", JSON.stringify({ kind: "request", method: "showBookList" })],
     ])("by the server: %s", async (_case, message) => {
         const warn = quietWarnings();
         const showBookList = vi.fn(async () => {});
@@ -220,7 +220,7 @@ describe("an invalid message is dropped and logged", () => {
         const listener = vi.fn();
         client.on("collectionChanged", listener);
         backend.send(
-            JSON.stringify({ v: 1, kind: "event", method: "collectionChanged", params: { books: "no" } })
+            JSON.stringify({ kind: "event", method: "collectionChanged", params: { books: "no" } })
         );
         await vi.waitFor(() => expect(warn).toHaveBeenCalled());
         expect(warn.mock.calls[0][0]).toContain("Dropped a collectionChanged event");
@@ -231,7 +231,7 @@ describe("an invalid message is dropped and logged", () => {
         const warn = quietWarnings();
         const { backend } = connect();
         backend.send(
-            JSON.stringify({ v: 1, kind: "response", id: "nobody", method: "showBookList" })
+            JSON.stringify({ kind: "response", id: "nobody", method: "showBookList" })
         );
         await vi.waitFor(() => expect(warn).toHaveBeenCalled());
         expect(warn.mock.calls[0][0]).toContain("Dropped a response");
@@ -245,7 +245,7 @@ describe("a name that is one of Object's own properties", () => {
             const warn = quietWarnings();
             const [frontend, backend] = createInProcessTransportPair();
             createServer(backend, handlers());
-            frontend.send(JSON.stringify({ v: 1, kind: "event", method: name, params: {} }));
+            frontend.send(JSON.stringify({ kind: "event", method: name, params: {} }));
             await vi.waitFor(() => expect(warn).toHaveBeenCalled());
             expect(warn.mock.calls[0][0]).toContain("does not have");
         }
@@ -256,7 +256,7 @@ describe("a name that is one of Object's own properties", () => {
         async (name) => {
             const warn = quietWarnings();
             const { backend } = connect();
-            backend.send(JSON.stringify({ v: 1, kind: "event", method: name, params: {} }));
+            backend.send(JSON.stringify({ kind: "event", method: name, params: {} }));
             await vi.waitFor(() => expect(warn).toHaveBeenCalled());
             expect(warn.mock.calls[0][0]).toContain("does not have");
         }
@@ -268,7 +268,7 @@ describe("a name that is one of Object's own properties", () => {
         createServer(backend, handlers());
         const replies: string[] = [];
         frontend.onMessage((m) => replies.push(m));
-        frontend.send(JSON.stringify({ v: 1, kind: "request", id: "1", method: "constructor" }));
+        frontend.send(JSON.stringify({ kind: "request", id: "1", method: "constructor" }));
         await vi.waitFor(() => expect(replies).toHaveLength(1));
         expect(JSON.parse(replies[0]).error.code).toBe("unknown-method");
     });
@@ -332,7 +332,6 @@ describe("a book title with quotes and backslashes", () => {
         const listener = vi.fn();
         client.on("collectionChanged", listener);
         const message = JSON.stringify({
-            v: 1,
             kind: "event",
             method: "collectionChanged",
             params: collectionWithTitle(hostileTitle),
@@ -369,10 +368,10 @@ describe("events", () => {
         const [frontend, backend] = createInProcessTransportPair();
         const consoleLog = vi.fn();
         createServer(backend, handlers(), { consoleLog });
-        createClient(frontend).emit("consoleLog", {
-            logLevel: "warn",
-            message: "hi",
-        });
+        // As the bridge script in the native host sends it.
+        frontend.send(
+            JSON.stringify({ kind: "event", method: "consoleLog", params: { logLevel: "warn", message: "hi" } })
+        );
         await vi.waitFor(() => expect(consoleLog).toHaveBeenCalledOnce());
         expect(consoleLog).toHaveBeenCalledWith({ logLevel: "warn", message: "hi" });
     });

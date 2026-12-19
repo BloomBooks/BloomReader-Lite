@@ -2,20 +2,13 @@ import {
     BackendEventName,
     BackendEventParams,
     contract,
-    FrontendEventName,
-    FrontendEventParams,
     isNameIn,
     MethodName,
     methodTimeoutMs,
     MethodParams,
     MethodResult,
 } from "./contract";
-import {
-    BridgeError,
-    describeError,
-    parseEnvelope,
-    serialize,
-} from "./envelope";
+import { BridgeError, describeError, Envelope, parseEnvelope } from "./envelope";
 import { sendSafely, Transport } from "./transport";
 
 /** How long a request waits for its response, unless createClient is told otherwise or the method gives its own. */
@@ -31,21 +24,15 @@ export type BridgeClient = {
         event: E,
         listener: (params: BackendEventParams<E>) => void
     ): () => void;
-    /** Sends an event to the backend. */
-    emit<E extends FrontendEventName>(
-        event: E,
-        params: FrontendEventParams<E>
-    ): void;
 };
 
 type Pending = {
-    method: MethodName;
     resolve: (result: unknown) => void;
     reject: (error: BridgeError) => void;
     timer: ReturnType<typeof setTimeout>;
 };
 
-/** The frontend's side of the bridge. */
+/** The frontend's side of the bridge. It trusts a result, because the server checked it against the contract. */
 export function createClient(
     transport: Transport,
     options: { timeoutMs?: number } = {}
@@ -83,39 +70,19 @@ export function createClient(
                 );
                 return;
             }
-            const result = contract.methods[request.method].result.safeParse(
-                envelope.result
-            );
-            if (result.success) request.resolve(result.data);
-            else
-                request.reject(
-                    new BridgeError(
-                        "invalid-result",
-                        `The result of ${request.method} does not fit the contract: ${result.error.message}`
-                    )
-                );
+            request.resolve(envelope.result);
         } else if (envelope.kind === "event") {
-            if (!isNameIn(contract.backendEvents, envelope.method)) {
+            const params = isNameIn(contract.backendEvents, envelope.method)
+                ? contract.backendEvents[envelope.method].safeParse(envelope.params)
+                : undefined;
+            if (!params?.success) {
                 console.warn(
-                    `[bridge client] Dropped an event that the contract does not have: ${envelope.method}`
-                );
-                return;
-            }
-            const params = contract.backendEvents[envelope.method].safeParse(
-                envelope.params
-            );
-            if (!params.success) {
-                console.warn(
-                    `[bridge client] Dropped a ${envelope.method} event that does not fit the contract: ${params.error.message}`
+                    `[bridge client] Dropped a ${envelope.method} event, which the contract does not have or which does not fit it.`
                 );
                 return;
             }
             for (const listener of listeners.get(envelope.method) ?? [])
                 listener(params.data as never);
-        } else {
-            console.warn(
-                `[bridge client] Dropped a request (${envelope.method}): the frontend answers none.`
-            );
         }
     });
 
@@ -132,14 +99,14 @@ export function createClient(
                         )
                     );
             }, wait);
-            pending.set(id, { method, resolve, reject, timer });
+            pending.set(id, { resolve, reject, timer });
             const fail = (e: unknown) => {
                 if (settle(id))
                     reject(new BridgeError("transport", describeError(e)));
             };
             sendSafely(
                 transport,
-                serialize({ kind: "request", id, method, params }),
+                JSON.stringify({ kind: "request", id, method, params } satisfies Envelope),
                 fail
             );
         });
@@ -160,14 +127,6 @@ export function createClient(
             return () => {
                 set.delete(listener as (params: never) => void);
             };
-        },
-        emit(event, params) {
-            // An event needs no answer, so a failure to send it has nobody to tell. Logging it could send another.
-            sendSafely(
-                transport,
-                serialize({ kind: "event", method: event, params }),
-                () => {}
-            );
         },
     };
 }

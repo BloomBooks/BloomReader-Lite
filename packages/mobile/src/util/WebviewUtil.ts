@@ -1,4 +1,3 @@
-import { BRIDGE_VERSION } from "@shared/bridge/envelope";
 import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
@@ -16,7 +15,7 @@ window.postMessage = function(data) {
                 const error = message;
                 message = error.name + ": " + error.message + "\\n" + error.stack;
             }
-            postToNative(JSON.stringify({ v: ${BRIDGE_VERSION}, kind: 'event', method: 'consoleLog', params: { logLevel, message, optionalParams } }));
+            postToNative(JSON.stringify({ kind: 'event', method: 'consoleLog', params: { logLevel, message, optionalParams } }));
         }
         console = {
             ...console,
@@ -33,7 +32,7 @@ window.postMessage = function(data) {
         window.ParentProxy = {
             postMessage: (messageType) =>
                 window.ReactNativeWebView.postMessage(JSON.stringify(messageType === "go_home"
-                    ? { v: ${BRIDGE_VERSION}, kind: "request", id: "library-" + Date.now(), method: "showBookList" }
+                    ? { kind: "request", id: "library-" + Date.now(), method: "showBookList" }
                     : { messageType })),
         };`,
     };

@@ -98,14 +98,6 @@ test("a book's thumbnail reaches the page", async () => {
     ).resolves.toEqual({ data: "AAAA", format: "png" });
 });
 
-test("deleteBook, which is not implemented, gets an error", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { client } = hostAndPage();
-    await expect(
-        client.methods.deleteBook({ bookPath: "a.bloompub" })
-    ).rejects.toMatchObject({ code: "handler-error" });
-});
-
 test("showBookList calls the host's showBookList", async () => {
     const { client, showBookList } = hostAndPage();
     await client.methods.showBookList();

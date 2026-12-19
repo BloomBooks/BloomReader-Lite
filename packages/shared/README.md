@@ -6,7 +6,7 @@ The other packages build against `dist`, so run `vp run build` here after a chan
 
 - `contract.ts` defines every method, with its params and result, and every event, as zod schemas. The types come
   from the schemas, and both sides check what arrives against them.
-- Every message is an envelope, `{ v, kind: "request" | "response" | "event", id, method, params | result | error }`,
+- Every message is an envelope, `{ kind: "request" | "response" | "event", id, method, params | result | error }`,
   sent as a string of JSON. A request always gets one response: its result, or an error with a code and a message.
 - `createClient(transport)` gives the frontend one typed async function per method, each with a timeout.
   `createServer(transport, handlers)` gives a backend the parsing, the `try` and the reply: a handler is

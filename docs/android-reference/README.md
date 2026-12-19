@@ -46,7 +46,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Two files with the same title both appear | Removes the older of two books with the same file name |
 | "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It replaces the page with the library site; in the desktop app it opens the site over the book list, which stays loaded underneath. |
 | Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | Tap opens the book. No long press, no selection. |
-| Delete asks "Delete from device?" with "Delete now" | `deleteBook` throws "not implemented" |
+| Delete asks "Delete from device?" with "Delete now" | Not implemented: the bridge has no method for deleting a book |
 | Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | None of it |
 | Shelves: `.bloomshelf` files, coloured thumbnail, shelf screen with coloured app bar, nesting through `bookshelf:` tags | The data model and the tag filtering are in `packages/shared`. No shelf row and no shelf screen; `openShelf` throws. |
 | "Check for Lost Books" and "Show Books on SD Card" rows | None. Both are specific to Android storage; see "Decisions needed". |

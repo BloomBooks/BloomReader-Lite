@@ -3,7 +3,7 @@ import { bookCollectionSchema } from "../models/BookCollection";
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
- * mock backend, and later Electron and the browser) say to each other. The types of both sides come from these
+ * mock backend, and later the desktop and browser backends) say to each other. The types of both sides come from these
  * schemas, and each side checks what arrives against them.
  *
  * - `methods`: requests from the frontend. Each request gets one response: its result, or an error.
@@ -34,10 +34,6 @@ export const contract = {
             params: z.object({ bookPath: z.string() }),
             result: z.object({ url: z.string() }),
             timeoutMs: 5 * 60_000,
-        },
-        deleteBook: {
-            params: z.object({ bookPath: z.string() }),
-            result: z.void(),
         },
         /**
          * Leaves the book or the library and shows the book list. Bloom Library asks for this with its `go_home`

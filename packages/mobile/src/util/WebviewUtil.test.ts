@@ -35,7 +35,7 @@ function fakePage(protocol: string) {
 describe("the script injected before a page loads", () => {
     test("a string message from the app's page reaches native unchanged", () => {
         const page = fakePage("file:");
-        const message = JSON.stringify({ v: 1, kind: "request", id: "1", method: "getBookCollection" });
+        const message = JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" });
         page.window.postMessage(message);
         expect(page.received).toEqual([wrapped(message)]);
     });
@@ -54,8 +54,7 @@ describe("the script injected before a page loads", () => {
         const { bridgeToken, message } = JSON.parse(page.received[0]);
         expect(bridgeToken).toBe(token);
         expect(JSON.parse(message)).toMatchObject({
-            v: 1,
-            kind: "event",
+                    kind: "event",
             method: "consoleLog",
             params: { logLevel: "warn", message: "hi" },
         });
@@ -76,8 +75,7 @@ describe("the script injected before a page loads", () => {
         expect(page.received).toHaveLength(1);
         // A remote page's messages carry no token.
         expect(JSON.parse(page.received[0])).toEqual({
-            v: 1,
-            kind: "request",
+                    kind: "request",
             id: expect.any(String),
             method: "showBookList",
         });

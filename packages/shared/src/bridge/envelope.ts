@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-/** The version of the envelope. A message of another version is invalid. */
-export const BRIDGE_VERSION = 1;
-
 /**
  * Why a request failed.
  * - "unknown-method": the backend has no such method.
@@ -26,10 +23,7 @@ const errorSchema = z.object({
     message: z.string(),
 });
 
-const base = {
-    v: z.literal(BRIDGE_VERSION),
-    method: z.string(),
-};
+const base = { method: z.string() };
 
 /**
  * Every message on the bridge, in either direction, is one of these, as a string of JSON.
@@ -90,13 +84,6 @@ export function parseEnvelope(
         return undefined;
     }
     return parsed.data;
-}
-
-type WithoutVersion<T> = T extends unknown ? Omit<T, "v"> : never;
-
-/** Writes an envelope as the string that a transport sends, with the version. */
-export function serialize(envelope: WithoutVersion<Envelope>): string {
-    return JSON.stringify({ v: BRIDGE_VERSION, ...envelope });
 }
 
 export function preview(raw: unknown): string {

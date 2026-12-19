@@ -42,7 +42,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Features that are stubbed or missing on every target
 
-- Delete book. `deleteBook` throws "not implemented".
+- Delete book. The bridge has no method for it yet, and the book list has no way to ask.
 - Download progress and "book added" messages. The UI for these is commented out.
 - Point "Get more books" at bloomlibrary.org instead of alpha.bloomlibrary.org.
 - Drawer: it does not close, and its menu items do nothing.

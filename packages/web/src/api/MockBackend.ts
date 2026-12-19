@@ -36,10 +36,6 @@ const mockHandlers: Handlers = {
         };
     },
 
-    deleteBook: () => {
-        throw new Error("The mock backend does not delete books.");
-    },
-
     showBookList: () => {
         throw new Error("The mock backend does not show the book list.");
     },

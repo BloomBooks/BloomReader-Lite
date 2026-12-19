@@ -10,8 +10,8 @@ import {
 import {
     BridgeErrorCode,
     describeError,
+    Envelope,
     parseEnvelope,
-    serialize,
 } from "./envelope";
 import { sendSafely, Transport } from "./transport";
 
@@ -44,12 +44,12 @@ export function createServer(
     ): Promise<string> => {
         const fail = (code: BridgeErrorCode, message: string) => {
             console.warn(`[bridge server] ${method} failed (${code}): ${message}`);
-            return serialize({
+            return JSON.stringify({
                 kind: "response",
                 id,
                 method,
                 error: { code, message },
-            });
+            } satisfies Envelope);
         };
         if (!isNameIn(contract.methods, method)) {
             return fail("unknown-method", `There is no method ${method}.`);
@@ -76,12 +76,12 @@ export function createServer(
                 `The result of ${method} does not fit the contract: ${checkedResult.error.message}`
             );
         }
-        return serialize({
+        return JSON.stringify({
             kind: "response",
             id,
             method,
             result: checkedResult.data,
-        });
+        } satisfies Envelope);
     };
 
     const stopListening = transport.onMessage((raw) => {
@@ -91,10 +91,6 @@ export function createServer(
             answer(envelope.id, envelope.method, envelope.params).then(send);
         } else if (envelope.kind === "event") {
             receiveEvent(envelope.method, envelope.params, eventHandlers);
-        } else {
-            console.warn(
-                `[bridge server] Dropped a response (${envelope.method}): the backend makes no requests.`
-            );
         }
     });
 
@@ -106,31 +102,16 @@ function receiveEvent(
     params: unknown,
     eventHandlers: FrontendEventHandlers
 ) {
-    if (!isNameIn(contract.frontendEvents, name)) {
+    const known = isNameIn(contract.frontendEvents, name);
+    const checked = known ? contract.frontendEvents[name].safeParse(params) : undefined;
+    const handler = known ? eventHandlers[name] : undefined;
+    if (!checked?.success || !handler) {
         console.warn(
-            `[bridge server] Dropped an event that the contract does not have: ${name}`
+            `[bridge server] Dropped a ${name} event, which the contract does not have, which does not fit it, or which has no handler.`
         );
         return;
     }
-    const checked = contract.frontendEvents[name].safeParse(params);
-    if (!checked.success) {
-        console.warn(
-            `[bridge server] Dropped a ${name} event that does not fit the contract: ${checked.error.message}`
-        );
-        return;
-    }
-    const handler = eventHandlers[name];
-    if (!handler) {
-        console.warn(`[bridge server] No handler for the ${name} event.`);
-        return;
-    }
-    try {
-        handler(checked.data);
-    } catch (e) {
-        console.warn(
-            `[bridge server] The ${name} event's handler threw: ${describeError(e)}`
-        );
-    }
+    handler(checked.data);
 }
 
 /**
@@ -144,7 +125,7 @@ export function sendEvent<E extends BackendEventName>(
 ): void {
     sendSafely(
         transport,
-        serialize({ kind: "event", method: event, params }),
+        JSON.stringify({ kind: "event", method: event, params } satisfies Envelope),
         (e) =>
             console.warn(
                 `[bridge server] Could not send ${event}: ${describeError(e)}`

@@ -5,7 +5,6 @@ const webRoot = "file:///var/mobile/Containers/Data/Application/A/Library/Caches
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 const getThumbnail = JSON.stringify({
-    v: 1,
     kind: "request",
     id: "1",
     method: "getThumbnail",
@@ -13,7 +12,6 @@ const getThumbnail = JSON.stringify({
 });
 /** Bloom Library's go_home, as the bridge script's ParentProxy sends it. */
 const goHome = JSON.stringify({
-    v: 1,
     kind: "request",
     id: "library-1",
     method: "showBookList",

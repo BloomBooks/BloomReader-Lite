@@ -35,9 +35,6 @@ export function bridgeHandlers(
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
             };
         },
-        deleteBook: () => {
-            throw new Error("Deleting a book is not implemented yet.");
-        },
         showBookList,
     };
 }

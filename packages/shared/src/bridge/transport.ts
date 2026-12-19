@@ -1,21 +1,20 @@
 /**
  * Carries strings between the frontend and a backend. The client and the server know nothing else about the platform.
- * `send` may return a promise; when it rejects, or `send` throws, the client fails the request at once.
- * `onMessage` returns a function that stops the callback.
+ * When `send` throws, the client fails the request at once. `onMessage` returns a function that stops the callback.
  */
 export interface Transport {
-    send(message: string): void | Promise<void>;
+    send(message: string): void;
     onMessage(callback: (message: string) => void): () => void;
 }
 
-/** Sends a message, and calls `onError` when the transport throws or its promise rejects. */
+/** Sends a message, and calls `onError` when the transport throws. */
 export function sendSafely(
     transport: Transport,
     message: string,
     onError: (e: unknown) => void
 ): void {
     try {
-        Promise.resolve(transport.send(message)).catch(onError);
+        transport.send(message);
     } catch (e) {
         onError(e);
     }
@@ -38,7 +37,7 @@ export class Listeners {
 }
 
 /**
- * Two transports joined to each other in one JavaScript process, for the mock backend, a browser backend and tests.
+ * Two transports joined to each other in one JavaScript process, for the mock backend and tests.
  * A message arrives in a later microtask, as it would across a real boundary, and only as a string.
  */
 export function createInProcessTransportPair(): [Transport, Transport] {
