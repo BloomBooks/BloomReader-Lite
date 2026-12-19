@@ -59,7 +59,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 |---|---|
 | 350dp wide; closes after an item is chosen | 350px wide, leaving at least 64px of the screen uncovered as Android's `DrawerLayout` does. It closes after an item is chosen, on a tap outside it, on a swipe, and on Android's Back button. |
 | Header 200dp high with a dark gradient, the logo, version and build date, bloom-player version, the link bloomlibrary.org, the SIL logo | The same. The version is `version` in `app.config.js`, without the existing Bloom Reader's `-alpha` suffix. The build date is the date that the web bundle was built, which goes into every build of the app. The link opens the device's browser. The SIL logo is the existing Bloom Reader's vector, converted to `sil-logo.svg`. |
-| Receive books via WiFi | Listed, disabled |
+| Receive books via WiFi | On Android, opens the screen that receives books from Bloom Editor (see "Getting books in by other routes"). Not done on iOS. |
 | Receive books via USB | Listed, disabled |
 | Share Bloom Reader app | Listed, disabled |
 | Open BloomPUB file | On Android, shows the system's file picker, of every kind of file, and adds the file picked as one sent from another app is added (see "Getting books in by other routes"). Not done on iOS. |
@@ -107,7 +107,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | The existing Bloom Reader | This app |
 |---|---|
 | Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files sent from other apps | On Android, the same three intent filters, in `app.config.js`, with `.bloomshelf` patterns added. The name of the file chooses what to do with it, as in the existing Bloom Reader; `modules/file-display-name` reads the name of a `content://` file. A book or shelf is copied into the books folder in place of a file of the same name, checked, added and highlighted with a download's sound and message. A file that cannot be added says so in one message and leaves nothing behind. Not done on iOS. |
-| Receive over WiFi from Bloom Editor (UDP advertisement, then HTTP) | Not done |
+| Receive over WiFi from Bloom Editor (UDP advertisement, then HTTP) | On Android, the same protocol, ports, messages and progress text, in a dialog of the same size with the same heading and OK button. The sockets are in `modules/wifi-book-transfer`, a small Kotlin module; the decisions are in `packages/mobile/src/storage/wifiReceive.ts` and the messages in `packages/shared/src/books/wifiTransfer.ts`. A book that arrives is added as a file sent from another app is added, and when the screen closes the last book to arrive is highlighted with the message "<title> added or updated", without a second sound. The phone stops listening while the app is in the background, and starts again, with a new "Looking for…" line, when it returns. It declares the existing Bloom Reader's WiFi permissions and asks for no location permission, so Android names the network `"<unknown ssid>"`, as it does for the existing Bloom Reader without that permission. Not done on iOS. |
 | Receive over USB into the `Bloom` folder | Not done |
 | Bloom bundles (a tar archive of books and shelves) | On Android, every book and shelf in a bundle is added, read by the short tar reader in `packages/shared/src/books/bundle.ts`. No book is highlighted, as in the existing Bloom Reader. Not done on iOS. |
 | Sharing a book, a shelf, or the app itself | Not done |
@@ -125,7 +125,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 These Android features depend on Android itself. Each needs a decision for iOS, web and desktop: build an equivalent, or leave it out.
 
-- Receive books via WiFi. It needs UDP broadcast and a small HTTP server on the device.
+- Receive books via WiFi, which Android has. It needs UDP broadcast and a small HTTP server on the device.
 - Receive books via USB and "Find lost books". Both depend on a public `Bloom` folder that a computer can write to.
 - "Show Books on SD Card".
 - Share Bloom Reader app, which sends the APK file to another phone.
@@ -141,6 +141,11 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - Any Pashto device language (`ps`, `ps-AF`, `ps-PK`) shows the Pashto (`pbu`) strings, where the existing Bloom Reader shows them only for `ps-AF` (its `values-ps-rAF` copy) and English for the rest. A Pashto reader is better served by Pashto than by English.
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
 - The drawer items whose features this app does not have yet are shown disabled, where the existing Bloom Reader's work. Each is enabled when its feature is built.
+- A book that arrives over WiFi is checked, and added to the collection, as soon as it arrives, as a file sent from another app is; a book that cannot be read counts as a failed transfer. The existing Bloom Reader saves the file without a check, and adds the books to its list only when the WiFi screen closes. The highlight and the message still wait for the screen to close.
+- The WiFi server writes a book only under a plain file name, in a folder of its own, and refuses a name with a folder in it, such as `../x`. The existing Bloom Reader writes the body to whatever path the request names below its books folder. Bloom Editor sends only a file name.
+- An advertisement whose `protocolVersion` is not a number is ignored. On such a packet the existing Bloom Reader's listener thread stops, and the phone hears no more books until the screen opens again.
+- The phone's name in the request falls back to its model when Android has no `device_name` setting, where the existing Bloom Reader sends none.
+- The picture on the WiFi screen is four Material icons (a laptop, a book, an arrow and a phone), with the existing Bloom Reader's description for screen readers, in place of its `get_book_from_wifi.png`. This project adds no icon image files.
 - A tap outside the rows ends a selection, as Back does. The existing Bloom Reader ends its action mode only through Back, the bar's close control, or by removing the last selected item. A tap on the empty part of the list does nothing there.
 - A book or shelf that another app sends, or that the user picks, is highlighted in the book list with a download's sound and message. The existing Bloom Reader opens a book that another app sends, with no sound or message, and shows nothing for a book that it already has. The card for this work asked for the highlight.
 - An opened book or shelf always takes the place of a file of the same name, as a download does. The existing Bloom Reader keeps the file that it has when that file is older than the one sent. The card for this work asked for the replacement.

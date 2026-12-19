@@ -10,7 +10,15 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
-import { FunctionComponent, ReactNode, useEffect, useRef, useState } from "react";
+import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import {
+    FunctionComponent,
+    ReactNode,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { useIntl } from "react-intl";
 import aboutBloom from "../../about/about_bloom.txt?raw";
 import aboutReader from "../../about/about_reader.txt?raw";
@@ -19,6 +27,7 @@ import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
+import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
 import { formatVersionText } from "./versionText";
 
 /** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
@@ -52,12 +61,24 @@ export const NavigationDrawer: FunctionComponent<{
     onClose: () => void;
     /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
-}> = ({ open, appVersion, onOpen, onClose, onOpenFile }) => {
+    /** The screen that "Receive books via WiFi" opened has closed, and this book was the last to arrive while it showed. */
+    onWifiBookReceived: (item: BookOrShelf) => void;
+}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onWifiBookReceived }) => {
     const intl = useIntl();
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
-    const [dialog, setDialog] = useState<DrawerItem>();
+    // The About dialog, or "wifi" for the screen that receives books over WiFi, that an item opened.
+    const [dialog, setDialog] = useState<DrawerItem | "wifi">();
+    // The last book to arrive over WiFi since the screen opened.
+    const lastWifiBook = useRef<BookOrShelf | undefined>(undefined);
+    // As in the existing Bloom Reader, the last book that arrived is announced when the screen closes.
+    const closeDialog = useCallback(() => {
+        setDialog(undefined);
+        const book = lastWifiBook.current;
+        lastWifiBook.current = undefined;
+        if (book) onWifiBookReceived(book);
+    }, [onWifiBookReceived]);
 
     // The drawer, or the dialog that one of its items opened.
     const showing = open || dialog !== undefined;
@@ -75,15 +96,16 @@ export const NavigationDrawer: FunctionComponent<{
     useEffect(() => {
         if (!showing) return;
         return backend().on("closeDrawer", () => {
-            if (dialog) setDialog(undefined);
+            if (dialog) closeDialog();
             else onClose();
         });
-    }, [showing, dialog, onClose]);
+    }, [showing, dialog, closeDialog, onClose]);
 
     const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
             icon: <WifiIcon />,
+            action: () => setDialog("wifi"),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
@@ -171,12 +193,17 @@ export const NavigationDrawer: FunctionComponent<{
                 <Divider />
                 <List>{itemsJsx(about)}</List>
             </SwipeableDrawer>
-            {dialog?.text && (
-                <AboutDialog
-                    title={dialog.label}
-                    text={dialog.text}
-                    onClose={() => setDialog(undefined)}
+            {dialog === "wifi" ? (
+                <ReceiveWifiDialog
+                    onBookReceived={(item) => {
+                        lastWifiBook.current = item;
+                    }}
+                    onClose={closeDialog}
                 />
+            ) : (
+                dialog?.text && (
+                    <AboutDialog title={dialog.label} text={dialog.text} onClose={closeDialog} />
+                )
             )}
         </>
     );

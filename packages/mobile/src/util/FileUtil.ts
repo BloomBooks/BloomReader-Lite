@@ -1,7 +1,24 @@
 import { htmlFileOfBook } from "@shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
+import { Locations } from "../constants/Locations";
+import { Path } from "./Path";
 import SingletonPromise from "./SingletonPromise";
+
+const cacheFolderCounts: Record<string, number> = {};
+
+/**
+ * A new, empty folder under `parent` in the cache, numbered so that each call gives a different one while the app runs.
+ * In the cache, so that a folder left there if the app stopped is not kept for ever; one left from an earlier run is
+ * emptied first.
+ */
+export function newCacheFolder(parent: string): string {
+    cacheFolderCounts[parent] = (cacheFolderCounts[parent] || 0) + 1;
+    const folder = Path.join(Locations.CacheFolder, parent, String(cacheFolderCounts[parent]));
+    safeUnlink(folder);
+    ensureFolder(folder);
+    return folder;
+}
 
 /**
  * Deletes a directory or file

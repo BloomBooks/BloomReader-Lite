@@ -5,8 +5,9 @@ import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
+import type { AddedBooksMethod } from "../util/BRAnalytics";
 import { fileDisplayName } from "../util/fileDisplayName";
-import { ensureFolder, safeUnlink } from "../util/FileUtil";
+import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { addBookFile, addShelfFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
@@ -30,7 +31,7 @@ export type ImportDevice = {
     /** Moves a file into the books folder under a name, in place of any file of that name, and gives its new path. */
     moveToBooksFolder: (path: string, name: string) => Promise<string>;
     /** Puts the book file into the collection, and gives the book as the frontend sees it. */
-    addBook: (path: string) => Promise<Book>;
+    addBook: (path: string, method: AddedBooksMethod) => Promise<Book>;
     /** Puts the shelf file into the collection, and gives the shelf as the frontend sees it. */
     addShelf: (path: string) => Promise<Shelf>;
     /** Deletes a file or folder. */
@@ -38,11 +39,9 @@ export type ImportDevice = {
 };
 
 /** The path of a file in a folder. A name may hold characters that a URL must escape. */
-function fileIn(folder: string, name: string): string {
+export function fileIn(folder: string, name: string): string {
     return Path.join(folder, encodeURIComponent(name));
 }
-
-let folderCount = 0;
 
 const device: ImportDevice = {
     nameOf: fileDisplayName,
@@ -50,13 +49,7 @@ const device: ImportDevice = {
         const picked = await File.pickFileAsync();
         return picked.canceled ? undefined : picked.result.uri;
     },
-    newFolder: () => {
-        // In the cache, so that a folder that an import could not delete, if the app stopped, is not kept for ever.
-        const folder = Path.join(Locations.CacheFolder, "import", `${++folderCount}`);
-        safeUnlink(folder);
-        ensureFolder(folder);
-        return folder;
-    },
+    newFolder: () => newCacheFolder("import"),
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
     unpackBundle: async (bundlePath, folder) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
@@ -86,7 +79,7 @@ const device: ImportDevice = {
         await new File(path).move(new File(savedPath), { overwrite: true });
         return savedPath;
     },
-    addBook: (path) => addBookFile(path, "FileIntent"),
+    addBook: addBookFile,
     addShelf: addShelfFile,
     remove: safeUnlink,
 };
@@ -109,7 +102,7 @@ export function createFileOpener(d: ImportDevice = device) {
     // started the app arrives asynchronously, and the book list may ask before it has.
     let received: Promise<string | undefined> = Promise.resolve(undefined);
 
-    async function importFile(uri: string): Promise<FileImport> {
+    async function importFile(uri: string, method: AddedBooksMethod): Promise<FileImport> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
         if (!kind) {
@@ -136,7 +129,7 @@ export function createFileOpener(d: ImportDevice = device) {
             const items: BookOrShelf[] = [];
             for (const name of names) {
                 const saved = await d.moveToBooksFolder(fileIn(folder, name), savedFileName(name));
-                items.push(await (isShelf(name) ? d.addShelf(saved) : d.addBook(saved)));
+                items.push(await (isShelf(name) ? d.addShelf(saved) : d.addBook(saved, method)));
             }
             // A single book or shelf is the only item; a bundle's items are not highlighted.
             return kind === "bundle"
@@ -165,13 +158,15 @@ export function createFileOpener(d: ImportDevice = device) {
             const waiting = received;
             received = Promise.resolve(undefined);
             const uri = await waiting;
-            return uri ? importFile(uri) : { outcome: "none" };
+            return uri ? importFile(uri, "FileIntent") : { outcome: "none" };
         },
         /** Shows the file picker and adds the file picked. */
         async pickAndImport(): Promise<FileImport> {
             const uri = await d.pickFile();
-            return uri ? importFile(uri) : { outcome: "none" };
+            return uri ? importFile(uri, "FileIntent") : { outcome: "none" };
         },
+        /** Adds a book that arrived over WiFi from Bloom Editor, at a file:// URI. */
+        importFromWifi: (uri: string): Promise<FileImport> => importFile(uri, "Wifi"),
     };
 }
 

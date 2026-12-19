@@ -34,5 +34,17 @@
     "app.shelf.navigateUp": {
         "message": "Navigate up",
         "description": "What a screen reader says for the back arrow at the start of a shelf's app bar, which goes back to the list that holds the shelf. Android's own text for such an arrow; the existing Bloom Reader takes it from Android."
+    },
+    "app.wifi.editorTooOld": {
+        "message": "You need a newer version of Bloom editor to exchange data with this BloomReader",
+        "description": "A line in the progress text of Receive books via WiFi, when a computer offers a book with a version of Bloom Editor that is too old for this app. The existing Bloom Reader shows this text in English only."
+    },
+    "app.wifi.readerTooOld": {
+        "message": "You need a newer version of BloomReader to exchange data with this sender",
+        "description": "A line in the progress text of Receive books via WiFi, when a computer offers a book with a version of Bloom Editor that is too new for this app. The existing Bloom Reader shows this text in English only."
+    },
+    "app.wifi.picture": {
+        "message": "depiction of a book transferring from a laptop to a mobile device",
+        "description": "What a screen reader says for the picture at the top of Receive books via WiFi, which shows a laptop, a book, an arrow and a phone. The existing Bloom Reader has this text in English only."
     }
 }
