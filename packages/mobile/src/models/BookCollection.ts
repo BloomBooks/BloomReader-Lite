@@ -7,9 +7,7 @@ import {
     StoredBook,
     StoredBookOrShelf,
     StoredCollection,
-    StoredCollectionWithNewBook,
     StoredShelf,
-    withBook,
     withoutItems,
     withoutMissingFiles,
 } from "@shared/books/storedCollection";
@@ -22,7 +20,12 @@ import { isBookFile, isShelfFile } from "../util/FileUtil";
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
+// Change this when StoredBook or StoredShelf (packages/shared/src/books/storedCollection.ts) changes.
 export const COLLECTION_FORMAT_VERSION = "4";
+
+interface StoredCollectionWithNewBook extends StoredCollection {
+    newBook?: StoredBook;
+}
 
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
     return changeCollection(async () => {
@@ -40,7 +43,10 @@ export function importBookToCollection(
     return changeCollection(async () => {
         const stored = await getBookCollection();
         const book = await BookStorage.importBookFile(filepath);
-        const collection = withBook(stored, book);
+        const collection = mergeIntoCollection(stored, {
+            books: [book],
+            shelves: [],
+        });
         await writeCollection(collection);
 
         if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
@@ -148,9 +154,7 @@ async function addNewOrUpdatedFilesToCollection(
         if (
             isUpToDate(
                 existing,
-                fileInfo.exists
-                    ? (fileInfo.modificationTime ?? undefined)
-                    : undefined
+                fileInfo.exists ? fileInfo.modificationTime : undefined
             )
         )
             continue;

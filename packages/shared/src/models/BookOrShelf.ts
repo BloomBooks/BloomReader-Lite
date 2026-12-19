@@ -32,8 +32,13 @@ export type Shelf = z.infer<typeof shelfSchema>;
 
 export type BookOrShelf = Book | Shelf;
 
-/** A shelf has a label and a book has none. Both have an id. */
-export function isShelf(bookOrShelf: BookOrShelf): bookOrShelf is Shelf {
+/**
+ * A shelf has a label and a book has none. Both have an id in the frontend. Works for the frontend's items and a
+ * backend's stored ones.
+ */
+export function isShelf<B extends object, S extends { label: unknown }>(
+    bookOrShelf: B | S
+): bookOrShelf is S {
     return "label" in bookOrShelf;
 }
 
@@ -76,7 +81,8 @@ export function goesOnShelf(
         );
 }
 
-function getParentShelfId(tags: string[] | undefined): string | null {
+/** The id of the shelf that a `bookshelf:` tag names, or null when there is none. */
+export function getParentShelfId(tags: string[] | undefined): string | null {
     if (!tags) return null;
     const shelfTag = tags.find((tag) => tag.startsWith("bookshelf:"));
     return shelfTag ? shelfTag.replace(/^bookshelf:/, "") : null;
