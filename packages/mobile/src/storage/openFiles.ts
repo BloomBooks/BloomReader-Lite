@@ -23,8 +23,8 @@ export type ImportDevice = {
     copy: (uri: string, toPath: string) => Promise<void>;
     /** Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does. */
     unpackBundle: (bundlePath: string, folder: string) => Promise<string[]>;
-    /** Throws unless the file is a book that the app can read. */
-    checkBook: (path: string) => Promise<void>;
+    /** Throws unless the file is a book that the app can read. It may use a new folder in `folder`, and deletes it. */
+    checkBook: (path: string, folder: string) => Promise<void>;
     /** Throws unless the file is a shelf that the app can read. */
     checkShelf: (path: string) => Promise<void>;
     /** Moves a file into the books folder under a name, in place of any file of that name, and gives its new path. */
@@ -77,7 +77,7 @@ const device: ImportDevice = {
             bundle.close();
         }
     },
-    checkBook: checkBookFile,
+    checkBook: (path, folder) => checkBookFile(path, Path.join(folder, "unzipped/")),
     checkShelf: checkShelfFile,
     moveToBooksFolder: async (path, name) => {
         ensureFolder(Locations.BooksFolder);
@@ -130,7 +130,7 @@ export function createFileOpener(d: ImportDevice = device) {
             const isShelf = (name: string) => openedFileKind(name) === "shelf";
             for (const name of names) {
                 const path = fileIn(folder, name);
-                await (isShelf(name) ? d.checkShelf(path) : d.checkBook(path));
+                await (isShelf(name) ? d.checkShelf(path) : d.checkBook(path, folder));
             }
 
             const items: BookOrShelf[] = [];
