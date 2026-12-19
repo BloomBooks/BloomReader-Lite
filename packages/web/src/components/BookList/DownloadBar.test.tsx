@@ -97,6 +97,17 @@ test("a bar that appears while a download runs shows it at once", async () => {
     expect(container.textContent).toContain("Downloading Spider");
 });
 
+test("an answer to the bar's question that comes after a download event does not bring back what that event replaced", async () => {
+    let answer!: (downloads: Downloads) => void;
+    getDownloads.mockReturnValue(
+        new Promise<Downloads>((resolve) => (answer = resolve))
+    );
+    await showBar();
+    send("downloadDone", { titles: [], progress: 0 });
+    await act(async () => answer({ titles: ["Spider"], progress: 0.9 }));
+    expect(container.innerHTML).toBe("");
+});
+
 test("Cancel asks the backend to cancel the downloads", async () => {
     await showBar();
     send("downloadProgress", { titles: ["Spider"], progress: 0.1 });
