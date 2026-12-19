@@ -29,7 +29,7 @@ export const BookListBackup: FunctionComponent = () => {
     }, []);
 
     useEffect(() => {
-        window.bloomReaderLiteApi.receive("zip-file-unpacked", handleEvent);
+        window.bloomReaderApi.receive("zip-file-unpacked", handleEvent);
     }, [handleEvent]);
 
     // const theme = useTheme();
@@ -46,7 +46,7 @@ export const BookListBackup: FunctionComponent = () => {
                         zipFilePath:
                             "file:///var/mobile/Containers/Data/Application/4982CF6E-DB2F-4B6C-B6A6-D71B67B24DE2/Documents/Books/The_Moon_and_the_Cap.bloompub",
                     };
-                    window.bloomReaderLiteApi.send(messageEvent);
+                    window.bloomReaderApi.send(messageEvent);
                 }}
             >
                 The Moon and the Cap

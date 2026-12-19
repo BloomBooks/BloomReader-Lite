@@ -38,7 +38,7 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
-      bloom-reader-lite-web:
+      bloom-reader-web:
         specifier: workspace:*
         version: link:../web
       electron:
@@ -59,7 +59,7 @@ importers:
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
-      bloom-reader-lite-shared:
+      bloom-reader-shared:
         specifier: workspace:*
         version: link:../shared
       expo:
@@ -111,7 +111,7 @@ importers:
       '@types/react':
         specifier: ~19.3.0
         version: 19.3.3
-      bloom-reader-lite-web:
+      bloom-reader-web:
         specifier: workspace:*
         version: link:../web
       cross-env:
@@ -163,7 +163,7 @@ importers:
       bloom-player:
         specifier: ^2.22.0
         version: 2.22.0
-      bloom-reader-lite-shared:
+      bloom-reader-shared:
         specifier: workspace:*
         version: link:../shared
       react:

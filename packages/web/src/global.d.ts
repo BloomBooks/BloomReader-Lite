@@ -1,9 +1,9 @@
-import type { BloomReaderLiteWindowObject } from "bloom-reader-lite-shared/dist/bridge/webView";
+import type { BloomReaderWindowObject } from "bloom-reader-shared/dist/bridge/webView";
 
 declare global {
     interface Window {
         /** Set by the WebView transport, for the native host to deliver messages to. */
-        bloomReaderLite?: BloomReaderLiteWindowObject;
+        bloomReader?: BloomReaderWindowObject;
     }
 }
 

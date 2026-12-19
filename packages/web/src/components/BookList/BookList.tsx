@@ -6,15 +6,15 @@ import SearchIcon from "@mui/icons-material/Search";
 import {
     BookCollection,
     emptyBookCollection,
-} from "bloom-reader-lite-shared/dist/models/BookCollection";
+} from "bloom-reader-shared/dist/models/BookCollection";
 import {
     Book,
     BookOrShelf,
     Shelf,
     isShelf,
     sortedListForShelf,
-} from "bloom-reader-lite-shared/dist/models/BookOrShelf";
-import { useMountEffect } from "bloom-reader-lite-shared/dist/util/useMountEffect";
+} from "bloom-reader-shared/dist/models/BookOrShelf";
+import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
 import { backend } from "../../api/backend";
 import { BloomReaderAppBar } from "./AppBar";
@@ -33,6 +33,7 @@ function onBookUnpacked(bookIndexUrl: string) {
         initiallyShowAppBar: "false",
         hideFullScreenButton: "true",
         independent: "false",
+        // bloom-player reports the host in its analytics, and reports "bloomreader" as the existing Bloom Reader, so this keeps the app's old name.
         host: "bloomreaderlite",
     };
     // Additional params that might possibly be useful, or might not
