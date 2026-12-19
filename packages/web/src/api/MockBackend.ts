@@ -119,6 +119,9 @@ const mockHandlers: Handlers = {
         console.info("The mock backend opens no files.");
         return { outcome: "none" };
     },
+    // A browser cannot listen for Bloom Editor.
+    startWifiReceive: () => console.info("The mock backend receives no books over WiFi."),
+    stopWifiReceive: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

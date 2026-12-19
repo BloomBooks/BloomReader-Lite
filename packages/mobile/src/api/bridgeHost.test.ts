@@ -118,6 +118,8 @@ function hostAndPage(
             setShelfOpen: vi.fn(),
             importReceivedFile: vi.fn(),
             openFileFromDevice: vi.fn(),
+            startWifiReceive: vi.fn(),
+            stopWifiReceive: vi.fn(),
             bookOpened,
         })
     );
