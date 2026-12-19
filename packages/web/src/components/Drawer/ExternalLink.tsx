@@ -1,6 +1,4 @@
-/** @jsxImportSource @emotion/react **/
-import { css } from "@emotion/react";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import Link from "@mui/material/Link";
 import { FunctionComponent, ReactNode } from "react";
 import { backend } from "../../api/backend";
 
@@ -12,11 +10,8 @@ export const ExternalLink: FunctionComponent<{
     url: string;
     children: ReactNode;
 }> = ({ url, children }) => (
-    <a
+    <Link
         href={url}
-        css={css`
-            color: ${Color.bloomRed};
-        `}
         onClick={(e) => {
             e.preventDefault();
             backend()
@@ -25,5 +20,5 @@ export const ExternalLink: FunctionComponent<{
         }}
     >
         {children}
-    </a>
+    </Link>
 );

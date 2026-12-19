@@ -35,7 +35,7 @@ export function backAction(
     screen: Screen,
     canGoBack: boolean,
     selecting: boolean,
-    drawerOpen = false
+    drawerOpen: boolean
 ): "leave-app" | "end-selection" | "close-drawer" | "show-book-list" | "back-in-library" {
     if (screen === "book-list") {
         if (drawerOpen) return "close-drawer";

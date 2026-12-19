@@ -13,15 +13,13 @@ export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
 /** A URL that `openExternally` may open: http, https or mailto. */
-function externalUrlSchema() {
-    return z.string().refine((url) => {
-        try {
-            return ["http:", "https:", "mailto:"].includes(new URL(url).protocol);
-        } catch {
-            return false;
-        }
-    }, "Only http, https and mailto links open outside the app.");
-}
+const externalUrlSchema = z.string().refine((url) => {
+    try {
+        return ["http:", "https:", "mailto:"].includes(new URL(url).protocol);
+    } catch {
+        return false;
+    }
+}, "Only http, https and mailto links open outside the app.");
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
@@ -126,7 +124,7 @@ export const contract = {
          * Other schemes are refused.
          */
         openExternally: {
-            params: z.object({ url: externalUrlSchema() }),
+            params: z.object({ url: externalUrlSchema }),
             result: z.void(),
         },
     },

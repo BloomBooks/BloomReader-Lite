@@ -3,7 +3,7 @@
  * Reader dialog: "3.4.0, 19 Nov 2026". The date is in the order of Java's "dd MMM yyyy", with the month's short name
  * in the UI language.
  */
-export function versionText(
+export function formatVersionText(
     version: string,
     buildDate: Date,
     locale: string
