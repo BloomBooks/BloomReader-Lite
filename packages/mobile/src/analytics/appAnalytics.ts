@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
+import { uuid as expoUuid } from "expo-modules-core";
 import { AppState, Dimensions, Platform } from "react-native";
 import { appVersion } from "../util/appVersion";
 import { createAnalyticsClient, setAnalyticsClient, track } from "./analytics";
@@ -8,10 +9,10 @@ import { createEventQueue } from "./eventQueue";
 import {
     AnalyticsEvent,
     AppBuild,
-    applicationOpened,
+    applicationLaunched,
     appStateEvent,
     installAttributed,
-    lifecycleEvents,
+    lifecycleEvent,
 } from "./events";
 import { createReadingReport } from "./readingReport";
 import { postBatch, segmentBatch, writeKeyFor } from "./segment";
@@ -55,9 +56,10 @@ export function startAnalytics(): void {
 
     let state: string = AppState.currentState ?? "unknown";
     AppState.addEventListener("change", (next) => {
-        const event = appStateEvent(state, next, current);
+        const event = appStateEvent(state, next);
         state = next;
         if (event) send(event);
+        readingReport.appStateChanged(next);
     });
 }
 
@@ -71,8 +73,9 @@ async function reportStart(current: AppBuild): Promise<void> {
     } catch (e) {
         console.warn("Could not read the app's last version.", e);
     }
-    lifecycleEvents(previous, current).forEach(send);
-    send(applicationOpened(false, current));
+    const lifecycle = lifecycleEvent(previous, current);
+    if (lifecycle) send(lifecycle);
+    send(applicationLaunched(current));
     if (!previous) send(installAttributed(installInfo?.installer()));
     await AsyncStorage.setItem(LAST_RUN_KEY, JSON.stringify(current));
 }
@@ -91,15 +94,8 @@ async function loadAnonymousId(): Promise<string> {
     return id;
 }
 
-/** A random (version 4) UUID. */
-function uuid(): string {
-    const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
-    if (crypto?.randomUUID) return crypto.randomUUID();
-    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-        const r = Math.floor(Math.random() * 16);
-        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
-    });
-}
+/** A random (version 4) UUID, which expo-modules-core makes natively. */
+const uuid = (): string => expoUuid.v4();
 
 /**
  * The context that each event carries, as Segment's library sends it for the existing Bloom Reader: the app, the

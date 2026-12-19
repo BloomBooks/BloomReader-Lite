@@ -12,48 +12,33 @@ export type AppBuild = { version: string; build: string };
  * first start of another version or build, and none otherwise.
  * @param previous The version and build of the last start, or null when the app has not started before.
  */
-export function lifecycleEvents(previous: AppBuild | null, current: AppBuild): AnalyticsEvent[] {
-    if (!previous) {
-        return [["Application Installed", { version: current.version, build: current.build }]];
-    }
-    if (previous.version === current.version && previous.build === current.build) return [];
+export function lifecycleEvent(previous: AppBuild | null, current: AppBuild): AnalyticsEvent | undefined {
+    if (!previous) return ["Application Installed", { version: current.version, build: current.build }];
+    if (previous.version === current.version && previous.build === current.build) return undefined;
     return [
-        [
-            "Application Updated",
-            {
-                previous_version: previous.version,
-                previous_build: previous.build,
-                version: current.version,
-                build: current.build,
-            },
-        ],
+        "Application Updated",
+        {
+            previous_version: previous.version,
+            previous_build: previous.build,
+            version: current.version,
+            build: current.build,
+        },
     ];
 }
 
-/**
- * "Application Opened", as Segment's library sends it: when the app starts, with its version and build, and each
- * time it comes back from the background.
- */
-export function applicationOpened(fromBackground: boolean, current: AppBuild): AnalyticsEvent {
-    return [
-        "Application Opened",
-        fromBackground
-            ? { from_background: true }
-            : { from_background: false, version: current.version, build: current.build },
-    ];
+/** "Application Opened" when the app starts, as Segment's library sends it: with the app's version and build. */
+export function applicationLaunched(current: AppBuild): AnalyticsEvent {
+    return ["Application Opened", { from_background: false, version: current.version, build: current.build }];
 }
 
 /**
- * The lifecycle event when the app's state changes (React Native's AppState): "Application Backgrounded" when it
- * goes to the background, "Application Opened" when it comes back. Android has no "inactive" state.
+ * The lifecycle event when the app's state changes (React Native's AppState), as Segment's library sends it:
+ * "Application Backgrounded" when the app goes to the background, and "Application Opened" when it comes back.
+ * Android has no "inactive" state.
  */
-export function appStateEvent(
-    previous: string,
-    next: string,
-    current: AppBuild
-): AnalyticsEvent | undefined {
+export function appStateEvent(previous: string, next: string): AnalyticsEvent | undefined {
     if (next === "background" && previous !== "background") return ["Application Backgrounded", {}];
-    if (next === "active" && previous === "background") return applicationOpened(true, current);
+    if (next === "active" && previous === "background") return ["Application Opened", { from_background: true }];
     return undefined;
 }
 

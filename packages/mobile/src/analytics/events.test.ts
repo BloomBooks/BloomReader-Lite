@@ -1,51 +1,47 @@
 import type { BookMeta } from "@shared/books/bookMeta";
 import { describe, expect, test, vi } from "vite-plus/test";
 import {
-    applicationOpened,
+    applicationLaunched,
     appStateEvent,
     bloomPlayerAnalytics,
     downloadBook,
     installAttributed,
-    lifecycleEvents,
+    lifecycleEvent,
 } from "./events";
 
 const current = { version: "0.2.0", build: "7" };
 
-describe("lifecycleEvents", () => {
+describe("lifecycleEvent", () => {
     test("the first start sends Application Installed", () => {
-        expect(lifecycleEvents(null, current)).toEqual([
-            ["Application Installed", { version: "0.2.0", build: "7" }],
-        ]);
+        expect(lifecycleEvent(null, current)).toEqual(["Application Installed", { version: "0.2.0", build: "7" }]);
     });
 
     test.each([
         ["version", { version: "0.1.0", build: "7" }],
         ["build", { version: "0.2.0", build: "6" }],
     ])("a start with another %s sends Application Updated", (_, previous) => {
-        expect(lifecycleEvents(previous, current)).toEqual([
-            [
-                "Application Updated",
-                {
-                    previous_version: previous.version,
-                    previous_build: previous.build,
-                    version: "0.2.0",
-                    build: "7",
-                },
-            ],
+        expect(lifecycleEvent(previous, current)).toEqual([
+            "Application Updated",
+            {
+                previous_version: previous.version,
+                previous_build: previous.build,
+                version: "0.2.0",
+                build: "7",
+            },
         ]);
     });
 
     test("a start of the same version and build sends none", () => {
-        expect(lifecycleEvents({ ...current }, current)).toEqual([]);
+        expect(lifecycleEvent({ ...current }, current)).toBeUndefined();
     });
 });
 
 test("Application Opened gives the version and build when the app starts, and only from_background on a return", () => {
-    expect(applicationOpened(false, current)).toEqual([
+    expect(applicationLaunched(current)).toEqual([
         "Application Opened",
         { from_background: false, version: "0.2.0", build: "7" },
     ]);
-    expect(applicationOpened(true, current)).toEqual(["Application Opened", { from_background: true }]);
+    expect(appStateEvent("background", "active")).toEqual(["Application Opened", { from_background: true }]);
 });
 
 test.each([
@@ -55,7 +51,7 @@ test.each([
     ["background", "background", undefined],
     ["active", "active", undefined],
 ])("the app going from %s to %s sends %s", (previous, next, event) => {
-    expect(appStateEvent(previous, next, current)?.[0]).toBe(event);
+    expect(appStateEvent(previous, next)?.[0]).toBe(event);
 });
 
 test.each([

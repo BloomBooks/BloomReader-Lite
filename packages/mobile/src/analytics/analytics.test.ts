@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { createAnalyticsClient, sendAllEvents, setAnalyticsClient, track } from "./analytics";
+import {
+    createAnalyticsClient,
+    FLUSH_AFTER_MS,
+    FLUSH_AT_EVENTS,
+    sendAllEvents,
+    setAnalyticsClient,
+    track,
+} from "./analytics";
 import { createEventQueue, QueuedEvent } from "./eventQueue";
 
 let stored: Map<string, string>;
@@ -38,13 +45,18 @@ beforeEach(() => {
 afterEach(() => {
     setAnalyticsClient(undefined);
     vi.restoreAllMocks();
+    vi.useRealTimers();
 });
 
-test("track sends the event with its name, properties, time and an id of its own", async () => {
+test("track sends the events 30 seconds after the first, each with its name, properties, time and an id of its own", async () => {
+    vi.useFakeTimers();
     setAnalyticsClient(client());
     track("Download Book", { title: "Moon" });
     track("Application Opened");
+    await vi.advanceTimersByTimeAsync(FLUSH_AFTER_MS - 1);
+    expect(sent).toEqual([]);
 
+    await vi.advanceTimersByTimeAsync(1);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     expect(sent).toEqual([
         {
@@ -60,6 +72,17 @@ test("track sends the event with its name, properties, time and an id of its own
             timestamp: "2026-12-19T10:00:00.000Z",
         },
     ]);
+});
+
+test("track sends at once when 20 events wait", async () => {
+    vi.useFakeTimers();
+    setAnalyticsClient(client());
+    for (let i = 1; i < FLUSH_AT_EVENTS; i++) track(`event ${i}`);
+    await vi.waitFor(() => expect(stored.get("queue")).toContain(`event ${FLUSH_AT_EVENTS - 1}`));
+    expect(sent).toEqual([]);
+
+    track("the last");
+    await vi.waitFor(() => expect(sent).toHaveLength(FLUSH_AT_EVENTS));
 });
 
 test("an event tracked offline waits, and sendAll sends it once the service can be reached", async () => {
