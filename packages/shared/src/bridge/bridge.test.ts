@@ -47,6 +47,11 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         openFileFromDevice: async () => ({ outcome: "none" }),
         startWifiReceive: async () => {},
         stopWifiReceive: async () => {},
+        shareBook: async () => {},
+        shareBundle: async () => ({ cancelled: false }),
+        cancelShareBundle: async () => {},
+        shareApp: async () => {},
+        shareText: async () => {},
         ...overrides,
     };
 }

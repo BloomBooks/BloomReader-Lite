@@ -236,6 +236,51 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        /**
+         * Sends the book's file through the system's share sheet, whose title is `dialogTitle`. It resolves once the
+         * sheet is shown, without waiting for the user to choose.
+         */
+        shareBook: {
+            params: z.object({ bookId: z.string(), dialogTitle: z.string() }),
+            result: z.void(),
+        },
+        /**
+         * Writes the books and shelves into one bundle (see packBundle) and sends it through the system's share sheet,
+         * as the existing Bloom Reader shares a shelf or several items. It resolves once the sheet is shown, or with
+         * `cancelled` when `cancelShareBundle` stopped it first. It rejects when the bundle cannot be written, and
+         * leaves no bundle behind. Writing many large books on a slow phone takes a while.
+         */
+        shareBundle: {
+            params: z.object({
+                bookIds: z.array(z.string()),
+                shelfIds: z.array(z.string()),
+                dialogTitle: z.string(),
+            }),
+            result: z.object({ cancelled: z.boolean() }),
+            timeoutMs: 5 * 60_000,
+        },
+        /** Stops the bundle that `shareBundle` is writing, for the Cancel button of the dialog shown meanwhile. */
+        cancelShareBundle: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
+         * Sends a copy of the app's own installed APK through the system's share sheet, as the drawer's "Share Bloom
+         * Reader app" dialog does on Android. It rejects when the copy cannot be made.
+         */
+        shareApp: {
+            params: z.object({ dialogTitle: z.string() }),
+            result: z.void(),
+        },
+        /** Sends text, such as a link to the app's store page, through the system's share sheet. */
+        shareText: {
+            params: z.object({
+                text: z.string(),
+                subject: z.string(),
+                dialogTitle: z.string(),
+            }),
+            result: z.void(),
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
