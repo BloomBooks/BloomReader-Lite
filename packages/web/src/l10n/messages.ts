@@ -32,6 +32,10 @@ export function chooseUiLanguage(requested: readonly string[]): string {
     return matchLocale(requested, uiLanguages, languages.aliases);
 }
 
-export function isRightToLeft(tag: string): boolean {
-    return languages.rightToLeft.includes(tag);
+/** Chooses the UI language from the device's languages and sets the page's lang and dir from it. */
+export function setUpUiLanguage(): string {
+    const uiLanguage = chooseUiLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+    document.documentElement.lang = uiLanguage;
+    document.documentElement.dir = languages.rightToLeft.includes(uiLanguage) ? "rtl" : "ltr";
+    return uiLanguage;
 }

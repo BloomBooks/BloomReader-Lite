@@ -88,12 +88,10 @@ function getAppName() {
     }
 }
 
-// The shipped languages and their aliases, in iOS's codes: zh-Hans for zh-CN. "in" is Android's old code for
-// Indonesian, which iOS calls "id".
+// The shipped languages and their aliases. "in" is Android's old code for Indonesian, which iOS calls "id".
 function getIosLocalizations() {
-    const tags = uiLanguages.languages.map(({ tag }) => (tag === "zh-CN" ? "zh-Hans" : tag));
     const aliases = Object.keys(uiLanguages.aliases).filter((alias) => alias !== "in");
-    return ["en", ...tags, ...aliases];
+    return ["en", ...uiLanguages.languages.map(({ tag }) => tag), ...aliases];
 }
 
 // Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).
