@@ -109,7 +109,7 @@ async function storageDirs() {
         dirs.push(oldBloomDirPath);
     } catch (err) {
         // Permission refused
-        logError({ logMessage: castUnknownErrorToString(err) });
+        logError(castUnknownErrorToString(err));
     }
     return dirs;
 }

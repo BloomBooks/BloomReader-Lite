@@ -165,7 +165,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             try {
                 result = await d.importBook(uri);
             } catch (e) {
-                logError({ logMessage: `[wifiReceive] Could not add the book: ${errorWithStack(e)}` });
+                logError(`[wifiReceive] Could not add the book: ${errorWithStack(e)}`);
             } finally {
                 d.remove(uri);
             }

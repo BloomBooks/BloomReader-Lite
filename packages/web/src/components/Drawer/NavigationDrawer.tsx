@@ -1,5 +1,4 @@
 /** @jsxImportSource @emotion/react **/
-import EmailIcon from "@mui/icons-material/Email";
 import LibraryBooksIcon from "@mui/icons-material/LibraryBooks";
 import ShareIcon from "@mui/icons-material/Share";
 import UsbIcon from "@mui/icons-material/Usb";
@@ -165,7 +164,6 @@ export const NavigationDrawer: FunctionComponent<{
         // The existing Bloom Reader has no such item (see "Deliberate differences" in docs/android-reference).
         {
             label: intl.formatMessage({ id: "app.drawer.emailErrorLog" }),
-            icon: <EmailIcon />,
             action: () => emailErrorLog(intl.formatMessage({ id: "app.drawer.emailErrorLogFailed" })),
         },
     ];

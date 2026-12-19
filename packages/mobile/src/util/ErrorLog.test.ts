@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const { files } = vi.hoisted(() => ({ files: new Map<string, string>() }));
 // A file system in memory, with the parts of expo-file-system's File that the log uses.
@@ -15,15 +15,17 @@ vi.mock("expo-file-system", () => ({
         textSync() {
             return files.get(this.uri)!;
         }
-        writeSync(text: string) {
-            files.set(this.uri, text);
+        get size() {
+            return files.get(this.uri)?.length ?? 0;
+        }
+        writeSync(text: string, options?: { append?: boolean }) {
+            files.set(this.uri, (options?.append ? files.get(this.uri)! : "") + text);
         }
     },
 }));
 
 import {
     appendEntry,
-    createErrorLog,
     errorWithStack,
     errorLogFile,
     formatEntry,
@@ -36,6 +38,10 @@ const at = (seconds: number) => new Date(Date.UTC(2026, 11, 19, 10, 0, seconds))
 beforeEach(() => {
     files.clear();
     vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+    vi.useRealTimers();
 });
 
 describe("an entry", () => {
@@ -76,13 +82,35 @@ describe("the log's bound", () => {
 });
 
 describe("the log in its file", () => {
-    test("each write adds an entry with the time it was written", () => {
-        let second = 0;
-        const store = { text: "", read: () => store.text, write: (t: string) => (store.text = t) };
-        const log = createErrorLog(store, () => at(second++));
-        log.write("first");
-        log.write("second");
-        expect(store.text).toBe(formatEntry("first", at(0)) + formatEntry("second", at(1)));
+    test("each write adds an entry with the time it was written, after the ones before it", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(at(0));
+        writeToErrorLog("first");
+        vi.setSystemTime(at(1));
+        writeToErrorLog("second");
+        expect(files.get(errorLogFile().uri)).toBe(formatEntry("first", at(0)) + formatEntry("second", at(1)));
+    });
+
+    test("a log that grows past 150 KB is trimmed to its newest 100 KB of whole entries", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(at(0));
+        const old = formatEntry("x".repeat(1000), at(0));
+        // Just past the size at which the next write trims the log.
+        files.set(errorLogFile().uri, old.repeat(Math.ceil(150_000 / old.length)));
+        writeToErrorLog("newest");
+        const log = files.get(errorLogFile().uri)!;
+        expect(log.length).toBeLessThanOrEqual(100_000);
+        expect(log.startsWith("== ")).toBe(true);
+        expect(log.endsWith(formatEntry("newest", at(0)))).toBe(true);
+    });
+
+    test("a write below 150 KB appends its entry and keeps the whole log", () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(at(0));
+        const old = formatEntry("x".repeat(1000), at(0)).repeat(120);
+        files.set(errorLogFile().uri, old);
+        writeToErrorLog("newest");
+        expect(files.get(errorLogFile().uri)).toBe(old + formatEntry("newest", at(0)));
     });
 
     test("is named for Bloom Reader and kept in the app's documents folder", () => {
@@ -90,7 +118,7 @@ describe("the log in its file", () => {
     });
 
     test("logError writes the message to the log and to the console", () => {
-        logError({ logMessage: "Could not save the book collection: full" });
+        logError("Could not save the book collection: full");
         expect(files.get(errorLogFile().uri)).toContain("\nCould not save the book collection: full\n\n");
         expect(console.warn).toHaveBeenCalledWith("Could not save the book collection: full");
     });

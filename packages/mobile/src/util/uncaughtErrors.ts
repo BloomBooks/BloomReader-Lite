@@ -3,7 +3,7 @@ import { errorWithStack } from "./ErrorLog";
 type ErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
 /** React Native's global `ErrorUtils`, which every error that no code catches reaches. */
-export interface ErrorUtilsLike {
+interface ErrorUtilsLike {
     getGlobalHandler(): ErrorHandler;
     setGlobalHandler(handler: ErrorHandler): void;
 }
