@@ -2,13 +2,12 @@ import type { FileImport, WifiProgress } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { describe, expect, test, vi } from "vite-plus/test";
 
-// The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a
-// fake native module.
-const native = vi.hoisted(() => ({ module: null as unknown }));
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => native.module }));
+// The receiver's own device uses these. The tests give it a fake device instead.
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
-vi.mock("../constants/Locations", () => ({ Locations: { CacheFolder: "file:///cache/" } }));
-vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {}, safeUnlink: () => {} }));
+vi.mock("../constants/Locations", () => ({ Locations: {} }));
+const safeUnlink = vi.hoisted(() => vi.fn());
+vi.mock("../util/FileUtil", () => ({ newCacheFolder: () => "", safeUnlink }));
 vi.mock("./openFiles", () => ({ fileIn: () => "" }));
 
 import { createWifiReceiver, WifiDevice, wifiDevice } from "./wifiReceive";
@@ -161,15 +160,14 @@ describe("an advertisement", () => {
         expect(fake.device.sendRequest).not.toHaveBeenCalled();
     });
 
-    test("for a book found up to date reads its file only once", async () => {
-        const { fake, receiver } = setUp({ "The Moon": "v1" });
-        const versionOf = vi.spyOn(fake.device, "versionOf");
+    test("for a book found up to date and then deleted asks for it", async () => {
+        const books: Record<string, string | undefined> = { "The Moon": "v1" };
+        const { fake, receiver } = setUp(books);
         receiver.start();
-        for (let i = 0; i < 3; i++) await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
-        expect(versionOf).toHaveBeenCalledOnce();
-        // Another version is looked at again.
-        await fake.broadcast(advertisement({ title: "The Moon", version: "v2" }));
-        expect(versionOf).toHaveBeenCalledTimes(2);
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
+        delete books["The Moon"];
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
+        expect(fake.device.sendRequest).toHaveBeenCalledOnce();
     });
 
     test("that is not a book advertisement is ignored", async () => {
@@ -365,24 +363,8 @@ describe("stopping", () => {
 });
 
 describe("the device", () => {
-    test("gives each file server a folder of its own, so a stopped server's book is never the one arriving", () => {
-        const folders: string[] = [];
-        native.module = {
-            startFileServer: (folder: string) => {
-                folders.push(folder);
-                return folders.length;
-            },
-            stopFileServer: () => {},
-            addListener: () => ({ remove: () => {} }),
-        };
-        const device = wifiDevice(vi.fn());
-        const events = { receiving: () => {}, received: () => {} };
-        device.startFileServer(events);
-        device.stopFileServer();
-        device.startFileServer(events);
-        expect(folders).toHaveLength(2);
-        expect(folders[0]).not.toBe(folders[1]);
-        expect(folders.every((folder) => folder.startsWith("file:///cache/wifi/"))).toBe(true);
-        native.module = null;
+    test("deletes a book that arrived with its server's folder, so no folder is left in the cache", () => {
+        wifiDevice(vi.fn()).remove("file:///cache/wifi/3/The%20Moon.bloompub");
+        expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/3");
     });
 });
