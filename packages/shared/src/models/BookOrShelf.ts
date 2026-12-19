@@ -1,27 +1,33 @@
+import { z } from "zod";
 import { currentLang } from "../i18n/i18n";
 import { nameFromPath } from "../util/FileUtil";
-import { BookCollection } from "./BookCollection";
+import type { BookCollection } from "./BookCollection";
 
-// If you update this interface, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
-export interface Book {
-    filepath: string; // Used as the unique identifier
-    title: string;
-    allTitles: { [localeName: string]: string };
-    features: BookFeatures[];
-    thumbPath?: string;
-    modifiedAt: number;
-    tags: string[];
-}
+// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
+export const bookSchema = z.object({
+    filepath: z.string(), // Used as the unique identifier
+    title: z.string(),
+    allTitles: z.record(z.string(), z.string()),
+    // The values of BookFeatures, and any other feature that a book's meta.json lists.
+    features: z.array(z.string()),
+    thumbPath: z.string().optional(),
+    modifiedAt: z.number(),
+    // A book's meta.json and a shelf's file may have no tags.
+    tags: z.array(z.string()).default([]),
+});
+export type Book = z.infer<typeof bookSchema>;
 
-// If you update this interface, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
-export interface Shelf {
-    id: string; // Used as the unique identifier
-    label: Array<{ [localeName: string]: string }>;
-    color: string;
-    filepath: string;
-    modifiedAt: number;
-    tags: string[];
-}
+// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
+export const shelfSchema = z.object({
+    id: z.string(), // Used as the unique identifier
+    label: z.array(z.record(z.string(), z.string())),
+    color: z.string(),
+    filepath: z.string(),
+    modifiedAt: z.number(),
+    // A book's meta.json and a shelf's file may have no tags.
+    tags: z.array(z.string()).default([]),
+});
+export type Shelf = z.infer<typeof shelfSchema>;
 
 export type BookOrShelf = Book | Shelf;
 

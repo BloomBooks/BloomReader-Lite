@@ -7,6 +7,8 @@ import {
     displayName,
 } from "bloom-reader-lite-shared/dist/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
+import { describeError } from "bloom-reader-lite-shared/dist/bridge/envelope";
+import { backend } from "../../api/backend";
 
 export interface IProps {
     book: Book;
@@ -28,23 +30,16 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
                 return;
             }
 
-            const response = await window.bloomReaderLite.api.requestAsync({
-                messageType: "get-thumbnail",
-                thumbPath: props.book.thumbPath,
-            });
-
-            // Paranoia check
-            if (response.messageType !== "get-thumbnail-response") {
-                return;
-            }
-
-            if (response.success) {
-                const { data, format } = response;
-                setThumbnail({ data, format });
-            } else {
+            try {
+                setThumbnail(
+                    await backend().methods.getThumbnail({
+                        thumbPath: props.book.thumbPath,
+                    })
+                );
+            } catch (e) {
                 // TODO: I guess you could set it to a placeholder error image
                 console.warn(
-                    `Thumbnail "${props.book.thumbPath}" not found. Reason: ${response.reason}`
+                    `Thumbnail "${props.book.thumbPath}" not found. Reason: ${describeError(e)}`
                 );
             }
         }

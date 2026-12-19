@@ -1,13 +1,16 @@
 /**
  * Which messages the app accepts from the page that posted one.
  * - "full": the app's own pages (the book list and Bloom Player), which may send every message.
- * - "library": Bloom Library, which may send only LIBRARY_MESSAGES.
+ * - "library": Bloom Library, which may call only LIBRARY_METHODS.
  * - "none": anything else, whose messages the app drops.
  */
 export type BridgeAccess = "full" | "library" | "none";
 
-/** The messages that Bloom Library sends when it is shown in the app. */
-const LIBRARY_MESSAGES: ReadonlySet<string> = new Set(["go_home"]);
+/**
+ * The bridge methods that Bloom Library calls when it is shown in the app. Its `go_home` message becomes a call to
+ * showBookList in the bridge script (WebviewUtil.ts).
+ */
+const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
 
 /**
  * Works out the access of the frame that posted a message. This is an allow-list: whatever it does not recognize,
@@ -41,11 +44,11 @@ export function bridgeAccess(
     return isBloomLibrary(url) ? "library" : "none";
 }
 
-/** Whether the app handles a message of this type from a page with this access. */
-export function mayHandle(access: BridgeAccess, messageType: unknown): boolean {
+/** Whether the app handles a bridge message for this method from a page with this access. */
+export function mayHandle(access: BridgeAccess, method: unknown): boolean {
     if (access === "full") return true;
     if (access === "library") {
-        return typeof messageType === "string" && LIBRARY_MESSAGES.has(messageType);
+        return typeof method === "string" && LIBRARY_METHODS.has(method);
     }
     return false;
 }

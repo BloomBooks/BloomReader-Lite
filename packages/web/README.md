@@ -2,7 +2,7 @@
 
 The web-based frontend of the app, which the mobile app shows in a WebView and which also runs in a browser.
 
-Any native-specific requests should be handled by a separate backend package implementing [shared/IBloomReaderLiteApi](https://github.com/BloomBooks/BloomReader-Lite/blob/master/packages/shared/src/api.ts).
+It asks a backend for everything native through the bridge in [packages/shared/src/bridge](../shared/src/bridge): `src/api/backend.ts` makes the client, and chooses the transport for the platform.
 
 ## Build Loop
 
@@ -11,7 +11,7 @@ Normally you can just start it by running the steps in [packages/mobile](https:/
 ## Local Development
 
 To debug the web app only on your computer, you can use `vp run dev`. This can be handy to debug CSS or other issues where a browser inspector is handy, but an inspector is not available in the E2E context (e.g. for the mobile app, Expo Dev Client can give you an inspector for the native elements but you can't debug inside the webview).
-You can use [MockBackend.ts](https://github.com/BloomBooks/BloomReader-Lite/blob/master/packages/web/src/api/MockBackend.ts) to fake backend responses for development purposes.
+With `dev=1` in the URL, [MockBackend.ts](src/api/MockBackend.ts) answers the frontend's requests in the page itself. Its handlers are checked against the bridge's contract.
 Run `vp run mock-data` once to unpack the sample book into ./mock-data/Books/, where the mock backend looks for it. Then run `vp run dev` and open http://localhost:5173/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1
 
 ## Styling

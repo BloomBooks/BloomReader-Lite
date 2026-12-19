@@ -1,121 +1,50 @@
-import { IBloomReaderLiteApi } from "@shared/api";
-import { LogErrorMessage } from "@shared/toBackend/bloomPlayerMessages";
-import {
-    ConsoleLogRequest,
-    DeleteBookRequest,
-    GetBookCollectionRequest,
-    GetThumbnailRequest,
-    UnpackZipFileRequest,
-} from "bloom-reader-lite-shared/dist/toBackend/requests";
-import { useContext } from "react";
+import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
+import type { BookCollection } from "@shared/models/BookCollection";
+import { useContext, useMemo } from "react";
 import { BloomContext } from "../BloomContext";
-import { useRespondToFrontend } from "../hooks/toFrontendHooks";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
-import * as ErrorLog from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 
-export function useApi(showBookList: () => void) {
-    const bloomContext = useContext(BloomContext);
+/** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
+export function useBridgeHandlers(showBookList: () => void): Handlers {
+    const { bookCollection } = useContext(BloomContext);
+    return useMemo(
+        () => bridgeHandlers(bookCollection, showBookList),
+        [bookCollection, showBookList]
+    );
+}
 
-    const respondToFrontend = useRespondToFrontend();
-
-    const api: IBloomReaderLiteApi = {
-        consoleLog: (request: ConsoleLogRequest) => {
-            try {
-                if (request.optionalParams?.length) {
-                    WebviewUtil.log(
-                        request.logLevel,
-                        request.message,
-                        ...request.optionalParams,
-                        "[WEBVIEW]"
-                    );
-                } else {
-                    WebviewUtil.log(
-                        request.logLevel,
-                        "[WEBVIEW]",
-                        request.message
-                    );
-                }
-            } catch (e) {
-                console.warn("consoleLog had an error.", e);
-            }
+export function bridgeHandlers(
+    bookCollection: BookCollection,
+    showBookList: () => void
+): Handlers {
+    return {
+        getBookCollection: () => bookCollection,
+        getThumbnail: async ({ thumbPath }) => {
+            const thumbnail = await BookStorage.getThumbnail(thumbPath);
+            if (!thumbnail) throw new Error("The book has no thumbnail.");
+            return thumbnail;
         },
-        getBookCollection: (request: GetBookCollectionRequest) => {
-            respondToFrontend({
-                messageType: "get-book-collection-response",
-                success: true,
-                requestId: request.id,
-                bookCollection: bloomContext.bookCollection,
-            });
-        },
-        getThumbnail: async (request: GetThumbnailRequest) => {
-            const responseTemplate = {
-                messageType: "get-thumbnail-response" as const,
-                requestId: request.id,
-            };
-            try {
-                const thumbnail = await BookStorage.getThumbnail(
-                    request.thumbPath
-                );
-                if (thumbnail) {
-                    const { data, format } = thumbnail;
-                    respondToFrontend({
-                        ...responseTemplate,
-                        success: true,
-                        data,
-                        format,
-                    });
-                } else {
-                    respondToFrontend({
-                        ...responseTemplate,
-                        success: false,
-                        reason: "thumbPath was undefined.",
-                    });
-                }
-            } catch (e) {
-                let reason = "";
-                try {
-                    reason = JSON.stringify(e);
-                } catch {}
-
-                respondToFrontend({
-                    ...responseTemplate,
-                    success: false,
-                    reason,
-                });
-            }
-        },
-        unpackZipFile: async (request: UnpackZipFileRequest) => {
-            const filePath = request.zipFilePath;
-
-            const unzippedBookFolder = await safeOpenBookForReading(filePath);
+        openBook: async ({ bookPath }) => {
+            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
-            console.log({ htmFilename });
-
             // When it didn't have the file:// protocol, it generated "network error"
-            const htmUrl = `${unzippedBookFolder}/${encodeURIComponent(
-                htmFilename
-            )}`;
-            respondToFrontend({
-                messageType: "unpack-zip-file-response",
-                requestId: request.id,
-                success: true,
-                origZip: request.zipFilePath,
-                indexPath: htmUrl,
-            });
+            return {
+                url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
+            };
         },
         showBookList,
-        errorLog: (data: LogErrorMessage) => {
-            ErrorLog.logError({
-                logMessage: data.message,
-            });
-        },
-        deleteBook: function (_request: DeleteBookRequest) {
-            throw new Error("Function not implemented.");
-        },
     };
-
-    return api;
 }
+
+export const bridgeEventHandlers: FrontendEventHandlers = {
+    consoleLog: ({ logLevel, message, optionalParams }) => {
+        if (optionalParams?.length) {
+            WebviewUtil.log(logLevel, message, ...optionalParams, "[WEBVIEW]");
+        } else {
+            WebviewUtil.log(logLevel, "[WEBVIEW]", message);
+        }
+    },
+};

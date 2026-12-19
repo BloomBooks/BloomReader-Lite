@@ -1,10 +1,9 @@
-import { IBloomReaderLiteWindowObject } from "./api/Api";
+import type { BloomReaderLiteWindowObject } from "bloom-reader-lite-shared/dist/bridge/webView";
 
 declare global {
     interface Window {
-        // This matches the Electron bloompub-viewer's pattern.
-        // You could alternatively consider a getBloomReaderLiteApi() function which is basically like a singleton instance method.
-        bloomReaderLite: IBloomReaderLiteWindowObject;
+        /** Set by the WebView transport, for the native host to deliver messages to. */
+        bloomReaderLite?: BloomReaderLiteWindowObject;
     }
 }
 
