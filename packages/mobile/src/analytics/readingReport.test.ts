@@ -14,14 +14,20 @@ const storage = {
 let time: number;
 let sent: [string, Record<string, unknown>][];
 let report: ReturnType<typeof createReadingReport>;
+// When the analytics queue has saved a tracked event.
+let queueSaved: Promise<void>;
 
 beforeEach(() => {
+    queueSaved = Promise.resolve();
     stored = new Map();
     time = 1_000_000;
     sent = [];
     report = createReadingReport({
         storage,
-        track: (event, properties) => sent.push([event, properties]),
+        track: async (event, properties) => {
+            sent.push([event, properties]);
+            await queueSaved;
+        },
         now: () => time,
     });
 });
@@ -57,6 +63,21 @@ test("keeps the last progress report and sends it once, when the book closes, wi
     await vi.waitFor(() => expect(pending()).toBeUndefined());
     report.bookClosed();
     expect(sent).toHaveLength(1);
+});
+
+test("a closed book's saved report is forgotten only once the analytics queue has saved the event", async () => {
+    let saveQueue = () => {};
+    queueSaved = new Promise((resolve) => (saveQueue = resolve));
+    report.bookOpened();
+    report.receive(progress({ pages: 1 }));
+    await vi.waitFor(() => expect(pending()).toBeDefined());
+    report.bookClosed();
+    expect(sent).toHaveLength(1);
+    await Promise.resolve();
+    expect(pending()).toBeDefined();
+
+    saveQueue();
+    await vi.waitFor(() => expect(pending()).toBeUndefined());
 });
 
 test("saves the report with its reading time, so that it survives the app stopping", async () => {

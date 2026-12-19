@@ -35,21 +35,23 @@ export const readingReport = createReadingReport({ storage: AsyncStorage, track 
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the lifecycle events that Segment's
  * library sends for it, "Install Attributed" on the first start, and the reading report that a book left unsent when
- * the app last stopped. Events wait in a queue in AsyncStorage while the phone is offline.
+ * the app last stopped. Events wait in a queue in AsyncStorage while the phone is offline. Only on Android, as the
+ * existing Bloom Reader is an Android app; elsewhere `track` does nothing.
  */
 export function startAnalytics(): void {
+    if (Platform.OS !== "android") return;
     const current: AppBuild = { version: appVersion(), build: installInfo?.versionCode() ?? "" };
-    const context = analyticsContext(current);
     const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
     const writeKey = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
     const anonymousId = loadAnonymousId();
+    const contextFor = analyticsContext();
     const queue = createEventQueue({
         storage: AsyncStorage,
         storageKey: QUEUE_KEY,
         send: async (batch) =>
-            postBatch(fetch, writeKey, segmentBatch(batch, await anonymousId, context, new Date())),
+            postBatch(fetch, writeKey, segmentBatch(batch, await anonymousId, contextFor, new Date())),
     });
-    setAnalyticsClient(createAnalyticsClient({ queue, newId: uuid }));
+    setAnalyticsClient(createAnalyticsClient({ queue, newId: uuid, build: current }));
 
     reportStart(current).catch((e) => console.warn("Could not report the app's start.", e));
     readingReport.sendPending();
@@ -100,24 +102,19 @@ const uuid = (): string => expoUuid.v4();
 /**
  * The context that each event carries, as Segment's library sends it for the existing Bloom Reader: the app, the
  * operating system, the device's make and model, the screen, the locale and time zone, and the existing Bloom Reader's
- * `majorMinor` (such as "3.4"). Unlike Segment's library, it carries no device id, network or carrier.
+ * `majorMinor` (such as "3.4"), for an event made by the given build. Unlike Segment's library, it carries no device id,
+ * network or carrier.
  */
-function analyticsContext(current: AppBuild): Record<string, unknown> {
+function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
     const constants = Platform.constants as { Manufacturer?: string; Model?: string; Release?: string };
     const screen = Dimensions.get("screen");
     const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
-    return {
-        app: {
-            name: Constants.expoConfig?.name ?? "",
-            version: current.version,
-            build: current.build,
-            namespace: installInfo?.packageName() ?? Constants.expoConfig?.android?.package ?? "",
-        },
-        os: {
-            name: Platform.OS === "android" ? "Android" : Platform.OS,
-            version: constants.Release ?? String(Platform.Version),
-        },
-        device: { manufacturer: constants.Manufacturer, model: constants.Model, type: Platform.OS },
+    const name = Constants.expoConfig?.name ?? "";
+    const namespace = installInfo?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
+    return ({ version, build }) => ({
+        app: { name, version, build, namespace },
+        os: { name: "Android", version: constants.Release ?? String(Platform.Version) },
+        device: { manufacturer: constants.Manufacturer, model: constants.Model, type: "android" },
         screen: {
             width: Math.round(screen.width * screen.scale),
             height: Math.round(screen.height * screen.scale),
@@ -125,7 +122,7 @@ function analyticsContext(current: AppBuild): Record<string, unknown> {
         },
         locale,
         timezone: timeZone,
-        library: { name: "bloom-reader-lite", version: current.version },
-        majorMinor: current.version.split(".").slice(0, 2).join("."),
-    };
+        library: { name: "bloom-reader-lite", version },
+        majorMinor: version.split(".").slice(0, 2).join("."),
+    });
 }

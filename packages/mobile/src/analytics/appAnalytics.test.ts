@@ -1,0 +1,69 @@
+import { afterEach, expect, test, vi } from "vite-plus/test";
+
+const { platform, addEventListener, stored } = vi.hoisted(() => ({
+    platform: { OS: "android", Version: 33, constants: { Manufacturer: "Google", Model: "Pixel", Release: "13" } },
+    addEventListener: vi.fn(),
+    stored: new Map<string, string>(),
+}));
+
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("expo-constants", () => ({ default: { expoConfig: { name: "Bloom Reader", extra: {} } } }));
+vi.mock("expo-modules-core", () => ({ uuid: { v4: () => Math.random().toString(36).slice(2) } }));
+vi.mock("react-native", () => ({
+    Platform: platform,
+    AppState: { currentState: "active", addEventListener },
+    Dimensions: { get: () => ({ width: 400, height: 800, scale: 2 }) },
+}));
+vi.mock("@react-native-async-storage/async-storage", () => ({
+    default: {
+        getItem: async (key: string) => stored.get(key) ?? null,
+        setItem: async (key: string, value: string) => {
+            stored.set(key, value);
+        },
+        removeItem: async (key: string) => {
+            stored.delete(key);
+        },
+    },
+}));
+vi.mock("../util/appVersion", () => ({ appVersion: () => "0.2.0" }));
+
+const { startAnalytics } = await import("./appAnalytics");
+const { sendAllEvents, setAnalyticsClient } = await import("./analytics");
+
+afterEach(() => {
+    setAnalyticsClient(undefined);
+    stored.clear();
+    addEventListener.mockReset();
+    vi.unstubAllGlobals();
+});
+
+test("on iOS, analytics does not start, so nothing is sent", async () => {
+    platform.OS = "ios";
+    startAnalytics();
+
+    expect(await sendAllEvents()).toBe(false);
+    expect(addEventListener).not.toHaveBeenCalled();
+});
+
+test("on Android, the first start sends Application Installed, Application Opened and Install Attributed", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const bodies: string[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            bodies.push(String(init.body));
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
+    expect(await sendAllEvents()).toBe(true);
+    const events = bodies.flatMap((b) => JSON.parse(b).batch.map((m: { event: string }) => m.event));
+    expect(events).toEqual(["Application Installed", "Application Opened", "Install Attributed"]);
+    const context = JSON.parse(bodies[0]).batch[0].context;
+    expect(context.app).toMatchObject({ version: "0.2.0", build: "" });
+    expect(context.majorMinor).toBe("0.2");
+    expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+});

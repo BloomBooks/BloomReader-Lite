@@ -22,7 +22,8 @@ export function createReadingReport({
     now = Date.now,
 }: {
     storage: ReportStorage;
-    track: (event: string, properties: Record<string, unknown>) => void;
+    /** Queues an event. Resolves once the queue has saved it. */
+    track: (event: string, properties: Record<string, unknown>) => Promise<void>;
     now?: () => number;
 }) {
     let open = false;
@@ -46,7 +47,13 @@ export function createReadingReport({
         return writes;
     };
     const save = (r: Report) => write(() => storage.setItem(PENDING_REPORT_KEY, JSON.stringify(r)));
-    const forget = () => write(() => storage.removeItem(PENDING_REPORT_KEY));
+    // A sent report is forgotten only once the analytics queue has saved it (`queued`), so that the app stopping in
+    // between loses no report.
+    const forget = (queued: Promise<void> = Promise.resolve()) =>
+        write(async () => {
+            await queued;
+            await storage.removeItem(PENDING_REPORT_KEY);
+        });
 
     return {
         /** A book is about to show in Bloom Player: its reading time starts. */
@@ -89,8 +96,7 @@ export function createReadingReport({
         bookClosed(): void {
             if (report) {
                 const { event, params } = timed(report);
-                track(event, params);
-                forget();
+                forget(track(event, params));
             }
             open = false;
             report = undefined;
@@ -110,9 +116,10 @@ export function createReadingReport({
             }
             const r = pending as Partial<Report> | undefined;
             if (r && typeof r.event === "string" && typeof r.params === "object" && r.params !== null) {
-                track(r.event, r.params);
+                await forget(track(r.event, r.params));
+            } else {
+                await forget();
             }
-            await forget();
         },
     };
 }

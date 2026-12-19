@@ -19,11 +19,12 @@ const event: QueuedEvent = {
     event: "Pages Read",
     properties: { pages: 2 },
     timestamp: "2026-12-19T10:00:00.000Z",
+    build: { version: "0.1.0", build: "3" },
 };
+const contextFor = ({ version, build }: { version: string; build: string }) => ({ app: { version, build } });
 
-test("a batch is one Segment track message for each event, with the installation's id and the context", () => {
-    const context = { app: { namespace: "org.sil.bloom.reader.preview" } };
-    expect(segmentBatch([event], "anon", context, new Date("2026-12-19T10:00:05Z"))).toEqual({
+test("a batch is one Segment track message for each event, with the installation's id and the context of the build that made it", () => {
+    expect(segmentBatch([event], "anon", contextFor, new Date("2026-12-19T10:00:05Z"))).toEqual({
         batch: [
             {
                 type: "track",
@@ -32,7 +33,7 @@ test("a batch is one Segment track message for each event, with the installation
                 properties: { pages: 2 },
                 timestamp: "2026-12-19T10:00:00.000Z",
                 anonymousId: "anon",
-                context,
+                context: { app: { version: "0.1.0", build: "3" } },
                 integrations: {},
             },
         ],
@@ -41,7 +42,7 @@ test("a batch is one Segment track message for each event, with the installation
 });
 
 describe("postBatch", () => {
-    const body = segmentBatch([event], "anon", {}, new Date());
+    const body = segmentBatch([event], "anon", contextFor, new Date());
     const answering = (status: number) =>
         vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(null, { status }));
 
@@ -61,7 +62,7 @@ describe("postBatch", () => {
         expect(JSON.parse(String(init?.body))).toEqual(body);
     });
 
-    test.each([429, 500, 503])("rejects when the service answers %i, so that the events wait", async (status) => {
+    test.each([408, 429, 500, 503])("rejects when the service answers %i, so that the events wait", async (status) => {
         await expect(postBatch(answering(status) as typeof fetch, "key", body)).rejects.toThrow(String(status));
     });
 
