@@ -239,6 +239,8 @@ function nativeModule(): NativeWifiBookTransfer {
 export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
     let advertisements: { remove(): void } | undefined;
     let serverEvents: { remove(): void }[] = [];
+    // The running server's folder, until a book arrives in it; the book then owns the folder, which remove() deletes.
+    let serverFolder: string | undefined;
     return {
         network: () => {
             const native = nativeModule();
@@ -272,6 +274,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
             // Each server writes into a folder of its own, so that a stopped server's book, which may still be being added
             // and is then deleted, is never the file that a later server is writing.
             const folder = newCacheFolder("wifi");
+            serverFolder = folder;
             // The native module delivers events after this call returns, so none is missed. Only this server's events
             // count: one that was stopped may still report the book that it was taking.
             const server = native.startFileServer(folder);
@@ -280,7 +283,9 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
                     if (event.server === server) receiving();
                 }),
                 native.addListener("onFileReceived", (event) => {
-                    if (event.server === server) received(event.uri ?? undefined);
+                    if (event.server !== server) return;
+                    if (event.uri) serverFolder = undefined;
+                    received(event.uri ?? undefined);
                 }),
             ];
         },
@@ -288,6 +293,9 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
             serverEvents.forEach((s) => s.remove());
             serverEvents = [];
             nativeModule().stopFileServer();
+            // A server that took no book leaves nothing in the cache.
+            if (serverFolder !== undefined) safeUnlink(serverFolder);
+            serverFolder = undefined;
         },
         deviceAddress: () => nativeModule().deviceAddress(),
         deviceName: () => nativeModule().deviceName(),
