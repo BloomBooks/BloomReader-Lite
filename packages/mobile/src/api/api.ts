@@ -32,6 +32,9 @@ export type HostHandlers = Pick<
     | "openFileFromDevice"
     | "startWifiReceive"
     | "stopWifiReceive"
+    | "getOldBloomFolder"
+    | "takeFirstRunOffer"
+    | "importLostBooks"
 > & { bookOpened(bookPath: string): void };
 
 /**

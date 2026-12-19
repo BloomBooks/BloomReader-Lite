@@ -54,6 +54,9 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         shareText: async () => {},
         emailErrorLog: async () => {},
         sendReadingStats: async () => ({ allSent: true }),
+        getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+        takeFirstRunOffer: async () => ({ offer: false }),
+        importLostBooks: async () => ({ outcome: "cancelled" }),
         ...overrides,
     };
 }

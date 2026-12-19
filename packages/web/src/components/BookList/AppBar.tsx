@@ -4,6 +4,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import AppBar from "@mui/material/AppBar";
 import IconButton from "@mui/material/IconButton";
 import Toolbar from "@mui/material/Toolbar";
+import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
 import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useCallback, useRef, useState } from "react";
 import { useIntl } from "react-intl";
@@ -14,11 +15,14 @@ import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 export function BloomReaderAppBar({
     onOpenFile,
     onWifiBookReceived,
+    onLostBooks,
 }: {
     /** Shows the system's file picker, for the drawer's "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
     /** The drawer's "Receive books via WiFi" screen closed, and this book was the last to arrive while it showed. */
     onWifiBookReceived: (item: BookOrShelf) => void;
+    /** A search for lost books from the drawer ended (see NavigationDrawer). */
+    onLostBooks: (result: LostBooks, reportNone: boolean) => void;
 }) {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -72,6 +76,7 @@ export function BloomReaderAppBar({
                 onClose={closeDrawer}
                 onOpenFile={onOpenFile}
                 onWifiBookReceived={onWifiBookReceived}
+                onLostBooks={onLostBooks}
             />
         </>
     );
