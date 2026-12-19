@@ -18,7 +18,7 @@ export interface IProps {
 // export default class BookListItem extends React.PureComponent<IProps, IState> {
 export const BookListItem: FunctionComponent<IProps> = (props) => {
     const [thumbnailUrl, setThumbnailUrl] = useState<string | undefined>();
-    const { id: bookId, hasThumbnail } = props.book;
+    const { id: bookId, hasThumbnail, modifiedAt } = props.book;
 
     useEffect(() => {
         async function loadThumbnailAsync() {
@@ -40,7 +40,8 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
         }
 
         loadThumbnailAsync();
-    }, [bookId, hasThumbnail]);
+        // modifiedAt, because a book that was downloaded again may have a new thumbnail under the same id.
+    }, [bookId, hasThumbnail, modifiedAt]);
 
     const book = props.book;
 

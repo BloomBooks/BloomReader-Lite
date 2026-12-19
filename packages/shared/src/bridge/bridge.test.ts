@@ -19,6 +19,7 @@ function collectionWithTitle(title: string): BookCollection {
                 allTitles: { en: title },
                 features: ["talkingBook", "quiz"],
                 hasThumbnail: true,
+                modifiedAt: 1,
                 tags: [],
             },
         ],

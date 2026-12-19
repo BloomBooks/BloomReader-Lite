@@ -16,6 +16,7 @@ function book(id: string, fields: Partial<Book> = {}): Book {
         allTitles: {},
         features: [],
         hasThumbnail: false,
+        modifiedAt: 1,
         tags: [],
         ...fields,
     };

@@ -207,6 +207,7 @@ describe("collectionForFrontend", () => {
                     allTitles: { en: "A" },
                     features: ["talkingBook"],
                     hasThumbnail: true,
+                    modifiedAt: 1,
                     tags: ["topic:Story Book"],
                 },
                 {
@@ -215,6 +216,7 @@ describe("collectionForFrontend", () => {
                     allTitles: {},
                     features: [],
                     hasThumbnail: false,
+                    modifiedAt: 1,
                     tags: [],
                 },
             ],

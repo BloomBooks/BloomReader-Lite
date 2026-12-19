@@ -15,6 +15,8 @@ export const bookSchema = z.object({
     features: z.array(z.string()),
     // Whether the backend has a thumbnail for the book, which getThumbnail gives.
     hasThumbnail: z.boolean(),
+    // When the backend last read the book's file. A frontend asks again for the thumbnail of a book that changed.
+    modifiedAt: z.number(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
 });

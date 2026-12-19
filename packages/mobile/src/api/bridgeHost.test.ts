@@ -54,6 +54,7 @@ const collection = {
             allTitles: {},
             features: [],
             hasThumbnail: true,
+            modifiedAt: 1,
             tags: [],
         },
         {
@@ -62,6 +63,7 @@ const collection = {
             allTitles: {},
             features: [],
             hasThumbnail: false,
+            modifiedAt: 1,
             tags: [],
         },
     ],
