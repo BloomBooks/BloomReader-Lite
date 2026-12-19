@@ -6,18 +6,15 @@ import { Asset } from "expo-asset";
  * the font file that answers it. Andika New Basic is Andika's old name, which older books use.
  */
 export function hostFonts(): [requestedName: string, font: Asset][] {
-    const regular = Asset.fromModule(require("../../assets/fonts/Andika/Andika-Regular.ttf"));
-    const bold = Asset.fromModule(require("../../assets/fonts/Andika/Andika-Bold.ttf"));
-    const italic = Asset.fromModule(require("../../assets/fonts/Andika/Andika-Italic.ttf"));
-    const boldItalic = Asset.fromModule(require("../../assets/fonts/Andika/Andika-BoldItalic.ttf"));
-    return [
-        ["Andika New Basic", regular],
-        ["Andika", regular],
-        ["Andika New Basic Bold", bold],
-        ["Andika Bold", bold],
-        ["Andika New Basic Italic", italic],
-        ["Andika Italic", italic],
-        ["Andika New Basic Bold Italic", boldItalic],
-        ["Andika Bold Italic", boldItalic],
+    // Metro needs each require to name its file literally.
+    const styles: [suffix: string, font: Asset][] = [
+        ["", Asset.fromModule(require("../../assets/fonts/Andika/Andika-Regular.ttf"))],
+        [" Bold", Asset.fromModule(require("../../assets/fonts/Andika/Andika-Bold.ttf"))],
+        [" Italic", Asset.fromModule(require("../../assets/fonts/Andika/Andika-Italic.ttf"))],
+        [" Bold Italic", Asset.fromModule(require("../../assets/fonts/Andika/Andika-BoldItalic.ttf"))],
     ];
+    return styles.flatMap(([suffix, font]) => [
+        [`Andika New Basic${suffix}`, font],
+        [`Andika${suffix}`, font],
+    ]);
 }
