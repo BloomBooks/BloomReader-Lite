@@ -342,6 +342,16 @@ export const contract = {
             result: lostBooksSchema,
             timeoutMs: 60 * 60_000,
         },
+        /**
+         * The newest of the books that were added as the app started or came back to the front, because they had
+         * arrived in the `Bloom` folder, such as from Bloom Editor over USB (see `oldBloomFolderBooksAdded`), if the
+         * book list has not taken it yet. It is given once. The book list asks when it loads, because the books may
+         * arrive while it is not showing.
+         */
+        takeArrivedBook: {
+            params: z.void(),
+            result: fileImportSchema,
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
@@ -392,9 +402,9 @@ export const contract = {
         wifiProgress: wifiProgressSchema,
         /**
          * As the app started or came back to the front, it added the books that had arrived in the `Bloom` folder,
-         * such as from Bloom Editor over USB. `newest` is the one that changed last, which the book list highlights.
+         * such as from Bloom Editor over USB: a loaded book list asks for the newest with `takeArrivedBook`.
          */
-        oldBloomFolderBooksAdded: z.object({ newest: z.union([bookSchema, shelfSchema]) }),
+        oldBloomFolderBooksAdded: z.object({}),
     },
     frontendEvents: {
         /**

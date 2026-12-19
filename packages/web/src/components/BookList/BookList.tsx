@@ -309,6 +309,15 @@ export const BookList: FunctionComponent = () => {
     // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
     useMountEffect(importReceivedFile);
 
+    const takeArrivedBook = useCallback(() => {
+        backend()
+            .methods.takeArrivedBook()
+            .then(showImport)
+            .catch((e) => console.warn("Could not check for books from the Bloom folder.", e));
+    }, [showImport]);
+    // Books may arrive in the Bloom folder while the list is not showing, so the list asks for the newest as it starts.
+    useMountEffect(takeArrivedBook);
+
     // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
     // a file that could not be added says so.
     const showLostBooks = useCallback(
@@ -351,10 +360,10 @@ export const BookList: FunctionComponent = () => {
                 )
             ),
             client.on("fileReceived", importReceivedFile),
-            client.on("oldBloomFolderBooksAdded", ({ newest }) => arrive(newest)),
+            client.on("oldBloomFolderBooksAdded", takeArrivedBook),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl, arrive, importReceivedFile]);
+    }, [intl, arrive, importReceivedFile, takeArrivedBook]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadDone, so this waits for its row, which may be on a shelf that the user opens later.

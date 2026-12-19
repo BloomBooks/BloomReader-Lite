@@ -37,6 +37,7 @@ export type HostHandlers = Pick<
     | "getOldBloomFolder"
     | "takeFirstRunOffer"
     | "importLostBooks"
+    | "takeArrivedBook"
 > & { bookOpened(bookPath: string): void };
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */

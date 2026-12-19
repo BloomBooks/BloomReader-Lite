@@ -137,6 +137,7 @@ const mockHandlers: Handlers = {
     // A browser has no Bloom folder, and the mock backend no folder picker.
     getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
     takeFirstRunOffer: () => ({ offer: false }),
+    takeArrivedBook: () => ({ outcome: "none" }),
     importLostBooks: () => {
         console.info("The mock backend finds no lost books.");
         return { outcome: "cancelled" };

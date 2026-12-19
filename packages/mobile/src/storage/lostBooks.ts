@@ -1,8 +1,9 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+    booksAndShelves,
     booksToImport,
     FoundFile,
-    importedKey,
+    foundKey,
     OLD_BLOOM_FOLDER_DOCUMENT,
     OLD_BLOOM_FOLDER_TREE,
 } from "@shared/books/lostBooks";
@@ -36,8 +37,8 @@ export type LostBooksDevice = {
 
 /** Set once the app has started for the first time. */
 const STARTED_KEY = "lostBooks.started";
-/** The keys (see importedKey) of the files that a search tried to import, as a JSON array. */
-const IMPORTED_KEY = "lostBooks.imported";
+/** The keys (see foundKey) of the book and shelf files that searches found, as a JSON array. */
+const FOUND_KEY = "lostBooks.found";
 
 // modules/old-bloom-folder, which only Android has.
 const native = requireOptionalNativeModule<{ exists(): boolean }>("OldBloomFolder");
@@ -102,6 +103,8 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
     let queue: Promise<unknown> = Promise.resolve();
+    // The newest book that importArrived added and that the book list has not taken yet.
+    let arrived: BookOrShelf | undefined;
     function oneAtATime<T>(search: () => Promise<T>): Promise<T> {
         const result = queue.then(search);
         queue = result.catch(() => {});
@@ -120,20 +123,21 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         return [...listing.files, ...listing.folders.flatMap(filesIn)];
     }
 
-    // Adds the books and shelves in the folder that the books folder lacks or has older. With `skipTriedBefore`, it
-    // also leaves out every file that an earlier search tried to add.
+    // Adds the books and shelves in the folder that the books folder lacks or has older. With `skipFoundBefore`, it
+    // also leaves out every file that an earlier search found, whether or not that search added it.
     async function importFrom(
         folderUri: string,
-        { skipTriedBefore }: { skipTriedBefore: boolean }
+        { skipFoundBefore }: { skipFoundBefore: boolean }
     ): Promise<Extract<LostBooks, { outcome: "searched" }>> {
-        const stored = await d.getItem(IMPORTED_KEY);
-        const imported = new Set<string>(stored ? JSON.parse(stored) : []);
-        const found = filesIn(folderUri);
-        // When every file was tried before, the books folder need not be listed.
+        const stored = await d.getItem(FOUND_KEY);
+        const foundBefore = new Set<string>(stored ? JSON.parse(stored) : []);
+        const found = booksAndShelves(filesIn(folderUri));
+        const anyNew = found.some((file) => !foundBefore.has(foundKey(file)));
+        // When every file was found before, the books folder need not be listed.
         const toImport =
-            skipTriedBefore && found.every((file) => imported.has(importedKey(file)))
+            skipFoundBefore && !anyNew
                 ? []
-                : booksToImport(found, d.localFiles(), skipTriedBefore ? imported : undefined);
+                : booksToImport(found, d.localFiles(), skipFoundBefore ? foundBefore : undefined);
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // Oldest first, so the last added is the newest.
@@ -141,9 +145,13 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             const result = await d.importFile(file.uri);
             if (result.outcome === "added") newest = result.item;
             else if (result.outcome === "failed") failed.push(result);
-            imported.add(importedKey(file));
         }
-        if (toImport.length) await d.setItem(IMPORTED_KEY, JSON.stringify([...imported]));
+        // A file skipped because the books folder already had it is remembered too, so that if the user deletes that
+        // book, coming to the front does not add it again.
+        if (anyNew) {
+            found.forEach((file) => foundBefore.add(foundKey(file)));
+            await d.setItem(FOUND_KEY, JSON.stringify([...foundBefore]));
+        }
         return { outcome: "searched", newest, failed };
     }
 
@@ -172,20 +180,29 @@ export function createLostBooksFinder(d: LostBooksDevice) {
                 if (!pickFolder && !d.canReadOldBloomFolder())
                     throw new Error("The app may not read the Bloom folder.");
                 const folder = pickFolder ? await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT) : OLD_BLOOM_FOLDER_TREE;
-                return folder ? importFrom(folder, { skipTriedBefore: false }) : { outcome: "cancelled" };
+                return folder ? importFrom(folder, { skipFoundBefore: false }) : { outcome: "cancelled" };
             }),
 
         /**
          * Adds the books that arrived in the `Bloom` folder since the last search, as the existing Bloom Reader moves
-         * them in when it starts and when it comes back to the front, and gives the newest. It does nothing when the
-         * app may not read the folder, and adds no book that it tried before, so that a book that the user deleted
-         * stays deleted.
+         * them in when it starts and when it comes back to the front, and says whether it added any; takeArrivedBook
+         * then gives the newest. It does nothing when the app may not read the folder, and adds no book that an earlier
+         * search found, so that a book that the user deleted stays deleted.
          */
-        importArrived: (): Promise<BookOrShelf | undefined> =>
+        importArrived: (): Promise<boolean> =>
             oneAtATime(async () => {
-                if (!d.canReadOldBloomFolder()) return undefined;
-                return (await importFrom(OLD_BLOOM_FOLDER_TREE, { skipTriedBefore: true })).newest;
+                if (!d.canReadOldBloomFolder()) return false;
+                const { newest } = await importFrom(OLD_BLOOM_FOLDER_TREE, { skipFoundBefore: true });
+                if (newest) arrived = newest;
+                return newest !== undefined;
             }),
+
+        /** The newest book that importArrived added, once (see the contract's `takeArrivedBook`). */
+        takeArrivedBook: async (): Promise<FileImport> => {
+            const item = arrived;
+            arrived = undefined;
+            return item ? { outcome: "added", item } : { outcome: "none" };
+        },
     };
 }
 
