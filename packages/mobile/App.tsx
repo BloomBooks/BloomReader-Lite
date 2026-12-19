@@ -3,7 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
@@ -111,7 +111,8 @@ export default function App() {
                     onLayout={onLayoutRootView}
                 >
                     {startupFailed ? <StartupFailed /> : <WebviewHost />}
-                    <WebViewVersionCheck />
+                    {/* The test is for Android's System WebView, which iOS does not have. */}
+                    {Platform.OS === "android" && <WebViewVersionCheck />}
                     <StatusBar style="auto" />
                 </SafeAreaView>
             </SafeAreaProvider>

@@ -78,7 +78,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
 | `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
-| Sends `control` messages with `pause` and `resume` when the app leaves and returns | The same, when the app goes to the background and when it becomes active again. The app does not send `resume` as a book opens, as the existing Bloom Reader's first `onResume` does. |
+| Sends `control` messages with `pause` and `resume` when the app leaves and returns | The same, when the app goes to the background and when it becomes active again |
 | Serves the Andika fonts for requests under `/host/fonts/` | The same four Andika files. Android's WebView in this app cannot answer a request from code, so when the app starts it copies each file beside Bloom Player, to `bloom-player/host/fonts/`, under each of the eight names that the player asks for. |
 | Refuses requests for files outside the book and the player | The WebView may read any file. react-native-webview gives no hook for the requests of a page's images, scripts and fonts. |
 | `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
