@@ -72,7 +72,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | The existing Bloom Reader | This app |
 |---|---|
 | bloom-player `^2.20.1` | bloom-player `^2.22.0` |
-| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, with `host=bloomreaderlite` |
+| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same |
 | `backButtonClicked` closes the reader | Shows the book list again, as does Android's Back button |
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |

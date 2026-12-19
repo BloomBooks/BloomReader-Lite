@@ -33,8 +33,10 @@ function onBookUnpacked(bookIndexUrl: string) {
         initiallyShowAppBar: "false",
         hideFullScreenButton: "true",
         independent: "false",
-        // bloom-player reports the host in its analytics, and reports "bloomreader" as the existing Bloom Reader, so this keeps the app's old name.
-        host: "bloomreaderlite",
+        // host=bloomreader is the value that the existing Bloom Reader sends, so bloom-player names this app "Bloom Reader" too.
+        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app) and by this app's own
+        // analytics properties, once this app forwards bloom-player's analytics, which it does not do yet.
+        host: "bloomreader",
     };
     // Additional params that might possibly be useful, or might not
     // &useOriginalPageSize=true&lang=en
