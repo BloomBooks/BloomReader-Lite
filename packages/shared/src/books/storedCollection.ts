@@ -46,16 +46,23 @@ export interface StoredShelf {
 
 export type StoredBookOrShelf = StoredBook | StoredShelf;
 
-/** What a .bloomshelf file must hold. A file without these is unreadable, so it can never put a shelf without a label into the collection. */
-const shelfFileSchema = shelfSchema
-    .pick({ id: true, label: true, color: true, title: true })
-    .extend({ tags: z.array(z.string()).optional() });
-
-/** The shelf that a .bloomshelf file's text describes. Throws when the text is not a shelf. */
+/**
+ * The shelf that a .bloomshelf file's text describes, read as the existing Bloom Reader reads it. Throws when the
+ * text is not JSON or has no string `id`. A missing or unreadable colour is white, and a missing label is empty, so
+ * the shelf is named by its file; tags and a title that are not what they should be are read as none. So no file can
+ * put a shelf into the collection that the frontend's schema refuses.
+ */
 export function parseShelfFile(
     text: string
 ): Omit<StoredShelf, "filepath" | "modifiedAt"> {
-    return shelfFileSchema.parse(JSON.parse(text));
+    const file = z.looseObject({ id: z.string() }).parse(JSON.parse(text));
+    return {
+        id: file.id,
+        label: shelfSchema.shape.label.safeParse(file.label).data ?? [],
+        color: typeof file.color === "string" ? file.color : "ffffff",
+        tags: tagsOf(file.tags),
+        title: typeof file.title === "string" ? file.title : undefined,
+    };
 }
 
 export interface StoredCollection {

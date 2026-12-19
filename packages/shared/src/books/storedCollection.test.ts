@@ -53,12 +53,27 @@ describe("parseShelfFile", () => {
             )
         ).toEqual({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: ["bookshelf:b"], title: "T" });
     });
-    test.each([
-        ["no label", { id: "a", color: "ffcc00" }],
-        ["no id", { label: [{ en: "A" }], color: "ffcc00" }],
-        ["no color", { id: "a", label: [{ en: "A" }] }],
-    ])("refuses a file with %s", (_, contents) => {
-        expect(() => parseShelfFile(JSON.stringify(contents))).toThrow();
+    test("reads tags and a title that are missing or not strings as none", () => {
+        expect(
+            parseShelfFile(
+                JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: null, title: null })
+            )
+        ).toEqual({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: [], title: undefined });
+        expect(
+            parseShelfFile(JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00" }))
+        ).toMatchObject({ tags: [] });
+    });
+    test("reads a missing colour as white and a missing label as empty, as the existing Bloom Reader does", () => {
+        expect(parseShelfFile(JSON.stringify({ id: "a" }))).toMatchObject({
+            id: "a",
+            color: "ffffff",
+            label: [],
+        });
+    });
+    test("refuses a file without an id", () => {
+        expect(() =>
+            parseShelfFile(JSON.stringify({ label: [{ en: "A" }], color: "ffcc00" }))
+        ).toThrow();
     });
 });
 
