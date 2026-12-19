@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="app_name">د بلوم لوستونکی</string>
+    <string name="delete">ړنګول</string>
+    <string name="deleteConfirmation">له وسیلې حذف کړئ؟</string>
+    <!-- %1$s is a book title -->
+    <string name="deleteExplanationBook">%1$s به ستاسو له وسیله څخه ورک شي.</string>
+    <!-- %1$s is the name of the shelf -->
+    <string name="deleteExplanationEmptyShelf">د%1$s له مخکي جوړ شوې کتابونه به ستاسو له وسیله ورک شي.</string>
+    <!-- %1$d is the number of books and shelves to be deleted; %2$s is the name of the shelf -->
+    <string name="deleteExplanationShelf">د%2$s له مخکي جوړ شوې کتابونو کې ټول %1$d ه مخکي جوړ شوې کتابونه به ستاسو د وسیلې څخه ورک شي.</string>
+    <string name="deleteConfirmButton">اوس ړنګ کړئ</string>
+    <string name="share">شریک کړئ</string>
+    <!-- %1$s is a book title -->
+    <string name="shareBook">شریکول %1$s</string>
+    <string name="cancel">لغوه کول</string>
+    <string name="ok">سمه ده</string>
+    <string name="navigation_drawer_open">د انځورګري لارښود خلاصول</string>
+    <string name="navigation_drawer_close">د انځورګري لارښودبندول</string>
+    <string name="get_books_local_wifi">له بلوم څخه په کمپیوټر کې د وای فای څخه کتابونه ترلاسه کړئ</string>
+    <!-- %1$s is a book title -->
+    <string name="already_have_version">\"%1$s\" وموندل شو ، دمخه لا دا نسخه لري.</string>
+    <!-- %1$s is a book title; %2$s is a description of the sending network -->
+    <string name="found_new_version">د \"%2$s\" نه \"%1$s\" نوې نسخه وموندله ، غوښتنه یې کوي…</string>
+    <!-- %1$s is a book title; %2$s is a description of the sending network -->
+    <string name="found_file">د \"%2$s\" څخه \"%1$s\" وموندل شو، غوښتنه یې کوي…</string>
+    <!-- As in, Done receiving a file-->
+    <string name="done">وشو.</string>
+    <string name="transferFailed">کومه تیروتنه وشوه. که سرچینه لاهم شتون ولري ، موږ به ژر هڅه وکړو.</string>
+    <string name="downloading">کښته کول…</string>
+    <!-- %1$s is a description of the sending network -->
+    <string name="looking_for_adds">په وائی فای شبکه %1s کې د کتاب اعلاناتو په لټه کې یاست…</string>
+    <string name="device_hotspot">انترنیت سره د وصل وسیله</string>
+    <string name="no_wifi_connected">وسیله داسې نه بریښي چې د وای فای شبکې سره وصل وي.</string>
+    <string name="failed_book_import">د کتاب واردول ونشول.</string>
+    <string name="failed_book_import2">Bloom Reader was not able to read the book \"%1$s\".</string>
+    <string name="external_storage_unavailable">د فایل ذخیري ته لاسرسی نلرو. ایا SD کارت ورک دی?</string>
+    <string name="need_newer_webview">In order to use this app, you will need to update the <a href="https://play.google.com/store/apps/details?id=com.google.android.webview">Android System WebView</a> from the Google Play Store and then restart the app.</string>
+    <string name="share_app_link"><u> لینک شریک کړئ ترڅو په ګوګل Play کې د بلوم ریډر ترلاسه کړئ </u></string>
+    <string name="share_app_with_friend">د بلوم ریډر برنامه د ملګرو سره شریک کړئ!</string>
+    <string name="share_books_with_friend">خپل ټول کتابونه د ملګري سره شریک کړئ چا چې دمخه بلوم ریډر نصب کړی دی.</string>
+    <string name="share_app_via">اپلیکیشن شریک کول د</string>
+    <string name="share_link_via">لینک شریک کول د</string>
+    <string name="share_books_via">کتاب شریک کول د</string>
+    <!-- %1$s is the app name (defined by app_name) -->
+    <string name="recommend_app">د بلوم کتابونه د %1$s اپلکیشن سره ولولئ:</string>
+    <string name="failed_to_share_apk">د اپلکیشن فایل شریکولو کې ناکام شو.</string>
+    <string name="failed_to_share_books">د کتابونو شریکولو کې ناکام شو</string>
+    <string name="failed_to_open_book">د کتاب د خلاصولو توان نلري</string>
+    <!-- %1$s is a book title -->
+    <string name="missing_book">%1$s ورک دی. دا ممکن په ایس ډي کارت کې وي چې لرې شوی وي ، یا دا حذف شوی وي.</string>
+    <string name="device_storage_is_full">د کتاب د خلاصولو توان نلري. د وسیلې ذخیره ډکه ده. یو څه ځای خالي کړئ او بیا هڅه وکړئ.</string>
+    <!-- %1$s is the name of a book or shelf being added from a bloombundle -->
+    <string name="adding_book">د %1$s اضافه کول...</string>
+    <string name="bundle_import_out_of_space">په دې بنډل کې د ټولو کتابونو لپاره په آله کې کافي ځای ندی.</string>
+    <!-- %1$s is the name of a bloombundle that failed to import -->
+    <string name="bundle_import_error">د %1$s په لوستلو کې ستونزه وه. بیا یې د راښته کولو هڅه وکړئ.</string>
+    <string name="share_app">د بلوم ریډر اپلیکشن شریک کړئ</string>
+    <string name="open_bloompub_file">Open BloomPUB file</string>
+    <string name="open_bloombundle_file">Open BloomBundle file</string>
+    <string name="searching">لټول...</string>
+    <string name="no_books_added">په وسیله کې د بلوم نوي کتابونه یا بنډلونه ونه موندل شول.</string>
+    <string name="release_notes">یادښتونه خپاره کړئ</string>
+    <string name="about_bloom_reader">د بلوم ریډر په اړه</string>
+    <string name="about_bloom">د بلوم په اړه</string>
+    <string name="about_sil">د SIL په اړه</string>
+    <string name="or">یا</string>
+    <!-- Prior to BR 2.3, this message was "Receive books from computer"-->
+    <string name="receive_books_over_wifi">له کمپیوټر څخه کتابونه ترلاسه کول</string>
+    <!-- Used both as a menu option and as the title of the resulting dialog-->
+    <string name="receive_books_over_usb">Receive books via USB</string>
+    <string name="ready_to_receive_usb">Bloom Reader is ready to receive books via USB cable from the Bloom Editor program</string>
+    <string name="please_send_book">Please send a book from Bloom Editor and then choose this command again</string>
+    <string name="need_storage_permission">بلوم ریډر د کار کولو لپاره د فایل ذخیره کولو ته لاسرسی ته اړتیا لري.</string>
+    <string name="grant_storage_permission">د زېرمه کولو اجازه ورکړه</string>
+    <string name="renaming_invalid_book">%1$s ته د ناسم کتاب نوم بدلول</string>
+    <string name="preparing_to_show_books">Preparing to show books…</string>
+    <string name="show_books_on_sd_card">Show Books on SD Card</string>
+    <string name="please_click_use_this_folder">Bloom Reader will need your permission to show the books on your SD Card. After you touch \"OK\", Android will open a window. Touch the button that looks like this:</string>
+    <string name="show_books_in_old_bloom_folder">Check for Lost Books</string>
+    <string name="get_more_books">Get more books from our library</string>
+    <string name="select_bloom_directory">Select Bloom directory</string>
+    <string name="request_bloom_permission_usb">To receive books via USB, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="request_bloom_permission_lost">To find lost books, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="request_bloom_permission_device_stats">To finish setting up stats reporting, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="share_location">Share location</string>
+    <string name="request_location">We would like to record your city because the people who share these books for free like to know where their books are being read.</string>
+    <string name="allow">Allow</string>
+    <!-- Response button to the above request for permission to use location -->
+    <string name="dont_allow">Don\'t Allow</string>
+    <!-- Response button to the above request for permission to use location -->
+    <string name="turn_on_location">Turn on Location</string>
+    <string name="request_gps">Authors &amp; Illustrators like to know where their free books are being read. But we need you to turn on your device\'s ability to use its GPS Location Service</string>
+    <string name="attempting_to_send_reading_stats">Attempting to send reading stats...</string>
+    <string name="all_reading_stats_sent">All reading stats sent.</string>
+    <string name="find_lost_books">Find lost books</string>
+    <string name="no_lost_books_found">No lost books found.</string>
+    <string name="restart">Restart</string>
+    <string name="close">Close</string>
+    <string name="read_now">Read Now</string>
+    <string name="download_is_complete">Book download is complete</string>
+    <string name="downloads_are_complete">Book downloads are complete</string>
+    <string name="downloading_file">Downloading %s</string>
+    <string name="downloading_books">Downloading books</string>
+    <string name="view_books">View books</string>
+</resources>

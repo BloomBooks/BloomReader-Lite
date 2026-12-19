@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- <string name="commented_out">Not a string</string> -->
+    <string name="plain">Delete now</string>
+    <string name="escapes">Don\'t say \"no\" &amp; mean it</string>
+    <!-- %1$s is a book title; %2$s is a network -->
+    <string name="numbered">Found \"%1$s\" from \"%2$s\", requesting…</string>
+    <string name="reordered">%2$s, then %1$s</string>
+    <string name="unnumbered">Downloading %s of %d</string>
+    <string name="width">Looking on network %1s…</string>
+    <string name="percent">100%% done</string>
+    <string name="quoted">Read the book "%1$s".</string>
+    <string name="spaces">  Two
+        lines  </string>
+    <string name="markup"><u>Share the link</u> on <a href="https://example.org">the store</a></string>
+    <string name="braces">Use {curly} braces &lt;here&gt;</string>
+    <string name="adjacent">{{x}} and {}</string>
+    <string-array name="list">
+        <item>One</item>
+    </string-array>
+    <string name="after_array">After the array</string>
+    <string name="url" translatable="false"><u>bloomlibrary.org</u></string>
+    <string name="empty"/>
+    <plurals name="books">
+        <item quantity="one">%1$d book in #%2$s</item>
+        <item quantity="other">%1$d books in #%2$s</item>
+    </plurals>
+</resources>

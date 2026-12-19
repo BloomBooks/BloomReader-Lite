@@ -9,6 +9,7 @@
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
         "test": "vp test run",
+        "export-strings": "node scripts/exportExistingStrings.mts",
         "postinstallComments": "// Runs automatically after 'vp install'",
         "postinstall": "node scripts/postinstall.mts"
     },
@@ -20,9 +21,11 @@
         "bloom-player": "^2.22.0",
         "bloom-reader-shared": "workspace:*",
         "react": "19.3.0",
-        "react-dom": "19.3.0"
+        "react-dom": "19.3.0",
+        "react-intl": "12.2.3"
     },
     "devDependencies": {
+        "@formatjs/icu-messageformat-parser": "3.5.23",
         "@types/node": "catalog:",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
