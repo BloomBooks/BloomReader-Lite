@@ -1,5 +1,8 @@
-/** The oldest Chrome in the WebView that Bloom Player and Bloom Library work in, as in the existing Bloom Reader. */
-const MIN_WEBVIEW_CHROME_VERSION = 54;
+/**
+ * The oldest Chrome in the WebView that Bloom Player works in: Bloom Player 2.22 needs Chrome 80. The existing Bloom
+ * Reader, whose Bloom Player is older, asks for Chrome 54.
+ */
+const MIN_WEBVIEW_CHROME_VERSION = 80;
 
 /**
  * Whether the device's WebView is new enough, by its user agent, the test that the existing Bloom Reader's

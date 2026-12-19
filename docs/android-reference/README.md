@@ -82,7 +82,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Serves the Andika fonts for requests under `/host/fonts/` | The same four Andika files. Android's WebView in this app cannot answer a request from code, so when the app starts it copies each file beside Bloom Player, to `bloom-player/host/fonts/`, under each of the eight names that the player asks for. |
 | Refuses requests for files outside the book and the player | The WebView may read any file. react-native-webview gives no hook for the requests of a page's images, scripts and fonts. |
 | `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
-| Checks that the WebView is new enough, and shows a screen with instructions when it is not | The same test (`; wv)` and Chrome 54) and the same screen, with its text in the same languages. The app runs the test once, when it starts; the existing Bloom Reader also runs it as each book opens, on the same WebView. |
+| Checks that the WebView is new enough, and shows a screen with instructions when it is not | The same test (`; wv)` and a minimum Chrome version) and the same screen, but the minimum is Chrome 80 rather than 54 (see "Deliberate differences"), with its text in the same languages. The app runs the test once, when it starts; the existing Bloom Reader also runs it as each book opens, on the same WebView. |
 | Stores no page data for bloom-player | Keeps what bloom-player stores for each book's pages, and gives it back when the book opens again (see "Deliberate differences") |
 | A book that cannot be opened shows nothing, and the reader stays open | Says "Unable to open book" and stays on the book list (see "Deliberate differences") |
 
@@ -133,6 +133,7 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 
 ## Deliberate differences
 
+- The WebView check asks for Chrome 80, where the existing Bloom Reader asks for Chrome 54. The minimum comes from Bloom Player: version 2.22 needs Chrome 80, and the app's book list fails to load in Chrome 69 and 91. A device below Chrome 80 gets the update screen instead of a blank page.
 - On iOS and Android, Bloom Library's WebView lies over the book list's WebView on one screen, whereas the existing Bloom Reader gives the library a screen of its own. The book list stays loaded underneath, so it keeps its download progress bar and the book it highlights, and the bar shows in the strip that the library leaves at the bottom while a download runs. Messages from both WebViews go through one gate, which checks the page that posted each and a per-launch secret (see "Bloom Library and downloads" above).
 - A download that fails shows the toast "A problem occurred while downloading that book.", and leaves no file. The existing Bloom Reader shows that text only for a download URL with no file name, and says nothing when a download fails. Without the message, the progress bar would vanish with no reason given.
 - Any Pashto device language (`ps`, `ps-AF`, `ps-PK`) shows the Pashto (`pbu`) strings, where the existing Bloom Reader shows them only for `ps-AF` (its `values-ps-rAF` copy) and English for the rest. A Pashto reader is better served by Pashto than by English.
