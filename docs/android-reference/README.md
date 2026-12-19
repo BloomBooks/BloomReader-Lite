@@ -57,15 +57,16 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| 350dp wide; closes after an item is chosen | 240px wide; does not close |
-| Header 200dp high with a dark gradient, the logo, version and build date, bloom-player version, the link bloomlibrary.org, the SIL logo | No header |
-| Receive books via WiFi | Missing |
-| Receive books via USB | Missing |
-| Share Bloom Reader app | Missing |
-| Open BloomPUB file | Listed, does nothing |
-| Open BloomBundle file | Missing |
-| Find lost books | Missing |
-| Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | Release Notes, About Bloom and About SIL are listed and do nothing. About Bloom Reader is missing. |
+| 350dp wide; closes after an item is chosen | 350px wide, leaving at least 64px of the screen uncovered as Android's `DrawerLayout` does. It closes after an item is chosen, on a tap outside it, on a swipe, and on Android's Back button. |
+| Header 200dp high with a dark gradient, the logo, version and build date, bloom-player version, the link bloomlibrary.org, the SIL logo | The same. The version is `version` in `app.config.js`, without the existing Bloom Reader's `-alpha` suffix. The build date is the date that the web bundle was built, which goes into every build of the app. The link opens the device's browser. The SIL logo is the existing Bloom Reader's vector, converted to `sil-logo.svg`. |
+| Receive books via WiFi | Listed, disabled |
+| Receive books via USB | Listed, disabled |
+| Share Bloom Reader app | Listed, disabled |
+| Open BloomPUB file | Listed, disabled |
+| Open BloomBundle file | Listed, disabled |
+| Find lost books | Listed, disabled |
+| "Check Location Analytics", in alpha and debug builds only | Missing |
+| Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | The same dialogs, with the texts in `packages/web/src/about`. Web addresses and email addresses in them are links that open outside the app. About Bloom Reader's text names this app's repository and leaves out the credits for parts that only the existing Bloom Reader uses. |
 | Two analytics lines: "Attempting to send reading stats..." and "Stats ID: ..." | Missing |
 
 ### Reader
@@ -138,6 +139,7 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - A download that fails shows the toast "A problem occurred while downloading that book.", and leaves no file. The existing Bloom Reader shows that text only for a download URL with no file name, and says nothing when a download fails. Without the message, the progress bar would vanish with no reason given.
 - Any Pashto device language (`ps`, `ps-AF`, `ps-PK`) shows the Pashto (`pbu`) strings, where the existing Bloom Reader shows them only for `ps-AF` (its `values-ps-rAF` copy) and English for the rest. A Pashto reader is better served by Pashto than by English.
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
+- The drawer items whose features this app does not have yet are shown disabled, where the existing Bloom Reader's work. Each is enabled when its feature is built.
 - A tap outside the rows ends a selection, as Back does. The existing Bloom Reader ends its action mode only through Back, the bar's close control, or by removing the last selected item. A tap on the empty part of the list does nothing there.
 - Deleting a book also deletes its thumbnail and the unpacked copy of the book opened last, which is made again when a book is opened. The existing Bloom Reader leaves the cached thumbnail in `.thumbs`. Nothing else uses them once the book is gone.
 - A book with no thumbnail shows the Material icon `LocalFloristOutlined`, where the existing Bloom Reader draws its own Bloom icon outline. This project adds no icon image files, and the repository holds no SVG of the Bloom icon.
