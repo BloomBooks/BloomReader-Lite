@@ -1,8 +1,7 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import {
-    featuresFromFiles,
+    bookFeatures,
     hasAudioSentences,
-    listedFeatures,
     parseBookMeta,
     storedBook,
 } from "./bookMeta";
@@ -48,23 +47,29 @@ describe("parseBookMeta", () => {
     });
 });
 
-describe("a book's features", () => {
+describe("bookFeatures", () => {
     const meta = parseBookMeta(metaJson);
+    const hasAudio = vi.fn(async () => true);
 
-    test("are the ones meta.json lists, for bloomdVersion 1 or later", () => {
-        expect(listedFeatures(meta)).toEqual(["talkingBook", "quiz"]);
+    test("are the ones meta.json lists, for bloomdVersion 1 or later, without looking for audio", async () => {
+        hasAudio.mockClear();
+        await expect(bookFeatures(meta, hasAudio)).resolves.toEqual([
+            "talkingBook",
+            "quiz",
+        ]);
+        expect(hasAudio).not.toHaveBeenCalled();
     });
 
     test.each([
         ["an older book", { ...meta, bloomdVersion: 0 }],
         ["a book whose meta.json lists none", { ...meta, features: undefined }],
-    ])("must be found in the files of %s", (_, olderMeta) => {
-        expect(listedFeatures(olderMeta)).toBeUndefined();
-    });
-
-    test("found in the files are talkingBook when the book has audio, and none otherwise", () => {
-        expect(featuresFromFiles(true)).toEqual(["talkingBook"]);
-        expect(featuresFromFiles(false)).toEqual([]);
+    ])("of %s are talkingBook when it has audio, and none otherwise", async (_, olderMeta) => {
+        await expect(bookFeatures(olderMeta, async () => true)).resolves.toEqual([
+            "talkingBook",
+        ]);
+        await expect(bookFeatures(olderMeta, async () => false)).resolves.toEqual(
+            []
+        );
     });
 
     test("a talking book's HTML has audio-sentence", () => {

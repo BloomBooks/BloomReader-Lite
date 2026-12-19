@@ -1,6 +1,7 @@
 import type { BookCollection } from "../models/BookCollection";
 import {
-    goesOnShelf,
+    getParentShelfId,
+    isShelf,
     recursiveListForShelf,
     ShelfLike,
 } from "../models/BookOrShelf";
@@ -9,8 +10,8 @@ import { nameFromPath } from "../util/FileUtil";
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
 
-// If you change StoredBook or StoredShelf, increment COLLECTION_FORMAT_VERSION in
-// packages/mobile/src/models/BookCollection.ts, because the mobile app stores them as they are.
+// A backend that stores StoredBook and StoredShelf as they are must give its stored format a version, and change it
+// when they change (as packages/mobile does with COLLECTION_FORMAT_VERSION).
 
 /** What a backend stores about a book. The frontend never sees `filepath` or `thumbPath`. */
 export interface StoredBook {
@@ -45,30 +46,8 @@ export interface StoredCollection {
     shelves: StoredShelf[];
 }
 
-export interface StoredCollectionWithNewBook extends StoredCollection {
-    newBook?: StoredBook;
-}
-
 export function emptyStoredCollection(): StoredCollection {
     return { books: [], shelves: [] };
-}
-
-export function isStoredShelf(item: StoredBookOrShelf): item is StoredShelf {
-    return "label" in item;
-}
-
-/** The collection with a book added, in place of any book from the same file. */
-export function withBook(
-    collection: StoredCollection,
-    book: StoredBook
-): StoredCollection {
-    return {
-        books: [
-            ...collection.books.filter((b) => b.filepath !== book.filepath),
-            book,
-        ],
-        shelves: collection.shelves,
-    };
 }
 
 /**
@@ -101,7 +80,7 @@ export function itemsToDelete(
     item: StoredBookOrShelf,
     collection: StoredCollection
 ): StoredBookOrShelf[] {
-    if (isStoredShelf(item)) return recursiveListForShelf(item, collection);
+    if (isShelf(item)) return recursiveListForShelf(item, collection);
     else return [item];
 }
 
@@ -115,7 +94,7 @@ export function withoutItems(
             (b) => !items.some((item) => item.filepath === b.filepath)
         ),
         shelves: collection.shelves.filter(
-            (s) => !items.some((item) => isStoredShelf(item) && item.id === s.id)
+            (s) => !items.some((item) => isShelf(item) && item.id === s.id)
         ),
     };
 }
@@ -141,11 +120,11 @@ export function withoutMissingFiles(
 
 /**
  * Whether the collection's item for a file is as new as the file, so the file need not be read again.
- * @param modificationTime The file's, or undefined when the file does not exist or has none.
+ * @param modificationTime The file's, or null or undefined when the file does not exist or has none.
  */
 export function isUpToDate(
     existing: StoredBookOrShelf | undefined,
-    modificationTime: number | undefined
+    modificationTime: number | null | undefined
 ): boolean {
     return (
         !!existing && !!modificationTime && modificationTime === existing.modifiedAt
@@ -161,26 +140,26 @@ export function removeDuplicateBooks(
     books: StoredBook[],
     shelves: ShelfLike[]
 ): StoredBook[] {
-    const key = (book: StoredBook) =>
-        JSON.stringify([shownOn(book, shelves), nameFromPath(book.filepath)]);
-    return books.reduce((kept, book) => {
-        const duplicateIndex = kept.findIndex((k) => key(k) === key(book));
-        if (duplicateIndex >= 0) {
-            const duplicate = kept[duplicateIndex];
-            kept[duplicateIndex] =
-                book.modifiedAt > duplicate.modifiedAt ? book : duplicate;
-        } else {
+    const shelfIds = new Set(shelves.map((shelf) => shelf.id));
+    const indexByKey = new Map<string, number>();
+    const kept: StoredBook[] = [];
+    for (const book of books) {
+        // As in goesOnShelf, a book whose shelf the collection lacks is shown at the top level.
+        const parentShelfId = getParentShelfId(book.tags);
+        const shownOn =
+            parentShelfId !== null && shelfIds.has(parentShelfId)
+                ? parentShelfId
+                : null;
+        const key = JSON.stringify([shownOn, nameFromPath(book.filepath)]);
+        const index = indexByKey.get(key);
+        if (index === undefined) {
+            indexByKey.set(key, kept.length);
             kept.push(book);
+        } else if (book.modifiedAt > kept[index].modifiedAt) {
+            kept[index] = book;
         }
-        return kept;
-    }, [] as StoredBook[]);
-}
-
-/** The id of the shelf that the frontend shows a book on, or null for the top level (see goesOnShelf). */
-function shownOn(book: StoredBook, shelves: ShelfLike[]): string | null {
-    return (
-        shelves.find((shelf) => goesOnShelf(book, shelf, shelves))?.id ?? null
-    );
+    }
+    return kept;
 }
 
 /**

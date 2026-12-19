@@ -8,7 +8,6 @@ import {
     itemsToDelete,
     mergeIntoCollection,
     removeDuplicateBooks,
-    withBook,
     withoutItems,
     withoutMissingFiles,
 } from "./storedCollection";
@@ -39,23 +38,6 @@ function shelf(id: string, fields: Partial<StoredShelf> = {}): StoredShelf {
 
 const paths = (collection: StoredCollection) =>
     collection.books.map((b) => b.filepath);
-
-describe("withBook", () => {
-    test("adds a book at the end", () => {
-        const collection = { books: [book("a")], shelves: [] };
-        expect(paths(withBook(collection, book("b")))).toEqual(["a", "b"]);
-    });
-
-    test("puts a book in place of the one from the same file, and leaves the collection it was given as it was", () => {
-        const collection = {
-            books: [book("a"), book("b", { title: "old" })],
-            shelves: [],
-        };
-        const result = withBook(collection, book("b", { title: "new" }));
-        expect(result.books.map((b) => b.title)).toEqual(["a", "new"]);
-        expect(collection.books[1].title).toBe("old");
-    });
-});
 
 test("mergeIntoCollection replaces books by file and shelves by id, and adds the rest", () => {
     const collection = {

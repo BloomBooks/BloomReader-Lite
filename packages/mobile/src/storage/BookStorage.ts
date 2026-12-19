@@ -1,13 +1,12 @@
 import {
-    featuresFromFiles,
+    bookFeatures,
     hasAudioSentences,
-    listedFeatures,
     parseBookMeta,
     storedBook,
 } from "@shared/books/bookMeta";
 import { htmlFileToRead } from "@shared/books/htmlFile";
+import { isShelf } from "@shared/models/BookOrShelf";
 import {
-    isStoredShelf,
     StoredBook,
     StoredBookOrShelf,
     StoredShelf,
@@ -45,8 +44,7 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
     const tmpBookPath = await extractBookToTmp(filepath);
     const thumbPath = await saveThumbnail(tmpBookPath, filepath);
     const meta = parseBookMeta(await new File(tmpBookPath, "meta.json").text());
-    const features =
-        listedFeatures(meta) ?? featuresFromFiles(await hasAudio(tmpBookPath));
+    const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
     const fileInfo = new File(filepath).info();
     if (!fileInfo.exists) {
         throw new Error("File does not exist: " + filepath);
@@ -201,7 +199,7 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
 export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     items.forEach((item) => {
         safeUnlink(item.filepath);
-        if (!isStoredShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
+        if (!isShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
     });
 }
 

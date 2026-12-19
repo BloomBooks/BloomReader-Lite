@@ -33,19 +33,17 @@ export function parseBookMeta(metaJson: string): BookMeta {
 }
 
 /**
- * The features that meta.json lists, which are complete only in a book made with bloomdVersion 1 or later. For an
- * older book, gives undefined: the backend must then look in the book's files (see featuresFromFiles).
- */
-export function listedFeatures(meta: BookMeta): string[] | undefined {
-    return meta.features && meta.bloomdVersion >= 1 ? meta.features : undefined;
-}
-
-/**
- * The features of an older book, from what is in its files. Bloom Player may find more once it reads the book.
+ * A book's features: the ones that meta.json lists, which are complete only in a book made with bloomdVersion 1 or
+ * later. For an older book, talkingBook when it has audio, and Bloom Player may find more once it reads the book.
  * @param hasAudio Whether the book has audio files and its HTML file has `audio-sentence` (see hasAudioSentences).
+ * Called only for an older book.
  */
-export function featuresFromFiles(hasAudio: boolean): string[] {
-    return hasAudio ? [BookFeatures.talkingBook] : [];
+export async function bookFeatures(
+    meta: BookMeta,
+    hasAudio: () => Promise<boolean>
+): Promise<string[]> {
+    if (meta.features && meta.bloomdVersion >= 1) return meta.features;
+    return (await hasAudio()) ? [BookFeatures.talkingBook] : [];
 }
 
 /** Whether a book's HTML holds recorded sentences, one of the two signs that it is a talking book. */
@@ -54,14 +52,19 @@ export function hasAudioSentences(html: string): boolean {
 }
 
 /** What a backend stores about a book, from its meta.json and what the backend found in its files. */
-export function storedBook(book: {
+export function storedBook({
+    filepath,
+    meta,
+    features,
+    thumbPath,
+    modifiedAt,
+}: {
     filepath: string;
     meta: BookMeta;
     features: string[];
     thumbPath: string | undefined;
     modifiedAt: number;
 }): StoredBook {
-    const { filepath, meta, features, thumbPath, modifiedAt } = book;
     return {
         filepath,
         title: meta.title,
