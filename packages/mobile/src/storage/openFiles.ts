@@ -5,6 +5,7 @@ import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
+import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
@@ -135,7 +136,7 @@ export function createFileOpener(d: ImportDevice = device) {
                 ? { outcome: "bundleAdded" }
                 : { outcome: "added", item: items[0] };
         } catch (e) {
-            console.warn(`[openFiles] Could not add ${fileName}: ${describeError(e)}`);
+            logError(`[openFiles] Could not add ${fileName}: ${errorWithStack(e)}`);
             let problem: "unreadableBook" | "noSpace" | "unreadableBundle" = "unreadableBook";
             if (kind === "bundle") problem = isOutOfSpace(e) ? "noSpace" : "unreadableBundle";
             return { outcome: "failed", fileName, problem };

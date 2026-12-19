@@ -4,11 +4,14 @@ import { useContext, useMemo } from "react";
 import { BloomContext } from "../BloomContext";
 import { sendAllEvents } from "../analytics/analytics";
 import * as Linking from "expo-linking";
+import * as MailComposer from "expo-mail-composer";
 import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { sharing } from "../storage/sharing";
 import { appVersion } from "../util/appVersion";
+import { emailErrorLog } from "../util/emailErrorLog";
+import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
@@ -105,6 +108,7 @@ export function bridgeHandlers(
         cancelShareBundle: () => sharing.cancelBundle(),
         shareApp: ({ dialogTitle }) => sharing.shareApp(dialogTitle),
         shareText: (options) => sharing.shareText(options),
+        emailErrorLog: () => emailErrorLog(MailComposer.composeAsync, errorLogFile()),
         openBook: async ({ bookId }) => {
             const bookPath = bookPathFor(bookId);
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
@@ -120,6 +124,10 @@ export function bridgeHandlers(
 
 export const bridgeEventHandlers: FrontendEventHandlers = {
     consoleLog: ({ logLevel, message, optionalParams }) => {
+        // The page's errors go to the error log, as the existing Bloom Reader logs Bloom Player's console errors.
+        if (logLevel === "error") {
+            writeToErrorLog(["[WEBVIEW]", message, ...(optionalParams ?? [])].map(logText).join(" "));
+        }
         if (optionalParams?.length) {
             WebviewUtil.log(logLevel, message, ...optionalParams, "[WEBVIEW]");
         } else {
@@ -127,3 +135,13 @@ export const bridgeEventHandlers: FrontendEventHandlers = {
         }
     },
 };
+
+/** Something that a page logged, as text: a string as it is, anything else as JSON. */
+function logText(value: unknown): string {
+    if (typeof value === "string") return value;
+    try {
+        return JSON.stringify(value) ?? String(value);
+    } catch {
+        return String(value);
+    }
+}

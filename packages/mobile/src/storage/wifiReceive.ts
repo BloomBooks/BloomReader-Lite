@@ -10,6 +10,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
+import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
 
@@ -164,7 +165,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             try {
                 result = await d.importBook(uri);
             } catch (e) {
-                console.warn(`[wifiReceive] Could not add the book: ${describeError(e)}`);
+                logError(`[wifiReceive] Could not add the book: ${errorWithStack(e)}`);
             } finally {
                 d.remove(uri);
             }

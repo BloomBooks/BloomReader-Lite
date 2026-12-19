@@ -9,12 +9,16 @@ window.postMessage = function(data) {
     postToNative(typeof data === "string" ? data : JSON.stringify(data));
 };`,
         PassConsoleLoggingToNative: `
+        // An Error as text: its name, message and stack. JSON.stringify gives an Error as {}.
+        const errorText = (error) => {
+            const heading = error.name + ": " + error.message;
+            if (!error.stack) return heading;
+            // V8 starts the stack with the heading.
+            return error.stack.indexOf(heading) === 0 ? error.stack : heading + "\\n" + error.stack;
+        };
         const customLogger = (logLevel, message, ...optionalParams) => {
-            // Not all objects JSON.stringify well. You need to specially handle any objects you don't want to get stringified.
-            if (message instanceof Error) {
-                const error = message;
-                message = error.name + ": " + error.message + "\\n" + error.stack;
-            }
+            if (message instanceof Error) message = errorText(message);
+            optionalParams = optionalParams.map((param) => (param instanceof Error ? errorText(param) : param));
             postToNative(JSON.stringify({ kind: 'event', method: 'consoleLog', params: { logLevel, message, optionalParams } }));
         }
         console = {
@@ -24,7 +28,13 @@ window.postMessage = function(data) {
             info: (msg, ...optionalParams) => customLogger('info', msg, ...optionalParams),
             warn: (msg, ...optionalParams) => customLogger('warn', msg, ...optionalParams),
             error: (msg, ...optionalParams) => customLogger('error', msg, ...optionalParams),
-        };`,
+        };
+        // Errors that the page does not catch go to native as errors, for the app's error log.
+        const describeUncaught = (error) => (error instanceof Error ? errorText(error) : String(error));
+        window.addEventListener("error", (event) =>
+            customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message)));
+        window.addEventListener("unhandledrejection", (event) =>
+            customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
         // becomes a bridge request for showBookList, whose response the page never gets (see webViewDeliveryScript).
         // Any other message goes as it came, and the app drops it.

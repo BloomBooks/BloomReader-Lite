@@ -131,6 +131,7 @@ const mockHandlers: Handlers = {
     cancelShareBundle: () => {},
     shareApp: () => console.info("The mock backend does not share the app."),
     shareText: ({ text }) => console.info(`The mock backend does not share: ${text}`),
+    emailErrorLog: () => console.info("The mock backend has no error log to email."),
     // The mock backend sends no analytics, so none wait.
     sendReadingStats: () => ({ allSent: true }),
 };
