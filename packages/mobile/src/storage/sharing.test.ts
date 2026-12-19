@@ -154,6 +154,84 @@ describe("sharing", () => {
         expect(shared).toHaveLength(1);
     });
 
+    test("a bundle started while a cancelled one is still writing waits for it, and that one's cleanup leaves it be", async () => {
+        const { d, stored, shared, sharedContent } = fakeDevice({
+            "file:///books/A.bloompub": "a",
+            "file:///books/B.bloompub": "b",
+        });
+        const sharing = createSharing(d);
+        const write = d.createFile;
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let firstFile = true;
+        // The first bundle's first write waits until the test lets it go.
+        d.createFile = (path) => {
+            const sink = write(path);
+            if (!firstFile) return sink;
+            firstFile = false;
+            return {
+                ...sink,
+                write: async (chunk) => {
+                    await gate;
+                    await sink.write(chunk);
+                },
+            };
+        };
+        const first = sharing.shareBundle(["file:///books/A.bloompub"], "t");
+        await Promise.resolve();
+        sharing.cancelBundle();
+        const second = sharing.shareBundle(["file:///books/B.bloompub"], "t");
+        release();
+
+        await expect(first).resolves.toEqual({ cancelled: true });
+        await expect(second).resolves.toEqual({ cancelled: false });
+        expect(shared).toHaveLength(1);
+        expect(await namesIn(sharedContent[0])).toEqual(["B.bloomd"]);
+        expect(stored.has(BUNDLE)).toBe(true);
+    });
+
+    test("a bundle started while another is still writing stops that one, whose file it would replace", async () => {
+        const { d, shared, sharedContent } = fakeDevice({
+            "file:///books/A.bloompub": "a",
+            "file:///books/B.bloompub": "b",
+        });
+        const sharing = createSharing(d);
+        const write = d.createFile;
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => (release = resolve));
+        let firstFile = true;
+        d.createFile = (path) => {
+            const sink = write(path);
+            if (!firstFile) return sink;
+            firstFile = false;
+            return {
+                ...sink,
+                write: async (chunk) => {
+                    await gate;
+                    await sink.write(chunk);
+                },
+            };
+        };
+        const first = sharing.shareBundle(["file:///books/A.bloompub"], "t");
+        await Promise.resolve();
+        const second = sharing.shareBundle(["file:///books/B.bloompub"], "t");
+        release();
+
+        await expect(first).resolves.toEqual({ cancelled: true });
+        await expect(second).resolves.toEqual({ cancelled: false });
+        expect(shared).toHaveLength(1);
+        expect(await namesIn(sharedContent[0])).toEqual(["B.bloomd"]);
+    });
+
+    test("names the bundle after a device whose name holds characters a file name cannot", async () => {
+        const { d, shared } = fakeDevice({ "file:///books/A.bloompub": "a" });
+        d.deviceName = () => 'A/V Room: "1"';
+        await createSharing(d).shareBundle(["file:///books/A.bloompub"], "t");
+        expect(shared.map((s) => s.path)).toEqual([
+            "file:///cache/tempForSharing/A_V%20Room_%20_1_.bloombundle",
+        ]);
+    });
+
     test("copies the installed APK to BloomReader.apk and shares it as an Android package", async () => {
         const { d, shared, sharedContent } = fakeDevice({ "file:///data/app/base.apk": "apk" });
         await createSharing(d).shareApp("Share App via");
@@ -170,6 +248,15 @@ describe("sharing", () => {
     test("rejects, sharing nothing, when the APK cannot be copied", async () => {
         const { d, shared } = fakeDevice({});
         await expect(createSharing(d).shareApp("Share App via")).rejects.toThrow();
+        expect(shared).toEqual([]);
+    });
+
+    test("rejects, sharing nothing, when the app has no single APK to share", async () => {
+        const { d, shared } = fakeDevice({ "file:///data/app/base.apk": "apk" });
+        d.apkUrl = () => {
+            throw new Error("The app is installed as split APKs, which cannot be shared as one file.");
+        };
+        await expect(createSharing(d).shareApp("Share App via")).rejects.toThrow("split APKs");
         expect(shared).toEqual([]);
     });
 

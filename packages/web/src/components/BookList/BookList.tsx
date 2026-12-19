@@ -135,9 +135,15 @@ export const BookList: FunctionComponent = () => {
     const selecting = selectedKeys.length > 0;
     // The book or shelf that the "Delete from device?" dialog asks about, while it is open.
     const [itemToDelete, setItemToDelete] = useState<BookOrShelf>();
-    // The bundle being written to share, if any, while the dialog with Cancel shows. A new object for each, so that one
-    // that ends after Cancel closes no dialog of a later one.
-    const [bundleBeingShared, setBundleBeingShared] = useState<object>();
+    // Whether a bundle is being written to share, while the dialog with Cancel shows.
+    const [sharingBundle, setSharingBundle] = useState(false);
+    // The request for that bundle: a new object for each, so that one that ends after Cancel neither closes the dialog
+    // of a later one nor stops its bundle. A ref, because only the request's own callbacks read it.
+    const bundleRequest = useRef<object | undefined>(undefined);
+    const setBundleRequest = (request: object | undefined) => {
+        bundleRequest.current = request;
+        setSharingBundle(request !== undefined);
+    };
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
@@ -374,8 +380,8 @@ export const BookList: FunctionComponent = () => {
                 .catch((e) => console.warn("Could not share the book.", e));
             return;
         }
-        const run = {};
-        setBundleBeingShared(run);
+        const request = {};
+        setBundleRequest(request);
         backend()
             .methods.shareBundle({
                 bookIds: toShare.bookIds,
@@ -384,21 +390,23 @@ export const BookList: FunctionComponent = () => {
             })
             .catch((e) => {
                 console.warn("Could not share the books.", e);
+                if (bundleRequest.current !== request) return;
                 showToast(intl.formatMessage({ id: "failed_to_share_books" }));
                 // A request that timed out leaves the backend writing, so it is stopped, lest the share sheet show later.
                 stopBundle();
             })
-            .finally(() => setBundleBeingShared((current) => (current === run ? undefined : current)));
+            .finally(() => {
+                if (bundleRequest.current === request) setBundleRequest(undefined);
+            });
     };
-    const cancelSharing = useCallback(() => {
-        setBundleBeingShared(undefined);
+    const cancelSharing = () => {
+        setBundleRequest(undefined);
         stopBundle();
-    }, []);
+    };
 
     // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
     // what the host was told by the book list's last page. While a bundle is written, the host is told that books are
     // selected too, so that Back cancels it.
-    const sharingBundle = bundleBeingShared !== undefined;
     useEffect(() => reportSelecting(selecting || sharingBundle), [selecting, sharingBundle]);
 
     // An effect, because Back is pressed in the native host, outside React. It subscribes again when a dialog opens

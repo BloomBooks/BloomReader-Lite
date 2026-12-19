@@ -15,10 +15,15 @@ class AppSharingModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("AppSharing")
 
-    // The path of the app's installed APK, which any app may read.
+    // The path of the app's installed APK, which any app may read. An app that Google Play installed from an App
+    // Bundle is split into several APKs, and its base APK alone does not install, so it throws for one.
     Function("apkPath") {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
-      context.applicationInfo.publicSourceDir
+      val info = context.applicationInfo
+      if (!info.splitSourceDirs.isNullOrEmpty()) {
+        throw IllegalStateException("The app is installed as split APKs, which cannot be shared as one file.")
+      }
+      info.publicSourceDir
     }
 
     // The name that the user gave the device in its settings, else its model, else "my", as the existing Bloom Reader

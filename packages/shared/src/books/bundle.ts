@@ -1,5 +1,5 @@
 import { nameFromPath } from "../util/FileUtil";
-import { openedFileKind } from "./openedFiles";
+import { openedFileKind, savedFileName } from "./openedFiles";
 
 /**
  * Reads the next `length` bytes of a file, from where the last read ended. It gives fewer only at the end of the file.
@@ -185,13 +185,35 @@ export function nameInBundle(name: string): string {
         : name;
 }
 
+/**
+ * The names under which the files go into one bundle: each one's nameInBundle, with ` (2)`, ` (3)` and so on before
+ * the extension of a name that would arrive as the same file as an earlier one. Two books whose names differ only in
+ * the case of `.bloompub` both go in as `.bloomd`, and the receiver would keep only the last.
+ */
+export function namesInBundle(names: string[]): string[] {
+    const taken = new Set<string>();
+    return names.map((original) => {
+        const name = nameInBundle(original);
+        const dot = name.lastIndexOf(".");
+        const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+        let unique = name;
+        let key = savedFileName(unique);
+        for (let n = 2; taken.has(key); n++) {
+            unique = `${stem} (${n})${extension}`;
+            key = savedFileName(unique);
+        }
+        taken.add(key);
+        return unique;
+    });
+}
+
 // The largest size that a ustar header's eleven octal digits hold.
 const MAX_ENTRY_SIZE = 0o77777777777;
 const NAME_FIELD = 100;
 
 /**
  * Writes a Bloom bundle of the files, as the existing Bloom Reader writes one to share books: a tar archive with each
- * file under nameInBundle, without any folder, and a GNU long-name entry before a name that does not fit in a header,
+ * file under namesInBundle, without any folder, and a GNU long-name entry before a name that does not fit in a header,
  * so that the existing Bloom Reader and unpackBundle can both read it. It throws when a file is not as long as its
  * `size` says, and when writing throws; it never closes `sink`.
  */
@@ -200,10 +222,11 @@ export async function packBundle(
     sink: Pick<FileSink, "write">
 ): Promise<void> {
     const mtime = Math.floor(Date.now() / 1000);
-    for (const entry of entries) {
+    const names = namesInBundle(entries.map((entry) => entry.name));
+    for (const [i, entry] of entries.entries()) {
         if (entry.size > MAX_ENTRY_SIZE)
             throw new Error(`${entry.name} is too large for a bundle.`);
-        const name = utf8(nameInBundle(entry.name));
+        const name = utf8(names[i]);
         // Apache Commons Compress, which the existing Bloom Reader uses, writes a long name for 100 bytes or more.
         if (name.length >= NAME_FIELD) {
             const data = new Uint8Array(name.length + 1);
