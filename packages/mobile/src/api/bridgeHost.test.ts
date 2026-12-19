@@ -5,12 +5,12 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const { thumbnails } = vi.hoisted(() => ({
-    thumbnails: new Map<string, { data: string; format: string }>(),
+    thumbnails: new Map<string, string>(),
 }));
 
 vi.mock("../BloomContext", () => ({ BloomContext: {} }));
 vi.mock("../storage/BookStorage", () => ({
-    getThumbnail: async (path: string) => thumbnails.get(path),
+    thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
@@ -19,15 +19,50 @@ vi.mock("../util/FileUtil", () => ({
 }));
 
 const { bridgeHandlers } = await import("./api");
+const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
-const collection = {
+const storedCollection = {
     books: [
         {
             filepath: "file:///books/a.bloompub",
             title: 'A "quoted" \\ title',
             allTitles: {},
             features: [],
+            thumbPath: "file:///thumbs/a.png",
+            modifiedAt: 1,
+            tags: [],
+        },
+        {
+            filepath: "file:///books/no-thumbnail.bloompub",
+            title: "No thumbnail",
+            allTitles: {},
+            features: [],
+            modifiedAt: 1,
+            tags: [],
+        },
+    ],
+    shelves: [],
+};
+const bookA = bookIdFor("file:///books/a.bloompub");
+const bookWithoutThumbnail = bookIdFor("file:///books/no-thumbnail.bloompub");
+const collection = {
+    books: [
+        {
+            id: bookA,
+            title: 'A "quoted" \\ title',
+            allTitles: {},
+            features: [],
+            hasThumbnail: true,
+            modifiedAt: 1,
+            tags: [],
+        },
+        {
+            id: bookWithoutThumbnail,
+            title: "No thumbnail",
+            allTitles: {},
+            features: [],
+            hasThumbnail: false,
             modifiedAt: 1,
             tags: [],
         },
@@ -56,14 +91,14 @@ function hostAndPage(showBookList = vi.fn()) {
     };
     const hostTransport = createWebViewHostTransport();
     hostTransport.setWebView(webView);
-    createServer(hostTransport, bridgeHandlers(collection, showBookList));
+    createServer(hostTransport, bridgeHandlers(storedCollection, showBookList));
     const client = createClient(createWebViewPageTransport(window), {
         timeoutMs: 1000,
     });
     return { client, hostTransport, showBookList };
 }
 
-test("the page gets the collection, title and all", async () => {
+test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
     await expect(client.methods.getBookCollection()).resolves.toEqual(
         collection
@@ -73,17 +108,25 @@ test("the page gets the collection, title and all", async () => {
 test("openBook gives the URL of the book's HTML file, encoded", async () => {
     const { client } = hostAndPage();
     await expect(
-        client.methods.openBook({ bookPath: "a.bloompub" })
+        client.methods.openBook({ bookId: bookA })
     ).resolves.toEqual({
-        url: "file:///cache/open/a/The%20Moon%20%26%20the%20Cap.htm",
+        url: "file:///cache/open/file:///books/a/The%20Moon%20%26%20the%20Cap.htm",
     });
+});
+
+test("openBook with an id that the page was never given gets an error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { client } = hostAndPage();
+    await expect(
+        client.methods.openBook({ bookId: "file:///books/a.bloompub" })
+    ).rejects.toMatchObject({ code: "handler-error" });
 });
 
 test("a book without a thumbnail gets an error, not a hung request", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { client } = hostAndPage();
     await expect(
-        client.methods.getThumbnail({ thumbPath: "missing.png" })
+        client.methods.getThumbnail({ bookId: bookWithoutThumbnail })
     ).rejects.toMatchObject({
         code: "handler-error",
         message: "The book has no thumbnail.",
@@ -91,11 +134,11 @@ test("a book without a thumbnail gets an error, not a hung request", async () =>
 });
 
 test("a book's thumbnail reaches the page", async () => {
-    thumbnails.set("t.png", { data: "AAAA", format: "png" });
+    thumbnails.set("file:///thumbs/a.png", "data:image/png;base64,AAAA");
     const { client } = hostAndPage();
     await expect(
-        client.methods.getThumbnail({ thumbPath: "t.png" })
-    ).resolves.toEqual({ data: "AAAA", format: "png" });
+        client.methods.getThumbnail({ bookId: bookA })
+    ).resolves.toEqual({ url: "data:image/png;base64,AAAA" });
 });
 
 test("showBookList calls the host's showBookList", async () => {

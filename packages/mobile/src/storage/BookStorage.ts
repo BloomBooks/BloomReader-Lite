@@ -1,10 +1,16 @@
 import {
-    Book,
-    BookFeatures,
-    BookOrShelf,
-    isShelf,
-    Shelf,
-} from "@shared/models/BookOrShelf";
+    bookFeatures,
+    hasAudioSentences,
+    parseBookMeta,
+    storedBook,
+} from "@shared/books/bookMeta";
+import { htmlFileToRead } from "@shared/books/htmlFile";
+import { isShelf } from "@shared/models/BookOrShelf";
+import {
+    StoredBook,
+    StoredBookOrShelf,
+    StoredShelf,
+} from "@shared/books/storedCollection";
 import { nameFromPath } from "@shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
 import { Platform } from "react-native";
@@ -33,41 +39,29 @@ interface ShelfFileContents {
     tags: string[];
 }
 
-interface MetaData {
-    bloomdVersion?: number;
-    features?: BookFeatures[];
-}
-
 // Caches thumbnail and extracts metadata for BookCollection
-export async function importBookFile(filepath: string): Promise<Book> {
+export async function importBookFile(filepath: string): Promise<StoredBook> {
     const tmpBookPath = await extractBookToTmp(filepath);
-    const thumbPath = await saveThumbnail(tmpBookPath, filepath);
-    const metaData = JSON.parse(
-        await new File(tmpBookPath, "meta.json").text()
-    );
-    const bookFeatures = await getFeaturesList(metaData, tmpBookPath);
-    const fileInfo = new File(filepath).info();
-    if (!fileInfo.exists) {
-        throw new Error("File does not exist: " + filepath);
+    try {
+        const thumbPath = await saveThumbnail(tmpBookPath, filepath);
+        const meta = parseBookMeta(
+            await new File(tmpBookPath, "meta.json").text()
+        );
+        const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
+        const fileInfo = new File(filepath).info();
+        if (!fileInfo.exists) {
+            throw new Error("File does not exist: " + filepath);
+        }
+        const modifiedAt = fileInfo.modificationTime ?? 0;
+        return storedBook({ filepath, meta, features, thumbPath, modifiedAt });
+    } finally {
+        // Also when the book cannot be read, so that a bad book leaves no copy in the cache.
+        safeUnlink(tmpBookPath);
     }
-    const modifiedAt = fileInfo.modificationTime ?? 0;
-    safeUnlink(tmpBookPath);
-    const book = {
-        filepath,
-        title: metaData.title,
-        allTitles: JSON.parse(metaData.allTitles.replace(/\n/g, " ")), // Remove newlines to avoid JSON parse error
-        tags: metaData.tags,
-        features: bookFeatures,
-        thumbPath,
-        modifiedAt,
-        brandingProjectName: metaData.brandingProjectName,
-        bloomdVersion: metaData.bloomdVersion ? metaData.bloomdVersion : 0,
-    };
-    return book;
 }
 
 // Parses shelf file and return Shelf based on contents
-export async function importShelfFile(filepath: string): Promise<Shelf> {
+export async function importShelfFile(filepath: string): Promise<StoredShelf> {
     const fileContents = JSON.parse(
         await new File(filepath).text()
     ) as ShelfFileContents;
@@ -157,37 +151,13 @@ export function safeOpenBookForReading(bookFilePath: string) {
     return withPathWithoutPercent(bookFilePath, openBookForReading);
 }
 
-export async function getThumbnail(
-    thumbPath: string | undefined
-): Promise<{ data: string; format: string } | undefined> {
-    if (!thumbPath) return undefined;
-
-    return {
-        data: await new File(thumbPath).base64(),
-        format: extension(thumbPath),
-    };
-}
-
 /**
- * Corresponds to BloomReader-RN's util/getFeaturesList.ts::getFeaturesList()
- * @remarks Moved to BookStorage to avoid require cycle from BookStorage.ts -> getFeaturesList.ts -> BookStorage.ts
+ * A data: URL of a thumbnail, which the WebView can show wherever the thumbnail is stored. On iOS the WebView may read
+ * no file outside the cache folder, and thumbnails are in the documents folder.
  */
-async function getFeaturesList(
-    metaData: MetaData,
-    tmpBookPath: string
-): Promise<BookFeatures[]> {
-    if (
-        metaData.features &&
-        metaData.bloomdVersion &&
-        metaData.bloomdVersion >= 1
-    )
-        return metaData.features;
-
-    const features = [];
-    if (await hasAudio(tmpBookPath)) features.push(BookFeatures.talkingBook);
-    // Note: in this case, more features may be added after BloomPlayer parses the HTML
-
-    return features;
+export async function thumbnailUrl(thumbPath: string): Promise<string> {
+    const data = await new File(thumbPath).base64();
+    return `data:image/${extension(thumbPath)};base64,${data}`;
 }
 
 /**
@@ -201,8 +171,7 @@ async function hasAudio(tmpBookPath: string): Promise<boolean> {
         listFileNames(audioDirPath).length > 0;
     // review: do we need this somewhat expensive further check? I don't think Bloom publishes audio that isn't used.
     const html = await fetchHtml(tmpBookPath);
-    const hasAudioSentences = html.includes("audio-sentence");
-    return hasAudioFiles && hasAudioSentences;
+    return hasAudioFiles && hasAudioSentences(html);
 }
 
 // export async function moveBook(): Promise<string> {
@@ -217,10 +186,7 @@ async function hasAudio(tmpBookPath: string): Promise<boolean> {
 
 // TODO: BookRead has a somewhat similar function already. Combine them?
 export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
-    const fileList = listFileNames(bookDir);
-    const htmlFileName = fileList.find((entryName) =>
-        /\.html?$/.test(entryName)
-    );
+    const htmlFileName = htmlFileToRead(listFileNames(bookDir));
 
     if (!htmlFileName) {
         return "";
@@ -236,7 +202,7 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
 //     });
 //   }
 
-export function deleteBooksAndShelves(items: BookOrShelf[]) {
+export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     items.forEach((item) => {
         safeUnlink(item.filepath);
         if (!isShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
