@@ -54,6 +54,26 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
     }
 }
 
+/**
+ * Throws unless the file is a book that importBookFile can read: a zip with an HTML file and a meta.json that parses.
+ * It leaves nothing behind, so a file can be checked before it takes the place of a book.
+ */
+export async function checkBookFile(filepath: string): Promise<void> {
+    const tmpBookPath = await extractBookToTmp(filepath);
+    try {
+        parseBookMeta(await new File(tmpBookPath, "meta.json").text());
+        if (!htmlFileToRead(listFileNames(tmpBookPath)))
+            throw new Error("The book has no HTML file.");
+    } finally {
+        safeUnlink(tmpBookPath);
+    }
+}
+
+/** Throws unless the file is a shelf that importShelfFile can read. */
+export async function checkShelfFile(filepath: string): Promise<void> {
+    parseShelfFile(await new File(filepath).text());
+}
+
 // Parses shelf file and return Shelf based on contents
 export async function importShelfFile(filepath: string): Promise<StoredShelf> {
     const fileContents = parseShelfFile(await new File(filepath).text());

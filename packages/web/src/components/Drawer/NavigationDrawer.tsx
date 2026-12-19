@@ -31,8 +31,10 @@ function reportShowing(showing: boolean) {
 interface DrawerItem {
     label: string;
     icon?: ReactNode;
-    /** The About or Release Notes text that the item shows. An item without one belongs to a feature still to come. */
+    /** The About or Release Notes text that the item shows. */
     text?: string;
+    /** What the item does, when it shows no text. An item with neither belongs to a feature still to come. */
+    action?: () => void;
 }
 
 /**
@@ -48,7 +50,9 @@ export const NavigationDrawer: FunctionComponent<{
     appVersion?: string;
     onOpen: () => void;
     onClose: () => void;
-}> = ({ open, appVersion, onOpen, onClose }) => {
+    /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
+    onOpenFile: () => void;
+}> = ({ open, appVersion, onOpen, onClose, onOpenFile }) => {
     const intl = useIntl();
     const versionText =
         appVersion &&
@@ -76,7 +80,7 @@ export const NavigationDrawer: FunctionComponent<{
         });
     }, [showing, dialog, onClose]);
 
-    const comingLater: DrawerItem[] = [
+    const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
             icon: <WifiIcon />,
@@ -89,13 +93,16 @@ export const NavigationDrawer: FunctionComponent<{
             label: intl.formatMessage({ id: "share_app" }),
             icon: <ShareIcon />,
         },
+        // Both show the same picker, of every kind of file, as in the existing Bloom Reader.
         {
             label: intl.formatMessage({ id: "open_bloompub_file" }),
             icon: <LibraryBooksIcon />,
+            action: onOpenFile,
         },
         {
             label: intl.formatMessage({ id: "open_bloombundle_file" }),
             icon: <LibraryBooksIcon />,
+            action: onOpenFile,
         },
         {
             label: intl.formatMessage({ id: "find_lost_books" }),
@@ -123,10 +130,11 @@ export const NavigationDrawer: FunctionComponent<{
         items.map((item) => (
             <ListItemButton
                 key={item.label}
-                disabled={!item.text}
+                disabled={!item.text && !item.action}
                 onClick={() => {
                     onClose();
-                    setDialog(item);
+                    if (item.action) item.action();
+                    else setDialog(item);
                 }}
             >
                 {item.icon && (
@@ -159,7 +167,7 @@ export const NavigationDrawer: FunctionComponent<{
                 }}
             >
                 <DrawerHeader versionText={versionText} />
-                <List>{itemsJsx(comingLater)}</List>
+                <List>{itemsJsx(getBooks)}</List>
                 <Divider />
                 <List>{itemsJsx(about)}</List>
             </SwipeableDrawer>
