@@ -25,7 +25,7 @@ test.each([
 ] as const)(
     "Back on the %s screen, when the WebView can go back is %s, does %s",
     (screen, canGoBack, action) => {
-        expect(backAction(screen, canGoBack)).toBe(action);
+        expect(backAction(screen, canGoBack, false)).toBe(action);
     }
 );
 

@@ -1,4 +1,4 @@
-import { nameFromPath } from "../util/FileUtil";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 
 /**
  * The name, without its extension, of the file that a Bloom Library download URL gives: the last segment of the URL's
@@ -23,12 +23,5 @@ export function downloadFileName(url: string): string {
  * for several characters that were each replaced, so every "+" becomes a space and a run of spaces becomes one.
  */
 export function titleFromFileName(name: string): string {
-    let decoded: string;
-    try {
-        decoded = decodeURIComponent(name);
-    } catch {
-        // A "%" that does not start an escape.
-        decoded = name;
-    }
-    return decoded.replace(/\+/g, " ").replace(/ {2,}/g, " ");
+    return decodeIfEncoded(name).replace(/\+/g, " ").replace(/ {2,}/g, " ");
 }
