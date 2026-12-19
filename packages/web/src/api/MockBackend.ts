@@ -33,6 +33,7 @@ const mockHandlers: Handlers = {
                 tags: ["topic:Story Book"],
                 features: ["activity", "quiz"],
                 hasThumbnail: true,
+                modifiedAt: 1693406201.6894588,
             },
         ],
         shelves: [],

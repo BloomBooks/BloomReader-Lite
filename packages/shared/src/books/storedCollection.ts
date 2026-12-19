@@ -180,6 +180,7 @@ export function collectionForFrontend(
             allTitles: book.allTitles,
             features: book.features,
             hasThumbnail: !!book.thumbPath,
+            modifiedAt: book.modifiedAt,
             tags: book.tags ?? [],
         })),
         shelves: collection.shelves.map((shelf) => ({
