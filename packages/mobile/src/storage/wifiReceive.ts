@@ -10,8 +10,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
-import { ensureFolder, safeUnlink } from "../util/FileUtil";
-import { Path } from "../util/Path";
+import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
 
 /** What the WiFi receiver needs from the device. Tests give it a fake. Paths and URIs are file:// URLs. */
@@ -41,7 +40,7 @@ export type WifiDevice = {
     sendRequest: (address: string, message: string) => Promise<void>;
     /** Adds the book file at a URI to the collection, as a file that another app sent is added. */
     importBook: (uri: string) => Promise<FileImport>;
-    /** Deletes a file. */
+    /** Deletes a book that arrived, once it has been added or refused. */
     remove: (uri: string) => void;
 };
 
@@ -58,8 +57,6 @@ type Run = {
     reportedVersionProblem: boolean;
     /** The titles reported as up to date, or received, which are not reported as up to date again. */
     announced: Set<string>;
-    /** The version that each title was found up to date at, so that its next advertisements need no look at its file. */
-    upToDate: Map<string, string>;
     /** The title of the book asked for last. */
     requestedTitle?: string;
     serverRunning: boolean;
@@ -90,7 +87,6 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             addsToSkip: 0,
             reportedVersionProblem: false,
             announced: new Set(),
-            upToDate: new Map(),
             serverRunning: false,
         };
         run = r;
@@ -125,7 +121,6 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             r.reportedVersionProblem = true;
             return;
         }
-        if (r.upToDate.get(title) === version) return;
         r.checking = true;
         try {
             const bookPath = d.bookFileFor(title);
@@ -134,7 +129,6 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             if (versionTxt !== undefined && isSameBookVersion(versionTxt, version)) {
                 if (!r.announced.has(title)) report({ step: "alreadyHave", title });
                 r.announced.add(title);
-                r.upToDate.set(title, version);
                 return;
             }
             report({ step: "requesting", title, sender, newVersion: bookPath !== undefined });
@@ -178,12 +172,8 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
         r.gettingBook = false;
         if (run !== r) return;
         if (result?.outcome === "added") {
-            // Its advertisements are not reported as up to date, since the screen has said that it arrived, and the
-            // version that it had is no longer the one on the phone.
-            if (r.requestedTitle !== undefined) {
-                r.announced.add(r.requestedTitle);
-                r.upToDate.delete(r.requestedTitle);
-            }
+            // Its advertisements are not reported as up to date, since the screen has said that it arrived.
+            if (r.requestedTitle !== undefined) r.announced.add(r.requestedTitle);
             report({ step: "done", item: result.item });
         } else {
             report({ step: "failed" });
@@ -247,12 +237,6 @@ function nativeModule(): NativeWifiBookTransfer {
 
 /** The device that receives books over WiFi, which adds the books that arrive with `importBook`. */
 export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
-    // Where the servers write the books that arrive, until they are added. In the cache, so that a file left there when
-    // the app stops is not kept for ever.
-    const receivedFolder = Path.join(Locations.CacheFolder, "wifi");
-    // Each server writes into a folder of its own, so that a stopped server's book, which may still be being added and
-    // is then deleted, is never the file that a later server is writing.
-    let servers = 0;
     let advertisements: { remove(): void } | undefined;
     let serverEvents: { remove(): void }[] = [];
     return {
@@ -285,8 +269,9 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());
-            const folder = Path.join(receivedFolder, String(++servers));
-            ensureFolder(folder);
+            // Each server writes into a folder of its own, so that a stopped server's book, which may still be being added
+            // and is then deleted, is never the file that a later server is writing.
+            const folder = newCacheFolder("wifi");
             // The native module delivers events after this call returns, so none is missed. Only this server's events
             // count: one that was stopped may still report the book that it was taking.
             const server = native.startFileServer(folder);
@@ -308,6 +293,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         deviceName: () => nativeModule().deviceName(),
         sendRequest: (address, message) => nativeModule().sendBookRequest(address, message),
         importBook,
-        remove: safeUnlink,
+        // With the server's folder, which holds only that book.
+        remove: (uri) => safeUnlink(uri.slice(0, uri.lastIndexOf("/"))),
     };
 }

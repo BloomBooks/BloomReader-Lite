@@ -7,7 +7,7 @@ import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import type { AddedBooksMethod } from "../util/BRAnalytics";
 import { fileDisplayName } from "../util/fileDisplayName";
-import { ensureFolder, safeUnlink } from "../util/FileUtil";
+import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { addBookFile, addShelfFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
@@ -43,21 +43,13 @@ export function fileIn(folder: string, name: string): string {
     return Path.join(folder, encodeURIComponent(name));
 }
 
-let folderCount = 0;
-
 const device: ImportDevice = {
     nameOf: fileDisplayName,
     pickFile: async () => {
         const picked = await File.pickFileAsync();
         return picked.canceled ? undefined : picked.result.uri;
     },
-    newFolder: () => {
-        // In the cache, so that a folder that an import could not delete, if the app stopped, is not kept for ever.
-        const folder = Path.join(Locations.CacheFolder, "import", `${++folderCount}`);
-        safeUnlink(folder);
-        ensureFolder(folder);
-        return folder;
-    },
+    newFolder: () => newCacheFolder("import"),
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
     unpackBundle: async (bundlePath, folder) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
