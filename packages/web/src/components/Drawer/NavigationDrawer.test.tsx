@@ -143,7 +143,8 @@ describe("items", () => {
         await until(() => !drawerOpen());
         await until(() => dialog()?.textContent?.includes(text) ?? false);
         expect(dialog()!.querySelector("h2")!.textContent).toBe(label);
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+        // So that Back closes the dialog.
+        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: true });
 
         await act(async () =>
             [...dialog()!.querySelectorAll("button")]
@@ -151,6 +152,20 @@ describe("items", () => {
                 .click()
         );
         await until(() => dialog() === null);
+        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+    });
+
+    test("Android's Back button closes the dialog that an item opened", async () => {
+        await openDrawer();
+        await act(async () => item("About Bloom")!.click());
+        await until(() => !drawerOpen() && dialog() !== null);
+        await act(async () =>
+            listeners.get("closeDrawer")?.forEach((listener) => listener({}))
+        );
+        await until(() => dialog() === null);
+        // The drawer stays closed: Back closed only the dialog.
+        expect(drawerOpen()).toBe(false);
+        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
     });
 
     test.each([

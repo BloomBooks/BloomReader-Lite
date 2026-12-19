@@ -81,7 +81,8 @@ export const WebviewHost: FunctionComponent = () => {
 
     // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
     const [selecting, setSelecting] = useState(false);
-    // Whether the book list's navigation drawer is open, as it last said. Each time the book list loads, it says that it is not.
+    // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
+    // shows neither.
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     // Returns false when Back should leave the app.
@@ -237,6 +238,7 @@ export const WebviewHost: FunctionComponent = () => {
                 onNavigationStateChange={(event: WebViewNavigation) =>
                     setActiveUrl(event.url)
                 }
+                onLoadStart={() => setDrawerOpen(false)}
                 // Bloom Player gets back what the book's pages stored the last time it was open.
                 onLoadEnd={(event) => {
                     if (screenAt(event.nativeEvent.url) === "book")
