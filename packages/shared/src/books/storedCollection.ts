@@ -1,5 +1,9 @@
 import type { BookCollection } from "../models/BookCollection";
-import { recursiveListForShelf } from "../models/BookOrShelf";
+import {
+    goesOnShelf,
+    recursiveListForShelf,
+    ShelfLike,
+} from "../models/BookOrShelf";
 import { nameFromPath } from "../util/FileUtil";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
@@ -149,14 +153,18 @@ export function isUpToDate(
 }
 
 /**
- * The collection may come from more than one folder, and two of them may hold a file with the same name. Keeps only
- * the newer of two books whose files have the same name, in the place of the first.
+ * The collection may come from more than one folder, and two of them may hold a file with the same name. Of two books
+ * that the frontend would show in the same place (on the same shelf, or at the top level) whose files have the same
+ * name, keeps only the newer, in the place of the first.
  */
-export function removeDuplicateBooks(books: StoredBook[]): StoredBook[] {
+export function removeDuplicateBooks(
+    books: StoredBook[],
+    shelves: ShelfLike[]
+): StoredBook[] {
+    const key = (book: StoredBook) =>
+        JSON.stringify([shownOn(book, shelves), nameFromPath(book.filepath)]);
     return books.reduce((kept, book) => {
-        const duplicateIndex = kept.findIndex(
-            (k) => nameFromPath(k.filepath) === nameFromPath(book.filepath)
-        );
+        const duplicateIndex = kept.findIndex((k) => key(k) === key(book));
         if (duplicateIndex >= 0) {
             const duplicate = kept[duplicateIndex];
             kept[duplicateIndex] =
@@ -168,6 +176,13 @@ export function removeDuplicateBooks(books: StoredBook[]): StoredBook[] {
     }, [] as StoredBook[]);
 }
 
+/** The id of the shelf that the frontend shows a book on, or null for the top level (see goesOnShelf). */
+function shownOn(book: StoredBook, shelves: ShelfLike[]): string | null {
+    return (
+        shelves.find((shelf) => goesOnShelf(book, shelf, shelves))?.id ?? null
+    );
+}
+
 /**
  * The collection as the frontend sees it: no paths, each book named by the id that `bookId` gives it, and no
  * duplicate books.
@@ -177,7 +192,10 @@ export function collectionForFrontend(
     bookId: (book: StoredBook) => string
 ): BookCollection {
     return {
-        books: removeDuplicateBooks(collection.books).map((book) => ({
+        books: removeDuplicateBooks(
+            collection.books,
+            collection.shelves
+        ).map((book) => ({
             id: bookId(book),
             title: book.title,
             allTitles: book.allTitles,

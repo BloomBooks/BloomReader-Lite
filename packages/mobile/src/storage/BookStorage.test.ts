@@ -18,6 +18,9 @@ vi.mock("expo-file-system", () => {
         delete() {
             deleted.push(this.uri);
         }
+        async base64() {
+            return `base64 of ${this.uri}`;
+        }
     }
     class Directory extends File {}
     const Paths = {
@@ -41,7 +44,7 @@ vi.mock("react-native-zip-archive", () => ({
     },
 }));
 
-const { safeOpenBookForReading } = await import("./BookStorage");
+const { safeOpenBookForReading, thumbnailUrl } = await import("./BookStorage");
 
 test("books with percent signs in their paths are copied to temporary files of their own, which are then deleted", async () => {
     await Promise.all([
@@ -52,4 +55,10 @@ test("books with percent signs in their paths are copied to temporary files of t
     expect(new Set(copies).size).toBe(2);
     expect([...unzipped].sort()).toEqual([...copies].sort());
     expect([...deleted].sort()).toEqual([...copies].sort());
+});
+
+test("a thumbnail's URL is a data: URL of the file, with the type from its extension in lower case", async () => {
+    await expect(thumbnailUrl("file:///documents/thumbs/Moon.JPG")).resolves.toBe(
+        "data:image/jpg;base64,base64 of file:///documents/thumbs/Moon.JPG"
+    );
 });

@@ -156,7 +156,7 @@ describe("removeDuplicateBooks", () => {
             book("file:///Books/Sun.bloompub"),
             book("file:///Bloom/Moon.bloompub", { modifiedAt: 2 }),
         ];
-        expect(removeDuplicateBooks(books).map((b) => b.filepath)).toEqual([
+        expect(removeDuplicateBooks(books, []).map((b) => b.filepath)).toEqual([
             "file:///Bloom/Moon.bloompub",
             "file:///Books/Sun.bloompub",
         ]);
@@ -167,8 +167,31 @@ describe("removeDuplicateBooks", () => {
             book("file:///Books/Moon.bloompub", { title: "first" }),
             book("file:///Bloom/Moon.bloompub", { title: "second" }),
         ];
-        expect(removeDuplicateBooks(books).map((b) => b.title)).toEqual([
+        expect(removeDuplicateBooks(books, []).map((b) => b.title)).toEqual([
             "first",
+        ]);
+    });
+
+    test("keeps both of two books with the same file name on different shelves", () => {
+        const books = [
+            book("file:///Books/Moon.bloompub", { tags: ["bookshelf:a"] }),
+            book("file:///Bloom/Moon.bloompub", { tags: ["bookshelf:b"] }),
+        ];
+        expect(
+            removeDuplicateBooks(books, [shelf("a"), shelf("b")])
+        ).toHaveLength(2);
+    });
+
+    test("treats a book on a shelf that the collection lacks as one at the top level", () => {
+        const books = [
+            book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
+            book("file:///Bloom/Moon.bloompub", {
+                modifiedAt: 2,
+                tags: ["bookshelf:missing"],
+            }),
+        ];
+        expect(removeDuplicateBooks(books, []).map((b) => b.filepath)).toEqual([
+            "file:///Bloom/Moon.bloompub",
         ]);
     });
 });

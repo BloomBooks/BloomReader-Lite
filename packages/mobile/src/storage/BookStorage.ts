@@ -5,7 +5,7 @@ import {
     parseBookMeta,
     storedBook,
 } from "@shared/books/bookMeta";
-import { htmlFileOfBook } from "@shared/books/htmlFile";
+import { htmlFileToRead } from "@shared/books/htmlFile";
 import {
     isStoredShelf,
     StoredBook,
@@ -182,7 +182,7 @@ async function hasAudio(tmpBookPath: string): Promise<boolean> {
 
 // TODO: BookRead has a somewhat similar function already. Combine them?
 export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
-    const htmlFileName = htmlFileOfBook(listFileNames(bookDir));
+    const htmlFileName = htmlFileToRead(listFileNames(bookDir));
 
     if (!htmlFileName) {
         return "";
