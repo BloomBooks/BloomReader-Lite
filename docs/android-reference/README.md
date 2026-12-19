@@ -81,7 +81,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 | Serves the Andika fonts for requests under `/host/fonts/` | Not done |
 | Refuses requests for files outside the book and the player | The WebView may read any file |
 | `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
-| Checks that the WebView is new enough, and shows a screen with instructions when it is not | Not done |
+| Checks that the WebView is new enough (Chrome 54 or later), and shows a screen with instructions when it is not | Not done. The app needs Chrome 80; see "Deliberate differences". |
 
 ### Bloom Library and downloads
 
@@ -131,4 +131,5 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 ## Deliberate differences
 
 - On iOS and Android, Bloom Library shows in the same WebView as the book list and Bloom Player, whereas the existing Bloom Reader gives it a screen and a WebView of its own. The app gates the WebView's messages by the page that posted them and a per-launch secret instead (see "Bloom Library and downloads" above). The site may move to a WebView of its own when the download progress bar and shelves are built, because those need the book list to stay loaded behind the library.
+- The app needs Android System WebView Chrome 80 or later, where the existing Bloom Reader's check (`reader-and-library.md` 1.17) accepts Chrome 54. Bloom Player 2.22, which both apps ship, uses `?.` and `??`, so it does not even parse before Chrome 80; the existing Bloom Reader's 54 is therefore already too low for the player it ships. `browserslist` in `packages/web/package.json` holds the minimum (Chrome 80, and Safari 15 for iOS). The web build compiles the book list for those browsers, and its es-check step fails when the output, Bloom Player's included, uses syntax or an API that they lack. A WebView check, when one is built, should require the same Chrome version. To lower the minimum, Bloom Player would have to lower its own build target first.
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
