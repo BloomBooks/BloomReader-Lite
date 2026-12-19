@@ -10,6 +10,8 @@ test.each([
     [["in-ID"], "id"],
     [["fa-AF"], "prs"],
     [["ps-AF"], "pbu"],
+    [["ps"], "pbu"],
+    [["ps-PK"], "pbu"],
     [["zh-TW"], "zh-Hans"],
     [["zh-CN"], "zh-Hans"],
     [["ZH-hans"], "zh-Hans"],

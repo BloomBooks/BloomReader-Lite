@@ -19,7 +19,7 @@
     "aliases": {
         "in": "id",
         "fa-AF": "prs",
-        "ps-AF": "pbu",
+        "ps": "pbu",
         "zh": "zh-Hans"
     },
     "rightToLeft": ["pbu", "prs"]
