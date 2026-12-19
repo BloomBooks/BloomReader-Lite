@@ -37,11 +37,14 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test("on iOS, analytics does not start, so nothing is sent", async () => {
+test("on iOS, analytics does not start, so nothing is sent, and the drawer hears that nothing waits", async () => {
     platform.OS = "ios";
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     startAnalytics();
 
-    expect(await sendAllEvents()).toBe(false);
+    expect(await sendAllEvents()).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
     expect(addEventListener).not.toHaveBeenCalled();
 });
 

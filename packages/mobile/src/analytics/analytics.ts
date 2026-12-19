@@ -80,7 +80,10 @@ export function track(event: string, properties: Record<string, unknown> = {}): 
     return client ? client.track(event, properties) : Promise.resolve();
 }
 
-/** Sends every event that waits, for the drawer's "reading stats" line. False when analytics has not started. */
+/**
+ * Sends every event that waits, for the drawer's "reading stats" line. Resolves true when none is left. Where
+ * analytics has not started (iOS), no event ever waits, so it resolves true and the drawer does not keep trying.
+ */
 export function sendAllEvents(): Promise<boolean> {
-    return client ? client.sendAll() : Promise.resolve(false);
+    return client ? client.sendAll() : Promise.resolve(true);
 }
