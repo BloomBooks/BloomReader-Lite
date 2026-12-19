@@ -36,7 +36,7 @@ vi.mock("../arrivalSound", () => ({ playArrivalSound }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
     true;
 
-const onBooksReceived = vi.fn();
+const onWifiBookReceived = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
@@ -58,14 +58,14 @@ beforeEach(async () => {
     startWifiReceive.mockClear();
     stopWifiReceive.mockClear();
     playArrivalSound.mockClear();
-    onBooksReceived.mockClear();
+    onWifiBookReceived.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onBooksReceived={onBooksReceived} />
+                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={onWifiBookReceived} />
             </IntlProvider>
         )
     );
@@ -148,15 +148,15 @@ test("plays the arrival sound as each transfer ends, whether or not it worked", 
     expect(playArrivalSound).toHaveBeenCalledTimes(2);
 });
 
-test("OK closes the screen, stops receiving, and gives the books that arrived", async () => {
+test("OK closes the screen, stops receiving, and gives the last book that arrived", async () => {
     await openScreen();
     progress({ step: "done", item: book("The Moon") });
     progress({ step: "failed" });
     progress({ step: "done", item: book("Spider") });
-    expect(onBooksReceived).not.toHaveBeenCalled();
+    expect(onWifiBookReceived).not.toHaveBeenCalled();
     await pressOk();
     expect(stopWifiReceive).toHaveBeenCalledOnce();
-    expect(onBooksReceived.mock.calls).toEqual([[[book("The Moon"), book("Spider")]]]);
+    expect(onWifiBookReceived.mock.calls).toEqual([[book("Spider")]]);
     expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
 });
 
@@ -165,27 +165,27 @@ test("closing the screen after no book arrived gives nothing", async () => {
     progress({ step: "noWifi" });
     await pressOk();
     expect(stopWifiReceive).toHaveBeenCalledOnce();
-    expect(onBooksReceived).not.toHaveBeenCalled();
+    expect(onWifiBookReceived).not.toHaveBeenCalled();
 });
 
-test("Android's Back button closes the screen, and gives the books that arrived", async () => {
+test("Android's Back button closes the screen, and gives the last book that arrived", async () => {
     await openScreen();
     progress({ step: "done", item: book("The Moon") });
     send("closeDrawer", {});
     await until(() => screen() === null);
     expect(drawerOpen()).toBe(false);
     expect(stopWifiReceive).toHaveBeenCalledOnce();
-    expect(onBooksReceived.mock.calls).toEqual([[[book("The Moon")]]]);
+    expect(onWifiBookReceived.mock.calls).toEqual([[book("The Moon")]]);
 });
 
 test("a screen opened again starts with no progress and no books", async () => {
     await openScreen();
     progress({ step: "done", item: book("The Moon") });
     await pressOk();
-    onBooksReceived.mockClear();
+    onWifiBookReceived.mockClear();
     await openScreen();
     expect(progressText()).toBe("");
     expect(startWifiReceive).toHaveBeenCalledTimes(2);
     await pressOk();
-    expect(onBooksReceived).not.toHaveBeenCalled();
+    expect(onWifiBookReceived).not.toHaveBeenCalled();
 });

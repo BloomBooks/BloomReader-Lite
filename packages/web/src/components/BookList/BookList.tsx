@@ -246,13 +246,11 @@ export const BookList: FunctionComponent = () => {
     const scrollToKey = useRef<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
 
-    // A book or shelf that arrived, from Bloom Library, from a file or over WiFi, is highlighted and scrolled to, with a
-    // sound and a message. The screen that receives books over WiFi has played the sound already.
-    const arrive = useCallback(
-        (item: BookOrShelf, { sound = true } = {}) => {
+    // A book or shelf that arrived is highlighted and scrolled to, with a message.
+    const announce = useCallback(
+        (item: BookOrShelf) => {
             setArrival({ key: itemKey(item) });
             scrollToKey.current = itemKey(item);
-            if (sound) playArrivalSound();
             showToast(
                 intl.formatMessage(
                     { id: "app.bookList.bookAdded" },
@@ -261,6 +259,15 @@ export const BookList: FunctionComponent = () => {
             );
         },
         [intl]
+    );
+    // One that arrived from Bloom Library or from a file also plays the arrival sound. The screen that receives books
+    // over WiFi plays it itself, as each book arrives.
+    const arrive = useCallback(
+        (item: BookOrShelf) => {
+            playArrivalSound();
+            announce(item);
+        },
+        [announce]
     );
     // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books.
     const showImport = useCallback(
@@ -453,10 +460,7 @@ export const BookList: FunctionComponent = () => {
                 ) : (
                     <BloomReaderAppBar
                         onOpenFile={openFileFromDevice}
-                        // As in the existing Bloom Reader, only the last book to arrive is highlighted.
-                        onBooksReceived={(items) =>
-                            arrive(items[items.length - 1], { sound: false })
-                        }
+                        onWifiBookReceived={announce}
                     />
                 )}
                 {booksJsx}

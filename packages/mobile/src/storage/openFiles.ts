@@ -39,7 +39,7 @@ export type ImportDevice = {
 };
 
 /** The path of a file in a folder. A name may hold characters that a URL must escape. */
-function fileIn(folder: string, name: string): string {
+export function fileIn(folder: string, name: string): string {
     return Path.join(folder, encodeURIComponent(name));
 }
 

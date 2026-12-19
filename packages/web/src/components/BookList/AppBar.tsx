@@ -13,12 +13,12 @@ import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 
 export function BloomReaderAppBar({
     onOpenFile,
-    onBooksReceived,
+    onWifiBookReceived,
 }: {
     /** Shows the system's file picker, for the drawer's "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
-    /** The drawer's "Receive books via WiFi" screen closed, after these books arrived, the last one last. */
-    onBooksReceived: (items: BookOrShelf[]) => void;
+    /** The drawer's "Receive books via WiFi" screen closed, and this book was the last to arrive while it showed. */
+    onWifiBookReceived: (item: BookOrShelf) => void;
 }) {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -71,7 +71,7 @@ export function BloomReaderAppBar({
                 onOpen={openDrawer}
                 onClose={closeDrawer}
                 onOpenFile={onOpenFile}
-                onBooksReceived={onBooksReceived}
+                onWifiBookReceived={onWifiBookReceived}
             />
         </>
     );

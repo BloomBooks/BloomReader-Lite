@@ -311,7 +311,7 @@ private class FileServer(
       val length = headers["content-length"]?.toLongOrNull()
       if (file != null && length != null) {
         folder.mkdirs()
-        received = file.outputStream().use { copy(input, it, length) } == length
+        received = file.outputStream().buffered().use { copy(input, it, length) } == length
       }
     } catch (e: Exception) {
       // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException, and a target that Uri cannot
@@ -335,7 +335,7 @@ private class FileServer(
 
   // Copies at most `length` bytes, and gives the number copied, which is less when the sender stops early.
   private fun copy(input: InputStream, output: OutputStream, length: Long): Long {
-    val buffer = ByteArray(4096)
+    val buffer = ByteArray(64 * 1024)
     var copied = 0L
     while (copied < length) {
       val read = input.read(buffer, 0, minOf(buffer.size.toLong(), length - copied).toInt())
