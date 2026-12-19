@@ -38,7 +38,8 @@ export function createPageDataStore(storage: KeyValueStorage) {
     return {
         /** The book that Bloom Player shows next. */
         bookOpened(bookPath: string): void {
-            openBook = { path: bookPath, data: read(bookPath) };
+            // After the writes still running, which may be this book's own.
+            openBook = { path: bookPath, data: writes.then(() => read(bookPath)) };
         },
 
         /** The message that gives Bloom Player the open book's page data, or undefined when no book is open. */

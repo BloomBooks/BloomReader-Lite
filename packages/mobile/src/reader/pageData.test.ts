@@ -57,6 +57,17 @@ test("values stored one after another without waiting are all kept", async () =>
     expect(JSON.parse([...storage.items.values()][0])).toEqual({ "p1.a": 3, "p1.b": 2 });
 });
 
+test("a book opened again while its last value is still being saved gets that value", async () => {
+    const store = createPageDataStore(memoryStorage());
+    store.bookOpened(moon);
+    void store.store("p2.answer", "B");
+    store.bookOpened(moon);
+    expect(await store.restoreMessage()).toEqual({
+        messageType: "restorePageData",
+        pageData: { "p2.answer": "B" },
+    });
+});
+
 test("before any book is opened there is nothing to restore or keep", async () => {
     const storage = memoryStorage();
     const store = createPageDataStore(storage);
