@@ -25,6 +25,7 @@ vi.mock("../../api/backend", () => ({
             openBook,
             setSelecting,
             deleteBook,
+            setShelfOpen: async () => {},
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -198,7 +199,7 @@ describe("selecting", () => {
 
     test("a long press ends the highlight of the book that arrived last", () => {
         send("downloadDone", {
-            book: spider,
+            item: spider,
             downloads: { titles: [], progress: 0 },
         });
         const highlighted = () =>

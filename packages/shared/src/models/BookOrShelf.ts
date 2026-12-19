@@ -27,6 +27,9 @@ export type Book = z.infer<typeof bookSchema>;
 export const shelfSchema = z.object({
     id: z.string(),
     label: z.array(z.record(z.string(), z.string())),
+    /** The name of its file without `.bloomshelf`, which names the shelf when its label has no suitable language. */
+    name: z.string(),
+    /** A hex colour without "#", as in its file: RRGGBB, or AARRGGBB as Android reads eight digits. */
     color: z.string(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
@@ -66,21 +69,18 @@ export interface ShelfLike extends Tagged {
 }
 
 /**
- * Whether an item goes directly on a shelf. With no shelf, whether it goes at the top level, which holds the items
- * that name no shelf or a shelf that the collection does not have.
+ * Whether an item goes directly on a shelf: whether one of its `bookshelf:` tags names the shelf. With no shelf,
+ * whether it goes at the top level, which holds the items whose tags name no shelf that the collection has. As in the
+ * existing Bloom Reader, an item tagged for two shelves goes on both.
  */
 export function goesOnShelf(
     item: Tagged,
     shelf: ShelfLike | undefined,
     shelves: ShelfLike[]
 ): boolean {
-    const parentShelfId = getParentShelfId(item.tags);
-    if (shelf) return shelf.id === parentShelfId;
-    else
-        return (
-            !parentShelfId ||
-            !shelves.some((shelf) => shelf.id === parentShelfId)
-        );
+    const shelfIds = shelfIdsOf(item.tags);
+    if (shelf) return shelfIds.includes(shelf.id);
+    else return !shelves.some((aShelf) => shelfIds.includes(aShelf.id));
 }
 
 /**
@@ -93,21 +93,39 @@ export function tagsOf(tags: unknown): string[] {
         : [];
 }
 
-/** The id of the shelf that a `bookshelf:` tag names, or null when there is none. */
-function getParentShelfId(tags: unknown): string | null {
-    const shelfTag = tagsOf(tags).find((tag) => tag.startsWith("bookshelf:"));
-    return shelfTag ? shelfTag.replace(/^bookshelf:/, "") : null;
+/** The ids of the shelves that an item's `bookshelf:<id>` tags name, each trimmed, as the existing Bloom Reader reads them. */
+function shelfIdsOf(tags: unknown): string[] {
+    return tagsOf(tags)
+        .filter((tag) => tag.startsWith("bookshelf:"))
+        .map((tag) => tag.slice("bookshelf:".length).trim());
 }
 
-export function displayName(bookOrShelf: BookOrShelf): string {
+/**
+ * The name that the user sees: a book's title, or a shelf's name in `uiLanguage` (see shelfName). Book titles stay in
+ * the language that currentLang gives until the book list's title rule is built.
+ */
+export function displayName(
+    bookOrShelf: BookOrShelf,
+    uiLanguage: string = currentLang()
+): string {
     return isShelf(bookOrShelf)
-        ? shelfDisplayName(bookOrShelf, currentLang())
+        ? shelfName(bookOrShelf, uiLanguage)
         : bookOrShelf.title;
 }
 
-function shelfDisplayName(shelf: Shelf, language: string): string {
-    const label = shelf.label.find((aLabel) => !!aLabel[language]);
-    return label ? label[language] : Object.values(shelf.label[0])[0];
+/**
+ * A shelf's name, chosen as the existing Bloom Reader chooses it: the first label in the UI language, or else the last
+ * label in English, or else the name of the shelf's file. The UI language is compared by its language subtag only, as
+ * Android's `Locale.getLanguage()` gives it.
+ */
+export function shelfName(shelf: Shelf, uiLanguage: string): string {
+    const language = uiLanguage.split("-")[0];
+    let name: string | undefined;
+    for (const label of shelf.label) {
+        if (typeof label[language] === "string") return label[language];
+        if (typeof label.en === "string") name = label.en;
+    }
+    return name ?? shelf.name;
 }
 
 /** The books and shelves of a collection, as the frontend or a backend holds them. */
@@ -131,17 +149,25 @@ export function collectionForShelf<B extends Tagged, S extends ShelfLike>(
     };
 }
 
-// Includes contents of sub-shelves
+/**
+ * The shelf, and everything on it and on the shelves inside it at any depth, each once. Shelves whose tags put each
+ * inside the other are each listed once rather than without end.
+ */
 export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
     shelf: S,
     collection: CollectionOf<B, S>
 ): (B | S)[] {
-    const shelfCollection = collectionForShelf(shelf, collection);
-    const extendedList = shelfCollection.shelves.reduce(
-        (list, shelf) => list.concat(recursiveListForShelf(shelf, collection)),
-        [] as (B | S)[]
-    );
-    return [shelf, ...shelfCollection.books, ...extendedList];
+    const list: (B | S)[] = [];
+    const addShelf = (aShelf: S) => {
+        if (list.includes(aShelf)) return;
+        list.push(aShelf);
+        const onShelf = collectionForShelf(aShelf, collection);
+        for (const book of onShelf.books)
+            if (!list.includes(book)) list.push(book);
+        onShelf.shelves.forEach(addShelf);
+    };
+    addShelf(shelf);
+    return list;
 }
 
 /**
@@ -150,11 +176,14 @@ export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
  */
 export function sortedListForShelf(
     shelf: Shelf | undefined,
-    collection: BookCollection
+    collection: BookCollection,
+    uiLanguage: string = currentLang()
 ): BookOrShelf[] {
     const shelfCollection = collectionForShelf(shelf, collection);
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
-    return list.sort((a, b) => naturalCompare(displayName(a), displayName(b)));
+    return list.sort((a, b) =>
+        naturalCompare(displayName(a, uiLanguage), displayName(b, uiLanguage))
+    );
 }

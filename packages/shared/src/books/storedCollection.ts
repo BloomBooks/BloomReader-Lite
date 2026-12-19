@@ -1,11 +1,12 @@
 import type { BookCollection } from "../models/BookCollection";
 import {
     type Book,
+    type Shelf,
     isShelf,
     recursiveListForShelf,
     tagsOf,
 } from "../models/BookOrShelf";
-import { decodeIfEncoded } from "../util/FileUtil";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import { bookTitle } from "./bookMeta";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
@@ -158,12 +159,21 @@ export function collectionForFrontend(
         books: collection.books.map((book) =>
             bookForFrontend(book, bookId(book))
         ),
-        shelves: collection.shelves.map((shelf) => ({
-            id: shelf.id,
-            label: shelf.label,
-            color: shelf.color,
-            tags: tagsOf(shelf.tags),
-        })),
+        shelves: collection.shelves.map(shelfForFrontend),
+    };
+}
+
+/** One shelf as the frontend sees it: no path, but the name of its file, which names a shelf whose label cannot. */
+export function shelfForFrontend(shelf: StoredShelf): Shelf {
+    return {
+        id: shelf.id,
+        label: shelf.label,
+        name: decodeIfEncoded(nameFromPath(shelf.filepath)).replace(
+            /\.bloomshelf$/i,
+            ""
+        ),
+        color: shelf.color,
+        tags: tagsOf(shelf.tags),
     };
 }
 

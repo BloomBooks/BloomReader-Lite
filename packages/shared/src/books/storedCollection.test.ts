@@ -231,9 +231,19 @@ describe("collectionForFrontend", () => {
                 },
             ],
             shelves: [
-                { id: "s", label: [{ en: "s" }], color: "blue", tags: [] },
+                { id: "s", label: [{ en: "s" }], name: "s", color: "blue", tags: [] },
             ],
         });
+    });
+
+    test("names each shelf by its file, without the folder, the extension or percent-escapes", () => {
+        const collection = {
+            books: [],
+            shelves: [shelf("s", { filepath: "file:///Books/My%20Animals.bloomshelf" })],
+        };
+        expect(collectionForFrontend(collection, (b) => b.filepath).shelves[0].name).toBe(
+            "My Animals"
+        );
     });
 
     test("reads tags that are not a list of strings as no tags, and still gives the rest of the collection", () => {

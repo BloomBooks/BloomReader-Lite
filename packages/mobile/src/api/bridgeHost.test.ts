@@ -1,4 +1,5 @@
 import vm from "node:vm";
+import type { StoredCollection } from "@shared/books/storedCollection";
 import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
@@ -31,7 +32,7 @@ const { bridgeHandlers } = await import("./api");
 const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
-const storedCollection = {
+const storedCollection: StoredCollection = {
     books: [
         {
             filepath: "file:///books/a.bloompub",
@@ -114,6 +115,7 @@ function hostAndPage(
             showToast: vi.fn(),
             setSelecting: vi.fn(),
             setDrawerOpen: vi.fn(),
+            setShelfOpen: vi.fn(),
             bookOpened,
         })
     );
@@ -207,6 +209,34 @@ test("deleteBook with an id that the page was never given gets an error and dele
     const { client } = hostAndPage();
     await expect(
         client.methods.deleteBook({ bookId: "file:///books/a.bloompub" })
+    ).rejects.toMatchObject({ code: "handler-error" });
+    expect(deleteBookOrShelf).not.toHaveBeenCalled();
+});
+
+test("deleteShelf deletes the stored shelf that the id names, which deletes what is on it too", async () => {
+    deleteBookOrShelf.mockClear();
+    const shelf = {
+        id: "animals",
+        label: [{ en: "Animals" }],
+        color: "ffcc00",
+        tags: [],
+        filepath: "file:///books/Animals.bloomshelf",
+        modifiedAt: 1,
+    };
+    const { client } = hostAndPage(vi.fn(), () => ({
+        ...storedCollection,
+        shelves: [shelf],
+    }));
+    await client.methods.deleteShelf({ shelfId: "animals" });
+    expect(deleteBookOrShelf).toHaveBeenCalledExactlyOnceWith(shelf);
+});
+
+test("deleteShelf with an id that the collection lacks gets an error and deletes nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    deleteBookOrShelf.mockClear();
+    const { client } = hostAndPage();
+    await expect(
+        client.methods.deleteShelf({ shelfId: "animals" })
     ).rejects.toMatchObject({ code: "handler-error" });
     expect(deleteBookOrShelf).not.toHaveBeenCalled();
 });
