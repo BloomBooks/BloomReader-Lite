@@ -31,11 +31,11 @@ Nothing in this project has been compared with the Android app on a screen yet. 
 
 ## Where this project stands against the Android app
 
-Checked against this repository on 2026-11-19. "Lite" means the code in `packages/web` and `packages/mobile`.
+Checked against this repository on 2026-11-19. "This app" means the code in `packages/web` and `packages/mobile`; "the existing Bloom Reader" means the Android app that this project takes to other platforms.
 
 ### Book list
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | App bar `#4E4E4E` with the drawer toggle and the Bloom Reader logo, no title text | Present. Logo is sized as two thirds of the width; Android uses the logo's own size (about 179dp by 46dp). |
 | Row: 64dp thumbnail with 16dp start margin, 16dp top margin between rows, no divider, title wraps | Row exists with a 64px thumbnail. Margins, padding and title size (20px, chosen here) do not follow the Android layout. |
@@ -54,7 +54,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ### Navigation drawer
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | 350dp wide; closes after an item is chosen | 240px wide; does not close |
 | Header 200dp high with a dark gradient, the logo, version and build date, bloom-player version, the link bloomlibrary.org, the SIL logo | No header |
@@ -69,10 +69,10 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ### Reader
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | bloom-player `^2.20.1` | bloom-player `^2.22.0` |
-| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, with `host=bloomreaderlite` |
+| URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same |
 | `backButtonClicked` closes the reader | Shows the book list again, as does Android's Back button |
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
@@ -85,7 +85,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ### Bloom Library and downloads
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | Its own screen with an app bar and a "My Books" home action | The library site replaces the app page, under a bar with the same Back and "My Books" actions. The title is that of the page first opened; it does not follow the reader through the site. In the desktop app the bar belongs to the app and sits above the site; its title follows the page, as on Android. Alt+Left and Alt+Home, a keyboard's Back and Home keys and a mouse's Back button stand in for Android's Back button and the home action, since a keyboard cannot Tab into the bar. |
 | Starts at `https://bloomlibrary.org/app-hosted-v1/langs`; alpha and debug builds use `alpha.bloomlibrary.org` | Always `alpha.bloomlibrary.org` |
@@ -100,7 +100,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ### Getting books in by other routes
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files sent from other apps | Not done. No file associations in `app.config.js`. |
 | Receive over WiFi from Bloom Editor (UDP advertisement, then HTTP) | Not done |
@@ -110,7 +110,7 @@ Checked against this repository on 2026-11-19. "Lite" means the code in `package
 
 ### Analytics, localization, release
 
-| Android | Lite |
+| The existing Bloom Reader | This app |
 |---|---|
 | Segment analytics with location, a device and project id, and queuing while offline | `BRAnalytics.ts` is a stub |
 | 86 strings, translated through Crowdin, in 15 languages besides English | English strings hard-coded in `packages/shared/src/i18n/i18n.ts` |
@@ -126,7 +126,7 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - "Show Books on SD Card".
 - Share Bloom Reader app, which sends the APK file to another phone.
 - Location in analytics.
-- Whether a book that Android Bloom Reader already holds on a phone should appear in Lite when Lite replaces it on that phone.
+- Whether a book that the existing Bloom Reader already holds on a phone should appear in this app when this app replaces it on that phone.
 
 ## Deliberate differences
 

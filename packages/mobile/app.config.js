@@ -7,6 +7,7 @@ const releaseChannel = process.env.RELEASE_CHANNEL?.toLowerCase();
 
 export default {
     name: getAppName(),
+    // The slug names the team's Expo project, so it keeps the app's old name.
     slug: "bloom-reader-lite-mobile", // Used in Expo URLs or the project name in Expo Go, I think. I don't think it needs to vary based on release channel.
     version: "0.1.0",
     platforms: ["android", "ios"], // packages/web is a separate app, not Expo's web build of this one

@@ -9,14 +9,14 @@
 # changes the window in front. It works only for a process that could take the focus itself; when it fails, the
 # emulator could not take the focus either. Windows lifts the lock when this process ends.
 
-Add-Type -Namespace BloomReaderLite -Name Foreground -MemberDefinition @"
+Add-Type -Namespace BloomReader -Name Foreground -MemberDefinition @"
 [DllImport("user32.dll")] public static extern bool LockSetForegroundWindow(uint code);
 "@
 $LSFW_LOCK = 1
 # How long the lock stays after the window opens, for the window's first activation, which comes just after it shows.
 $afterWindowSeconds = 5
 
-if (-not [BloomReaderLite.Foreground]::LockSetForegroundWindow($LSFW_LOCK)) {
+if (-not [BloomReader.Foreground]::LockSetForegroundWindow($LSFW_LOCK)) {
     "not locked"
     exit
 }
