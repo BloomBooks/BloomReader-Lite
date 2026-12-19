@@ -75,7 +75,6 @@
             },
             "ios": {
                 // "appleId" is set via the EXPO_APPLE_ID environment variable
-                "ascAppId": "6466501176",
                 "appleTeamId": "3YE4W86L3G",
                 "companyName": "SIL International"
             }
