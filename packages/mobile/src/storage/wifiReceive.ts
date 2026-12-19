@@ -178,8 +178,12 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
         r.gettingBook = false;
         if (run !== r) return;
         if (result?.outcome === "added") {
-            // Its advertisements are not reported as up to date, since the screen has said that it arrived.
-            if (r.requestedTitle !== undefined) r.announced.add(r.requestedTitle);
+            // Its advertisements are not reported as up to date, since the screen has said that it arrived, and the
+            // version that it had is no longer the one on the phone.
+            if (r.requestedTitle !== undefined) {
+                r.announced.add(r.requestedTitle);
+                r.upToDate.delete(r.requestedTitle);
+            }
             report({ step: "done", item: result.item });
         } else {
             report({ step: "failed" });
