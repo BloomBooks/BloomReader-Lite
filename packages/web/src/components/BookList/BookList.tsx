@@ -261,7 +261,7 @@ export const BookList: FunctionComponent = () => {
     }, [intl]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
-    // after its downloadDone, so this waits for its row.
+    // after its downloadDone, so this waits for its row, which may be on a shelf that the user opens later.
     useEffect(() => {
         const key = scrollToKey.current;
         if (!key) return;
@@ -271,7 +271,7 @@ export const BookList: FunctionComponent = () => {
         if (!row) return;
         scrollToKey.current = undefined;
         scrollToTop(row);
-    }, [arrival, bookCollection]);
+    }, [arrival, list]);
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
