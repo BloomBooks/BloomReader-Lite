@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { createPageDataStore, KeyValueStorage } from "./pageData";
+import { createPageDataStore, KeyValueStorage, pageDataKey } from "./pageData";
 
 function memoryStorage(): KeyValueStorage & { items: Map<string, string> } {
     const items = new Map<string, string>();
@@ -78,7 +78,7 @@ test("before any book is opened there is nothing to restore or keep", async () =
 
 test("page data that cannot be read counts as none", async () => {
     const storage = memoryStorage();
-    storage.items.set(`bloomreader.pageData:${moon}`, "not JSON");
+    storage.items.set(pageDataKey(moon), "not JSON");
     const store = createPageDataStore(storage);
     store.bookOpened(moon);
     expect(await store.restoreMessage()).toEqual({ messageType: "restorePageData", pageData: {} });

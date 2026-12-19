@@ -1,5 +1,5 @@
 /** The oldest Chrome in the WebView that Bloom Player and Bloom Library work in, as in the existing Bloom Reader. */
-export const MIN_WEBVIEW_CHROME_VERSION = 54;
+const MIN_WEBVIEW_CHROME_VERSION = 54;
 
 /**
  * Whether the device's WebView is new enough, by its user agent, the test that the existing Bloom Reader's

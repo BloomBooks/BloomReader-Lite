@@ -7,7 +7,10 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
-/** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
+/**
+ * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads, and
+ * `bookOpened`, which is told the file path of each book that openBook unpacks, the book that Bloom Player shows next.
+ */
 export type HostHandlers = Pick<
     Handlers,
     | "showBookList"
@@ -15,25 +18,23 @@ export type HostHandlers = Pick<
     | "cancelDownloads"
     | "showToast"
     | "setSelecting"
->;
+> & { bookOpened(bookPath: string): void };
 
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
  * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
  * models/BookCollection.ts), so an answer never holds a collection older than the last write.
- * @param bookOpened Told the file path of each book that openBook unpacks, which Bloom Player shows next.
  */
 export function bridgeHandlers(
     getCollection: () => StoredCollection,
-    hostHandlers: HostHandlers,
-    bookOpened: (bookPath: string) => void = () => {}
+    { bookOpened, ...hostMethods }: HostHandlers
 ): Handlers {
     const findBook = (bookId: string) => {
         const path = bookPathFor(bookId);
         return getCollection().books.find((book) => book.filepath === path);
     };
     return {
-        ...hostHandlers,
+        ...hostMethods,
         getBookCollection: () => frontendCollection(getCollection()),
         getThumbnail: async ({ bookId }) => {
             const thumbPath = findBook(bookId)?.thumbPath;

@@ -217,7 +217,7 @@ test.each([
     ["just a string", 0],
 ])("Bloom Player's %j shows the book list %i times", (data, times) => {
     const showBookList = vi.fn();
-    receiveBloomPlayerMessage(data, showBookList);
+    receiveBloomPlayerMessage(data, { showBookList, storePageData: () => {} });
     expect(showBookList).toHaveBeenCalledTimes(times);
 });
 
@@ -227,6 +227,6 @@ test.each([
     [{ messageType: "backButtonClicked" }, []],
 ])("Bloom Player's %j keeps %j", (data, kept) => {
     const storePageData = vi.fn();
-    receiveBloomPlayerMessage(data, () => {}, storePageData);
+    receiveBloomPlayerMessage(data, { showBookList: () => {}, storePageData });
     expect(storePageData.mock.calls).toEqual(kept);
 });

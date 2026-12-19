@@ -9,7 +9,7 @@ import fs from "fs";
 import { androidStringsToIcu } from "../../web/scripts/androidStringsToIcu.mts";
 
 /** The ids that the native screens use. */
-export const nativeMessageIds = ["need_newer_webview", "restart", "app.startup.failed"];
+const nativeMessageIds = ["need_newer_webview", "restart", "app.startup.failed"];
 
 const l10nFolder = new URL("../../web/src/l10n/", import.meta.url);
 
@@ -25,14 +25,13 @@ export function nativeMessages(
     existingStrings: (tag: string) => string | undefined,
     newStrings: Record<string, { message: string }>
 ): Record<string, Record<string, string>> {
+    const newMessages = Object.fromEntries(Object.entries(newStrings).map(([id, { message }]) => [id, message]));
     return Object.fromEntries(
         ["en", ...tags].map((tag) => {
             const xml = existingStrings(tag);
             const all: Record<string, string> = {
                 ...(xml ? androidStringsToIcu(xml) : {}),
-                ...(tag === "en"
-                    ? Object.fromEntries(Object.entries(newStrings).map(([id, { message }]) => [id, message]))
-                    : {}),
+                ...(tag === "en" ? newMessages : {}),
             };
             return [tag, Object.fromEntries(nativeMessageIds.filter((id) => id in all).map((id) => [id, all[id]]))];
         })

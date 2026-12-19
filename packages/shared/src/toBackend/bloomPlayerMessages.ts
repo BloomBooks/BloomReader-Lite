@@ -42,6 +42,9 @@ export type StorePageDataMessage = {
 
 // TODO: Add the remaining ones.
 
+/** The file name of Bloom Player's page. */
+export const BLOOM_PLAYER_PAGE = "bloomplayer.htm";
+
 /** A message from the app to Bloom Player. */
 export type ToBloomPlayerMessage =
     | { messageType: "control"; pause: true }
@@ -55,6 +58,6 @@ export type ToBloomPlayerMessage =
  * on to the book list by the time the message goes.
  */
 export function bloomPlayerDeliveryScript(message: ToBloomPlayerMessage): string {
-    return `if (window.location.pathname.endsWith("/bloomplayer.htm")) { window.dispatchEvent(new MessageEvent("message", { data: ${scriptStringLiteral(JSON.stringify(message))} })); }
+    return `if (window.location.pathname.endsWith("/${BLOOM_PLAYER_PAGE}")) { window.dispatchEvent(new MessageEvent("message", { data: ${scriptStringLiteral(JSON.stringify(message))} })); }
 ${SCRIPT_LAST_LINE}`;
 }

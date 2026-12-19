@@ -105,7 +105,8 @@ function hostAndPage(
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
             setSelecting: vi.fn(),
-        }, bookOpened)
+            bookOpened,
+        })
     );
     const client = createClient(createWebViewPageTransport(window), {
         timeoutMs: 1000,

@@ -148,6 +148,8 @@ export const WebviewHost: FunctionComponent = () => {
             setDownloading(params.downloads.titles.length > 0);
         })
     );
+    // What the activities in each book keep for their pages, such as a quiz's answers.
+    const [pageData] = useState(() => createPageDataStore(AsyncStorage));
     const hostHandlers: HostHandlers = useMemo(
         () => ({
             showBookList,
@@ -156,15 +158,13 @@ export const WebviewHost: FunctionComponent = () => {
             showToast: ({ message }) =>
                 ToastAndroid.show(message, ToastAndroid.SHORT),
             setSelecting: ({ selecting }) => setSelecting(selecting),
+            bookOpened: pageData.bookOpened,
         }),
-        [showBookList, downloads]
+        [showBookList, downloads, pageData]
     );
-    // What the activities in each book keep for their pages, such as a quiz's answers.
-    const [pageData] = useState(() => createPageDataStore(AsyncStorage));
     const handlers = useMemo(
-        () =>
-            bridgeHandlers(getCurrentCollection, hostHandlers, pageData.bookOpened),
-        [hostHandlers, pageData]
+        () => bridgeHandlers(getCurrentCollection, hostHandlers),
+        [hostHandlers]
     );
     const sendToBloomPlayer = useCallback(
         (message: ToBloomPlayerMessage | undefined) => {
@@ -225,7 +225,10 @@ export const WebviewHost: FunctionComponent = () => {
             {
                 bridge: transport.deliver,
                 bloomPlayer: (data) =>
-                    receiveBloomPlayerMessage(data, showBookList, pageData.store),
+                    receiveBloomPlayerMessage(data, {
+                        showBookList,
+                        storePageData: pageData.store,
+                    }),
             }
         );
 
