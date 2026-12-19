@@ -225,4 +225,22 @@ describe("sharing", () => {
         await settle();
         expect(textButton("Cancel")).toBeDefined();
     });
+
+    test("a cancelled bundle whose request fails late neither stops the next bundle nor shows a message", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        let failFirst: (error: Error) => void = () => {};
+        shareBundle.mockImplementationOnce(() => new Promise((_, reject) => (failFirst = reject)));
+        longPress(row("shelf:animals"));
+        click(button("Share")!);
+        click(textButton("Cancel")!);
+        longPress(row("shelf:animals"));
+        click(button("Share")!);
+
+        act(() => failFirst(new Error("timed out")));
+        await settle();
+        // Only the Cancel of the first bundle stopped anything.
+        expect(cancelShareBundle).toHaveBeenCalledOnce();
+        expect(showToast).not.toHaveBeenCalled();
+        expect(textButton("Cancel")).toBeDefined();
+    });
 });
