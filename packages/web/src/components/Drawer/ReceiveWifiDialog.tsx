@@ -14,6 +14,7 @@ import { FunctionComponent, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { playArrivalSound } from "../arrivalSound";
+import { TransferPicture } from "../TransferPicture";
 import { wifiProgressText } from "./wifiProgressText";
 
 /**
@@ -92,27 +93,18 @@ export const ReceiveWifiDialog: FunctionComponent<{
                 >
                     {intl.formatMessage({ id: "get_books_local_wifi" })}
                 </h2>
-                <div
-                    role="img"
-                    aria-label={intl.formatMessage({ id: "app.wifi.picture" })}
+                <TransferPicture
+                    label={intl.formatMessage({ id: "app.wifi.picture" })}
                     css={css`
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        gap: 8px;
                         height: 80px;
                         margin: 0 40px;
-                        color: ${Color.primaryDark};
-                        svg {
-                            font-size: 48px;
-                        }
                     `}
                 >
                     <LaptopIcon />
                     <MenuBookIcon />
                     <ArrowForwardIcon />
                     <PhoneAndroidIcon />
-                </div>
+                </TransferPicture>
                 <div
                     ref={progressRef}
                     data-testid="wifi-progress"

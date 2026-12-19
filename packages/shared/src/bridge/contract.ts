@@ -165,8 +165,9 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the book list has books selected. While it has, Android's Back button ends the
-         * selection (see `endSelection`) instead of leaving the app.
+         * Tells the backend whether the book list has books selected, or shows a dialog of its own. While it does,
+         * Android's Back button sends `endSelection`, which closes the dialog or else ends the selection, instead of
+         * leaving the app.
          */
         setSelecting: {
             params: z.object({ selecting: z.boolean() }),
@@ -248,7 +249,8 @@ export const contract = {
          * Writes the books and shelves into one bundle (see packBundle) and sends it through the system's share sheet,
          * as the existing Bloom Reader shares a shelf or several items. It resolves once the sheet is shown, or with
          * `cancelled` when `cancelShareBundle` stopped it first. It rejects when the bundle cannot be written, and
-         * leaves no bundle behind. Writing many large books on a slow phone takes a while.
+         * leaves no bundle behind. Writing many large books on a slow phone takes a while. A client whose request
+         * fails, a timeout included, sends `cancelShareBundle`, because a timeout does not stop the backend.
          */
         shareBundle: {
             params: z.object({
@@ -301,7 +303,10 @@ export const contract = {
         downloadFailed: z.object({ downloads: downloadsSchema }),
         /** The download was cancelled and left no file behind. */
         downloadCancelled: z.object({ downloads: downloadsSchema }),
-        /** Android's Back button was pressed while the book list had books selected: the list clears the selection. */
+        /**
+         * Android's Back button was pressed while the book list had books selected or showed a dialog of its own: the
+         * list closes the dialog, or else clears the selection.
+         */
         endSelection: z.object({}),
         /**
          * Android's Back button was pressed while the navigation drawer or one of its dialogs was showing: the dialog

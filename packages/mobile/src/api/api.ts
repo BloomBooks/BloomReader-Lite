@@ -49,6 +49,8 @@ export function bridgeHandlers(
         const path = bookPathFor(bookId);
         return bookCollection.books.find((book) => book.filepath === path);
     };
+    const findShelf = (shelfId: string) =>
+        bookCollection.shelves.find((shelf) => shelf.id === shelfId);
     return {
         ...hostMethods,
         getBookCollection: () => frontendCollection(bookCollection),
@@ -74,7 +76,7 @@ export function bridgeHandlers(
         },
         // Deletes what is on the shelf too, as the existing Bloom Reader does.
         deleteShelf: async ({ shelfId }) => {
-            const shelf = bookCollection.shelves.find((s) => s.id === shelfId);
+            const shelf = findShelf(shelfId);
             if (!shelf) throw new Error("The shelf is not in the collection.");
             await deleteBookOrShelf(shelf);
         },
@@ -91,7 +93,7 @@ export function bridgeHandlers(
                     return book.filepath;
                 }),
                 ...shelfIds.map((shelfId) => {
-                    const shelf = bookCollection.shelves.find((s) => s.id === shelfId);
+                    const shelf = findShelf(shelfId);
                     if (!shelf) throw new Error("A shelf is not in the collection.");
                     return shelf.filepath;
                 }),

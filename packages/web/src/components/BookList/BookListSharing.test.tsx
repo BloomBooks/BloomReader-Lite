@@ -208,6 +208,8 @@ describe("sharing", () => {
 
         expect(showToast.mock.calls).toEqual([[{ message: "Failed to share books" }]]);
         expect(textButton("Cancel")).toBeUndefined();
+        // A request that timed out would leave the backend writing.
+        expect(cancelShareBundle).toHaveBeenCalledOnce();
     });
 
     test("a cancelled bundle that ends late does not close the dialog of the next one", async () => {
