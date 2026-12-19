@@ -6,6 +6,7 @@ import android.net.Uri
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import expo.modules.kotlin.modules.Module
@@ -290,7 +291,7 @@ private class FileServer(
     client.soTimeout = BLOCK_TIMEOUT_MS
     val input = client.getInputStream().buffered()
     val output = client.getOutputStream()
-    val headDeadline = System.currentTimeMillis() + HEAD_TIMEOUT_MS
+    val headDeadline = SystemClock.elapsedRealtime() + HEAD_TIMEOUT_MS
     val target = readLine(input, headDeadline)?.split(" ")?.getOrNull(1) ?: return
     val headers = mutableMapOf<String, String>()
     var lines = 0
@@ -324,8 +325,7 @@ private class FileServer(
         received = file.outputStream().buffered().use { copy(input, it, length) } == length
       }
     } catch (e: Exception) {
-      // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException, a target that Uri cannot read
-      // throws UnsupportedOperationException, and a book with no room for it an IOException.
+      // Any failure to read or save the book; the exception says which.
       Log.w(TAG, "The book did not arrive whole.", e)
     }
     // A server that was stopped while the book arrived has nobody to add it.
@@ -360,7 +360,7 @@ private class FileServer(
   private fun readLine(input: InputStream, deadline: Long): String? {
     val bytes = java.io.ByteArrayOutputStream()
     while (true) {
-      if (System.currentTimeMillis() > deadline) throw IOException("The request's head took too long to arrive.")
+      if (SystemClock.elapsedRealtime() > deadline) throw IOException("The request's head took too long to arrive.")
       val b = input.read()
       if (b < 0) return if (bytes.size() == 0) null else bytes.toString("ISO-8859-1")
       if (b == '\n'.code) break
