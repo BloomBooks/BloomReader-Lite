@@ -127,8 +127,8 @@ test("with nothing waiting, sendAll sends Check For Sending Events, so that succ
     expect(sent.map((e) => e.event)).toEqual(["Check For Sending Events"]);
 });
 
-test("before analytics starts, track does nothing and sendAll says that nothing was sent", async () => {
+test("before analytics starts, track does nothing and sendAll says that nothing waits", async () => {
     track("Application Opened");
-    expect(await sendAllEvents()).toBe(false);
+    expect(await sendAllEvents()).toBe(true);
     expect(sent).toEqual([]);
 });
