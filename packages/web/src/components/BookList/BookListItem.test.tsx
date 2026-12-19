@@ -1,8 +1,10 @@
 import type { BridgeClient } from "bloom-reader-shared/dist/bridge/client";
 import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { act } from "react";
+import { IntlProvider } from "react-intl";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { englishMessages } from "../../l10n/messages";
 import { BookListItem } from "./BookListItem";
 
 const { getThumbnail } = vi.hoisted(() => ({
@@ -44,7 +46,11 @@ function book(fields: Partial<Book>): Book {
 
 async function show(shown: Book) {
     await act(async () =>
-        root.render(<BookListItem book={shown} isSelected={false} />)
+        root.render(
+            <IntlProvider locale="en" messages={englishMessages}>
+                <BookListItem book={shown} isSelected={false} />
+            </IntlProvider>
+        )
     );
 }
 
@@ -74,4 +80,43 @@ test("a book without a thumbnail does not ask for one", async () => {
     await show(book({ hasThumbnail: false }));
     expect(getThumbnail).not.toHaveBeenCalled();
     expect(thumbnailSrc()).toBeUndefined();
+});
+
+const noThumbnailIcon = () =>
+    container.querySelector('[data-testid="no-thumbnail-icon"]');
+
+test("a book without a thumbnail shows the Bloom icon in its place", async () => {
+    await show(book({ hasThumbnail: false }));
+    expect(noThumbnailIcon()).not.toBeNull();
+});
+
+test("a book whose thumbnail cannot be found keeps the Bloom icon", async () => {
+    getThumbnail.mockRejectedValue(new Error("gone"));
+    await show(book({ hasThumbnail: true }));
+    expect(noThumbnailIcon()).not.toBeNull();
+    expect(thumbnailSrc()).toBeUndefined();
+});
+
+test("a book with a thumbnail shows the thumbnail and not the Bloom icon", async () => {
+    getThumbnail.mockResolvedValue({ url: "data:image/jpg;base64,A" });
+    await show(book({ hasThumbnail: true }));
+    expect(thumbnailSrc()).toBe("data:image/jpg;base64,A");
+    expect(noThumbnailIcon()).toBeNull();
+});
+
+const speakerIcon = () =>
+    container.querySelector<SVGElement>('[data-testid="speaker-icon"]')!;
+
+test("a talking book shows the speaker icon, named for screen readers", async () => {
+    await show(book({ hasThumbnail: false, features: ["talkingBook"] }));
+    expect(speakerIcon().style.visibility).toBe("visible");
+    expect(speakerIcon().getAttribute("aria-hidden")).toBe("false");
+    expect(speakerIcon().getAttribute("aria-label")).toBe("Talking Book");
+    expect(container.textContent).not.toContain("Talking Book");
+});
+
+test("a book without audio hides the speaker icon but keeps its place", async () => {
+    await show(book({ hasThumbnail: false, features: ["blind"] }));
+    expect(speakerIcon().style.visibility).toBe("hidden");
+    expect(speakerIcon().getAttribute("aria-hidden")).toBe("true");
 });

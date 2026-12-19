@@ -117,6 +117,21 @@ test("returns the imported book even when saving the collection fails", async ()
     expect(collection.books).toEqual([sampleBook]);
 });
 
+test("importing a file that the collection holds under another spelling of its path replaces that book", async () => {
+    const storedBook = { filepath: "file:///Books/The%20Moon.bloompub", title: "old" };
+    stored.set("bloomreader.books.books", JSON.stringify([storedBook]));
+
+    const collection = await importBookToCollection(
+        "file:///Books/The Moon.bloompub",
+        null
+    );
+
+    expect(importBookFile).toHaveBeenCalledWith(storedBook.filepath);
+    expect(collection.books.map((b) => b.filepath)).toEqual([
+        storedBook.filepath,
+    ]);
+});
+
 test("tells its listeners of each change to the collection, whatever made it", async () => {
     const seen: string[][] = [];
     const unsubscribe = subscribeToCollectionChanges((collection) =>

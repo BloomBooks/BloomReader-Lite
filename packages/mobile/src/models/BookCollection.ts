@@ -43,7 +43,10 @@ export function importBookToCollection(
 ): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
-        const book = await BookStorage.importBookFile(filepath);
+        // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
+        const book = await BookStorage.importBookFile(
+            asStoredPaths([filepath], stored)[0]
+        );
         const collection = mergeIntoCollection(stored, {
             books: [book],
             shelves: [],

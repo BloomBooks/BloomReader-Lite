@@ -8,10 +8,11 @@ export class Color {
     static deemphasizeText = "#AAAAAA";
     static downloadButtons = "#4DF63E";
     static newBookHighlight = "#80D8FF";
+    // #4E4E4E at the existing Bloom Reader's fillAlpha of 0.483.
+    static speakerIcon = "rgba(78, 78, 78, 0.483)";
 
     // BloomReader-RN colors
     static darkRed = "#9C3F36";
-    static speakerIcon = "#4E4E4E80";
 
     // BloomDesktop colors
     static bloomDisabledOpacity = 0.38;

@@ -37,13 +37,13 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| App bar `#4E4E4E` with the drawer toggle and the Bloom Reader logo, no title text | Present. Logo is sized as two thirds of the width; Android uses the logo's own size (about 179dp by 46dp). |
-| Row: 64dp thumbnail with 16dp start margin, 16dp top margin between rows, no divider, title wraps | Row exists with a 64px thumbnail. Margins, padding and title size (20px, chosen here) do not follow the Android layout. |
-| A book with no thumbnail shows the Bloom icon outline in `#D65649` | Shows nothing |
-| Speaker icon, 10dp high, `#4E4E4E` at 48% opacity, for books with audio | Shows the text "Talking Book" |
-| Title is the `title` string in `meta.json`; file name when that is missing | Uses `allTitles["en"]`, then `title` |
-| Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | `localeCompare` on the display name |
-| Two files with the same title both appear | Removes the older of two books with the same file name |
+| App bar `#4E4E4E` with the drawer toggle and the Bloom Reader logo, no title text | The same, with the logo at its own size, 179px by 46px. |
+| Row: 64dp thumbnail with 16dp start margin, 16dp top margin between rows, no divider, title wraps | The same, in CSS pixels for dp, with the title at 16px (`textAppearanceListItem`). |
+| A book with no thumbnail shows the Bloom icon outline in `#D65649` | Shows the Material icon `LocalFloristOutlined` in `#D65649`, also while the thumbnail loads |
+| Speaker icon, 10dp high, `#4E4E4E` at 48% opacity, for books with audio | The same, with the Material icon `VolumeUp`. It keeps its place, hidden, in the rows of other books. |
+| Title is the `title` string in `meta.json`; file name when that is missing | The same. A book whose `meta.json` has no `allTitles` is still left out. |
+| Sorted with a natural-number, case-insensitive comparison ("Book 2" before "Book 10"); books and shelves mixed | The same comparison (`naturalCompare` in `packages/shared`). Items with the same name keep the backend's order, not the order of their paths. |
+| Two files with the same title both appear | The same. Two spellings of one file's path, percent-encoded differently, make one entry. |
 | "Get more books from our library": full width, 1dp `#D65649` border with 7dp radius, search icon, opens the library screen | Button exists with the same label, icon and width, but with MUI's border. It opens the library site over the book list, which stays loaded underneath. |
 | Tap opens the book; long press starts selection with Share and Delete; selected row `#DDDDDD` | The same for books, without Share: a long press (500 ms) selects a book, a bar with a back arrow and Delete covers the app bar, a tap adds or removes a book, and Delete shows only while one book is selected. Back, the bar's arrow, a tap outside the rows, or removing the last book ends the selection. Shelf rows cannot be selected yet. |
 | Delete asks "Delete from device?" with "Delete now" | The same for a book, with the button "Cancel" (the English of `android.R.string.no`). The mobile backend deletes the book's file, its thumbnail, and the unpacked copy of the book opened last. Deleting a shelf is not built. |
@@ -137,3 +137,4 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
 - A tap outside the rows ends a selection, as Back does. The existing Bloom Reader ends its action mode only through Back, the bar's close control, or by removing the last selected item. A tap on the empty part of the list does nothing there.
 - Deleting a book also deletes its thumbnail and the unpacked copy of the book opened last, which is made again when a book is opened. The existing Bloom Reader leaves the cached thumbnail in `.thumbs`. Nothing else uses them once the book is gone.
+- A book with no thumbnail shows the Material icon `LocalFloristOutlined`, where the existing Bloom Reader draws its own Bloom icon outline. This project adds no icon image files, and the repository holds no SVG of the Bloom icon.
