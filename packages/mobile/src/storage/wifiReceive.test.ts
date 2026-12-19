@@ -1,13 +1,15 @@
 import type { FileImport, WifiProgress } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
-// The receiver's own device uses these. The tests give it a fake device instead.
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+// The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a
+// fake native module.
+const native = vi.hoisted(() => ({ module: null as unknown }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => native.module }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
 const safeUnlink = vi.hoisted(() => vi.fn());
-vi.mock("../util/FileUtil", () => ({ newCacheFolder: () => "", safeUnlink }));
+vi.mock("../util/FileUtil", () => ({ newCacheFolder: () => "file:///cache/wifi/1", safeUnlink }));
 vi.mock("./openFiles", () => ({ fileIn: () => "" }));
 
 import { createWifiReceiver, WifiDevice, wifiDevice } from "./wifiReceive";
@@ -363,8 +365,46 @@ describe("stopping", () => {
 });
 
 describe("the device", () => {
+    /** A native module whose file server reports the book given, or a failure, when `arrive` is called. */
+    function fakeNative() {
+        const listeners: Record<string, (event: { server: number; uri?: string | null }) => void> = {};
+        native.module = {
+            startFileServer: () => 7,
+            stopFileServer: () => {},
+            addListener: (event: string, listener: (event: { server: number }) => void) => {
+                listeners[event] = listener;
+                return { remove: () => {} };
+            },
+        };
+        return { arrive: (uri: string | null) => listeners.onFileReceived({ server: 7, uri }) };
+    }
+
+    afterEach(() => {
+        native.module = null;
+        safeUnlink.mockClear();
+    });
+
     test("deletes a book that arrived with its server's folder, so no folder is left in the cache", () => {
-        wifiDevice(vi.fn()).remove("file:///cache/wifi/3/The%20Moon.bloompub");
-        expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/3");
+        const fake = fakeNative();
+        const device = wifiDevice(vi.fn());
+        device.startFileServer({ receiving: () => {}, received: () => {} });
+        fake.arrive("file:///cache/wifi/1/The%20Moon.bloompub");
+        // The receiver stops the server before it adds the book, which still needs the folder.
+        device.stopFileServer();
+        expect(safeUnlink).not.toHaveBeenCalled();
+        device.remove("file:///cache/wifi/1/The%20Moon.bloompub");
+        expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/1");
+    });
+
+    test.each([
+        ["a book failed", (fake: ReturnType<typeof fakeNative>) => fake.arrive(null)],
+        ["no book came", () => {}],
+    ])("deletes the server's folder when it stops after %s", (_, happen) => {
+        const fake = fakeNative();
+        const device = wifiDevice(vi.fn());
+        device.startFileServer({ receiving: () => {}, received: () => {} });
+        happen(fake);
+        device.stopFileServer();
+        expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/1");
     });
 });
