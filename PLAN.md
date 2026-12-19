@@ -33,8 +33,8 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Build the two missing targets
 
-- Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the site's messages (`handleMessageReceived`).
-- Web: write a browser backend for `IBloomReaderLiteApi` (store books, unzip them, serve them to Bloom Player), and decide where it is hosted. Only a mock backend exists.
+- Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, and the bridge's contract (`packages/shared/src/bridge`).
+- Web: write a browser backend for the bridge's contract (`packages/shared/src/bridge`): store books, unzip them, serve them to Bloom Player. It runs in the frontend's page, joined to it by `createInProcessTransportPair`, as the mock backend is. Decide where it is hosted.
 
 ### Features that only Android needs
 
@@ -42,7 +42,7 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Features that are stubbed or missing on every target
 
-- Delete book. `deleteBook` throws "not implemented".
+- Delete book. The bridge has no method for it yet, and the book list has no way to ask.
 - Download progress and "book added" messages. The UI for these is commented out.
 - Point "Get more books" at bloomlibrary.org instead of alpha.bloomlibrary.org.
 - Drawer: it does not close, and its menu items do nothing.
@@ -65,11 +65,11 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - Analytics. `BRAnalytics` is stubbed, and Bloom Player's analytics, book stats and page messages are ignored.
 - Saving Bloom Player page data, so that a reader's place survives rotation and reopening.
 - Error log writing and the "email error log" action.
-- Validate the content of messages arriving from the WebView. The app checks which page posted each one and the per-launch token of its own pages (`bridgeAccess.ts`), but takes a message from its own pages as it comes, and `originWhitelist` is `*`.
+- The WebView's `originWhitelist` is `*`. The app checks which page posted each message and the per-launch token of its own pages (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
 
 ### Testing
 
-- Unit tests for `shared` and for each backend. The only tests are those of the script that mobile injects into the WebView (`vp run test`).
+- Unit tests for each backend's handlers of the bridge's methods, beyond mobile's.
 - End-to-end tests on each platform that cover the same flows: first launch with the sample book, open and read, download from Bloom Library, delete, bookshelves, language switch.
 - Choose a tool for each target: a browser driver for web, an Electron driver for desktop, and a device-level tool for iOS and Android that can see inside the WebView.
 - Run them in CI. The iOS Simulator workflow runs two Maestro scripts from `packages/mobile/e2e`, only when someone starts it by hand. Decide which checks run on pull requests for all platforms together.

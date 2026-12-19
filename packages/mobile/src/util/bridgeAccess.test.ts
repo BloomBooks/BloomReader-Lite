@@ -75,17 +75,19 @@ describe("bridgeAccess with what iOS gives", () => {
 
 describe("mayHandle", () => {
     test.each<[BridgeAccess, unknown, boolean]>([
-        ["full", "get-thumbnail", true],
-        ["full", "go_home", true],
-        ["library", "go_home", true],
-        ["library", "get-thumbnail", false],
-        ["library", "get-book-collection", false],
-        ["library", "console-log", false],
+        ["full", "getThumbnail", true],
+        ["full", "showBookList", true],
+        ["library", "showBookList", true],
+        ["library", "go_home", false],
+        ["library", "getThumbnail", false],
+        ["library", "getBookCollection", false],
+        ["library", "openBook", false],
+        ["library", "consoleLog", false],
         ["library", "backButtonClicked", false],
         ["library", undefined, false],
-        ["none", "go_home", false],
-        ["none", "get-thumbnail", false],
-    ])("%s access, %s: %s", (access, messageType, expected) => {
-        expect(mayHandle(access, messageType)).toBe(expected);
+        ["none", "showBookList", false],
+        ["none", "getThumbnail", false],
+    ])("%s access, %s: %s", (access, method, expected) => {
+        expect(mayHandle(access, method)).toBe(expected);
     });
 });
