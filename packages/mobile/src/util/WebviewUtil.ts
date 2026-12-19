@@ -19,6 +19,7 @@ window.postMessage = function(data) {
         };
         const customLogger = (logLevel, message, ...optionalParams) => {
             if (message instanceof Error) message = errorText(message);
+            optionalParams = optionalParams.map((param) => (param instanceof Error ? errorText(param) : param));
             postToNative(JSON.stringify({ kind: 'event', method: 'consoleLog', params: { logLevel, message, optionalParams } }));
         }
         console = Object.assign({}, console, {

@@ -95,6 +95,14 @@ describe("the script injected before a page loads", () => {
         });
     });
 
+    test("an Error that the page logs after its message reaches native as its text, not as {}", () => {
+        const page = fakePage("file:");
+        const error = vm.runInContext('const e = new Error("play failed"); e.stack = "at play (player.js:1)"; e', page.context);
+        (page.context.console as unknown as Console).error("Video play failed", error);
+        const { message } = JSON.parse(page.received[0]);
+        expect(JSON.parse(message).params.optionalParams).toEqual(["Error: play failed\nat play (player.js:1)"]);
+    });
+
     test("an error event without an error object reaches native with its message", () => {
         const page = fakePage("file:");
         page.listeners.get("error")!({ error: null, message: "Script error." });

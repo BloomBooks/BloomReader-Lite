@@ -43,3 +43,21 @@ test("an error that is not fatal is written and reported as not fatal", () => {
     expect(log.mock.calls).toEqual([["Uncaught error: gone"]]);
     expect(report.mock.calls).toEqual([["gone", false]]);
 });
+
+test("an error that cannot be written as text is still reported", () => {
+    const { report, errorUtils, throwUncaught } = fakeErrorUtils();
+    recordUncaughtErrors(errorUtils, vi.fn());
+    const unprintable = { toString: null };
+    expect(() => throwUncaught(unprintable, true)).toThrow();
+    expect(report.mock.calls).toEqual([[unprintable, true]]);
+});
+
+test("installing twice, as Fast Refresh does, writes each error once", () => {
+    const { report, errorUtils, throwUncaught } = fakeErrorUtils();
+    const log = vi.fn();
+    recordUncaughtErrors(errorUtils, log);
+    recordUncaughtErrors(errorUtils, log);
+    throwUncaught("gone", false);
+    expect(log).toHaveBeenCalledOnce();
+    expect(report).toHaveBeenCalledOnce();
+});
