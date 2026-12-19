@@ -201,3 +201,11 @@ test("a .bloomshelf download is saved as a shelf, put in the collection as a she
         },
     ]);
 });
+
+test("a book is told the Bloom Library page that asked for its download, which its analytics event names", async () => {
+    const page = "https://alpha.bloomlibrary.org/app-hosted-v1/language:af/book/FONq0aa85h?lang=af";
+    const done = service.start("https://example.org/b/Spider.bloompub", page);
+    running[0].finish();
+    await done;
+    expect(addBook).toHaveBeenCalledWith("file:///books/Spider.bloompub", page);
+});

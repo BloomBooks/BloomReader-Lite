@@ -12,9 +12,9 @@ import {
     withoutItems,
     withoutMissingFiles,
 } from "@shared/books/storedCollection";
+import type { BookMeta } from "@shared/books/bookMeta";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
-import * as BRAnalytics from "../util/BRAnalytics";
 import { castUnknownErrorToString, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile, safeUnlink } from "../util/FileUtil";
 
@@ -37,23 +37,30 @@ export function syncCollectionAndFetch(): Promise<StoredCollection> {
     });
 }
 
+/**
+ * Reads a book file into the collection, and gives the collection with the book.
+ * @param onAdded Is given the book's meta.json once the book is in the collection.
+ */
 export function importBookToCollection(
     filepath: string,
-    importMethod: BRAnalytics.AddedBooksMethod | null
+    onAdded?: (meta: BookMeta) => void
 ): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
-        const book = await BookStorage.importBookFile(
-            asStoredPaths([filepath], stored)[0]
-        );
+        const path = asStoredPaths([filepath], stored)[0];
+        let meta: BookMeta | undefined;
+        // Only a caller that asks is given meta.json.
+        const book = onAdded
+            ? await BookStorage.importBookFile(path, (m) => (meta = m))
+            : await BookStorage.importBookFile(path);
         const collection = mergeIntoCollection(stored, {
             books: [book],
             shelves: [],
         });
         await writeCollection(collection);
 
-        if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
+        if (meta) onAdded?.(meta);
         return {
             ...collection,
             newBook: book,
@@ -80,17 +87,6 @@ export function importShelfToCollection(filepath: string): Promise<StoredShelf> 
         return shelf;
     });
 }
-
-// export async function importBookDirToCollection(
-//   srcDir: string
-// ): Promise<BookCollection> {
-//   const newItems = await BookStorage.importBooksDir(srcDir);
-//   const collection = await getBookCollection();
-//   const newCollection = addToCollection(collection, newItems);
-//   writeCollection(newCollection);
-//   BRAnalytics.addedBooks("FileIntent", newItems.books.map(b => b.title));
-//   return newCollection;
-// }
 
 export async function updateBookListFormatIfNeeded(
     oldFormatVersion: string | null

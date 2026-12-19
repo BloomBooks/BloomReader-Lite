@@ -11,6 +11,17 @@ export interface BookMeta {
     /** 0 when meta.json gives none. */
     bloomdVersion: number;
     brandingProjectName?: string;
+    /** The rest are for the analytics event "Download Book" only. Each is undefined when meta.json gives no text. */
+    bookInstanceId?: string;
+    originalTitle?: string;
+    publisher?: string;
+    originalPublisher?: string;
+}
+
+/** A field of meta.json when it is text. */
+function textField(meta: Record<string, unknown>, name: string): string | undefined {
+    const value = meta[name];
+    return typeof value === "string" ? value : undefined;
 }
 
 /**
@@ -30,6 +41,10 @@ export function parseBookMeta(metaJson: string): BookMeta {
         features: meta.features,
         bloomdVersion: meta.bloomdVersion ? meta.bloomdVersion : 0,
         brandingProjectName: meta.brandingProjectName,
+        bookInstanceId: textField(meta, "bookInstanceId"),
+        originalTitle: textField(meta, "originalTitle"),
+        publisher: textField(meta, "publisher"),
+        originalPublisher: textField(meta, "originalPublisher"),
     };
 }
 

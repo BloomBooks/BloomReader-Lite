@@ -1,0 +1,98 @@
+import type { QueuedEvent } from "./eventQueue";
+import type { AppBuild } from "./events";
+
+/**
+ * Where the events go: Bloom Library's proxy for Segment's API, which the existing Bloom Reader also uses. It sends
+ * each Segment request to this host in place of api.segment.io, keeping the path.
+ */
+export const ANALYTICS_URL = "https://analytics.bloomlibrary.org/v1/import";
+
+/**
+ * The write keys of the existing Bloom Reader's three Segment sources. The events of this app go to the same sources,
+ * and its app id (context.app.namespace) tells them apart from the existing Bloom Reader's.
+ */
+export const WRITE_KEYS = {
+    /** BloomReaderTest */
+    test: "FSepBapJtfOi3FfhsEWQjc2Dw0O3ixuY",
+    /** BloomReaderBeta */
+    beta: "HRltJ1F4vEVgCypIMeRVnjLAMUTAyOAI",
+    /** BloomReader */
+    release: "EfisyNbRjBYIHyHZ9njJcs5dWF4zabyH",
+};
+
+/**
+ * The write key for a build. As in the existing Bloom Reader, development builds and every build that is not a
+ * release or beta go to the test source; the existing Bloom Reader sends its debug builds and its alpha flavor there.
+ * @param releaseChannel RELEASE_CHANNEL when the app was built (see app.config.js).
+ * @param isDevelopmentBuild Whether the JavaScript is a development bundle (`__DEV__`).
+ */
+export function writeKeyFor(releaseChannel: string | undefined, isDevelopmentBuild: boolean): string {
+    if (isDevelopmentBuild) return WRITE_KEYS.test;
+    if (releaseChannel === "release") return WRITE_KEYS.release;
+    if (releaseChannel === "beta") return WRITE_KEYS.beta;
+    return WRITE_KEYS.test;
+}
+
+/**
+ * The body of a request to Segment's batch API: one "track" message for each event.
+ * @param contextFor The context of an event made by the given build of the app.
+ */
+export function segmentBatch(
+    events: QueuedEvent[],
+    anonymousId: string,
+    contextFor: (build: AppBuild) => Record<string, unknown>,
+    sentAt: Date
+) {
+    return {
+        batch: events.map((e) => ({
+            type: "track",
+            messageId: e.messageId,
+            event: e.event,
+            properties: e.properties,
+            timestamp: e.timestamp,
+            anonymousId,
+            context: contextFor(e.build),
+            integrations: {},
+        })),
+        sentAt: sentAt.toISOString(),
+    };
+}
+
+/** How long a request may take before it counts as failed and its events wait for the next try. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * Posts a batch to the analytics service. It resolves when the service took the batch, and also when it refused it
+ * as malformed (a 4xx status other than 408 and 429), because such a batch would be refused every time; it is then logged and
+ * dropped. It rejects when the device is offline, the request times out, or the service asks to be tried again later,
+ * so that the events wait in the queue.
+ */
+export async function postBatch(
+    fetchFn: typeof fetch,
+    writeKey: string,
+    body: ReturnType<typeof segmentBatch>
+): Promise<void> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS);
+    let response: Response;
+    try {
+        response = await fetchFn(ANALYTICS_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Basic ${btoa(`${writeKey}:`)}`,
+            },
+            body: JSON.stringify(body),
+            signal: abort.signal,
+        });
+    } finally {
+        clearTimeout(timer);
+    }
+    if (response.ok) return;
+    if (response.status === 408 || response.status === 429 || response.status >= 500) {
+        throw new Error(`The analytics service answered ${response.status}.`);
+    }
+    console.warn(
+        `The analytics service refused ${body.batch.length} events (${response.status}); they are dropped.`
+    );
+}

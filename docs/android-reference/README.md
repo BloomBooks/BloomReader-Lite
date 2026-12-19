@@ -67,7 +67,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Find lost books | Listed, disabled |
 | "Check Location Analytics", in alpha and debug builds only | Missing |
 | Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | The same dialogs, with the texts in `packages/web/src/about`. Web addresses and email addresses in them are links that open outside the app. About Bloom Reader's text names this app's repository and leaves out the credits for parts that only the existing Bloom Reader uses. |
-| Two analytics lines: "Attempting to send reading stats..." and "Stats ID: ..." | Missing |
+| Two analytics lines: "Attempting to send reading stats..." and "Stats ID: ..." | The first, in the same colours: each time the drawer opens it sends the events that wait, sending "Check For Sending Events" when none do, and then says "✓ All reading stats sent.". While the service cannot be reached it tries again every 5 seconds (see "Deliberate differences"). "Stats ID" is missing, with the device and project id. |
 
 ### Reader
 
@@ -76,7 +76,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | bloom-player `^2.20.1` | bloom-player `^2.22.0` |
 | URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same |
 | `backButtonClicked` closes the reader | Shows the book list again, as does Android's Back button |
-| `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
+| `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | The same (`packages/mobile/src/analytics/readingReport.ts`): `sendAnalytics` is queued as it arrives; the last `updateBookProgressReport` ("Pages Read") goes when the book is no longer shown, with `readDuration`, the whole seconds the book was open with the app in front, as text. A report whose book never closed is sent when the app next starts. |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
 | `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
 | Sends `control` messages with `pause` and `resume` when the app leaves and returns | The same, when the app goes to the background and when it becomes active again |
@@ -100,7 +100,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | A download is whatever the WebView's `DownloadListener` reports; the file goes to the books folder | iOS and Android, through `onFileDownload`; on Android this needs the patch to react-native-webview in `patches/`. The app's download service (`packages/mobile/src/storage/downloads.ts`) downloads the file into `bl-downloads` with `expo-file-system` and moves it into the books folder once it is whole, not through a system download manager, so a download stops when the app stops. A download that fails or is cancelled leaves no file. Nothing on web or desktop. |
 | Progress bar, 70dp high, "Downloading <title>", CANCEL in `#4DF63E` | The same, drawn by the book list (`DownloadBar.tsx`). While a download runs, the library's WebView stops 71dp short of the bottom, so the bar shows below the library too. Several downloads share the bar, with "Downloading books" and their average progress, and Cancel stops all of them. |
 | "Book download is complete" with READ NOW; "Book downloads are complete" with VIEW BOOKS | Not built. The progress bar goes when the last download ends. |
-| Analytics event `Download Book` | Not sent |
+| Analytics event `Download Book` | The same properties, from the book's `meta.json` and the Bloom Library page that the library's WebView showed when the download started, sent once the book is in the collection. Not for a shelf. |
 
 ### Getting books in by other routes
 
@@ -116,7 +116,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| Segment analytics with location, a device and project id, and queuing while offline | `BRAnalytics.ts` is a stub |
+| Segment analytics with location, a device and project id, and queuing while offline | The same events with the same names and properties (`packages/mobile/src/analytics`), to the same Segment sources through `analytics.bloomlibrary.org`: Segment's lifecycle events, "Install Attributed", "Download Book", Bloom Player's events and "Check For Sending Events". The app id in each event's context tells this app's events apart. Development builds and every channel but `beta` and `release` go to the test source, as the existing Bloom Reader's debug builds and alpha flavor do. Events wait in a queue of at most 1000 in AsyncStorage while the phone is offline. No location, and no device or project id. Android only. |
 | 86 strings, translated through Crowdin, in 15 languages besides English | The same strings in the same 15 languages, read from the existing Bloom Reader's Crowdin file and converted to react-intl messages (`packages/web/src/l10n`). The few strings that only this app has are English only. |
 | UI language follows the device | Follows the device. Shelf names follow the device's language, as in the existing Bloom Reader; book titles are still chosen in English. |
 | Alpha and production flavors with separate application ids; published to Google Play | EAS channels exist. Nothing has been published. |
@@ -130,6 +130,7 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - "Show Books on SD Card".
 - Share Bloom Reader app on iOS, which has no APK to send. The dialog is shown there too, and its Share fails.
 - Location in analytics.
+- The device and project id for analytics ("Stats ID"), which the existing Bloom Reader reads from `deviceId.json` in the `Bloom` folder or from a dialog that a triple tap in the drawer opens.
 - Whether a book that the existing Bloom Reader already holds on a phone should appear in this app when this app replaces it on that phone.
 
 ## Deliberate differences
@@ -161,3 +162,8 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - The "Share Bloom Reader app" dialog and the dialog shown while a bundle is written show Material icons of phones, a book and an arrow, where the existing Bloom Reader shows its PNG pictures `share_apk` and `share_books`. The project adds no image files for icons.
 - The files that sharing writes, the bundle and the copy of the APK, are deleted when the app next starts, and each is replaced by the next of its kind. The existing Bloom Reader deletes them when a list screen resumes and they are more than a day old. Both leave the file in place long enough for the app that the user chose to read it.
 - The share sheet's title for one book, "Share <name>", uses the book's title, because the frontend knows a book by its id and title, not its file. The existing Bloom Reader uses the name of the book's file. Android 10 and later show no title on the share sheet.
+- Analytics events are queued and sent by the app's own code (`packages/mobile/src/analytics`) in Segment's message format, not by Segment's Android library, which a React Native app cannot use. The queue keeps the library's limit of 1000 events, dropping the oldest, and is sent as the library sends it by default: once 20 events wait, or 30 seconds after an event arrives. Each event's context names the app, the operating system, the device's make and model, the screen, the locale and time zone, and `majorMinor`; unlike the library's, it has no device id, network or carrier, and its `library.name` is `bloom-reader-lite`. Each installation has a random id of its own, as the library gives one.
+- "Application Updated" is sent when the version or the build number changes; Segment's library looks at the build number only. A phone that had a build of this app from before analytics sends "Application Installed" and "Install Attributed" on its first start with analytics.
+- The reading report is saved again, with its reading time, when the app goes to the background, not only when Bloom Player sends a new one. A report whose book never closed then has the time read before the app stopped.
+- The drawer's "Attempting to send reading stats..." line tries to send every 5 seconds while the drawer is open and the service cannot be reached. The existing Bloom Reader polls its library's counter every second, with no end, and sends "Check For Sending Events" only when it cannot tell whether an event waits; this app's queue always knows, so it sends that event exactly when nothing waits.
+- Analytics show no "Using Test Analytics" message in test builds, read no `UseTestAnalytics` file and do not turn themselves off in Firebase Test Lab. This app's builds have no `Bloom` folder to read the file from and are not run in Test Lab, and nearly all of them use the test source, so the message would show at every start.

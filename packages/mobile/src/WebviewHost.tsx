@@ -17,6 +17,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
+import { readingReport } from "./analytics/appAnalytics";
 import { bridgeEventHandlers, HostHandlers, useBridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
 import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage";
@@ -59,6 +60,9 @@ export const WebviewHost: FunctionComponent = () => {
         title: string;
         canGoBack: boolean;
     }>();
+    // The page that Bloom Library's WebView shows, which a download names in its analytics event, as the existing
+    // Bloom Reader takes it from its WebView when a download starts. A ref, because only the download reads it.
+    const libraryPage = useRef("");
     const [downloading, setDownloading] = useState(false);
     const appScreen = screenAt(activeUrl);
     const screen = library ? "library" : appScreen;
@@ -188,7 +192,10 @@ export const WebviewHost: FunctionComponent = () => {
             setSelecting: ({ selecting }) => setSelecting(selecting),
             setDrawerOpen: ({ open }) => setDrawerOpen(open),
             setShelfOpen: ({ open }) => setShelfOpen(open),
-            bookOpened: pageData.bookOpened,
+            bookOpened: (bookPath) => {
+                pageData.bookOpened(bookPath);
+                readingReport.bookOpened();
+            },
             importReceivedFile: fileOpener.importReceived,
             openFileFromDevice: fileOpener.pickAndImport,
             startWifiReceive: wifiReceiver.start,
@@ -216,6 +223,12 @@ export const WebviewHost: FunctionComponent = () => {
         );
         return () => subscription.remove();
     }, [appScreen, sendToBloomPlayer]);
+    // An effect, because the reading report lives outside React, and the screen leaving the book is what closes the
+    // book. Its progress report goes then, as the existing Bloom Reader sends it when its reader screen closes.
+    useEffect(() => {
+        if (appScreen !== "book") return;
+        return () => readingReport.bookClosed();
+    }, [appScreen]);
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -247,11 +260,13 @@ export const WebviewHost: FunctionComponent = () => {
     const onMessage = (event: WebViewMessageEvent) =>
         receiveMessage(event.nativeEvent, Locations.WebRootFolder, BRIDGE_TOKEN, {
             bridge: transport.deliver,
-            bloomPlayer: (data) =>
+            bloomPlayer: (data) => {
                 receiveBloomPlayerMessage(data, {
                     showBookList,
                     storePageData: pageData.store,
-                }),
+                });
+                readingReport.receive(data);
+            },
         });
 
     return (
@@ -357,6 +372,7 @@ export const WebviewHost: FunctionComponent = () => {
                         javaScriptEnabled={true}
                         mediaPlaybackRequiresUserAction={false}
                         onNavigationStateChange={(event: WebViewNavigation) => {
+                            libraryPage.current = event.url;
                             setLibrary(
                                 (open) =>
                                     open && {
@@ -382,7 +398,7 @@ export const WebviewHost: FunctionComponent = () => {
                         // On Android this needs the patch to react-native-webview in patches/, without which the
                         // WebView saves the file to the public Downloads folder instead.
                         onFileDownload={(event: FileDownloadEvent) =>
-                            downloads.start(event.nativeEvent.downloadUrl)
+                            downloads.start(event.nativeEvent.downloadUrl, libraryPage.current)
                         }
                     />
                 </View>

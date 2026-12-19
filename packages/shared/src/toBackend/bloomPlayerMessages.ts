@@ -5,20 +5,31 @@ import { SCRIPT_LAST_LINE, scriptStringLiteral } from "../bridge/webView";
 
 export type BloomPlayerMessage =
     | SendAnalyticsMessage
+    | UpdateBookProgressReportMessage
     | LogErrorMessage
     | BackButtonClickedMessage
     | StorePageDataMessage;
 
 export type BloomPlayerMessageTypes = BloomPlayerMessage["messageType"];
 
+/**
+ * An analytics event to send now, such as "BookOrShelf opened" or a quiz's result. `params` are the event's
+ * properties: the book's own (title, bookInstanceId, contentLang and the like) and the event's.
+ */
 export type SendAnalyticsMessage = {
     messageType: "sendAnalytics";
-    event: "comprehension" | string;
-    params: {
-        possiblePoints: number;
-        actualPoints: number;
-        percentRight: number;
-    };
+    event: string;
+    params: Record<string, unknown>;
+};
+
+/**
+ * The reading progress of the open book so far, as an analytics event ("Pages Read") that the app sends once, when
+ * the book closes. Each message takes the place of the one before.
+ */
+export type UpdateBookProgressReportMessage = {
+    messageType: "updateBookProgressReport";
+    event: string;
+    params: Record<string, unknown>;
 };
 
 export type LogErrorMessage = {

@@ -5,7 +5,6 @@ import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
-import type { AddedBooksMethod } from "../util/BRAnalytics";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
@@ -31,7 +30,7 @@ export type ImportDevice = {
     /** Moves a file into the books folder under a name, in place of any file of that name, and gives its new path. */
     moveToBooksFolder: (path: string, name: string) => Promise<string>;
     /** Puts the book file into the collection, and gives the book as the frontend sees it. */
-    addBook: (path: string, method: AddedBooksMethod) => Promise<Book>;
+    addBook: (path: string) => Promise<Book>;
     /** Puts the shelf file into the collection, and gives the shelf as the frontend sees it. */
     addShelf: (path: string) => Promise<Shelf>;
     /** Deletes a file or folder. */
@@ -102,7 +101,7 @@ export function createFileOpener(d: ImportDevice = device) {
     // started the app arrives asynchronously, and the book list may ask before it has.
     let received: Promise<string | undefined> = Promise.resolve(undefined);
 
-    async function importFile(uri: string, method: AddedBooksMethod): Promise<FileImport> {
+    async function importFile(uri: string): Promise<FileImport> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
         if (!kind) {
@@ -129,7 +128,7 @@ export function createFileOpener(d: ImportDevice = device) {
             const items: BookOrShelf[] = [];
             for (const name of names) {
                 const saved = await d.moveToBooksFolder(fileIn(folder, name), savedFileName(name));
-                items.push(await (isShelf(name) ? d.addShelf(saved) : d.addBook(saved, method)));
+                items.push(await (isShelf(name) ? d.addShelf(saved) : d.addBook(saved)));
             }
             // A single book or shelf is the only item; a bundle's items are not highlighted.
             return kind === "bundle"
@@ -158,15 +157,15 @@ export function createFileOpener(d: ImportDevice = device) {
             const waiting = received;
             received = Promise.resolve(undefined);
             const uri = await waiting;
-            return uri ? importFile(uri, "FileIntent") : { outcome: "none" };
+            return uri ? importFile(uri) : { outcome: "none" };
         },
         /** Shows the file picker and adds the file picked. */
         async pickAndImport(): Promise<FileImport> {
             const uri = await d.pickFile();
-            return uri ? importFile(uri, "FileIntent") : { outcome: "none" };
+            return uri ? importFile(uri) : { outcome: "none" };
         },
         /** Adds a book that arrived over WiFi from Bloom Editor, at a file:// URI. */
-        importFromWifi: (uri: string): Promise<FileImport> => importFile(uri, "Wifi"),
+        importFromWifi: (uri: string): Promise<FileImport> => importFile(uri),
     };
 }
 

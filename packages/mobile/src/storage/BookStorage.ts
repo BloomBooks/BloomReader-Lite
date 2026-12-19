@@ -1,4 +1,5 @@
 import {
+    BookMeta,
     bookFeatures,
     hasAudioSentences,
     parseBookMeta,
@@ -35,14 +36,21 @@ const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
 export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
 
-// Caches thumbnail and extracts metadata for BookCollection
-export async function importBookFile(filepath: string): Promise<StoredBook> {
+/**
+ * Caches the book's thumbnail and reads what the collection stores about it.
+ * @param onMeta Is given the book's meta.json, for what the collection does not store.
+ */
+export async function importBookFile(
+    filepath: string,
+    onMeta?: (meta: BookMeta) => void
+): Promise<StoredBook> {
     const tmpBookPath = await extractBookToTmp(filepath);
     try {
         const thumbPath = await saveThumbnail(tmpBookPath, filepath);
         const meta = parseBookMeta(
             await new File(tmpBookPath, "meta.json").text()
         );
+        onMeta?.(meta);
         const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
         const fileInfo = new File(filepath).info();
         if (!fileInfo.exists) {

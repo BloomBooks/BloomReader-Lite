@@ -7,6 +7,7 @@ import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
+import { startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
 import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
 import {
@@ -17,6 +18,8 @@ import startupTasks from "./src/util/StartupTasks";
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
+// Once for each start of the app, as the existing Bloom Reader sets its analytics up when its process starts.
+startAnalytics();
 
 export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);

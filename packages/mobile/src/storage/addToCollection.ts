@@ -1,3 +1,4 @@
+import type { BookMeta } from "@shared/books/bookMeta";
 import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
 import type { Book, Shelf } from "@shared/models/BookOrShelf";
 import { bookIdFor } from "../api/bookIds";
@@ -6,12 +7,15 @@ import {
     importShelfToCollection,
 } from "../models/BookCollection";
 
-/** Puts a book file in the books folder into the collection, and gives the book as the frontend sees it. */
+/**
+ * Puts a book file in the books folder into the collection, and gives the book as the frontend sees it.
+ * @param onAdded Is given the book's meta.json once the book is in the collection.
+ */
 export async function addBookFile(
     path: string,
-    source: Parameters<typeof importBookToCollection>[1]
+    onAdded?: (meta: BookMeta) => void
 ): Promise<Book> {
-    const { newBook } = await importBookToCollection(path, source);
+    const { newBook } = await importBookToCollection(path, onAdded);
     return bookForFrontend(newBook, bookIdFor(newBook.filepath));
 }
 
