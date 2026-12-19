@@ -61,6 +61,20 @@ export function importBookToCollection(
     });
 }
 
+/** Reads a shelf file into the collection, in place of a shelf with the same id, and gives the shelf as stored. */
+export function importShelfToCollection(filepath: string): Promise<StoredShelf> {
+    return changeCollection(async () => {
+        const stored = await getBookCollection();
+        const shelf = await BookStorage.importShelfFile(
+            asStoredPaths([filepath], stored)[0]
+        );
+        await writeCollection(
+            mergeIntoCollection(stored, { books: [], shelves: [shelf] })
+        );
+        return shelf;
+    });
+}
+
 // export async function importBookDirToCollection(
 //   srcDir: string
 // ): Promise<BookCollection> {

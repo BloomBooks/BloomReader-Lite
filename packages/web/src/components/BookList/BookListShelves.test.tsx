@@ -1,0 +1,258 @@
+import type { BackendEventName } from "bloom-reader-shared/dist/bridge/contract";
+import type { BookCollection } from "bloom-reader-shared/dist/models/BookCollection";
+import type { Book, Shelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { IntlProvider } from "react-intl";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { englishMessages } from "../../l10n/messages";
+import { BookList } from "./BookList";
+import { LONG_PRESS_MS } from "./useLongPress";
+
+const { listeners, getBookCollection, setShelfOpen, deleteShelf, deleteBook, openBook } =
+    vi.hoisted(() => ({
+        listeners: new Map<string, Set<(params: unknown) => void>>(),
+        getBookCollection: vi.fn(),
+        setShelfOpen: vi.fn(async (_params: { open: boolean }) => {}),
+        deleteShelf: vi.fn(async (_params: { shelfId: string }) => {}),
+        deleteBook: vi.fn(async (_params: { bookId: string }) => {}),
+        openBook: vi.fn(() => new Promise(() => {})),
+    }));
+vi.mock("../../api/backend", () => ({
+    backend: () => ({
+        methods: {
+            getBookCollection,
+            getDownloads: async () => ({ titles: [], progress: 0 }),
+            getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
+            showToast: async () => {},
+            openBook,
+            setSelecting: async () => {},
+            setShelfOpen,
+            deleteShelf,
+            deleteBook,
+        },
+        on: (event: string, listener: (params: unknown) => void) => {
+            const set = listeners.get(event) ?? new Set();
+            listeners.set(event, set.add(listener));
+            return () => set.delete(listener);
+        },
+    }),
+}));
+
+// Tells React that act() wraps each update here, as in a test renderer.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
+    true;
+
+function book(id: string, title: string, tags: string[] = []): Book {
+    return {
+        id,
+        title,
+        allTitles: {},
+        features: [],
+        hasThumbnail: false,
+        modifiedAt: 1,
+        tags,
+    };
+}
+function shelf(id: string, label: string, color: string, tags: string[] = []): Shelf {
+    return { id, label: [{ en: label }], name: id, color, tags };
+}
+
+// Animals holds Elephant and the shelf Birds, which holds Owl. Empty holds nothing.
+const collection: BookCollection = {
+    books: [
+        book("book-moon", "The Moon and the Cap"),
+        book("book-zebra", "Zebra"),
+        book("book-elephant", "Elephant", ["bookshelf:animals"]),
+        book("book-owl", "Owl", ["bookshelf:birds"]),
+    ],
+    shelves: [
+        shelf("animals", "Animals", "ffcc00"),
+        shelf("birds", "Birds", "1d4f91", ["bookshelf:animals"]),
+        shelf("empty", "Empty", "nonsense"),
+    ],
+};
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function showBookList() {
+    await act(async () =>
+        root.render(
+            <IntlProvider locale="en" messages={englishMessages}>
+                <BookList />
+            </IntlProvider>
+        )
+    );
+}
+
+beforeEach(async () => {
+    sessionStorage.clear();
+    listeners.clear();
+    getBookCollection.mockResolvedValue(collection);
+    setShelfOpen.mockClear();
+    deleteShelf.mockClear();
+    deleteBook.mockClear();
+    openBook.mockClear();
+    vi.stubGlobal("Audio", vi.fn(function () {
+        return { play: async () => {} };
+    }));
+    vi.stubGlobal("scrollTo", vi.fn());
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await showBookList();
+    vi.useFakeTimers();
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    act(() => root.unmount());
+    container.remove();
+    vi.unstubAllGlobals();
+});
+
+/** The names in the rows, in order. */
+const rowNames = () =>
+    [...container.querySelectorAll("[data-item-key]")].map((r) => r.textContent);
+const shelfRow = (shelfId: string) =>
+    container.querySelector(`[data-shelf-id="${shelfId}"]`)!;
+const appBar = () => container.querySelector<HTMLElement>('[data-testid="shelf-app-bar"]');
+const button = (label: string) =>
+    document.querySelector<HTMLElement>(`button[aria-label="${label}"]`);
+const textButton = (text: string) =>
+    [...document.querySelectorAll<HTMLElement>("button")].find(
+        (b) => b.textContent === text
+    );
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
+
+function press(element: Element, ms: number) {
+    act(() => {
+        element.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        vi.advanceTimersByTime(ms);
+        element.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+        (element as HTMLElement).click();
+    });
+}
+const longPress = (element: Element) => press(element, LONG_PRESS_MS);
+const tap = (element: Element) => press(element, 50);
+
+function send(event: BackendEventName, params: unknown) {
+    act(() => listeners.get(event)?.forEach((listener) => listener(params)));
+}
+
+describe("the top level", () => {
+    test("lists the shelves that are on no shelf among the books, sorted together, with each shelf's colour", () => {
+        expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
+        const icon = shelfRow("animals").querySelector<HTMLElement>('[data-testid="shelf-icon"]')!;
+        expect(icon.style.backgroundColor).toBe("rgba(255, 204, 0, 1)");
+    });
+
+    test("tells the backend that no shelf is open", () => {
+        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: false });
+    });
+});
+
+describe("opening a shelf", () => {
+    test("shows its app bar in the shelf's colour, with its name, and lists what is on it", () => {
+        tap(shelfRow("animals"));
+
+        expect(appBar()!.style.backgroundColor).toBe("rgba(255, 204, 0, 1)");
+        expect(appBar()!.textContent).toContain("Animals");
+        // Red is 255, so the existing Bloom Reader's rule picks black.
+        expect(getComputedStyle(appBar()!).color).toBe("black");
+        expect(button("Open navigation drawer")).toBeNull();
+        expect(rowNames()).toEqual(["Birds", "Elephant"]);
+        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: true });
+    });
+
+    test("opens a shelf inside it, and Back goes to its parent shelf, then to the top level", () => {
+        tap(shelfRow("animals"));
+        tap(shelfRow("birds"));
+        expect(appBar()!.textContent).toContain("Birds");
+        expect(getComputedStyle(appBar()!).color).toBe("white");
+        expect(rowNames()).toEqual(["Owl"]);
+
+        send("closeShelf", {});
+        expect(appBar()!.textContent).toContain("Animals");
+        expect(rowNames()).toEqual(["Birds", "Elephant"]);
+
+        send("closeShelf", {});
+        expect(appBar()).toBeNull();
+        expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
+        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: false });
+    });
+
+    test("the app bar's up arrow goes to the parent", () => {
+        tap(shelfRow("animals"));
+        act(() => button("Navigate up")!.click());
+        expect(appBar()).toBeNull();
+        expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
+    });
+
+    test("a shelf whose colour cannot be read gets the usual bar colour and an empty list", () => {
+        tap(shelfRow("empty"));
+        expect(appBar()!.style.backgroundColor).toBe("#4E4E4E");
+        expect(rowNames()).toEqual([]);
+    });
+
+    test("a book on a shelf opens", () => {
+        tap(shelfRow("animals"));
+        tap(container.querySelector('[data-book-id="book-elephant"]')!);
+        expect(openBook).toHaveBeenCalledWith({ bookId: "book-elephant" });
+    });
+
+    test("the list that loads again after a book is read shows the shelf that the book was opened from", async () => {
+        tap(shelfRow("animals"));
+        tap(shelfRow("birds"));
+        vi.useRealTimers();
+        act(() => root.unmount());
+        root = createRoot(container);
+        await showBookList();
+
+        expect(appBar()!.textContent).toContain("Birds");
+        send("closeShelf", {});
+        expect(appBar()!.textContent).toContain("Animals");
+    });
+});
+
+describe("deleting a shelf", () => {
+    test("a long press selects a shelf, and Delete asks about it and everything in it", () => {
+        longPress(shelfRow("animals"));
+        act(() => button("Delete")!.click());
+
+        // Animals, Birds, Elephant and Owl.
+        expect(dialog()!.textContent).toContain(
+            "All 4 books and shelves in the Animals bookshelf will disappear from your device."
+        );
+        act(() => textButton("Delete now")!.click());
+        expect(deleteShelf).toHaveBeenCalledExactlyOnceWith({ shelfId: "animals" });
+        expect(deleteBook).not.toHaveBeenCalled();
+        expect(dialog()).toBeNull();
+    });
+
+    test("an empty shelf gets the message for an empty shelf", () => {
+        longPress(shelfRow("empty"));
+        act(() => button("Delete")!.click());
+        expect(dialog()!.textContent).toContain(
+            "The Empty bookshelf will disappear from your device."
+        );
+    });
+
+    test("Back while the shelf is selected ends the selection, not the shelf", () => {
+        tap(shelfRow("animals"));
+        longPress(shelfRow("birds"));
+        send("endSelection", {});
+        expect(button("Delete")).toBeNull();
+        expect(appBar()!.textContent).toContain("Animals");
+    });
+});
+
+test("a shelf that is downloaded is highlighted", () => {
+    send("downloadDone", {
+        item: shelf("animals", "Animals", "ffcc00"),
+        downloads: { titles: [], progress: 0 },
+    });
+    const row = shelfRow("animals").firstElementChild!;
+    expect(getComputedStyle(row).backgroundColor).toBe("#80D8FF");
+});

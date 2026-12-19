@@ -56,6 +56,25 @@ test.each([
 );
 
 test.each([
+    // The drawer, then the selection, close before the shelf does.
+    [false, false, "close-shelf"],
+    [true, false, "end-selection"],
+    [false, true, "close-drawer"],
+] as const)(
+    "Back on the book list showing a shelf, when books are selected is %s and the drawer is open is %s, does %s",
+    (selecting, drawerOpen, action) => {
+        expect(backAction("book-list", false, selecting, drawerOpen, true)).toBe(action);
+    }
+);
+
+test.each(["book", "library"] as const)(
+    "Back on the %s screen shows the book list, though the book list shows a shelf",
+    (screen) => {
+        expect(backAction(screen, false, false, false, true)).toBe("show-book-list");
+    }
+);
+
+test.each([
     ["https://example.org/donate?external=true", true],
     ["https://bloomlibrary.org/about?lang=fr&external=true", true],
     ["https://bloomlibrary.org/about?external=false", false],

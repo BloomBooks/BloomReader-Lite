@@ -26,5 +26,9 @@
     "app.drawer.bloomPlayerVersion": {
         "message": "Bloom Player {version}",
         "description": "A line in the navigation drawer's header. {version} is the version of Bloom Player, the part of the app that shows books, such as 2.22.0. The existing Bloom Reader shows this text in English only."
+    },
+    "app.shelf.navigateUp": {
+        "message": "Navigate up",
+        "description": "What a screen reader says for the back arrow at the start of a shelf's app bar, which goes back to the list that holds the shelf. Android's own text for such an arrow; the existing Bloom Reader takes it from Android."
     }
 }
