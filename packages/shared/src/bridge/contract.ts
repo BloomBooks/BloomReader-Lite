@@ -109,8 +109,8 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the navigation drawer is open. While it is, Android's Back button closes it (see
-         * `closeDrawer`) instead of leaving the app.
+         * Tells the backend whether the navigation drawer, or a dialog that the drawer opened, is showing. While one is,
+         * Android's Back button closes it (see `closeDrawer`) instead of leaving the app.
          */
         setDrawerOpen: {
             params: z.object({ open: z.boolean() }),
@@ -145,7 +145,10 @@ export const contract = {
         downloadCancelled: z.object({ downloads: downloadsSchema }),
         /** Android's Back button was pressed while the book list had books selected: the list clears the selection. */
         endSelection: z.object({}),
-        /** Android's Back button was pressed while the navigation drawer was open: the drawer closes. */
+        /**
+         * Android's Back button was pressed while the navigation drawer or one of its dialogs was showing: the dialog
+         * closes, or else the drawer.
+         */
         closeDrawer: z.object({}),
     },
     frontendEvents: {

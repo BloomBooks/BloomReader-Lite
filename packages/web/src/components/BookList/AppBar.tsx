@@ -10,23 +10,14 @@ import { backend } from "../../api/backend";
 import { darkTheme } from "../../bloomMaterialUiTheme";
 import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 
-/** Tells the native host, so that Android's Back button closes the drawer instead of leaving the app. */
-function reportDrawerOpen(open: boolean) {
-    backend()
-        .methods.setDrawerOpen({ open })
-        .catch((e) => console.warn("Could not report the drawer.", e));
-}
-
 export function BloomReaderAppBar() {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [appVersion, setAppVersion] = useState<string>();
     const askedForVersion = useRef(false);
 
-    // Both tell the host. The drawer can only open or close through these, so the host always knows its state.
     const openDrawer = useCallback(() => {
         setDrawerOpen(true);
-        reportDrawerOpen(true);
         // The drawer's header shows the app's version. If the backend cannot say it, the header shows "Bloom Reader".
         if (askedForVersion.current) return;
         askedForVersion.current = true;
@@ -35,10 +26,7 @@ export function BloomReaderAppBar() {
             .then((result) => setAppVersion(result.version))
             .catch((e) => console.warn("Could not get the app's version.", e));
     }, []);
-    const closeDrawer = useCallback(() => {
-        setDrawerOpen(false);
-        reportDrawerOpen(false);
-    }, []);
+    const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
     return (
         <>

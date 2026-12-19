@@ -10,7 +10,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
-import { FunctionComponent, ReactNode, useEffect, useState } from "react";
+import { FunctionComponent, ReactNode, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import aboutBloom from "../../about/about_bloom.txt?raw";
 import aboutReader from "../../about/about_reader.txt?raw";
@@ -20,6 +20,13 @@ import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { versionText as formatVersionText } from "./versionText";
+
+/** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
+function reportShowing(showing: boolean) {
+    backend()
+        .methods.setDrawerOpen({ open: showing })
+        .catch((e) => console.warn("Could not report the drawer.", e));
+}
 
 interface DrawerItem {
     label: string;
@@ -33,7 +40,7 @@ interface DrawerItem {
  * features this app does not have yet are disabled.
  *
  * It closes when the user taps outside it, swipes it away, presses Android's Back button (the backend sends
- * `closeDrawer`) or chooses an item.
+ * `closeDrawer`) or chooses an item. Back also closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
@@ -48,10 +55,26 @@ export const NavigationDrawer: FunctionComponent<{
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
     const [dialog, setDialog] = useState<DrawerItem>();
 
-    // An effect, because Back is pressed in the native host, outside React.
+    // The drawer, or the dialog that one of its items opened.
+    const showing = open || dialog !== undefined;
+    // What the host was last told. It starts out believing that nothing is showing.
+    const reported = useRef(false);
+    // An effect, because the native host is outside React. It tells the host only of changes, as the drawer and its
+    // dialog open and close.
     useEffect(() => {
-        if (open) return backend().on("closeDrawer", onClose);
-    }, [open, onClose]);
+        if (showing === reported.current) return;
+        reported.current = showing;
+        reportShowing(showing);
+    }, [showing]);
+
+    // An effect, because Back is pressed in the native host, outside React. Back closes the dialog first.
+    useEffect(() => {
+        if (!showing) return;
+        return backend().on("closeDrawer", () => {
+            if (dialog) setDialog(undefined);
+            else onClose();
+        });
+    }, [showing, dialog, onClose]);
 
     const comingLater: DrawerItem[] = [
         {

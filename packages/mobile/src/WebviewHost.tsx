@@ -106,7 +106,8 @@ export const WebviewHost: FunctionComponent = () => {
 
     // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
     const [selecting, setSelecting] = useState(false);
-    // Whether the book list's navigation drawer is open, as it last said. Each time the book list loads, it says that it is not.
+    // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
+    // shows neither.
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     // Returns false when Back should leave the app.
@@ -276,6 +277,7 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                 }}
+                onLoadStart={() => setDrawerOpen(false)}
                 onLoadEnd={(event) => {
                     // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
                     // again once the page has loaded. In a page that already has it, it does nothing.
