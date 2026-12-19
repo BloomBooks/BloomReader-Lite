@@ -1,11 +1,12 @@
 import { expect, test, vi } from "vite-plus/test";
 
-const { copies, unzipped, extracted, deleted, texts } = vi.hoisted(() => ({
+const { copies, unzipped, extracted, deleted, texts, listings } = vi.hoisted(() => ({
     copies: [] as string[],
     unzipped: [] as string[],
     extracted: [] as string[],
     deleted: [] as string[],
     texts: new Map<string, string>(),
+    listings: new Map<string, string[]>(),
 }));
 
 vi.mock("expo-file-system", () => {
@@ -32,7 +33,7 @@ vi.mock("expo-file-system", () => {
     }
     class Directory extends File {
         list() {
-            return [];
+            return (listings.get(this.uri) ?? []).map((name) => ({ name }));
         }
     }
     const Paths = {
@@ -61,6 +62,7 @@ vi.mock("react-native-zip-archive", () => ({
 }));
 
 const {
+    checkBookFile,
     deleteBooksAndShelves,
     importBookFile,
     importShelfFile,
@@ -120,4 +122,19 @@ test("a shelf file without an id is not imported, so it cannot keep the collecti
         id: "good",
         filepath: "file:///Books/Good.bloomshelf",
     });
+});
+
+test("a book is accepted only when it has the .htm file that opening a book looks for, and its unzipped copy is deleted", async () => {
+    const meta = JSON.stringify({ title: "T", allTitles: JSON.stringify({ en: "T" }) });
+    const htmlOnly = "file:///cache/HtmlOnly.bloompub_FILES/";
+    texts.set(`${htmlOnly}/meta.json`, meta);
+    listings.set(htmlOnly, ["meta.json", "book.html"]);
+    await expect(checkBookFile("file:///cache/import/1/HtmlOnly.bloompub")).rejects.toThrow("HTML");
+    expect(deleted).toContain(htmlOnly);
+
+    const good = "file:///cache/Good.bloompub_FILES/";
+    texts.set(`${good}/meta.json`, meta);
+    listings.set(good, ["meta.json", "book.htm"]);
+    await expect(checkBookFile("file:///cache/import/1/Good.bloompub")).resolves.toBeUndefined();
+    expect(deleted).toContain(good);
 });
