@@ -323,7 +323,7 @@ export const contract = {
         },
         /**
          * Whether the book list offers, as it starts, to import the books in the `Bloom` folder: true once, on the
-         * app's first run, when that folder exists and the app may not read it yet (see offerOldBloomFolder).
+         * app's first run, when that folder exists and the app may not read it yet.
          */
         takeFirstRunOffer: {
             params: z.void(),

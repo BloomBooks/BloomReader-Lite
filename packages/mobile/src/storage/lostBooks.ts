@@ -3,7 +3,6 @@ import {
     booksToImport,
     FoundFile,
     importedKey,
-    offerOldBloomFolder,
     OLD_BLOOM_FOLDER_DOCUMENT,
     OLD_BLOOM_FOLDER_TREE,
 } from "@shared/books/lostBooks";
@@ -121,14 +120,20 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         return [...listing.files, ...listing.folders.flatMap(filesIn)];
     }
 
-    async function importFrom(folderUri: string, skipImportedBefore: boolean): Promise<LostBooks> {
+    // Adds the books and shelves in the folder that the books folder lacks or has older. With `skipTriedBefore`, it
+    // also leaves out every file that an earlier search tried to add.
+    async function importFrom(
+        folderUri: string,
+        { skipTriedBefore }: { skipTriedBefore: boolean }
+    ): Promise<Extract<LostBooks, { outcome: "searched" }>> {
         const stored = await d.getItem(IMPORTED_KEY);
         const imported = new Set<string>(stored ? JSON.parse(stored) : []);
-        const toImport = booksToImport(
-            filesIn(folderUri),
-            d.localFiles(),
-            skipImportedBefore ? imported : undefined
-        );
+        const found = filesIn(folderUri);
+        // When every file was tried before, the books folder need not be listed.
+        const toImport =
+            skipTriedBefore && found.every((file) => imported.has(importedKey(file)))
+                ? []
+                : booksToImport(found, d.localFiles(), skipTriedBefore ? imported : undefined);
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // Oldest first, so the last added is the newest.
@@ -148,17 +153,14 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             hasAccess: d.canReadOldBloomFolder(),
         }),
 
-        /** Whether to offer the `Bloom` folder's books as the app starts: once, on its first run (see offerOldBloomFolder). */
+        /**
+         * Whether to offer the `Bloom` folder's books as the app starts: only on its first run, when that folder exists
+         * and the app may not read it yet.
+         */
         async takeFirstRunOffer(): Promise<{ offer: boolean }> {
-            const firstRun = (await d.getItem(STARTED_KEY)) === null;
-            if (firstRun) await d.setItem(STARTED_KEY, "true");
-            return {
-                offer: offerOldBloomFolder({
-                    firstRun,
-                    folderExists: d.oldBloomFolderExists(),
-                    hasAccess: d.canReadOldBloomFolder(),
-                }),
-            };
+            if ((await d.getItem(STARTED_KEY)) !== null) return { offer: false };
+            await d.setItem(STARTED_KEY, "true");
+            return { offer: d.oldBloomFolderExists() && !d.canReadOldBloomFolder() };
         },
 
         /**
@@ -167,12 +169,10 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importLostBooks: ({ pickFolder }: { pickFolder: boolean }): Promise<LostBooks> =>
             oneAtATime(async () => {
-                if (!pickFolder) {
-                    if (!d.canReadOldBloomFolder()) throw new Error("The app may not read the Bloom folder.");
-                    return importFrom(OLD_BLOOM_FOLDER_TREE, false);
-                }
-                const folder = await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT);
-                return folder ? importFrom(folder, false) : { outcome: "cancelled" };
+                if (!pickFolder && !d.canReadOldBloomFolder())
+                    throw new Error("The app may not read the Bloom folder.");
+                const folder = pickFolder ? await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT) : OLD_BLOOM_FOLDER_TREE;
+                return folder ? importFrom(folder, { skipTriedBefore: false }) : { outcome: "cancelled" };
             }),
 
         /**
@@ -184,8 +184,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
                 if (!d.canReadOldBloomFolder()) return undefined;
-                const result = await importFrom(OLD_BLOOM_FOLDER_TREE, true);
-                return result.outcome === "searched" ? result.newest : undefined;
+                return (await importFrom(OLD_BLOOM_FOLDER_TREE, { skipTriedBefore: true })).newest;
             }),
     };
 }

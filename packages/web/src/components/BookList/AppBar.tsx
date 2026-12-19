@@ -22,7 +22,7 @@ export function BloomReaderAppBar({
     /** The drawer's "Receive books via WiFi" screen closed, and this book was the last to arrive while it showed. */
     onWifiBookReceived: (item: BookOrShelf) => void;
     /** A search for lost books from the drawer ended (see NavigationDrawer). */
-    onLostBooks: (result: LostBooks, reportNone: boolean) => void;
+    onLostBooks: (result: LostBooks) => void;
 }) {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);

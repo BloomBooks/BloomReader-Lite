@@ -310,14 +310,12 @@ export const BookList: FunctionComponent = () => {
     useMountEffect(importReceivedFile);
 
     // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
-    // a file that could not be added says so. When nothing was added, "No lost books found." shows if `reportNone`.
+    // a file that could not be added says so.
     const showLostBooks = useCallback(
-        (result: LostBooks, reportNone: boolean) => {
+        (result: LostBooks) => {
             if (result.outcome !== "searched") return;
             result.failed.forEach((failure) => showToast(importFailureMessage(intl, failure)));
             if (result.newest) arrive(result.newest);
-            else if (reportNone && result.failed.length === 0)
-                showToast(intl.formatMessage({ id: "no_lost_books_found" }));
         },
         [arrive, intl]
     );
@@ -336,7 +334,7 @@ export const BookList: FunctionComponent = () => {
         setOfferingBloomFolder(false);
         backend()
             .methods.importLostBooks({ pickFolder: true })
-            .then((result) => showLostBooks(result, false))
+            .then(showLostBooks)
             .catch((e) => console.warn("Could not search for lost books.", e));
     };
 

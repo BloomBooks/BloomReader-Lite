@@ -58,15 +58,3 @@ export function booksToImport(
         .map(([, file]) => file)
         .sort((a, b) => a.modified - b.modified);
 }
-
-/**
- * Whether the app offers, as it starts, to import the books in the existing Bloom Reader's `Bloom` folder: only on the
- * app's first run, when that folder exists and the app may not read it yet.
- */
-export function offerOldBloomFolder(state: {
-    firstRun: boolean;
-    folderExists: boolean;
-    hasAccess: boolean;
-}): boolean {
-    return state.firstRun && state.folderExists && !state.hasAccess;
-}

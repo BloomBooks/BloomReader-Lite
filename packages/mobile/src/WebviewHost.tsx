@@ -147,12 +147,12 @@ export const WebviewHost: FunctionComponent = () => {
     );
     const [fileOpener] = useState(() => createFileOpener());
     const [wifiReceiver] = useState(() =>
-        createWifiReceiver(wifiDevice(fileOpener.importFromWifi), (progress) =>
+        createWifiReceiver(wifiDevice(fileOpener.importFile), (progress) =>
             sendEvent(transport, "wifiProgress", progress)
         )
     );
     const [lostBooks] = useState(() =>
-        createLostBooksFinder(lostBooksDevice(fileOpener.importFound))
+        createLostBooksFinder(lostBooksDevice(fileOpener.importFile))
     );
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
