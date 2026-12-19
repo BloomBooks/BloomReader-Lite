@@ -16,6 +16,7 @@ export default defineConfig({
         ],
         rules: {
             eqeqeq: "error",
+            "no-empty": "error",
             "no-var": "error",
             "prefer-const": "error",
             "no-warning-comments": [
