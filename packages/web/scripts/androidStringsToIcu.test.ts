@@ -32,12 +32,18 @@ test("unescaped quotes are dropped and white space collapses, as Android does", 
 test("markup is dropped and ICU's special characters stay literal", () => {
     expect(format("markup")).toBe("Share the link on the store");
     expect(format("braces")).toBe("Use {curly} braces <here>");
+    expect(format("adjacent")).toBe("{{x}} and {}");
 });
 
 test("strings that are not translatable, and comments, are skipped", () => {
     expect(Object.keys(messages)).not.toContain("url");
     expect(Object.keys(messages)).not.toContain("commented_out");
     expect(messages.empty).toBe("");
+});
+
+test("a string array is skipped without swallowing the string after it", () => {
+    expect(Object.keys(messages)).not.toContain("list");
+    expect(format("after_array")).toBe("After the array");
 });
 
 test("Android plurals become an ICU plural on the first argument", () => {
