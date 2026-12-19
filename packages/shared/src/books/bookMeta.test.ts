@@ -104,3 +104,20 @@ test("storedBook takes the fields of meta.json and what the backend found", () =
         bloomdVersion: 1,
     });
 });
+
+test.each([
+    ["no title", {}],
+    ["an empty title", { title: "" }],
+])("storedBook names a book whose meta.json has %s by its file name, decoded and without the extension", (_, title) => {
+    const titleOf = (filepath: string) =>
+        storedBook({
+            filepath,
+            meta: parseBookMeta(JSON.stringify({ allTitles: "{}", ...title })),
+            features: [],
+            thumbPath: undefined,
+            modifiedAt: 1,
+        }).title;
+    expect(titleOf("file:///Books/The%20Moon.bloompub")).toBe("The Moon");
+    expect(titleOf("file:///Books/Old.bloomd")).toBe("Old");
+    expect(titleOf("file:///Books/LOUD.BLOOMPUB")).toBe("LOUD");
+});

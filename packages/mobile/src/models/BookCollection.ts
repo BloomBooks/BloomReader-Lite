@@ -22,7 +22,7 @@ const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 // Change this when StoredBook or StoredShelf (packages/shared/src/books/storedCollection.ts) changes.
-export const COLLECTION_FORMAT_VERSION = "4";
+export const COLLECTION_FORMAT_VERSION = "5";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
     newBook: StoredBook;
@@ -43,7 +43,10 @@ export function importBookToCollection(
 ): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
-        const book = await BookStorage.importBookFile(filepath);
+        // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
+        const book = await BookStorage.importBookFile(
+            asStoredPaths([filepath], stored)[0]
+        );
         const collection = mergeIntoCollection(stored, {
             books: [book],
             shelves: [],
