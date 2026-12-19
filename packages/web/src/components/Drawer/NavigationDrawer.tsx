@@ -19,7 +19,7 @@ import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
-import { versionText as formatVersionText } from "./versionText";
+import { formatVersionText } from "./versionText";
 
 /** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
 function reportShowing(showing: boolean) {
@@ -57,10 +57,10 @@ export const NavigationDrawer: FunctionComponent<{
 
     // The drawer, or the dialog that one of its items opened.
     const showing = open || dialog !== undefined;
-    // What the host was last told. It starts out believing that nothing is showing.
+    // What the host was last told. The host starts out believing that nothing is showing, so the effect skips its
+    // first run.
     const reported = useRef(false);
-    // An effect, because the native host is outside React. It tells the host only of changes, as the drawer and its
-    // dialog open and close.
+    // An effect, because the native host is outside React.
     useEffect(() => {
         if (showing === reported.current) return;
         reported.current = showing;
