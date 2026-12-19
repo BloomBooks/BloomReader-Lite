@@ -8,6 +8,7 @@ import {
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
+    parseShelfFile,
     withoutItems,
     withoutMissingFiles,
 } from "./storedCollection";
@@ -35,6 +36,31 @@ function shelf(id: string, fields: Partial<StoredShelf> = {}): StoredShelf {
         ...fields,
     };
 }
+
+test("a new shelf takes the place of a shelf from the same file, whatever its id", () => {
+    const result = mergeIntoCollection(
+        { books: [], shelves: [shelf("old", { filepath: "file:///Books/Animals.bloomshelf" }), shelf("s2")] },
+        { books: [], shelves: [shelf("new", { filepath: "file:///Books/Animals.bloomshelf" })] }
+    );
+    expect(result.shelves.map((s) => s.id)).toEqual(["s2", "new"]);
+});
+
+describe("parseShelfFile", () => {
+    test("reads a shelf file's fields", () => {
+        expect(
+            parseShelfFile(
+                JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: ["bookshelf:b"], title: "T" })
+            )
+        ).toEqual({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: ["bookshelf:b"], title: "T" });
+    });
+    test.each([
+        ["no label", { id: "a", color: "ffcc00" }],
+        ["no id", { label: [{ en: "A" }], color: "ffcc00" }],
+        ["no color", { id: "a", label: [{ en: "A" }] }],
+    ])("refuses a file with %s", (_, contents) => {
+        expect(() => parseShelfFile(JSON.stringify(contents))).toThrow();
+    });
+});
 
 const paths = (collection: StoredCollection) =>
     collection.books.map((b) => b.filepath);

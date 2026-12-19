@@ -1,7 +1,9 @@
+import { z } from "zod";
 import type { BookCollection } from "../models/BookCollection";
 import {
     type Book,
     type Shelf,
+    shelfSchema,
     isShelf,
     recursiveListForShelf,
     tagsOf,
@@ -44,6 +46,18 @@ export interface StoredShelf {
 
 export type StoredBookOrShelf = StoredBook | StoredShelf;
 
+/** What a .bloomshelf file must hold. A file without these is unreadable, so it can never put a shelf without a label into the collection. */
+const shelfFileSchema = shelfSchema
+    .pick({ id: true, label: true, color: true, title: true })
+    .extend({ tags: z.array(z.string()).optional() });
+
+/** The shelf that a .bloomshelf file's text describes. Throws when the text is not a shelf. */
+export function parseShelfFile(
+    text: string
+): Omit<StoredShelf, "filepath" | "modifiedAt"> {
+    return shelfFileSchema.parse(JSON.parse(text));
+}
+
 export interface StoredCollection {
     books: StoredBook[];
     shelves: StoredShelf[];
@@ -55,7 +69,7 @@ export function emptyStoredCollection(): StoredCollection {
 
 /**
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
- * each new shelf the place of a shelf with the same id.
+ * each new shelf the place of a shelf with the same id or from the same file, since that file now holds only the new shelf.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
@@ -70,7 +84,9 @@ export function mergeIntoCollection(
     );
     const shelves = newItems.shelves.reduce(
         (combinedShelves, newShelf) => [
-            ...combinedShelves.filter((s) => s.id !== newShelf.id),
+            ...combinedShelves.filter(
+                (s) => s.id !== newShelf.id && s.filepath !== newShelf.filepath
+            ),
             newShelf,
         ],
         collection.shelves
