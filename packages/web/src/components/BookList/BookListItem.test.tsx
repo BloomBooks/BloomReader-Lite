@@ -1,3 +1,4 @@
+import type { BridgeClient } from "bloom-reader-lite-shared/dist/bridge/client";
 import type { Book } from "bloom-reader-lite-shared/dist/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -5,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { BookListItem } from "./BookListItem";
 
 const { getThumbnail } = vi.hoisted(() => ({
-    getThumbnail: vi.fn(async (_: { bookId: string }) => ({ url: "" })),
+    getThumbnail: vi.fn<BridgeClient["methods"]["getThumbnail"]>(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({ methods: { getThumbnail } }),
@@ -19,7 +20,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
-    getThumbnail.mockClear();
+    getThumbnail.mockReset();
     container = document.createElement("div");
     root = createRoot(container);
 });

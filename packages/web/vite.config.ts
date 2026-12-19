@@ -62,7 +62,6 @@ export default defineConfig({
         open: "/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1", // That is, ../mock-data/Books
     },
     test: {
-        // Component tests render into a DOM.
         environment: "happy-dom",
     },
     optimizeDeps: {
