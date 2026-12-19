@@ -22,9 +22,14 @@ export const StartupFailed: FunctionComponent = () => {
     );
 };
 
-// A page that only reports the WebView's user agent.
-const USER_AGENT_PAGE =
-    "<script>window.ReactNativeWebView.postMessage(navigator.userAgent)</script>";
+// A page that only reports the WebView's user agent. An old WebView gets ReactNativeWebView only after the page's own
+// script has run, so the script waits for it. It is ES5, which any WebView runs.
+const USER_AGENT_PAGE = `<script>
+(function report() {
+    if (window.ReactNativeWebView) window.ReactNativeWebView.postMessage(navigator.userAgent);
+    else setTimeout(report, 50);
+})();
+</script>`;
 
 /**
  * Checks, when the app starts, that the device's WebView is new enough, as the existing Bloom Reader does, and when it is
