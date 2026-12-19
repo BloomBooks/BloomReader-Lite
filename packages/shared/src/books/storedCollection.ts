@@ -6,6 +6,7 @@ import {
     tagsOf,
 } from "../models/BookOrShelf";
 import { decodeIfEncoded } from "../util/FileUtil";
+import { bookTitle } from "./bookMeta";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
@@ -166,11 +167,14 @@ export function collectionForFrontend(
     };
 }
 
-/** One book as the frontend sees it, named by `id`. */
+/**
+ * One book as the frontend sees it, named by `id`. A book stored before its title rule named an untitled book by its
+ * file still has an empty title, so the rule applies here too.
+ */
 export function bookForFrontend(book: StoredBook, id: string): Book {
     return {
         id,
-        title: book.title,
+        title: bookTitle(book.title, book.filepath),
         allTitles: book.allTitles,
         features: book.features,
         hasThumbnail: !!book.thumbPath,

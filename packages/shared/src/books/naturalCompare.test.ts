@@ -20,6 +20,10 @@ test("ignores case", () => {
     ]);
 });
 
+test("sorts letters by the root collation, whatever the device's language", () => {
+    expect(sorted(["Z", "Ä", "A"])).toEqual(["A", "Ä", "Z"]);
+});
+
 test("tells accented letters from plain ones", () => {
     expect(naturalCompare("é", "e")).not.toBe(0);
 });

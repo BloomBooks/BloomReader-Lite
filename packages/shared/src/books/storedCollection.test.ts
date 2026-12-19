@@ -179,6 +179,16 @@ describe("collectionForFrontend", () => {
         ]);
     });
 
+    test("names a book stored with an empty title by its file", () => {
+        const collection = {
+            books: [book("file:///Books/The%20Moon.bloompub", { title: "" })],
+            shelves: [],
+        };
+        expect(
+            collectionForFrontend(collection, (b) => b.filepath).books[0].title
+        ).toBe("The Moon");
+    });
+
     test("gives no paths, names each book by its id, and says whether it has a thumbnail", () => {
         const collection = {
             books: [

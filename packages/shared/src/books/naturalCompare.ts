@@ -1,8 +1,10 @@
 // The order of the existing Bloom Reader's book list (its AlphanumComparator): runs of digits compare as numbers, so
 // "Book 2" comes before "Book 10", and other runs compare without regard to case but with regard to accents.
 
-// Locale.ROOT at SECONDARY strength in the existing Bloom Reader.
-const collator = new Intl.Collator("und", { sensitivity: "accent" });
+// Locale.ROOT at SECONDARY strength in the existing Bloom Reader. English's collation is CLDR's root collation, and
+// naming it keeps the order the same on every device: "und" resolves to the device's own language, which would sort
+// "Ä" after "Z" in Swedish.
+const collator = new Intl.Collator("en", { sensitivity: "accent" });
 
 const isDigits = (run: string) => /^[0-9]/.test(run);
 

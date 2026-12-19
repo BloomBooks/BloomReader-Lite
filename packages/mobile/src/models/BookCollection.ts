@@ -22,7 +22,7 @@ const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 // Change this when StoredBook or StoredShelf (packages/shared/src/books/storedCollection.ts) changes.
-export const COLLECTION_FORMAT_VERSION = "5";
+export const COLLECTION_FORMAT_VERSION = "4";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
     newBook: StoredBook;
