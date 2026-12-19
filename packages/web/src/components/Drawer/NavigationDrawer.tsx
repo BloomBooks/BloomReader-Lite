@@ -28,6 +28,7 @@ import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
+import { ShareAppDialog } from "./ShareAppDialog";
 import { formatVersionText } from "./versionText";
 
 /** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
@@ -68,8 +69,9 @@ export const NavigationDrawer: FunctionComponent<{
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
-    // The About dialog, or "wifi" for the screen that receives books over WiFi, that an item opened.
-    const [dialog, setDialog] = useState<DrawerItem | "wifi">();
+    // The About dialog, "wifi" for the screen that receives books over WiFi, or "shareApp" for the dialog that shares
+    // the app, that an item opened.
+    const [dialog, setDialog] = useState<DrawerItem | "wifi" | "shareApp">();
     // The last book to arrive over WiFi since the screen opened.
     const lastWifiBook = useRef<BookOrShelf | undefined>(undefined);
     // As in the existing Bloom Reader, the last book that arrived is announced when the screen closes.
@@ -114,6 +116,7 @@ export const NavigationDrawer: FunctionComponent<{
         {
             label: intl.formatMessage({ id: "share_app" }),
             icon: <ShareIcon />,
+            action: () => setDialog("shareApp"),
         },
         // Both show the same picker, of every kind of file, as in the existing Bloom Reader.
         {
@@ -200,6 +203,8 @@ export const NavigationDrawer: FunctionComponent<{
                     }}
                     onClose={closeDialog}
                 />
+            ) : dialog === "shareApp" ? (
+                <ShareAppDialog onClose={closeDialog} />
             ) : (
                 dialog?.text && (
                     <AboutDialog title={dialog.label} text={dialog.text} onClose={closeDialog} />

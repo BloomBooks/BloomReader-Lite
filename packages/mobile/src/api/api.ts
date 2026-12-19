@@ -6,6 +6,7 @@ import * as Linking from "expo-linking";
 import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
+import { sharing } from "../storage/sharing";
 import { appVersion } from "../util/appVersion";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
@@ -77,6 +78,29 @@ export function bridgeHandlers(
             if (!shelf) throw new Error("The shelf is not in the collection.");
             await deleteBookOrShelf(shelf);
         },
+        shareBook: async ({ bookId, dialogTitle }) => {
+            const book = findBook(bookId);
+            if (!book) throw new Error("The book is not in the collection.");
+            sharing.shareBook(book.filepath, dialogTitle);
+        },
+        shareBundle: async ({ bookIds, shelfIds, dialogTitle }) => {
+            const paths = [
+                ...bookIds.map((bookId) => {
+                    const book = findBook(bookId);
+                    if (!book) throw new Error("A book is not in the collection.");
+                    return book.filepath;
+                }),
+                ...shelfIds.map((shelfId) => {
+                    const shelf = bookCollection.shelves.find((s) => s.id === shelfId);
+                    if (!shelf) throw new Error("A shelf is not in the collection.");
+                    return shelf.filepath;
+                }),
+            ];
+            return sharing.shareBundle(paths, dialogTitle);
+        },
+        cancelShareBundle: () => sharing.cancelBundle(),
+        shareApp: ({ dialogTitle }) => sharing.shareApp(dialogTitle),
+        shareText: (options) => sharing.shareText(options),
         openBook: async ({ bookId }) => {
             const bookPath = bookPathFor(bookId);
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
