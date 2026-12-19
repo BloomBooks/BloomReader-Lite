@@ -2,8 +2,8 @@
 import { css } from "@emotion/react";
 import ShelvesIcon from "@mui/icons-material/Shelves";
 import { shelfCssColor } from "bloom-reader-shared/dist/books/shelfColor";
-import { Shelf, shelfName } from "bloom-reader-shared/dist/models/BookOrShelf";
-import { useIntl } from "react-intl";
+import { Shelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { deviceLanguage } from "../../l10n/deviceLanguage";
 import { rowStyles } from "./rowStyles";
 
 /**
@@ -15,7 +15,6 @@ export function ShelfListItem(props: {
     isSelected: boolean;
     isHighlighted?: boolean;
 }) {
-    const intl = useIntl();
     return (
         <div
             css={css`
@@ -34,7 +33,7 @@ export function ShelfListItem(props: {
             />
             <div css={rowStyles.titleContainer}>
                 <span css={rowStyles.title}>
-                    {shelfName(props.shelf, intl.locale)}
+                    {displayName(props.shelf, deviceLanguage())}
                 </span>
             </div>
         </div>

@@ -48,6 +48,11 @@ describe("displayName", () => {
             displayName(shelf("s", { label: [{ fr: "Étagère" }], name: "My shelf" }))
         ).toBe("My shelf");
     });
+
+    test("of a shelf whose file has a title is that title, unless it is empty", () => {
+        expect(displayName(shelf("s", { label: [{ en: "Label" }], title: "Title" }))).toBe("Title");
+        expect(displayName(shelf("s", { label: [{ en: "Label" }], title: "" }))).toBe("Label");
+    });
 });
 
 describe("shelfName", () => {

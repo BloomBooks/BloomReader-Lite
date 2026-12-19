@@ -29,6 +29,8 @@ export const shelfSchema = z.object({
     label: z.array(z.record(z.string(), z.string())),
     /** The name of its file without `.bloomshelf`, which names the shelf when its label has no suitable language. */
     name: z.string(),
+    /** The `title` in its file, if any, which its row shows and sorts by in place of its name. */
+    title: z.string().optional(),
     /** A hex colour without "#", as in its file: RRGGBB, or AARRGGBB as Android reads eight digits. */
     color: z.string(),
     // A book's meta.json and a shelf's file may have no tags.
@@ -101,25 +103,25 @@ function shelfIdsOf(tags: unknown): string[] {
 }
 
 /**
- * The name that the user sees: a book's title, or a shelf's name in `uiLanguage` (see shelfName). Book titles stay in
- * the language that currentLang gives until the book list's title rule is built.
+ * The name that a row shows and the list sorts by: a book's title, or a shelf's `title` when its file has one, else its
+ * name in `language` (see shelfName), as the existing Bloom Reader's rows do. Book titles stay in the language that
+ * currentLang gives until the book list's title rule is built.
  */
 export function displayName(
     bookOrShelf: BookOrShelf,
-    uiLanguage: string = currentLang()
+    language: string = currentLang()
 ): string {
-    return isShelf(bookOrShelf)
-        ? shelfName(bookOrShelf, uiLanguage)
-        : bookOrShelf.title;
+    if (!isShelf(bookOrShelf)) return bookOrShelf.title;
+    return bookOrShelf.title || shelfName(bookOrShelf, language);
 }
 
 /**
- * A shelf's name, chosen as the existing Bloom Reader chooses it: the first label in the UI language, or else the last
- * label in English, or else the name of the shelf's file. The UI language is compared by its language subtag only, as
- * Android's `Locale.getLanguage()` gives it.
+ * A shelf's name, chosen as the existing Bloom Reader chooses it: the first label in `language`, the device's language,
+ * or else the last label in English, or else the name of the shelf's file. The language is compared by its language
+ * subtag only, as Android's `Locale.getLanguage()` gives it.
  */
-export function shelfName(shelf: Shelf, uiLanguage: string): string {
-    const language = uiLanguage.split("-")[0];
+export function shelfName(shelf: Shelf, language: string): string {
+    language = language.split("-")[0];
     let name: string | undefined;
     for (const label of shelf.label) {
         if (typeof label[language] === "string") return label[language];
@@ -177,13 +179,13 @@ export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
 export function sortedListForShelf(
     shelf: Shelf | undefined,
     collection: BookCollection,
-    uiLanguage: string = currentLang()
+    language: string = currentLang()
 ): BookOrShelf[] {
     const shelfCollection = collectionForShelf(shelf, collection);
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
     return list.sort((a, b) =>
-        naturalCompare(displayName(a, uiLanguage), displayName(b, uiLanguage))
+        naturalCompare(displayName(a, language), displayName(b, language))
     );
 }

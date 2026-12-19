@@ -248,6 +248,27 @@ describe("deleting a shelf", () => {
     });
 });
 
+test("a shelf is named in the device's language, though the UI shows another, and its row prefers its file's title", async () => {
+    vi.stubGlobal("navigator", { ...navigator, language: "de-DE" });
+    getBookCollection.mockResolvedValue({
+        books: [],
+        shelves: [
+            { id: "tiere", label: [{ en: "Animals" }, { de: "Tiere" }], name: "tiere", color: "ffcc00", tags: [] },
+            { id: "t", label: [{ de: "Etikett" }], name: "t", title: "Titel", color: "ffcc00", tags: [] },
+        ],
+    });
+    vi.useRealTimers();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await showBookList();
+    vi.useFakeTimers();
+
+    expect(rowNames()).toEqual(["Tiere", "Titel"]);
+    tap(shelfRow("t"));
+    // As in the existing Bloom Reader, the shelf screen shows the label name, not the title.
+    expect(appBar()!.textContent).toContain("Etikett");
+});
+
 test("a shelf that is downloaded is highlighted", () => {
     send("downloadDone", {
         item: shelf("animals", "Animals", "ffcc00"),
