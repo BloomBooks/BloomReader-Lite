@@ -172,6 +172,15 @@ describe("a file that another app sends", () => {
         expect(fake.device.addBook).toHaveBeenCalledOnce();
     });
 
+    test("that started the app is added even when the book list asks before its URI arrives", async () => {
+        fake.send("content://chat/1", "The Moon.bloompub", "a book");
+        let arrive!: (uri: string) => void;
+        opener.receive(new Promise<string>((resolve) => (arrive = resolve)));
+        const result = opener.importReceived();
+        arrive("content://chat/1");
+        expect(await result).toMatchObject({ outcome: "added" });
+    });
+
     test("gives nothing when no file has arrived", async () => {
         expect(await opener.importReceived()).toEqual({ outcome: "none" });
     });
