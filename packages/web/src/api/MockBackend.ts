@@ -1,7 +1,7 @@
 import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
-import webPackage from "../../package.json";
+import { version as webVersion } from "../../package.json";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.
@@ -88,7 +88,7 @@ const mockHandlers: Handlers = {
     setDrawerOpen: () => {},
 
     // The web app's own version, since a browser has no app to ask.
-    getAppVersion: () => ({ version: webPackage.version }),
+    getAppVersion: () => ({ version: webVersion }),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },

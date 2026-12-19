@@ -8,7 +8,7 @@ import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { englishMessages } from "../../l10n/messages";
 import { BloomReaderAppBar } from "../BookList/AppBar";
-import { versionText } from "./versionText";
+import { formatVersionText } from "./versionText";
 
 const { listeners, setDrawerOpen, getAppVersion, openExternally } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
@@ -130,7 +130,7 @@ describe("opening and closing", () => {
 
 describe("items", () => {
     const appVersionText = () =>
-        versionText("3.4.0", new Date(__BUILD_DATE__), "en");
+        formatVersionText("3.4.0", new Date(__BUILD_DATE__), "en");
 
     test.each([
         ["Release Notes", releaseNotes],
@@ -199,7 +199,7 @@ describe("header", () => {
         await openDrawer();
         await until(() =>
             drawer().textContent!.includes(
-                versionText("3.4.0", new Date(__BUILD_DATE__), "en")
+                formatVersionText("3.4.0", new Date(__BUILD_DATE__), "en")
             )
         );
         expect(drawer().textContent).toContain(

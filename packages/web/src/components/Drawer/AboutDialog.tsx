@@ -5,7 +5,6 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 import { findLinks } from "../../util/links";
@@ -41,12 +40,7 @@ export const AboutDialog: FunctionComponent<{
                 )}
             </DialogContent>
             <DialogActions>
-                <Button
-                    onClick={onClose}
-                    css={css`
-                        color: ${Color.bloomRed};
-                    `}
-                >
+                <Button onClick={onClose}>
                     {intl.formatMessage({ id: "ok" })}
                 </Button>
             </DialogActions>
