@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import { receiveMessage, unwrap } from "./receiveMessage";
+import { receiveBloomPlayerMessage, receiveMessage, unwrap } from "./receiveMessage";
 
 const webRoot = "file:///var/mobile/Containers/Data/Application/A/Library/Caches/www";
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -113,4 +113,15 @@ describe("unwrap", () => {
             expect(unwrap(data, token).hasBridgeToken).toBe(false);
         }
     );
+});
+
+test.each([
+    [{ messageType: "backButtonClicked" }, 1],
+    [{ messageType: "logError", message: "x" }, 0],
+    [{ messageType: "updateBookProgressReport" }, 0],
+    ["just a string", 0],
+])("Bloom Player's %j shows the book list %i times", (data, times) => {
+    const showBookList = vi.fn();
+    receiveBloomPlayerMessage(data, showBookList);
+    expect(showBookList).toHaveBeenCalledTimes(times);
 });

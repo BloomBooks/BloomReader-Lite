@@ -1,4 +1,4 @@
-import { fieldOf } from "@shared/bridge/bloomPlayerMessages";
+import type { BloomPlayerMessageTypes } from "@shared/toBackend/bloomPlayerMessages";
 import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
 
 /** Where receiveMessage sends a message that may be handled. */
@@ -72,6 +72,21 @@ export function receiveMessage(
         return;
     }
     receivers.bloomPlayer(data);
+}
+
+/**
+ * Handles a message of Bloom Player's own: backButtonClicked shows the book list, and every other message is ignored.
+ */
+export function receiveBloomPlayerMessage(data: unknown, showBookList: () => void): void {
+    const backButtonClicked: BloomPlayerMessageTypes = "backButtonClicked";
+    if (fieldOf(data, "messageType") === backButtonClicked) showBookList();
+}
+
+/** A field of a message that has not been checked yet, or undefined when it has none. */
+function fieldOf(data: unknown, name: string): unknown {
+    return typeof data === "object" && data !== null && name in data
+        ? (data as Record<string, unknown>)[name]
+        : undefined;
 }
 
 /**

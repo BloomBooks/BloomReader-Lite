@@ -13,10 +13,8 @@ The other packages build against `dist`, so run `vp run build` here after a chan
   `async (params) => result`. `sendEvent` sends an event to the frontend.
 - A `Transport` is `{ send(string), onMessage(callback) }`. `transport.ts` has an in-process pair for the mock backend
   and for tests, `webView.ts` the React Native WebView's page half and the script with which the native host
-  delivers a message. The native host's half is in packages/mobile/src/api/webViewHostTransport.ts, and Electron's in
-  packages/electron/src/bridge.mjs and bridgePreload.cjs.
-- Bloom Player's messages are not bridge messages. `bloomPlayerMessages.ts` has their schema, and logs any message that
-  the app does not know or does not handle.
+  delivers a message. The native host's half is in packages/mobile/src/api/webViewHostTransport.ts.
+- Bloom Player's messages are not bridge messages. packages/mobile/src/api/receiveMessage.ts handles them.
 
 To add a method, add it to `contract.ts`. Each backend's handlers then fail to compile until they have it.
 

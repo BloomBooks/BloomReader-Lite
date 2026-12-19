@@ -1,5 +1,5 @@
 // The Electron main process. It shows the frontend from packages/web and opens Bloom Library in the app (library.mjs);
-// no backend answers the frontend's requests yet, so each of them fails at once (bridgePreload.cjs).
+// no backend answers the frontend's requests yet.
 
 import { app, BrowserWindow, screen, shell } from "electron";
 import path from "node:path";
@@ -32,14 +32,8 @@ function createWindow() {
     const window = new BrowserWindow({
         ...windowBounds(monitorSetting, displays, screen.getPrimaryDisplay(), windowSize),
         show: !dontDisturb,
-        // Apart from the preload, which gives the frontend its transport to a backend (bridge.mjs), these are Electron's
-        // defaults, stated so that a change to them shows in a review.
-        webPreferences: {
-            preload: path.join(import.meta.dirname, "bridgePreload.cjs"),
-            contextIsolation: true,
-            sandbox: true,
-            nodeIntegration: false,
-        },
+        // Electron's defaults, stated so that a change to them shows in a review.
+        webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
     if (dontDisturb) window.once("ready-to-show", () => window.showInactive());
     window.removeMenu();

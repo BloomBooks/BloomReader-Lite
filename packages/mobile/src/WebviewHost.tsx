@@ -11,11 +11,10 @@ import {
     ShouldStartLoadRequest,
     WebViewNavigation,
 } from "react-native-webview/lib/WebViewTypes";
-import { receiveBloomPlayerMessage } from "@shared/bridge/bloomPlayerMessages";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
 import { bridgeEventHandlers, useBridgeHandlers } from "./api/api";
-import { receiveMessage } from "./api/receiveMessage";
+import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage";
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 // import { DownloadProgressView } from "./components/DownloadProgressView";
 import { LibraryBar } from "./components/LibraryBar";
@@ -229,9 +228,7 @@ export const WebviewHost: FunctionComponent = () => {
                         {
                             bridge: transport.deliver,
                             bloomPlayer: (data) =>
-                                receiveBloomPlayerMessage(data, {
-                                    backButtonClicked: showBookList,
-                                }),
+                                receiveBloomPlayerMessage(data, showBookList),
                         }
                     )
                 }

@@ -1,7 +1,6 @@
 import vm from "node:vm";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 import { BookCollection } from "../models/BookCollection";
-import { receiveBloomPlayerMessage } from "./bloomPlayerMessages";
 import { createClient } from "./client";
 import { Handlers } from "./contract";
 import { BridgeError } from "./envelope";
@@ -409,23 +408,5 @@ describe("the in-process transport", () => {
         a.send("one");
         await Promise.resolve();
         expect(toA).toEqual([]);
-    });
-});
-
-describe("Bloom Player's messages", () => {
-    test("backButtonClicked reaches its handler", () => {
-        const backButtonClicked = vi.fn();
-        receiveBloomPlayerMessage({ messageType: "backButtonClicked" }, { backButtonClicked });
-        expect(backButtonClicked).toHaveBeenCalledOnce();
-    });
-
-    test.each([
-        [{ messageType: "updateBookProgressReport" }, "updateBookProgressReport"],
-        [{ messageType: "logError", message: "x" }, "logError"],
-        ["just a string", "no messageType"],
-    ])("one that is unknown or not handled is logged: %j", (data, logged) => {
-        const log = vi.spyOn(console, "log").mockImplementation(() => {});
-        receiveBloomPlayerMessage(data, {});
-        expect(log.mock.calls[0][0]).toContain(logged);
     });
 });
