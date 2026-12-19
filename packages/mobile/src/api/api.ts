@@ -20,17 +20,24 @@ export type HostHandlers = Pick<
 >;
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
-export function useBridgeHandlers(hostHandlers: HostHandlers): Handlers {
+export function useBridgeHandlers(
+    hostHandlers: HostHandlers,
+    bookOpened: (bookPath: string) => void
+): Handlers {
     const { bookCollection } = useContext(BloomContext);
     return useMemo(
-        () => bridgeHandlers(bookCollection, hostHandlers),
-        [bookCollection, hostHandlers]
+        () => bridgeHandlers(bookCollection, hostHandlers, bookOpened),
+        [bookCollection, hostHandlers, bookOpened]
     );
 }
 
+/**
+ * @param bookOpened Told the file path of each book that openBook unpacks, which Bloom Player shows next.
+ */
 export function bridgeHandlers(
     bookCollection: StoredCollection,
-    hostHandlers: HostHandlers
+    hostHandlers: HostHandlers,
+    bookOpened: (bookPath: string) => void = () => {}
 ): Handlers {
     const findBook = (bookId: string) => {
         const path = bookPathFor(bookId);
@@ -51,10 +58,10 @@ export function bridgeHandlers(
             await deleteBookOrShelf(book);
         },
         openBook: async ({ bookId }) => {
-            const unzippedBookFolder = await safeOpenBookForReading(
-                bookPathFor(bookId)
-            );
+            const bookPath = bookPathFor(bookId);
+            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
+            bookOpened(bookPath);
             // When it didn't have the file:// protocol, it generated "network error"
             return {
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,

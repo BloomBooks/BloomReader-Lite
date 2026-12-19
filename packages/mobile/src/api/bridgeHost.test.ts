@@ -81,7 +81,7 @@ afterEach(() => {
  * The native host and a page in a fake WebView, joined as in the app: the page posts through window.postMessage, and
  * the host injects scripts that run in the page.
  */
-function hostAndPage(showBookList = vi.fn()) {
+function hostAndPage(showBookList = vi.fn(), bookOpened = vi.fn()) {
     const window = {
         location: { protocol: "file:" },
         postMessage: (message: string) => hostTransport.deliver(message),
@@ -101,7 +101,7 @@ function hostAndPage(showBookList = vi.fn()) {
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
             setSelecting: vi.fn(),
-        })
+        }, bookOpened)
     );
     const client = createClient(createWebViewPageTransport(window), {
         timeoutMs: 1000,
@@ -123,6 +123,13 @@ test("openBook gives the URL of the book's HTML file, encoded", async () => {
     ).resolves.toEqual({
         url: "file:///cache/open/file:///books/a/The%20Moon%20%26%20the%20Cap.htm",
     });
+});
+
+test("openBook says which book Bloom Player shows next, once the book is unpacked", async () => {
+    const bookOpened = vi.fn();
+    const { client } = hostAndPage(vi.fn(), bookOpened);
+    await client.methods.openBook({ bookId: bookA });
+    expect(bookOpened.mock.calls).toEqual([["file:///books/a.bloompub"]]);
 });
 
 test("openBook with an id that the page was never given gets an error", async () => {

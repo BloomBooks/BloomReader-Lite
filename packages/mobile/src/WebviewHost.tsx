@@ -3,7 +3,12 @@ import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
 import { FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+    bloomPlayerDeliveryScript,
+    ToBloomPlayerMessage,
+} from "@shared/toBackend/bloomPlayerMessages";
+import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -18,6 +23,8 @@ import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage"
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
+import { createPageDataStore } from "./reader/pageData";
+import { controlMessageFor } from "./reader/playerControl";
 import { syncCollectionAndFetch } from "./models/BookCollection";
 import { createDownloadService } from "./storage/downloads";
 import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
@@ -127,7 +134,28 @@ export const WebviewHost: FunctionComponent = () => {
         }),
         [showBookList, downloads]
     );
-    const handlers = useBridgeHandlers(hostHandlers);
+    // What the activities in each book keep for their pages, such as a quiz's answers.
+    const [pageData] = useState(() => createPageDataStore(AsyncStorage));
+    const handlers = useBridgeHandlers(hostHandlers, pageData.bookOpened);
+    const sendToBloomPlayer = useCallback(
+        (message: ToBloomPlayerMessage | undefined) => {
+            if (message)
+                webviewRef.current?.injectJavaScript(
+                    bloomPlayerDeliveryScript(message)
+                );
+        },
+        [webviewRef]
+    );
+
+    // An effect, because the app's state is a system outside React. While a book is open, Bloom Player pauses when the
+    // app goes to the background and resumes when it returns, as in the existing Bloom Reader.
+    useEffect(() => {
+        if (appScreen !== "book") return;
+        const subscription = AppState.addEventListener("change", (state) =>
+            sendToBloomPlayer(controlMessageFor(state))
+        );
+        return () => subscription.remove();
+    }, [appScreen, sendToBloomPlayer]);
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -159,7 +187,8 @@ export const WebviewHost: FunctionComponent = () => {
     const onMessage = (event: WebViewMessageEvent) =>
         receiveMessage(event.nativeEvent, Locations.WebRootFolder, BRIDGE_TOKEN, {
             bridge: transport.deliver,
-            bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
+            bloomPlayer: (data) =>
+                receiveBloomPlayerMessage(data, showBookList, pageData.store),
         });
 
     return (
@@ -199,6 +228,11 @@ export const WebviewHost: FunctionComponent = () => {
                 onNavigationStateChange={(event: WebViewNavigation) =>
                     setActiveUrl(event.url)
                 }
+                // Bloom Player gets back what the book's pages stored the last time it was open.
+                onLoadEnd={(event) => {
+                    if (screenAt(event.nativeEvent.url) === "book")
+                        pageData.restoreMessage().then(sendToBloomPlayer);
+                }}
                 onMessage={onMessage}
                 onShouldStartLoadWithRequest={(
                     event: ShouldStartLoadRequest

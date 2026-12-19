@@ -123,3 +123,13 @@ test.each([
     receiveBloomPlayerMessage(data, showBookList);
     expect(showBookList).toHaveBeenCalledTimes(times);
 });
+
+test.each([
+    [{ messageType: "storePageData", key: "p2.answer", value: "B" }, [["p2.answer", "B"]]],
+    [{ messageType: "storePageData", value: "B" }, []],
+    [{ messageType: "backButtonClicked" }, []],
+])("Bloom Player's %j keeps %j", (data, kept) => {
+    const storePageData = vi.fn();
+    receiveBloomPlayerMessage(data, () => {}, storePageData);
+    expect(storePageData.mock.calls).toEqual(kept);
+});

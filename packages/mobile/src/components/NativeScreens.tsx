@@ -1,0 +1,117 @@
+import * as Updates from "expo-updates";
+import * as Linking from "expo-linking";
+import { FunctionComponent, useEffect, useMemo, useState } from "react";
+import { BackHandler, Button, StyleSheet, Text, View } from "react-native";
+import { WebView } from "react-native-webview";
+import { nativeIntl } from "../l10n/nativeIntl";
+import { haveCurrentWebView } from "../util/webViewVersion";
+
+// These screens show where the book list's WebView cannot: their text is drawn by React Native.
+
+/** Says that the app could not start, in place of the book list. */
+export const StartupFailed: FunctionComponent = () => {
+    const intl = useMemo(() => nativeIntl(), []);
+    return (
+        <View style={styles.screen}>
+            <View style={styles.space} />
+            <Text style={styles.text}>
+                {intl.formatMessage({ id: "app.startup.failed" })}
+            </Text>
+            <View style={styles.space} />
+        </View>
+    );
+};
+
+// A page that only reports the WebView's user agent.
+const USER_AGENT_PAGE =
+    "<script>window.ReactNativeWebView.postMessage(navigator.userAgent)</script>";
+
+/**
+ * Checks, when the app starts, that the device's WebView is new enough, as the existing Bloom Reader does, and when it is
+ * not, covers the app with the existing Bloom Reader's screen that asks the user to update it. As there, Back shows
+ * the app underneath.
+ */
+export const WebViewVersionCheck: FunctionComponent = () => {
+    const [state, setState] = useState<"checking" | "current" | "too-old">("checking");
+
+    // An effect, because Android's Back button is outside React. While the screen shows, Back closes it.
+    useEffect(() => {
+        if (state !== "too-old") return;
+        const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            setState("current");
+            return true;
+        });
+        return () => subscription.remove();
+    }, [state]);
+
+    if (state === "checking")
+        return (
+            <WebView
+                style={styles.probe}
+                source={{ html: USER_AGENT_PAGE }}
+                onMessage={(event) =>
+                    setState(haveCurrentWebView(event.nativeEvent.data) ? "current" : "too-old")
+                }
+            />
+        );
+    return state === "too-old" ? <NeedNewerWebView /> : null;
+};
+
+const NeedNewerWebView: FunctionComponent = () => {
+    const intl = useMemo(() => nativeIntl(), []);
+    return (
+        <View style={[StyleSheet.absoluteFill, styles.screen]}>
+            <View style={styles.space} />
+            <Text
+                style={styles.text}
+                onPress={() =>
+                    Linking.openURL("market://details?id=com.google.android.webview").catch((e) =>
+                        console.warn("Could not open the Play Store.", e)
+                    )
+                }
+            >
+                {intl.formatMessage({ id: "need_newer_webview" })}
+            </Text>
+            <View style={[styles.space, styles.centered]}>
+                <Button
+                    title={intl.formatMessage({ id: "restart" })}
+                    // A new WebView is loaded only by a new process. Android stops the app when it updates the
+                    // WebView, so starting the app again is enough.
+                    onPress={() =>
+                        Updates.reloadAsync().catch((e) => {
+                            console.warn("Could not restart the app.", e);
+                            BackHandler.exitApp();
+                        })
+                    }
+                />
+            </View>
+        </View>
+    );
+};
+
+// From the existing Bloom Reader's activity_need_newer_web_view2.xml.
+const styles = StyleSheet.create({
+    screen: {
+        flex: 1,
+        backgroundColor: "white",
+    },
+    space: {
+        flex: 1,
+    },
+    centered: {
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    text: {
+        color: "#000000",
+        fontSize: 18,
+        padding: 12,
+        textAlign: "center",
+    },
+    probe: {
+        position: "absolute",
+        width: 1,
+        height: 1,
+        opacity: 0,
+    },
+});
