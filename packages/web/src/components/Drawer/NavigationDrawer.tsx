@@ -1,4 +1,5 @@
 /** @jsxImportSource @emotion/react **/
+import EmailIcon from "@mui/icons-material/Email";
 import LibraryBooksIcon from "@mui/icons-material/LibraryBooks";
 import ShareIcon from "@mui/icons-material/Share";
 import UsbIcon from "@mui/icons-material/Usb";
@@ -25,12 +26,23 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
+import { showToast } from "../../api/showToast";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { ReadingStatsStatus } from "./ReadingStatsStatus";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
 import { ShareAppDialog } from "./ShareAppDialog";
 import { formatVersionText } from "./versionText";
+
+/** Opens an email app with the error log, for the Bloom team, or says that it could not. */
+function emailErrorLog(failedMessage: string) {
+    backend()
+        .methods.emailErrorLog()
+        .catch((e) => {
+            console.warn("Could not email the error log.", e);
+            showToast(failedMessage);
+        });
+}
 
 /** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
 function reportShowing(showing: boolean) {
@@ -150,6 +162,12 @@ export const NavigationDrawer: FunctionComponent<{
             text: aboutBloom,
         },
         { label: intl.formatMessage({ id: "about_sil" }), text: aboutSil },
+        // The existing Bloom Reader has no such item (see "Deliberate differences" in docs/android-reference).
+        {
+            label: intl.formatMessage({ id: "app.drawer.emailErrorLog" }),
+            icon: <EmailIcon />,
+            action: () => emailErrorLog(intl.formatMessage({ id: "app.drawer.emailErrorLogFailed" })),
+        },
     ];
 
     const itemsJsx = (items: DrawerItem[]) =>

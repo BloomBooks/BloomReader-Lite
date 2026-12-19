@@ -286,6 +286,16 @@ export const contract = {
             result: z.object({ allSent: z.boolean() }),
             timeoutMs: 5 * 60_000,
         },
+        /**
+         * Opens an email app with a message to the Bloom team that has the app's error log attached and the app's
+         * version and the device's details in its body, for the drawer's "Email error log". It rejects when the device
+         * has no email app. It waits while the user writes the email.
+         */
+        emailErrorLog: {
+            params: z.void(),
+            result: z.void(),
+            timeoutMs: 60 * 60_000,
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
@@ -336,7 +346,11 @@ export const contract = {
         wifiProgress: wifiProgressSchema,
     },
     frontendEvents: {
-        /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */
+        /**
+         * A line that the page logged, for the backend's log. The bridge script in the native host sends these, and an
+         * error that the page did not catch as a line at the level "error". A backend writes the lines at that level
+         * to its error log.
+         */
         consoleLog: z.object({
             logLevel: z.string(),
             message: z.unknown(),

@@ -14,8 +14,14 @@ import {
     getCurrentCollection,
     subscribeToCollectionChanges,
 } from "./src/models/BookCollection";
+import { errorWithStack, logError, writeToErrorLog } from "./src/util/ErrorLog";
+import { logNewAppVersion } from "./src/util/logNewAppVersion";
 import startupTasks from "./src/util/StartupTasks";
+import { recordUncaughtErrors } from "./src/util/uncaughtErrors";
 
+// First, so that the error log gets any error that the rest of the app's start throws.
+recordUncaughtErrors(ErrorUtils, writeToErrorLog);
+logNewAppVersion();
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
 // Once for each start of the app, as the existing Bloom Reader sets its analytics up when its process starts.
@@ -57,7 +63,7 @@ export default function App() {
                 // Pre-load fonts, make any API calls you need to do here
                 await startupTasks();
             } catch (e) {
-                console.warn(e);
+                logError({ logMessage: `Bloom Reader could not start: ${errorWithStack(e)}` });
                 setStartupFailed(true);
             } finally {
                 // Tell the application to render

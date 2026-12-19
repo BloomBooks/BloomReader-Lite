@@ -62,7 +62,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 
 - Analytics: location (the existing Bloom Reader's "Share location" request and the coordinates in each event), and the device and project id ("Stats ID", `deviceId.json` and its dialog). The events themselves are sent on Android (`packages/mobile/src/analytics`).
 - Refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does. react-native-webview gives no hook for the requests of a page's images, scripts and fonts, so this needs a native change.
-- Error log writing and the "email error log" action.
+- The existing Bloom Reader's toast for a console error from a book's activity ("There might be a problem with an activity on this page or the next: ..."). Activities run in frames, and react-native-webview injects scripts only into a page's main frame and gives no hook for a frame's console, so this needs a native change.
 - The WebView's `originWhitelist` is `*`. The app checks which page posted each message and the per-launch token of its own pages (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
 
 ### Testing
