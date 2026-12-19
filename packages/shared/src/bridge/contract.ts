@@ -12,6 +12,30 @@ const downloadsSchema = z.object({
 export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
+/**
+ * What became of a file that another app sent or that the user picked: a book or shelf that is now in the collection,
+ * in place of any copy that it had; a bundle whose books and shelves now are; a file that could not be added, which
+ * left nothing behind; or no file at all.
+ */
+const fileImportSchema = z.discriminatedUnion("outcome", [
+    z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
+    z.object({ outcome: z.literal("bundleAdded") }),
+    z.object({
+        outcome: z.literal("failed"),
+        /** The file's name, as the app that sent it gives it. */
+        fileName: z.string(),
+        /**
+         * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
+         * - `unreadableBook`: a book or shelf that cannot be read.
+         * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
+         * - `noSpace`: the device has no room for the bundle's books.
+         */
+        problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
+    }),
+    z.object({ outcome: z.literal("none") }),
+]);
+export type FileImport = z.output<typeof fileImportSchema>;
+
 /** A URL that `openExternally` may open: http, https or mailto. */
 const externalUrlSchema = z.string().refine((url) => {
     try {
@@ -143,6 +167,27 @@ export const contract = {
             params: z.object({ url: externalUrlSchema }),
             result: z.void(),
         },
+        /**
+         * Adds the file that another app sent, such as a file manager or a chat app, if one is waiting (see
+         * `fileReceived`), and gives what became of it. A file is added once, for the first request after it arrives.
+         * The book list asks when it loads, because a file may arrive before the list is ready to show it. Unpacking a
+         * large bundle on a slow phone takes a while.
+         */
+        importReceivedFile: {
+            params: z.void(),
+            result: fileImportSchema,
+            timeoutMs: 5 * 60_000,
+        },
+        /**
+         * Shows the system's file picker, as the drawer's "Open BloomPUB file" and "Open BloomBundle file" do, adds the
+         * file that the user picks as `importReceivedFile` does, and gives what became of it, or `none` when the user
+         * picks nothing. It waits for as long as the user may take to find the file.
+         */
+        openFileFromDevice: {
+            params: z.void(),
+            result: fileImportSchema,
+            timeoutMs: 60 * 60_000,
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
@@ -175,6 +220,8 @@ export const contract = {
          * that Back closes first: the list shows the shelf's parent, the shelf it is in or the top level.
          */
         closeShelf: z.object({}),
+        /** Another app sent a file while the book list was loaded: the list asks for it with `importReceivedFile`. */
+        fileReceived: z.object({}),
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */
