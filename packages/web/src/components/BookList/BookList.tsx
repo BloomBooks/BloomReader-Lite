@@ -27,6 +27,7 @@ import {
 } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
+import { deviceLanguage } from "../../l10n/deviceLanguage";
 import bookArrivalSound from "../../assets/bookarrival.mp3";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
@@ -206,7 +207,7 @@ export const BookList: FunctionComponent = () => {
         window.scrollTo({ top: 0 });
     }, [openShelves, setShelfPath]);
 
-    const list = sortedListForShelf(currentShelf, bookCollection, intl.locale);
+    const list = sortedListForShelf(currentShelf, bookCollection, deviceLanguage());
 
     // An effect, because the book collection lives in the backend, outside React: the list asks for it once when it
     // appears, and listens for changes until it goes away.
@@ -244,7 +245,7 @@ export const BookList: FunctionComponent = () => {
                 showToast(
                     intl.formatMessage(
                         { id: "app.bookList.bookAdded" },
-                        { title: displayName(item, intl.locale) }
+                        { title: displayName(item, deviceLanguage()) }
                     )
                 );
             }),

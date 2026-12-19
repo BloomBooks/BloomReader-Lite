@@ -246,6 +246,16 @@ describe("collectionForFrontend", () => {
         );
     });
 
+    test("gives a shelf the title in its file, and none when its file has none", () => {
+        const collection = {
+            books: [],
+            shelves: [shelf("a", { title: "Animals" }), shelf("b")],
+        };
+        const shelves = collectionForFrontend(collection, (b) => b.filepath).shelves;
+        expect(shelves[0].title).toBe("Animals");
+        expect("title" in shelves[1]).toBe(false);
+    });
+
     test("reads tags that are not a list of strings as no tags, and still gives the rest of the collection", () => {
         const collection = {
             books: [

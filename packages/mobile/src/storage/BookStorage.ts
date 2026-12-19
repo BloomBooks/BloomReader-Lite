@@ -39,6 +39,7 @@ interface ShelfFileContents {
     label: Array<{ [localeName: string]: string }>;
     color: string;
     tags: string[];
+    title?: string;
 }
 
 // Caches thumbnail and extracts metadata for BookCollection
