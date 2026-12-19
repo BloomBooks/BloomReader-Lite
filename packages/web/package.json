@@ -4,13 +4,18 @@
     "license": "MIT",
     "scripts": {
         "dev": "vp dev",
-        "build": "tsc -b && vp build",
+        "buildComments": "// es-check fails the build when the app, or the Bloom Player it ships, uses syntax or an API that a browser in browserslist (below) lacks.",
+        "build": "tsc -b && vp build && es-check checkBrowser \"dist/**/*.js\" --module --checkFeatures",
         "watch": "vp build --watch --minify false",
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
         "postinstallComments": "// Runs automatically after 'vp install'",
         "postinstall": "node scripts/postinstall.mts"
     },
+    "browserslist": [
+        "chrome >= 80",
+        "safari >= 15"
+    ],
     "dependencies": {
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
@@ -26,6 +31,7 @@
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
+        "es-check": "^9.9.1",
         "fflate": "^0.8.4",
         "typescript": "catalog:",
         "vite": "catalog:",
