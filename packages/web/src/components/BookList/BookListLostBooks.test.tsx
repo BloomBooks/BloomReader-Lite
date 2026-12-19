@@ -7,8 +7,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, getOldBloomFolder, takeFirstRunOffer, importLostBooks } = vi.hoisted(() => ({
+const { listeners, showToast, setSelecting, getOldBloomFolder, takeFirstRunOffer, importLostBooks } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
+    setSelecting: vi.fn(async (_params: { selecting: boolean }) => {}),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getOldBloomFolder: vi.fn(),
     takeFirstRunOffer: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("../../api/backend", () => ({
             getBookCollection: async () => ({ books: [], shelves: [] }),
             getDownloads: async () => ({ titles: [], progress: 0 }),
             showToast,
-            setSelecting: async () => {},
+            setSelecting,
             setShelfOpen: async () => {},
             setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "1.0.0" }),
@@ -69,6 +70,7 @@ async function showBookList() {
 beforeEach(() => {
     listeners.clear();
     showToast.mockClear();
+    setSelecting.mockClear();
     play.mockClear();
     vi.stubGlobal("Audio", vi.fn(function () {
         return { play };
@@ -132,6 +134,17 @@ describe("the first-run offer", () => {
         await showBookList();
         await click("Cancel");
         await until(() => dialog() === null);
+        expect(importLostBooks).not.toHaveBeenCalled();
+    });
+
+    test("Android's Back closes the offer without the folder picker", async () => {
+        takeFirstRunOffer.mockResolvedValue({ offer: true });
+        await showBookList();
+        // The host routes Back to the book list only while the list says that something is showing.
+        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: true });
+        await act(async () => listeners.get("endSelection")?.forEach((listener) => listener(undefined)));
+        await until(() => dialog() === null);
+        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
         expect(importLostBooks).not.toHaveBeenCalled();
     });
 
