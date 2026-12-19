@@ -9,13 +9,23 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, getBookCollection, getDownloads, openBook } = vi.hoisted(() => ({
+const {
+    listeners,
+    showToast,
+    getBookCollection,
+    getDownloads,
+    openBook,
+    importReceivedFile,
+    openFileFromDevice,
+} = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getBookCollection: vi.fn(),
     getDownloads: vi.fn(),
     openBook: vi.fn(),
+    importReceivedFile: vi.fn(),
+    openFileFromDevice: vi.fn(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
@@ -27,6 +37,10 @@ vi.mock("../../api/backend", () => ({
             showToast,
             setSelecting: async () => {},
             setShelfOpen: async () => {},
+            importReceivedFile,
+            openFileFromDevice,
+            setDrawerOpen: async () => {},
+            getAppVersion: async () => ({ version: "1.0.0" }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -74,6 +88,8 @@ beforeEach(async () => {
     vi.stubGlobal("scrollTo", scrollTo);
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
     getDownloads.mockResolvedValue({ titles: [], progress: 0 });
+    importReceivedFile.mockReset().mockResolvedValue({ outcome: "none" });
+    openFileFromDevice.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -185,4 +201,82 @@ test("a book that cannot be opened says so in one message, and the book list sta
     expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);
     expect(window.location.href).toBe(before);
     expect(row("book-1")).not.toBeNull();
+});
+/** Shows the book list again, as the app does when it loads the page. */
+async function reloadBookList() {
+    act(() => root.unmount());
+    root = createRoot(container);
+    await showBookList();
+}
+
+test("a book that another app sent before the list loaded is added as the list starts, highlighted with its sound and message", async () => {
+    importReceivedFile.mockResolvedValue({ outcome: "added", item: spider });
+    getBookCollection.mockResolvedValue(collection(moon, spider));
+    await reloadBookList();
+    expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+    expect(play).toHaveBeenCalledOnce();
+    expect(highlighted("book-2")).toBe(true);
+    expect(scrollTo).toHaveBeenCalledOnce();
+});
+
+test("a file that another app sends while the list is loaded is asked for and highlighted", async () => {
+    expect(importReceivedFile).toHaveBeenCalledOnce();
+    importReceivedFile.mockResolvedValue({ outcome: "added", item: moon });
+    await act(async () => send("fileReceived", {}));
+    expect(importReceivedFile).toHaveBeenCalledTimes(2);
+    expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
+    expect(highlighted("book-1")).toBe(true);
+});
+
+test("a bundle that is added shows only in the list, with no message or highlight, as in the existing Bloom Reader", async () => {
+    importReceivedFile.mockResolvedValue({ outcome: "bundleAdded" });
+    await act(async () => send("fileReceived", {}));
+    expect(showToast).not.toHaveBeenCalled();
+    expect(play).not.toHaveBeenCalled();
+    expect(highlighted("book-1")).toBe(false);
+});
+
+test.each([
+    [
+        "notBloomFile",
+        "photo.jpg",
+        "This does not appear to be a Bloom Reader file. Try files ending with .bloompub, .bloombundle, .bloomshelf, or .bloomd.",
+    ],
+    // Android drops the unescaped quotes around %1$s in the existing Bloom Reader's string, and so does the converter.
+    ["unreadableBook", "Spider.bloompub", "Bloom Reader was not able to read the book Spider.bloompub."],
+    ["unreadableBundle", "Mine.bloombundle", "There was a problem reading Mine.bloombundle. Try downloading it again."],
+    ["noSpace", "Mine.bloombundle", "Not enough space on the device for all the books in this bundle."],
+])("a file that is not added because of %s says so in one message", async (problem, fileName, message) => {
+    importReceivedFile.mockResolvedValue({ outcome: "failed", problem, fileName });
+    await act(async () => send("fileReceived", {}));
+    expect(showToast.mock.calls).toEqual([[{ message }]]);
+    expect(play).not.toHaveBeenCalled();
+});
+
+async function clickDrawerItem(label: string) {
+    await act(async () =>
+        container.querySelector<HTMLElement>('[aria-label="Open navigation drawer"]')!.click()
+    );
+    const item = [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
+        (b) => b.textContent === label
+    )!;
+    await act(async () => item.click());
+}
+
+test.each(["Open BloomPUB file", "Open BloomBundle file"])(
+    "the drawer's %s adds the file that the user picks, and highlights it",
+    async (label) => {
+        openFileFromDevice.mockResolvedValue({ outcome: "added", item: moon });
+        await clickDrawerItem(label);
+        expect(openFileFromDevice).toHaveBeenCalledOnce();
+        expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
+        expect(highlighted("book-1")).toBe(true);
+    }
+);
+
+test("a picker that the user closes without a file does nothing", async () => {
+    openFileFromDevice.mockResolvedValue({ outcome: "none" });
+    await clickDrawerItem("Open BloomPUB file");
+    expect(openFileFromDevice).toHaveBeenCalledOnce();
+    expect(showToast).not.toHaveBeenCalled();
 });

@@ -6,16 +6,11 @@ import {
 import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
-import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
 import type { DownloadTask } from "expo-file-system";
-import { bookIdFor } from "../api/bookIds";
 import { Locations } from "../constants/Locations";
-import {
-    importBookToCollection,
-    importShelfToCollection,
-} from "../models/BookCollection";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
+import { addBookFile, addShelfFile } from "./addToCollection";
 import { downloadBookFile } from "./downloadBook";
 
 type DownloadEvent =
@@ -50,19 +45,12 @@ const device: DownloadDevice = {
         return Path.join(Locations.BooksFolder, `${fileName}.bloompub`);
     },
     download: downloadBookFile,
-    addBook: async (bookPath) => {
-        const { newBook } = await importBookToCollection(
-            bookPath,
-            "AppHostedLibraryDownload"
-        );
-        return bookForFrontend(newBook, bookIdFor(newBook.filepath));
-    },
+    addBook: (bookPath) => addBookFile(bookPath, "AppHostedLibraryDownload"),
     shelfPathFor: (fileName) => {
         ensureFolder(Locations.BooksFolder);
         return Path.join(Locations.BooksFolder, `${fileName}.bloomshelf`);
     },
-    addShelf: async (shelfPath) =>
-        shelfForFrontend(await importShelfToCollection(shelfPath)),
+    addShelf: addShelfFile,
 };
 
 type Running = {

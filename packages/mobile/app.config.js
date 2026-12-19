@@ -33,6 +33,7 @@ export default {
     },
     android: {
         package: getPackageIdentifier(),
+        intentFilters: getSentFileIntentFilters(),
 
         // ENHANCE: Create the adaptive icon. See instructions here: https://docs.expo.dev/develop/user-interface/app-icons/#android. It's not hard.
         // "adaptiveIcon": {
@@ -92,6 +93,46 @@ function getAppName() {
 function getIosLocalizations() {
     const aliases = Object.keys(uiLanguages.aliases).filter((alias) => alias !== "in");
     return ["en", ...uiLanguages.languages.map(({ tag }) => tag), ...aliases];
+}
+
+// The existing Bloom Reader's filters for the files that other apps send it: a file manager, a chat app, email or
+// Bluetooth (its AndroidManifest.xml, lines 71-224). The first two match by the end of the file's path, with and without
+// a MIME type, and the third by MIME type alone, for apps that give no name in the path. The existing Bloom Reader has
+// no .bloomshelf patterns; this app has, because it adds the shelves that it is sent.
+function getSentFileIntentFilters() {
+    const endings = ["bloompub", "bloomd", "bloombundle", "bloomshelf"].flatMap((ending) => [ending, `${ending}.enc`]);
+    // Android's pattern matcher fails when the path has other periods before the extension, so there is a pattern for
+    // each number of them up to five. A backslash is written twice in the manifest, as in the existing Bloom Reader's.
+    const pathPatterns = endings.flatMap((ending) =>
+        [1, 2, 3, 4, 5, 6].map((periods) => ".*\\\\.".repeat(periods) + ending.replaceAll(".", "\\\\.")),
+    );
+    const mimeTypes = [
+        "application/vnd.bloom",
+        "application/bloom",
+        "application/vnd.bloompub",
+        "application/bloompub",
+        "application/vnd.bloomd",
+        "application/bloomd",
+        "application/vnd.bloombundle",
+        "application/bloombundle",
+        // Gmail does not put the file's name in the path.
+        "application/octet-stream",
+        // WhatsApp
+        "application/zip",
+        // Google Drive
+        "application/x-zip",
+    ];
+    const filter = (data) => ({
+        action: "VIEW",
+        category: ["BROWSABLE", "DEFAULT"],
+        data: [{ scheme: "file" }, { scheme: "content" }, ...data],
+    });
+    const byPath = [{ host: "*" }, ...pathPatterns.map((pathPattern) => ({ pathPattern }))];
+    return [
+        filter(byPath),
+        filter([...byPath, { mimeType: "*/*" }]),
+        filter(mimeTypes.map((mimeType) => ({ mimeType }))),
+    ];
 }
 
 // Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).

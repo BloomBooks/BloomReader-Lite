@@ -56,12 +56,7 @@ async function requestStoragePermission(): Promise<string> {
     // }
 }
 
-export function isBookFile(filePath: string): boolean {
-    const toLower = filePath.toLowerCase();
-    return toLower.endsWith(".bloomd") || toLower.endsWith(".bloompub");
-}
-
-export { isShelfFile } from "@shared/util/FileUtil";
+export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
 export function nameifyPath(filepath: string): string {
@@ -117,10 +112,14 @@ export function ensureFolder(folderPath: string): void {
 }
 
 /**
- * Returns the names, not URL-encoded, of the files and folders directly inside a folder
+ * Returns the names, not URL-encoded, of the files directly inside a folder, without its folders, so that a folder
+ * whose name ends in ".htm" is never taken for a book's HTML file.
  */
 export function listFileNames(folderPath: string): string[] {
-    return new Directory(folderPath).list().map((entry) => entry.name);
+    return new Directory(folderPath)
+        .list()
+        .filter((entry) => entry instanceof File)
+        .map((entry) => entry.name);
 }
 
 /**

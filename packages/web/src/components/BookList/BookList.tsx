@@ -16,6 +16,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { FileImport } from "bloom-reader-shared/dist/bridge/contract";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import {
     FunctionComponent,
@@ -25,7 +26,7 @@ import {
     useRef,
     useState,
 } from "react";
-import { FormattedMessage, useIntl } from "react-intl";
+import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import bookArrivalSound from "../../assets/bookarrival.mp3";
 import { BloomReaderAppBar } from "./AppBar";
@@ -54,6 +55,23 @@ function showToast(message: string) {
     backend()
         .methods.showToast({ message })
         .catch((e) => console.warn("Could not show a message.", e));
+}
+
+/** The one message that says why a file that another app sent, or that the user picked, was not added. */
+function importFailureMessage(
+    intl: IntlShape,
+    { fileName, problem }: Extract<FileImport, { outcome: "failed" }>
+): string {
+    switch (problem) {
+        case "notBloomFile":
+            return intl.formatMessage({ id: "app.openFile.notBloomFile" });
+        case "unreadableBook":
+            return intl.formatMessage({ id: "failed_book_import2" }, { 1: fileName });
+        case "unreadableBundle":
+            return intl.formatMessage({ id: "bundle_import_error" }, { 1: fileName });
+        case "noSpace":
+            return intl.formatMessage({ id: "bundle_import_out_of_space" });
+    }
 }
 
 /** Scrolls the page so that the row is at the top, just below the app bar, which stays at the top of the screen. */
@@ -235,30 +253,64 @@ export const BookList: FunctionComponent = () => {
     const scrollToKey = useRef<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
 
-    // An effect, because the downloads run in the backend, outside React. It subscribes again when the UI language
-    // changes, because the messages that it shows are in that language. DownloadBar shows how the downloads go.
+    // A book or shelf that arrived, from Bloom Library or from a file, is highlighted and scrolled to, with a sound and
+    // a message.
+    const arrive = useCallback(
+        (item: BookOrShelf) => {
+            setArrival({ key: itemKey(item) });
+            scrollToKey.current = itemKey(item);
+            playArrivalSound();
+            showToast(
+                intl.formatMessage(
+                    { id: "app.bookList.bookAdded" },
+                    { title: displayName(item) }
+                )
+            );
+        },
+        [intl]
+    );
+    // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books.
+    const showImport = useCallback(
+        (result: FileImport) => {
+            if (result.outcome === "added") arrive(result.item);
+            else if (result.outcome === "failed")
+                showToast(importFailureMessage(intl, result));
+        },
+        [arrive, intl]
+    );
+    const openFileFromDevice = useCallback(() => {
+        backend()
+            .methods.openFileFromDevice()
+            .then(showImport)
+            .catch((e) => console.warn("Could not open a file.", e));
+    }, [showImport]);
+
+    const importReceivedFile = useCallback(() => {
+        backend()
+            .methods.importReceivedFile()
+            .then(showImport)
+            .catch((e) => console.warn("Could not add a file.", e));
+    }, [showImport]);
+
+    // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
+    useMountEffect(importReceivedFile);
+
+    // An effect, because the downloads and the files that other apps send arrive in the backend, outside React. It
+    // subscribes again when the UI language changes, because the messages that it shows are in that language.
+    // DownloadBar shows how the downloads go.
     useEffect(() => {
         const client = backend();
         const unsubscribe = [
-            client.on("downloadDone", ({ item }) => {
-                setArrival({ key: itemKey(item) });
-                scrollToKey.current = itemKey(item);
-                playArrivalSound();
-                showToast(
-                    intl.formatMessage(
-                        { id: "app.bookList.bookAdded" },
-                        { title: displayName(item) }
-                    )
-                );
-            }),
+            client.on("downloadDone", ({ item }) => arrive(item)),
             client.on("downloadFailed", () =>
                 showToast(
                     intl.formatMessage({ id: "app.bookList.downloadFailed" })
                 )
             ),
+            client.on("fileReceived", importReceivedFile),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl]);
+    }, [intl, arrive, importReceivedFile]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadDone, so this waits for its row, which may be on a shelf that the user opens later.
@@ -406,7 +458,7 @@ export const BookList: FunctionComponent = () => {
                 ) : currentShelf ? (
                     <ShelfAppBar shelf={currentShelf} onBack={closeShelf} />
                 ) : (
-                    <BloomReaderAppBar />
+                    <BloomReaderAppBar onOpenFile={openFileFromDevice} />
                 )}
                 {booksJsx}
                 <div
