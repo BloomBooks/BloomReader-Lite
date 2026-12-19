@@ -46,6 +46,9 @@ private const val BLOCK_TIMEOUT_MS = 1000
 class WifiBookTransferModule : Module() {
   private var listener: AdvertisementListener? = null
   private var server: FileServer? = null
+  // Numbers each server, so that JavaScript can tell an event of a server that it stopped from one of the server that
+  // it started next.
+  private var serverCount = 0
 
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "The app has no context." }.applicationContext
@@ -123,18 +126,21 @@ class WifiBookTransferModule : Module() {
       }
     }
 
-    // Accepts the books that Bloom Editor sends, into the folder at a file:// URI.
+    // Accepts the books that Bloom Editor sends, into the folder at a file:// URI, and gives the server's number, which
+    // its events carry as `server`.
     Function("startFileServer") { folderUri: String ->
       val folder = File(requireNotNull(Uri.parse(folderUri).path) { "Not a file URI: $folderUri" })
       server?.stop()
+      val id = ++serverCount
       server = FileServer(
         wifiManager,
         folder,
-        onReceiving = { sendEvent("onFileReceiving", emptyMap<String, Any>()) },
+        onReceiving = { sendEvent("onFileReceiving", mapOf("server" to id)) },
         onReceived = { file ->
-          sendEvent("onFileReceived", mapOf("uri" to file?.let { Uri.fromFile(it).toString() }))
+          sendEvent("onFileReceived", mapOf("server" to id, "uri" to file?.let { Uri.fromFile(it).toString() }))
         }
       )
+      id
     }
 
     Function("stopFileServer") {
@@ -243,10 +249,15 @@ private class FileServer(
           if (running) Log.w(TAG, "Stopped accepting books.", e)
           break
         }
+        activeClient = client
+        // Any exception, since one left uncaught on this thread would stop the app: a request whose target Uri cannot
+        // read, for example.
         try {
           client.use { handle(it) }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
           Log.w(TAG, "A request failed.", e)
+        } finally {
+          activeClient = null
         }
       }
     }.apply {
@@ -255,9 +266,18 @@ private class FileServer(
     }
   }
 
+  // The connection of the book that is arriving, if one is. stop() closes it too, so that a book that is still arriving
+  // when the screen closes fails, and Bloom Editor hears so, rather than being saved where nothing adds it.
+  @Volatile private var activeClient: Socket? = null
+
   fun stop() {
     running = false
     serverSocket.close()
+    try {
+      activeClient?.close()
+    } catch (e: IOException) {
+      // Already closed.
+    }
     if (wifiLock.isHeld) wifiLock.release()
   }
 
@@ -293,10 +313,13 @@ private class FileServer(
         folder.mkdirs()
         received = file.outputStream().use { copy(input, it, length) } == length
       }
-    } catch (e: IOException) {
-      // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException.
+    } catch (e: Exception) {
+      // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException, and a target that Uri cannot
+      // read throws UnsupportedOperationException.
       Log.w(TAG, "The book did not arrive whole.", e)
     }
+    // A server that was stopped while the book arrived has nobody to add it.
+    if (!running) received = false
     // A partial file is useless, as in the existing Bloom Reader.
     if (!received) file?.delete()
     try {

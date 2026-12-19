@@ -215,8 +215,8 @@ export type WifiReceiver = ReturnType<typeof createWifiReceiver>;
 
 type NativeEvents = {
     onAdvertisement: (event: { message: string; senderAddress: string }) => void;
-    onFileReceiving: () => void;
-    onFileReceived: (event: { uri: string | null }) => void;
+    onFileReceiving: (event: { server: number }) => void;
+    onFileReceived: (event: { server: number; uri: string | null }) => void;
 };
 
 type NativeWifiBookTransfer = {
@@ -228,7 +228,7 @@ type NativeWifiBookTransfer = {
     startListening(): void;
     stopListening(): void;
     sendBookRequest(address: string, message: string): Promise<void>;
-    startFileServer(folderUri: string): void;
+    startFileServer(folderUri: string): number;
     stopFileServer(): void;
     zipEntryText(fileUri: string, entryName: string): Promise<string | null>;
 };
@@ -279,12 +279,18 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());
-            serverEvents = [
-                native.addListener("onFileReceiving", receiving),
-                native.addListener("onFileReceived", ({ uri }) => received(uri ?? undefined)),
-            ];
             ensureFolder(receivedFolder);
-            native.startFileServer(receivedFolder);
+            // The native module delivers events after this call returns, so none is missed. Only this server's events
+            // count: one that was stopped may still report the book that it was taking.
+            const server = native.startFileServer(receivedFolder);
+            serverEvents = [
+                native.addListener("onFileReceiving", (event) => {
+                    if (event.server === server) receiving();
+                }),
+                native.addListener("onFileReceived", (event) => {
+                    if (event.server === server) received(event.uri ?? undefined);
+                }),
+            ];
         },
         stopFileServer: () => {
             serverEvents.forEach((s) => s.remove());
