@@ -81,6 +81,22 @@ export const contract = {
             params: z.object({ message: z.string() }),
             result: z.void(),
         },
+        /**
+         * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
+         * change through `collectionChanged`.
+         */
+        deleteBook: {
+            params: z.object({ bookId: z.string() }),
+            result: z.void(),
+        },
+        /**
+         * Tells the backend whether the book list has books selected. While it has, Android's Back button ends the
+         * selection (see `endSelection`) instead of leaving the app.
+         */
+        setSelecting: {
+            params: z.object({ selecting: z.boolean() }),
+            result: z.void(),
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
@@ -95,6 +111,8 @@ export const contract = {
         downloadFailed: z.object({ downloads: downloadsSchema }),
         /** The download was cancelled and left no file behind. */
         downloadCancelled: z.object({ downloads: downloadsSchema }),
+        /** Android's Back button was pressed while the book list had books selected: the list clears the selection. */
+        endSelection: z.object({}),
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */

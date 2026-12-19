@@ -3,6 +3,7 @@ import {
     StoredBook,
     StoredCollection,
     StoredShelf,
+    asStoredPaths,
     collectionForFrontend,
     isUpToDate,
     itemsToDelete,
@@ -90,28 +91,55 @@ describe("deleting", () => {
     });
 });
 
-test("withoutMissingFiles keeps the items in the app's own folders and those whose files are still there", () => {
+test("withoutMissingFiles keeps only the items whose files are still there, in the app's own folder too", () => {
     const collection = {
         books: [
-            book("file:///Books/mine.bloompub"),
+            book("file:///Books/gone.bloompub"),
+            book("file:///Books/still-there.bloompub"),
             book("file:///Bloom/still-there.bloompub"),
             book("file:///Bloom/gone.bloompub"),
         ],
         shelves: [
-            shelf("gone", { filepath: "file:///Bloom/gone.bloomshelf" }),
-            shelf("mine", { filepath: "file:///Books/mine.bloomshelf" }),
+            shelf("gone", { filepath: "file:///Books/gone.bloomshelf" }),
+            shelf("there", { filepath: "file:///Books/there.bloomshelf" }),
         ],
     };
-    const result = withoutMissingFiles(
-        collection,
-        ["file:///Bloom/still-there.bloompub"],
-        ["file:///Books"]
-    );
+    const result = withoutMissingFiles(collection, [
+        "file:///Books/still-there.bloompub",
+        "file:///Bloom/still-there.bloompub",
+        "file:///Books/there.bloomshelf",
+    ]);
     expect(paths(result)).toEqual([
-        "file:///Books/mine.bloompub",
+        "file:///Books/still-there.bloompub",
         "file:///Bloom/still-there.bloompub",
     ]);
-    expect(result.shelves.map((s) => s.id)).toEqual(["mine"]);
+    expect(result.shelves.map((s) => s.id)).toEqual(["there"]);
+});
+
+test("asStoredPaths spells each listed file as the collection does, whatever the encoding, and leaves new files as listed", () => {
+    const collection = {
+        books: [
+            book("file:///Books/A%20B%20%26%20C.bloompub"),
+            book("file:///Books/100%.bloompub"),
+        ],
+        shelves: [shelf("s", { filepath: "file:///Books/My shelf.bloomshelf" })],
+    };
+    expect(
+        asStoredPaths(
+            [
+                "file:///Books/A%20B%20&%20C.bloompub",
+                "file:///Books/100%25.bloompub",
+                "file:///Books/My%20shelf.bloomshelf",
+                "file:///Books/new%20book.bloompub",
+            ],
+            collection
+        )
+    ).toEqual([
+        "file:///Books/A%20B%20%26%20C.bloompub",
+        "file:///Books/100%.bloompub",
+        "file:///Books/My shelf.bloomshelf",
+        "file:///Books/new%20book.bloompub",
+    ]);
 });
 
 describe("isUpToDate", () => {

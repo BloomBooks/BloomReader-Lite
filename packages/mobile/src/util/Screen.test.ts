@@ -30,6 +30,19 @@ test.each([
 );
 
 test.each([
+    ["book-list", true, "end-selection"],
+    ["book-list", false, "leave-app"],
+    // Only the book list selects books.
+    ["book", true, "show-book-list"],
+    ["library", true, "show-book-list"],
+] as const)(
+    "Back on the %s screen, when books are selected is %s, does %s",
+    (screen, selecting, action) => {
+        expect(backAction(screen, false, selecting)).toBe(action);
+    }
+);
+
+test.each([
     ["https://example.org/donate?external=true", true],
     ["https://bloomlibrary.org/about?lang=fr&external=true", true],
     ["https://bloomlibrary.org/about?external=false", false],
