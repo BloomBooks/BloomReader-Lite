@@ -134,6 +134,16 @@ test("a book that is downloaded again is highlighted and scrolled to at once, an
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
+test("the highlighted book, downloaded again after its collection came, is scrolled to again", () => {
+    send("downloadDone", { book: spider, downloads: noDownloads });
+    send("collectionChanged", collection(moon, spider));
+    expect(scrollTo).toHaveBeenCalledOnce();
+
+    send("collectionChanged", collection(moon, spider));
+    send("downloadDone", { book: spider, downloads: noDownloads });
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+});
+
 test("a download that fails says so", () => {
     send("downloadFailed", { downloads: noDownloads });
     expect(showToast).toHaveBeenCalledWith({

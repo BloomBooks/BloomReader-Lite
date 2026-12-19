@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 // A fake file system: each path holds a string.
 const { files, outcome } = vi.hoisted(() => ({
     files: new Map<string, string>(),
-    outcome: { of: "complete" as "complete" | "fail" | "pause" | "cancel" },
+    outcome: { of: "complete" as "complete" | "fail" | "pause" | "cancel" | "cancel unsettled" },
 }));
 
 vi.mock("expo-file-system", () => {
@@ -35,6 +35,9 @@ vi.mock("expo-file-system", () => {
                         await new Promise<void>((resolve) => (cancelled = resolve));
                         throw new Error("Cancelled");
                     }
+                    // Like Expo 58.0.17 on Android when it sees the cancel between two reads: it never settles.
+                    if (outcome.of === "cancel unsettled")
+                        return new Promise(() => {});
                     if (outcome.of === "pause") return null;
                     files.set(destination.uri, "the new book");
                     return destination;
@@ -100,17 +103,20 @@ test("a download that fails part way leaves the earlier copy of the book as it w
     expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
 
-test("a cancelled download leaves the earlier copy of the book as it was, and no part of the new one", async () => {
-    outcome.of = "cancel";
-    const done = downloadBookFile(
-        "https://example.org/Spider.bloompub",
-        bookPath,
-        () => {},
-        (task) => setTimeout(() => task.cancel(), 0)
-    );
-    await expect(done).rejects.toThrow("Cancelled");
-    expect([...files]).toEqual([[bookPath, "the old book"]]);
-});
+test.each(["cancel", "cancel unsettled"] as const)(
+    "a cancelled download (%s) ends, and leaves the earlier copy of the book as it was, and no part of the new one",
+    async (cancel) => {
+        outcome.of = cancel;
+        const done = downloadBookFile(
+            "https://example.org/Spider.bloompub",
+            bookPath,
+            () => {},
+            (task) => setTimeout(() => task.cancel(), 0)
+        );
+        await expect(done).rejects.toThrow("Cancelled");
+        expect([...files]).toEqual([[bookPath, "the old book"]]);
+    }
+);
 
 test("a paused download leaves the book as it was", async () => {
     expect(await download("pause")).toBe(false);

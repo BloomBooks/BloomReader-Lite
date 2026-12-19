@@ -272,7 +272,9 @@ export const BookList: FunctionComponent = () => {
 
     const intl = useIntl();
     // The book that arrived last, which stays highlighted until another arrives, as in the existing Bloom Reader.
-    const [highlightedBookId, setHighlightedBookId] = useState<string>();
+    // A new object for each arrival, so that a book that arrives again renders, and scrolls, again.
+    const [arrival, setArrival] = useState<{ bookId: string }>();
+    const highlightedBookId = arrival?.bookId;
     // The book to scroll to once its row is in the list. A ref, because the list scrolls to it once and shows nothing of it.
     const scrollToBookId = useRef<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
@@ -283,7 +285,7 @@ export const BookList: FunctionComponent = () => {
         const client = backend();
         const unsubscribe = [
             client.on("downloadDone", ({ book }) => {
-                setHighlightedBookId(book.id);
+                setArrival({ bookId: book.id });
                 scrollToBookId.current = book.id;
                 playArrivalSound();
                 showToast(
@@ -313,7 +315,7 @@ export const BookList: FunctionComponent = () => {
         if (!row) return;
         scrollToBookId.current = undefined;
         scrollToTop(row);
-    }, [highlightedBookId, bookCollection]);
+    }, [arrival, bookCollection]);
 
     const booksJsx = list.map((item) => {
         return (
