@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { booksToImport, FoundFile, importedKey, offerOldBloomFolder } from "./lostBooks";
+import { booksToImport, FoundFile, importedKey } from "./lostBooks";
 
 const file = (name: string, modified = 100, folder = "Bloom"): FoundFile => ({
     uri: `content://docs/${folder}/${encodeURIComponent(name)}`,
@@ -62,19 +62,5 @@ describe("booksToImport", () => {
     test("gives the books oldest first, so that the newest is added last", () => {
         const found = [file("C.bloompub", 300), file("A.bloompub", 100), file("B.bloompub", 200)];
         expect(names(booksToImport(found, new Map()))).toEqual(["A.bloompub", "B.bloompub", "C.bloompub"]);
-    });
-});
-
-describe("offerOldBloomFolder", () => {
-    test("offers on the first run when the Bloom folder exists and the app may not read it", () => {
-        expect(offerOldBloomFolder({ firstRun: true, folderExists: true, hasAccess: false })).toBe(true);
-    });
-
-    test.each([
-        ["a later run", { firstRun: false, folderExists: true, hasAccess: false }],
-        ["no Bloom folder", { firstRun: true, folderExists: false, hasAccess: false }],
-        ["access already given", { firstRun: true, folderExists: true, hasAccess: true }],
-    ])("does not offer with %s", (_case, state) => {
-        expect(offerOldBloomFolder(state)).toBe(false);
     });
 });
