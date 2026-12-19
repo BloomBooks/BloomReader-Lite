@@ -108,17 +108,16 @@ async function syncWithBookFolders(
         await BookStorage.getBookFolderFiles(),
         collection
     );
-    collection = withoutMissingFiles(collection, files);
-    collection = await addNewOrUpdatedFilesToCollection(collection, files);
-    return collection;
+    return collectionFromFolderFiles(collection, files);
 }
 
-async function addNewOrUpdatedFilesToCollection(
+// Returns the collection with only the items whose files are listed and readable, read again where changed.
+async function collectionFromFolderFiles(
     collection: StoredCollection,
     filePaths: string[]
 ): Promise<StoredCollection> {
     console.log(
-        "addNewOrUpdatedFilesToCollection: " + JSON.stringify(filePaths)
+        "collectionFromFolderFiles: " + JSON.stringify(filePaths)
     );
     // The app's own folder now holds every book, so each file is looked up in a map, not by a search of the list.
     const itemsByPath = new Map<string, StoredBookOrShelf>(
@@ -128,6 +127,7 @@ async function addNewOrUpdatedFilesToCollection(
         ])
     );
     const newItems = emptyStoredCollection();
+    const unreadable = new Set<string>();
     for (const filePath of filePaths) {
         const existing = itemsByPath.get(filePath);
         const fileInfo = new File(filePath).info();
@@ -146,13 +146,21 @@ async function addNewOrUpdatedFilesToCollection(
                     await BookStorage.importShelfFile(filePath)
                 );
         } catch (err) {
-            // One file that cannot be read must not keep the others out of the list.
+            // One file that cannot be read must not keep the others out of the list. Like the existing Bloom
+            // Reader, the list leaves it out, even when an older copy of it was listed.
+            unreadable.add(filePath);
             logError({
                 logMessage: `Could not read ${filePath}: ${castUnknownErrorToString(err)}`,
             });
         }
     }
-    return mergeIntoCollection(collection, newItems);
+    return mergeIntoCollection(
+        withoutMissingFiles(
+            collection,
+            filePaths.filter((path) => !unreadable.has(path))
+        ),
+        newItems
+    );
 }
 
 export async function getBookCollection(): Promise<StoredCollection> {
