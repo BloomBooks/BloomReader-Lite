@@ -20,7 +20,7 @@ export type ShareDevice = {
     shareFile: (path: string, options: { mimeType: string; dialogTitle: string }) => Promise<void>;
     /** Shows the system's share sheet for text. */
     shareText: (options: { text: string; subject: string; dialogTitle: string }) => Promise<void>;
-    /** The file:// URL of the app's installed APK. Throws where there is none. */
+    /** The file:// URL of the app's installed APK. Throws where there is none, or it is split into several. */
     apkUrl: () => string;
     /** The device's name, which names a bundle. */
     deviceName: () => string;
@@ -78,8 +78,10 @@ const CANCELLED = new Error("The user cancelled sharing.");
  * the sheet closes.
  */
 export function createSharing(d: ShareDevice = device) {
-    // The bundle being written, if any.
-    let currentBundle: { cancelled: boolean } | undefined;
+    // The last bundle started. Cancel sets its flag, which a bundle that has already ended no longer reads.
+    let lastRun = { cancelled: false };
+    // The work of the last bundle started, which the next waits for, because both write the same file.
+    let lastBundle: Promise<unknown> = Promise.resolve();
 
     // The path of a file in the folder of shared files, which it makes if it is missing.
     function shareFilePath(name: string): string {
@@ -103,41 +105,19 @@ export function createSharing(d: ShareDevice = device) {
          * Writes the books and shelves into `<device name>.bloombundle` and shares it. When the user cancels, or the
          * bundle cannot be written, it deletes the bundle.
          */
-        async shareBundle(paths: string[], dialogTitle: string): Promise<{ cancelled: boolean }> {
-            const entries = paths.map((path) => ({
-                name: decodeIfEncoded(nameFromPath(path)),
-                size: d.size(path),
-                open: () => d.open(path),
-            }));
+        shareBundle(paths: string[], dialogTitle: string): Promise<{ cancelled: boolean }> {
+            // The bundle before would be replaced by this one's file, so it stops.
+            lastRun.cancelled = true;
             const run = { cancelled: false };
-            currentBundle = run;
-            const bundlePath = shareFilePath(`${d.deviceName()}.bloombundle`);
-            const sink = d.createFile(bundlePath);
-            try {
-                try {
-                    await packBundle(entries, {
-                        write: async (bytes) => {
-                            if (run.cancelled) throw CANCELLED;
-                            await sink.write(bytes);
-                        },
-                    });
-                } finally {
-                    sink.close();
-                }
-            } catch (e) {
-                d.remove(bundlePath);
-                if (e === CANCELLED) return { cancelled: true };
-                throw e;
-            } finally {
-                if (currentBundle === run) currentBundle = undefined;
-            }
-            showShareSheet(bundlePath, "application/zip", dialogTitle);
-            return { cancelled: false };
+            lastRun = run;
+            const result = lastBundle.then(() => writeAndShareBundle(run, paths, dialogTitle));
+            lastBundle = result.catch(() => {});
+            return result;
         },
 
         /** Stops the bundle being written, if any. */
         cancelBundle(): void {
-            if (currentBundle) currentBundle.cancelled = true;
+            lastRun.cancelled = true;
         },
 
         /** Copies the installed APK to `BloomReader.apk` and shares it, as the existing Bloom Reader does. */
@@ -151,6 +131,45 @@ export function createSharing(d: ShareDevice = device) {
             await d.shareText(options);
         },
     };
+
+    async function writeAndShareBundle(
+        run: { cancelled: boolean },
+        paths: string[],
+        dialogTitle: string
+    ): Promise<{ cancelled: boolean }> {
+        // A bundle cancelled while it waited for the one before writes nothing.
+        if (run.cancelled) return { cancelled: true };
+        const entries = paths.map((path) => ({
+            name: decodeIfEncoded(nameFromPath(path)),
+            size: d.size(path),
+            open: () => d.open(path),
+        }));
+        const bundlePath = shareFilePath(`${fileNameSafe(d.deviceName())}.bloombundle`);
+        const sink = d.createFile(bundlePath);
+        try {
+            try {
+                await packBundle(entries, {
+                    write: async (bytes) => {
+                        if (run.cancelled) throw CANCELLED;
+                        await sink.write(bytes);
+                    },
+                });
+            } finally {
+                sink.close();
+            }
+        } catch (e) {
+            d.remove(bundlePath);
+            if (e === CANCELLED) return { cancelled: true };
+            throw e;
+        }
+        showShareSheet(bundlePath, "application/zip", dialogTitle);
+        return { cancelled: false };
+    }
+}
+
+/** A device name with the characters that a file name cannot hold replaced, as a user may type any name. */
+function fileNameSafe(name: string): string {
+    return name.replace(/[\\/:*?"<>|]/g, "_");
 }
 
 export const sharing = createSharing();

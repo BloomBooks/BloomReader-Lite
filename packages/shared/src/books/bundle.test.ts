@@ -4,6 +4,7 @@ import {
     BundleEntry,
     FileSink,
     nameInBundle,
+    namesInBundle,
     packBundle,
     ReadBytes,
     unpackBundle,
@@ -177,6 +178,30 @@ describe("nameInBundle", () => {
     });
 });
 
+describe("namesInBundle", () => {
+    test("numbers a name that would arrive as the same file as an earlier one, and leaves other names alone", () => {
+        expect(
+            namesInBundle([
+                "Moon.bloompub",
+                "Moon.BLOOMPUB",
+                "Moon.bloomd",
+                "Moon (2).bloompub",
+                "moon.bloompub",
+                "animals.bloomshelf",
+                "animals.bloomshelf",
+            ])
+        ).toEqual([
+            "Moon.bloomd",
+            "Moon (2).bloomd",
+            "Moon (3).bloomd",
+            "Moon (2) (2).bloomd",
+            "moon.bloomd",
+            "animals.bloomshelf",
+            "animals (2).bloomshelf",
+        ]);
+    });
+});
+
 describe("packBundle", () => {
     test("writes books and shelves that unpackBundle reads back, books as .bloomd, in the order given", async () => {
         const big = "0123456789\n".repeat(30000);
@@ -214,6 +239,16 @@ describe("packBundle", () => {
         expect(text(longInBundle)).toBe("long");
         expect(text(exactly100)).toBe("hundred");
         expect(text("Ñandú.bloomd")).toBe("short");
+    });
+
+    test("keeps both of two books whose names differ only in the case of .bloompub", async () => {
+        const bundle = await pack(
+            [entry("Moon.bloompub", "first"), entry("Moon.BLOOMPUB", "second")].map((f) => f.entry)
+        );
+        const { names, text } = await unpack(bundle);
+        expect(names).toEqual(["Moon.bloomd", "Moon (2).bloomd"]);
+        expect(text("Moon.bloomd")).toBe("first");
+        expect(text("Moon (2).bloomd")).toBe("second");
     });
 
     test("writes an empty archive, which unpacks to nothing, for no files", async () => {
