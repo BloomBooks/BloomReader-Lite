@@ -24,7 +24,14 @@ window.postMessage = function(data) {
             info: (msg, ...optionalParams) => customLogger('info', msg, ...optionalParams),
             warn: (msg, ...optionalParams) => customLogger('warn', msg, ...optionalParams),
             error: (msg, ...optionalParams) => customLogger('error', msg, ...optionalParams),
-        });`,
+        });
+        // Errors that the page does not catch go to native as errors, for the app's error log.
+        const describeUncaught = (error) =>
+            error instanceof Error ? error.name + ": " + error.message + "\\n" + error.stack : String(error);
+        window.addEventListener("error", (event) =>
+            customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message)));
+        window.addEventListener("unhandledrejection", (event) =>
+            customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
         // becomes a bridge request for showBookList, whose response the page never gets (see webViewDeliveryScript).
         // Any other message goes as it came, and the app drops it.

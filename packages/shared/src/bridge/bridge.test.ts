@@ -52,6 +52,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         cancelShareBundle: async () => {},
         shareApp: async () => {},
         shareText: async () => {},
+        emailErrorLog: async () => {},
         sendReadingStats: async () => ({ allSent: true }),
         ...overrides,
     };

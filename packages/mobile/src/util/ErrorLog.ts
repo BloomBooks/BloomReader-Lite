@@ -1,82 +1,95 @@
 import { File, Paths } from "expo-file-system";
-import { Platform, ToastAndroid } from "react-native";
-// import email from "react-native-email";
-// import I18n from "../i18n/i18n";
 
-const errorLogFile = new File(Paths.document, "bloomreader-errors.log");
-const issuesEmailAddress = "issues@bloomlibrary.org";
+/**
+ * The most characters that the error log keeps, about 100 KB. When an entry would make it longer, the oldest entries
+ * are dropped.
+ */
+export const MAX_LOG_LENGTH = 100_000;
 
-interface Options {
-    logMessage: string;
-    toastMessage?: string;
+/** The first line of each entry: `== <time as ISO 8601> ==`. */
+const ENTRY_HEADER = /^== \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z ==$/m;
+
+/** One entry of the log: a line with its time, the message, and a blank line. */
+export function formatEntry(message: string, time: Date): string {
+    return `== ${time.toISOString()} ==\n${message}\n\n`;
 }
 
-export function logError(options: Options): void {
+/**
+ * The log with the entry added at its end. While the log is longer than `maxLength`, its oldest entry is dropped. An
+ * entry that is longer by itself keeps only its first `maxLength` characters.
+ */
+export function appendEntry(log: string, entry: string, maxLength = MAX_LOG_LENGTH): string {
+    let text = log + entry;
+    while (text.length > maxLength) {
+        // Where the second entry starts. The search skips the first character, so it does not find the first entry.
+        const next = text.slice(1).search(ENTRY_HEADER);
+        if (next < 0) return text.slice(0, maxLength);
+        text = text.slice(next + 1);
+    }
+    return text;
+}
+
+/** The file that holds the log, as far as the log uses it. */
+export interface LogFile {
+    /** The whole log, or "" when there is no file yet. */
+    read(): string;
+    write(text: string): void;
+}
+
+/**
+ * A log of errors and important events, kept in a file so that the user can send it to the Bloom team (see
+ * emailErrorLog). Each write reads and writes the file synchronously, so that an entry written just before the app
+ * crashes is in the file, and two writes never interleave.
+ */
+export function createErrorLog(file: LogFile, now: () => Date = () => new Date()) {
+    return {
+        write(message: string): void {
+            file.write(appendEntry(file.read(), formatEntry(message, now())));
+        },
+    };
+}
+
+let logFile: File | undefined;
+
+/** The error log's file, in the app's own documents folder, where no other app can read it. */
+export function errorLogFile(): File {
+    if (!logFile) logFile = new File(Paths.document, "bloomreader-errors.log");
+    return logFile;
+}
+
+const errorLog = createErrorLog({
+    read: () => (errorLogFile().exists ? errorLogFile().textSync() : ""),
+    write: (text) => errorLogFile().writeSync(text),
+});
+
+/** Writes the message to the error log, and to the console. */
+export function logError(options: { logMessage: string }): void {
+    console.warn(options.logMessage);
     writeToErrorLog(options.logMessage);
-    if (options.toastMessage) {
-        ToastAndroid.show(options.toastMessage, ToastAndroid.SHORT);
+}
+
+/** Writes the message to the error log. It never throws, because the code that calls it is dealing with an error. */
+export function writeToErrorLog(message: string): void {
+    try {
+        errorLog.write(message);
+    } catch (e) {
+        console.warn("Could not write to the error log.", e);
     }
-    if (!options.toastMessage) {
-        // Creates a "Yellow Box" message in development
-        console.warn(options.logMessage);
-    }
-}
-
-export function logNewAppVersion(appVersion: string): void {
-    const message =
-        `  BloomReader version: ${appVersion}\n` +
-        `  Device OS: ${Platform.OS}\n` +
-        `  OS Version: ${Platform.Version}`;
-
-    writeToErrorLog(message);
-}
-
-// export async function emailLog(): Promise<void> {
-//   const errorLog = await getErrorLog();
-//   try {
-//     email(issuesEmailAddress, {
-//       subject: "Bloom Reader Error Log",
-//       body: errorLog
-//     });
-//   } catch (err) {
-//     logError({
-//       logMessage: `Error emailing error log:\n${JSON.stringify(err)}`,
-//       toastMessage: I18n.t("Could not email error log.")
-//     });
-//   }
-// }
-
-// async function getErrorLog(): Promise<string> {
-//   const logExists = await RNFS.exists(errorLogPath);
-//   if (!logExists) return "[Empty error log]"; // This is unlikely since we log version info when the app first runs
-//   return RNFS.readFile(errorLogPath);
-// }
-
-async function writeToErrorLog(message: string): Promise<void> {
-    console.log(message);
-
-    // TODO: Enable me
-
-    // TODO: Append to the file instead (write() takes { append: true }), and keep it from growing without limit.
-    await errorLogFile.write(wrapMessage(message));
-
-    // BloomReader-RN
-    //   const logExists = await RNFS.exists(errorLogPath);
-    //   if (logExists) {
-    //     // appendFile() is missing from type definitions but it exists
-    //     // PR: https://github.com/itinance/react-native-fs/pull/651
-    //     await RNFS.appendFile(errorLogPath, wrapMessage(message));
-    //   } else {
-    //     await RNFS.writeFile(errorLogPath, wrapMessage(message));
-    //   }
-}
-
-function wrapMessage(message: string): string {
-    return `== ${new Date().toString()} ==\n${message}\n\n`;
 }
 
 export function castUnknownErrorToString(err: unknown): string {
     if (err === null) return "null";
     else if (err === undefined) return "undefined";
     else return err.toString();
+}
+
+/** An error, or anything thrown, as text for the log: an Error's name, message and stack. */
+export function errorWithStack(error: unknown): string {
+    if (error instanceof Error) {
+        const heading = `${error.name}: ${error.message}`;
+        if (!error.stack) return heading;
+        // V8 and Hermes start the stack with the heading; other engines give only the calls.
+        return error.stack.startsWith(heading) ? error.stack : `${heading}\n${error.stack}`;
+    }
+    return castUnknownErrorToString(error);
 }

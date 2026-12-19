@@ -5,7 +5,7 @@ import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
@@ -16,6 +16,9 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing } = vi.hoisted(() => ({
         shareApp: vi.fn(async (_title: string) => {}),
         shareText: vi.fn(async (_options: unknown) => {}),
     },
+    composeAsync: vi.fn(async (_options: unknown) => ({ status: "sent" })),
+    emailErrorLog: vi.fn(async (_compose: unknown, _file: unknown) => {}),
+    writeToErrorLog: vi.fn((_message: string) => {}),
 }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
@@ -31,11 +34,17 @@ vi.mock("../storage/BookStorage", () => ({
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
 vi.mock("../storage/sharing", () => ({ sharing }));
+vi.mock("expo-mail-composer", () => ({ composeAsync }));
+vi.mock("../util/emailErrorLog", () => ({ emailErrorLog }));
+vi.mock("../util/ErrorLog", () => ({
+    errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
+    writeToErrorLog,
+}));
 vi.mock("../util/FileUtil", () => ({
     findHtmFile: () => "The Moon & the Cap.htm",
 }));
 
-const { bridgeHandlers } = await import("./api");
+const { bridgeHandlers, bridgeEventHandlers } = await import("./api");
 const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
@@ -370,5 +379,28 @@ describe("sharing", () => {
         expect(sharing.cancelBundle).toHaveBeenCalledOnce();
         expect(sharing.shareApp.mock.calls).toEqual([["Share App via"]]);
         expect(sharing.shareText.mock.calls).toEqual([[text]]);
+    });
+});
+
+describe("the error log", () => {
+    test("emailErrorLog emails the log's file through the mail composer", async () => {
+        const { client } = hostAndPage();
+        await client.methods.emailErrorLog();
+        expect(emailErrorLog.mock.calls).toEqual([
+            [composeAsync, { uri: "file:///documents/bloomreader-errors.log", exists: true }],
+        ]);
+    });
+
+    test("a page's console errors go to the error log, and its other lines do not", () => {
+        writeToErrorLog.mockClear();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        bridgeEventHandlers.consoleLog!({ logLevel: "warn", message: "slow" });
+        bridgeEventHandlers.consoleLog!({ logLevel: "error", message: "Uncaught error: boom" });
+        bridgeEventHandlers.consoleLog!({ logLevel: "error", message: "Could not load", optionalParams: [{ code: 404 }] });
+        expect(writeToErrorLog.mock.calls).toEqual([
+            ["[WEBVIEW] Uncaught error: boom"],
+            ['[WEBVIEW] Could not load {"code":404}'],
+        ]);
     });
 });
