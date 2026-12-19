@@ -150,3 +150,112 @@ function text(bytes: Uint8Array): string {
         return String.fromCharCode(...used);
     }
 }
+
+/** A book or shelf file, opened to read from its start. */
+export type FileSource = {
+    read: ReadBytes;
+    close(): void | Promise<void>;
+};
+
+/** A book or shelf file to put into a bundle. */
+export type BundleEntry = {
+    /** The file's name, without any folder. */
+    name: string;
+    /** Its size in bytes. */
+    size: number;
+    open(): FileSource | Promise<FileSource>;
+};
+
+/**
+ * The name under which a file goes into a bundle. A `.bloompub` goes in as `.bloomd`, as the existing Bloom Reader puts
+ * it, and a shelf keeps its name.
+ */
+export function nameInBundle(name: string): string {
+    return name.toLowerCase().endsWith(".bloompub")
+        ? name.slice(0, -".bloompub".length) + ".bloomd"
+        : name;
+}
+
+// The largest size that a ustar header's eleven octal digits hold.
+const MAX_ENTRY_SIZE = 0o77777777777;
+const NAME_FIELD = 100;
+
+/**
+ * Writes a Bloom bundle of the files, as the existing Bloom Reader writes one to share books: a tar archive with each
+ * file under nameInBundle, without any folder, and a GNU long-name entry before a name that does not fit in a header,
+ * so that the existing Bloom Reader and unpackBundle can both read it. It throws when a file is not as long as its
+ * `size` says, and when writing throws; it never closes `sink`.
+ */
+export async function packBundle(
+    entries: BundleEntry[],
+    sink: Pick<FileSink, "write">
+): Promise<void> {
+    const mtime = Math.floor(Date.now() / 1000);
+    for (const entry of entries) {
+        if (entry.size > MAX_ENTRY_SIZE)
+            throw new Error(`${entry.name} is too large for a bundle.`);
+        const name = utf8(nameInBundle(entry.name));
+        // Apache Commons Compress, which the existing Bloom Reader uses, writes a long name for 100 bytes or more.
+        if (name.length >= NAME_FIELD) {
+            const data = new Uint8Array(name.length + 1);
+            data.set(name);
+            await sink.write(header(utf8("././@LongLink"), data.length, "L", mtime));
+            await sink.write(data);
+            await sink.write(padding(data.length));
+        }
+        await sink.write(header(name.subarray(0, NAME_FIELD), entry.size, "0", mtime));
+        const source = await entry.open();
+        try {
+            for (let left = entry.size; left > 0; ) {
+                const bytes = await source.read(Math.min(CHUNK, left));
+                if (bytes.length === 0)
+                    throw new Error(`${entry.name} is shorter than its size.`);
+                await sink.write(bytes);
+                left -= bytes.length;
+            }
+        } finally {
+            await source.close();
+        }
+        await sink.write(padding(entry.size));
+    }
+    // Two empty blocks end the archive.
+    await sink.write(new Uint8Array(2 * BLOCK));
+}
+
+// The zeros that fill an entry's data out to a whole block.
+function padding(size: number): Uint8Array {
+    return new Uint8Array((BLOCK - (size % BLOCK)) % BLOCK);
+}
+
+function header(name: Uint8Array, size: number, type: string, mtime: number): Uint8Array {
+    const block = new Uint8Array(BLOCK);
+    const put = (offset: number, value: string) => block.set(utf8(value), offset);
+    const octal = (value: number, digits: number) =>
+        value.toString(8).padStart(digits, "0") + "\0";
+    block.set(name, 0);
+    put(100, octal(0o644, 7));
+    put(108, octal(0, 7));
+    put(116, octal(0, 7));
+    put(124, octal(size, 11));
+    put(136, octal(mtime, 11));
+    put(156, type);
+    put(257, "ustar\0" + "00");
+    // The checksum is the sum of the header's bytes, with its own eight bytes counted as spaces.
+    put(148, "        ");
+    const sum = block.reduce((total, byte) => total + byte, 0);
+    put(148, sum.toString(8).padStart(6, "0") + "\0 ");
+    return block;
+}
+
+// The UTF-8 bytes of the text.
+function utf8(value: string): Uint8Array {
+    const escaped = encodeURIComponent(value);
+    const bytes: number[] = [];
+    for (let i = 0; i < escaped.length; i++) {
+        if (escaped[i] === "%") {
+            bytes.push(parseInt(escaped.slice(i + 1, i + 3), 16));
+            i += 2;
+        } else bytes.push(escaped.charCodeAt(i));
+    }
+    return new Uint8Array(bytes);
+}
