@@ -104,8 +104,7 @@ function shelfIdsOf(tags: unknown): string[] {
 
 /**
  * The name that a row shows and the list sorts by: a book's title, or a shelf's `title` when its file has one, else its
- * name in `language` (see shelfName), as the existing Bloom Reader's rows do. Book titles stay in the language that
- * currentLang gives until the book list's title rule is built.
+ * name in `language` (see shelfName), as the existing Bloom Reader's rows do.
  */
 export function displayName(
     bookOrShelf: BookOrShelf,
@@ -120,7 +119,7 @@ export function displayName(
  * or else the last label in English, or else the name of the shelf's file. The language is compared by its language
  * subtag only, as Android's `Locale.getLanguage()` gives it.
  */
-export function shelfName(shelf: Shelf, language: string): string {
+export function shelfName(shelf: Shelf, language: string = currentLang()): string {
     language = language.split("-")[0];
     let name: string | undefined;
     for (const label of shelf.label) {

@@ -26,16 +26,11 @@ export function shelfCssColor(color: string): string | undefined {
 
 /**
  * The colour of the text, the back arrow and the shelf icon on the shelf screen's app bar, as the existing Bloom
- * Reader's `pickTextColorBasedOnBgColor` picks it. That code divides each channel by 255 as integers, so a channel
- * counts as 1 only when it is 255: black when red or green is 255, white otherwise. This keeps that rule.
+ * Reader's `pickTextColorBasedOnBgColor` picks it. That code means to compare the colour's luminance with 0.179, but it
+ * divides each channel by 255 as integers, so a channel counts only when it is 255: the result is black when red or
+ * green is 255 and white otherwise. This keeps that result.
  */
 export function shelfForegroundColor(color: string): "black" | "white" {
     const channels = channelsOf(color);
-    if (!channels) return "white";
-    const [r, g, b] = [channels.r, channels.g, channels.b].map((channel) => {
-        const col = Math.floor(channel / 255);
-        return col < 0.03928 ? col / 12.92 : Math.pow((col + 0.055) / 1.055, 2.4);
-    });
-    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    return luminance > 0.179 ? "black" : "white";
+    return channels && (channels.r === 255 || channels.g === 255) ? "black" : "white";
 }
