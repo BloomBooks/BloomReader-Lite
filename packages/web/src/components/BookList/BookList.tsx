@@ -22,7 +22,10 @@ import { backend } from "../../api/backend";
 import bookArrivalSound from "../../assets/bookarrival.mp3";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
+import { DeleteBookDialog } from "./DeleteBookDialog";
 import { DownloadBar } from "./DownloadBar";
+import { SelectionAppBar } from "./SelectionAppBar";
+import { useLongPress } from "./useLongPress";
 
 /** The sound that the existing Bloom Reader plays when a book arrives. */
 function playArrivalSound() {
@@ -78,12 +81,20 @@ function onBookUnpacked(bookIndexUrl: string) {
     window.location.href = readUri;
 }
 
+/** Tells the native host, so that Android's Back button ends the selection instead of leaving the app. */
+function reportSelecting(selecting: boolean) {
+    backend()
+        .methods.setSelecting({ selecting })
+        .catch((e) => console.warn("Could not report the selection.", e));
+}
 // TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
-    const [selectedItem, setSelectedItem] = useState<BookOrShelf | undefined>(
-        undefined
-    );
-    // const theme = useTheme();
+    // The ids of the selected books. As in the existing Bloom Reader, a long press starts the selection, and while it
+    // lasts a tap adds or removes a book.
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const selecting = selectedIds.length > 0;
+    // The book that the "Delete from device?" dialog asks about, while it is open.
+    const [bookToDelete, setBookToDelete] = useState<Book>();
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
@@ -94,14 +105,6 @@ export const BookList: FunctionComponent = () => {
     //     useHeaderHeight() - Constants.statusBarHeight - Spacing.Small;
 
     // const bloomContext = React.useContext(BloomContext);
-
-    // const selectItem = (item: BookOrShelf) => {
-    //     setSelectedItem(item);
-    // };
-
-    const clearSelectedItem = () => {
-        setSelectedItem(undefined);
-    };
 
     // React.useEffect(() => {
     //     const syncCollectionAsync = async () => {
@@ -134,8 +137,9 @@ export const BookList: FunctionComponent = () => {
     // };
 
     const itemTouch = (item: BookOrShelf) => {
-        if (selectedItem) clearSelectedItem();
-        else if (isShelf(item)) openShelf(item);
+        if (selecting) {
+            if (!isShelf(item)) toggleSelected(item);
+        } else if (isShelf(item)) openShelf(item);
         else openBook(item);
     };
 
@@ -165,87 +169,6 @@ export const BookList: FunctionComponent = () => {
         //     shelf: shelf,
         // });
     };
-
-    // React.useEffect(() => {
-    //     if (selectedItem) {
-    //         const deleteSelectedItem = async () => {
-    //             if (!selectedItem) {
-    //                 console.warn(
-    //                     "deletedSelectedItem called, but selectedItem is undefined."
-    //                 );
-    //                 return;
-    //             }
-    //             const newCollection = await deleteBookOrShelf(selectedItem);
-    //             bloomContext.setBookCollection(newCollection);
-    //             clearSelectedItem();
-    //         };
-
-    //         navigation.setOptions({
-    //             //headerTitle: displayName(selectedItem), //BloomReader-RN does this, but BloomReader Android just leaves it blank.
-    //             headerTitle: "",
-    //             headerLeft: () => (
-    //                 <BRHeaderButtons>
-    //                     <Item
-    //                         title="back"
-    //                         iconName={
-    //                             Platform.OS === "ios"
-    //                                 ? "ios-arrow-back"
-    //                                 : "md-arrow-back"
-    //                         }
-    //                         onPress={clearSelectedItem}
-    //                     />
-    //                 </BRHeaderButtons>
-    //             ),
-    //             headerRight: () => (
-    //                 <BRHeaderButtons>
-    //                     {/* Sharing not supported in this version */}
-    //                     {/* <Item
-    //                         title="share"
-    //                         iconName="md-share"
-    //                         onPress={shareSelectedItem)}
-    //                     /> */}
-    //                     <Item
-    //                         title="trash"
-    //                         iconName={
-    //                             Platform.OS === "ios" ? "ios-trash" : "md-trash"
-    //                         }
-    //                         onPress={deleteSelectedItem}
-    //                     />
-    //                 </BRHeaderButtons>
-    //             ),
-    //         });
-    //     } else {
-    //         navigation.setOptions({
-    //             headerTitle: route.params.shelf
-    //                 ? displayName(route.params.shelf)
-    //                 : () => <HeaderImage height={headerImageHeight} />,
-    //             headerLeft: route.params.shelf
-    //                 ? undefined
-    //                 : () => (
-    //                       // Let ReactNavigation supply the default back arrow
-    //                       <BRHeaderButtons>
-    //                           <Item
-    //                               title="drawer"
-    //                               iconName="md-menu"
-    //                               onPress={
-    //                                   navigation.getParent<
-    //                                       DrawerNavigationProp<RootDrawerParamList>
-    //                                   >()?.toggleDrawer
-    //                               }
-    //                               accessibilityLabel={I18n.t("Main Menu")}
-    //                           />
-    //                       </BRHeaderButtons>
-    //                   ),
-    //             headerRight: undefined,
-    //         });
-    //     }
-    // }, [
-    //     route.params.shelf,
-    //     navigation,
-    //     selectedItem,
-    //     headerImageHeight,
-    //     bloomContext,
-    // ]);
 
     const list = sortedListForShelf(
         // TODO: Set shelf
@@ -317,30 +240,92 @@ export const BookList: FunctionComponent = () => {
         scrollToTop(row);
     }, [arrival, bookCollection]);
 
+    // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
+    // Reader.
+    const startSelection = (book: Book) => {
+        setSelectedIds([book.id]);
+        setArrival(undefined);
+        reportSelecting(true);
+    };
+    const endSelection = () => {
+        setSelectedIds([]);
+        setArrival(undefined);
+        reportSelecting(false);
+    };
+    const toggleSelected = (book: Book) => {
+        if (!selectedIds.includes(book.id))
+            setSelectedIds([...selectedIds, book.id]);
+        else if (selectedIds.length > 1)
+            setSelectedIds(selectedIds.filter((id) => id !== book.id));
+        else endSelection();
+    };
+    // A long press on a selected book does nothing, and on another book adds it.
+    const longPress = (book: Book) => {
+        if (!selecting) startSelection(book);
+        else if (!selectedIds.includes(book.id)) toggleSelected(book);
+    };
+
+    // An effect, because Back is pressed in the native host, outside React. It subscribes again when the dialog opens
+    // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
+    useEffect(
+        () =>
+            backend().on("endSelection", () => {
+                if (bookToDelete) {
+                    setBookToDelete(undefined);
+                    return;
+                }
+                setSelectedIds([]);
+                setArrival(undefined);
+                reportSelecting(false);
+            }),
+        [bookToDelete]
+    );
+
+    const deleteBook = (book: Book) => {
+        setBookToDelete(undefined);
+        endSelection();
+        // The list loses the book when the backend sends collectionChanged.
+        backend()
+            .methods.deleteBook({ bookId: book.id })
+            .catch((e) => console.warn("Could not delete the book.", e));
+    };
+
+    const longPressHandlers = useLongPress();
+
     const booksJsx = list.map((item) => {
+        // A shelf's id comes from its file and a book's from the backend, so the two could be equal.
+        const key = `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
+        if (isShelf(item))
+            return (
+                <div
+                    key={key}
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        itemTouch(item);
+                    }}
+                >
+                    <span>ShelfListItem is not implemented yet.</span>
+                </div>
+            );
         return (
             <div
-                // A shelf's id comes from its file and a book's from the backend, so the two could be equal.
-                key={`${isShelf(item) ? "shelf" : "book"}:${item.id}`}
-                data-book-id={isShelf(item) ? undefined : item.id}
-                onClick={() => itemTouch(item)}
-                // onContextMenu={(e) => {
-                //     //     // TODO: Figure out longpress instead
-                //     //   e.preventDefault(); // Prevent default context menu
-                //     //   selectItem(item);
-                // }}
-            >
-                {isShelf(item) ? (
-                    <span>ShelfListItem is not implemented yet.</span>
-                ) : (
-                    // <span>BookListItem</span>
-                    //   <ShelfListItem shelf={item} isSelected={selectedItem === item} />
-                    <BookListItem
-                        book={item}
-                        isSelected={selectedItem === item}
-                        isHighlighted={item.id === highlightedBookId}
-                    />
+                key={key}
+                data-book-id={item.id}
+                css={css`
+                    // A long press would otherwise select the title's text.
+                    user-select: none;
+                    -webkit-touch-callout: none;
+                `}
+                {...longPressHandlers(
+                    () => longPress(item),
+                    () => itemTouch(item)
                 )}
+            >
+                <BookListItem
+                    book={item}
+                    isSelected={selectedIds.includes(item.id)}
+                    isHighlighted={item.id === highlightedBookId}
+                />
             </div>
         );
     });
@@ -350,30 +335,66 @@ export const BookList: FunctionComponent = () => {
     // const host = "https://dev-alpha.bloomlibrary.org";
     const libraryUrl = host + "/app-hosted-v1/langs";
 
+    const selectedBook =
+        selectedIds.length === 1
+            ? bookCollection.books.find((b) => b.id === selectedIds[0])
+            : undefined;
+
     return (
-        <div ref={listRef}>
-            <BloomReaderAppBar />
-            {booksJsx}
+        <>
             <div
+                ref={listRef}
+                // A tap outside the rows ends the selection. The rows and the selection bar stop their own clicks.
+                onClick={() => {
+                    if (selecting) endSelection();
+                }}
                 css={css`
-                    padding: 6px;
+                    min-height: 100vh;
                 `}
             >
-                <Button
-                    variant="outlined"
-                    fullWidth
-                    onClick={() => {
-                        window.location.href = libraryUrl;
-                    }}
+                {selecting ? (
+                    <SelectionAppBar
+                        onClose={endSelection}
+                        // As in the existing Bloom Reader, Delete is offered only while one book is selected.
+                        onDelete={
+                            selectedBook
+                                ? () => setBookToDelete(selectedBook)
+                                : undefined
+                        }
+                    />
+                ) : (
+                    <BloomReaderAppBar />
+                )}
+                {booksJsx}
+                <div
                     css={css`
-                        text-transform: unset; // Prevent MUI from making it all caps
+                        padding: 6px;
                     `}
-                    startIcon={<SearchIcon />}
                 >
-                    <FormattedMessage id="get_more_books" />
-                </Button>
+                    <Button
+                        variant="outlined"
+                        fullWidth
+                        onClick={() => {
+                            window.location.href = libraryUrl;
+                        }}
+                        css={css`
+                            text-transform: unset; // Prevent MUI from making it all caps
+                        `}
+                        startIcon={<SearchIcon />}
+                    >
+                        <FormattedMessage id="get_more_books" />
+                    </Button>
+                </div>
+                <DownloadBar />
             </div>
-            <DownloadBar />
-        </div>
+            {/* Outside the list, because React passes the dialog's clicks up to the list, which would end the selection. */}
+            {bookToDelete && (
+                <DeleteBookDialog
+                    book={bookToDelete}
+                    onCancel={() => setBookToDelete(undefined)}
+                    onDelete={() => deleteBook(bookToDelete)}
+                />
+            )}
+        </>
     );
 };

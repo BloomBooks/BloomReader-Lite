@@ -94,14 +94,25 @@ export const WebviewHost: FunctionComponent = () => {
         visit: visit.toString(),
     });
 
+    // Carries the bridge's messages to and from the book list's page.
+    const [transport] = useState(createWebViewHostTransport);
+
+    // Whether the book list has books selected, as it last said.
+    const [selecting, setSelecting] = useState(false);
+
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
-        const action = backAction(screen, library?.canGoBack ?? false);
+        const action = backAction(
+            screen,
+            library?.canGoBack ?? false,
+            selecting
+        );
         if (action === "leave-app") return false;
-        if (action === "show-book-list") showBookList();
+        if (action === "end-selection") sendEvent(transport, "endSelection", {});
+        else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, showBookList]);
+    }, [screen, library?.canGoBack, selecting, transport, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -124,7 +135,6 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    const [transport] = useState(createWebViewHostTransport);
     const [downloads] = useState(() =>
         createDownloadService((event, params) => {
             sendEvent(transport, event, params);
@@ -138,6 +148,7 @@ export const WebviewHost: FunctionComponent = () => {
             cancelDownloads: downloads.cancelAll,
             showToast: ({ message }) =>
                 ToastAndroid.show(message, ToastAndroid.SHORT),
+            setSelecting: ({ selecting }) => setSelecting(selecting),
         }),
         [showBookList, downloads]
     );
@@ -228,6 +239,8 @@ export const WebviewHost: FunctionComponent = () => {
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     topPageUrl.current = event.url;
+                    // A page that the WebView newly shows has no books selected.
+                    if (event.url !== activeUrl) setSelecting(false);
                     setActiveUrl(event.url);
                 }}
                 onMessage={onMessageFrom("app")}

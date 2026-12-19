@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+    asStoredPaths,
     emptyStoredCollection,
     isUpToDate,
     itemsToDelete,
@@ -28,7 +29,7 @@ interface StoredCollectionWithNewBook extends StoredCollection {
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
     return changeCollection(async () => {
         let collection = await getBookCollection();
-        collection = await syncPublicDirs(collection);
+        collection = await syncWithBookFolders(collection);
         await writeCollection(collection);
         return collection;
     });
@@ -96,15 +97,18 @@ function changeCollection<T>(change: () => Promise<T>): Promise<T> {
     return result;
 }
 
-async function syncPublicDirs(
+/**
+ * Makes the stored collection agree with the books folders, which are the truth: it drops the items whose files are
+ * gone, and reads the files that it lacks or that have changed.
+ */
+async function syncWithBookFolders(
     collection: StoredCollection
 ): Promise<StoredCollection> {
-    const files = await BookStorage.getPublicDirFiles();
-    collection = withoutMissingFiles(
-        collection,
-        files,
-        BookStorage.privateStorageDirs()
+    const files = asStoredPaths(
+        await BookStorage.getBookFolderFiles(),
+        collection
     );
+    collection = withoutMissingFiles(collection, files);
     collection = await addNewOrUpdatedFilesToCollection(collection, files);
     return collection;
 }
@@ -133,10 +137,19 @@ async function addNewOrUpdatedFilesToCollection(
             )
         )
             continue;
-        if (isBookFile(filePath))
-            newItems.books.push(await BookStorage.importBookFile(filePath));
-        else if (isShelfFile(filePath))
-            newItems.shelves.push(await BookStorage.importShelfFile(filePath));
+        try {
+            if (isBookFile(filePath))
+                newItems.books.push(await BookStorage.importBookFile(filePath));
+            else if (isShelfFile(filePath))
+                newItems.shelves.push(
+                    await BookStorage.importShelfFile(filePath)
+                );
+        } catch (err) {
+            // One file that cannot be read must not keep the others out of the list.
+            logError({
+                logMessage: `Could not read ${filePath}: ${castUnknownErrorToString(err)}`,
+            });
+        }
     }
     return mergeIntoCollection(collection, newItems);
 }

@@ -25,11 +25,14 @@ export function opensInDeviceBrowser(url: string): boolean {
  * the system button, and the book list has none, as in Bloom Reader.
  * In the library, Back goes to the page before; on the library's first page, where the WebView cannot go back,
  * it shows the book list, as Bloom Reader does.
+ * On the book list, while books are selected (`selecting`), Back clears the selection, as it closes the existing Bloom
+ * Reader's action mode.
  */
 export function backAction(
     screen: Screen,
-    canGoBack: boolean
-): "leave-app" | "show-book-list" | "back-in-library" {
-    if (screen === "book-list") return "leave-app";
+    canGoBack: boolean,
+    selecting = false
+): "leave-app" | "end-selection" | "show-book-list" | "back-in-library" {
+    if (screen === "book-list") return selecting ? "end-selection" : "leave-app";
     return screen === "library" && canGoBack ? "back-in-library" : "show-book-list";
 }

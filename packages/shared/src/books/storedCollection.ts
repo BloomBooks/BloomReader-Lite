@@ -102,22 +102,45 @@ export function withoutItems(
 }
 
 /**
- * The collection without the items whose files have gone from the public folders. An item in one of the app's own
- * folders stays, and so does one whose file is among `filePaths`, the files now in the public folders.
+ * The collection without the items whose files have gone. The books folders are the truth and the stored collection
+ * only a record of them, so an item stays only when its file is among `filePaths`, the files now in those folders.
  */
 export function withoutMissingFiles(
     collection: StoredCollection,
-    filePaths: string[],
-    privateDirs: string[]
+    filePaths: string[]
 ): StoredCollection {
-    const notRemovedFilter = (item: StoredBookOrShelf) =>
-        privateDirs.some((dirPath) => item.filepath.startsWith(dirPath)) ||
-        filePaths.some((filePath) => filePath === item.filepath);
-
+    const present = new Set(filePaths);
+    const isPresent = (item: StoredBookOrShelf) => present.has(item.filepath);
     return {
-        books: collection.books.filter(notRemovedFilter),
-        shelves: collection.shelves.filter(notRemovedFilter),
+        books: collection.books.filter(isPresent),
+        shelves: collection.shelves.filter(isPresent),
     };
+}
+
+/**
+ * The paths of the files in a folder's listing, each spelled as the collection spells it when the collection holds the
+ * file. A listing gives each file's URL percent-encoded in its own way, while the collection holds the path that the
+ * file was saved under, which may encode the same name differently.
+ */
+export function asStoredPaths(
+    filePaths: string[],
+    collection: StoredCollection
+): string[] {
+    const storedPaths = new Map<string, string>();
+    for (const item of [...collection.books, ...collection.shelves])
+        storedPaths.set(decodedPath(item.filepath), item.filepath);
+    return filePaths.map(
+        (filePath) => storedPaths.get(decodedPath(filePath)) ?? filePath
+    );
+}
+
+function decodedPath(path: string): string {
+    try {
+        return decodeURIComponent(path);
+    } catch {
+        // A "%" that does not start an escape: the path is not encoded.
+        return path;
+    }
 }
 
 /**

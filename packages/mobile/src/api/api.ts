@@ -1,5 +1,6 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
+import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { findHtmFile } from "../util/FileUtil";
@@ -9,7 +10,11 @@ import { bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
 export type HostHandlers = Pick<
     Handlers,
-    "showBookList" | "getDownloads" | "cancelDownloads" | "showToast"
+    | "showBookList"
+    | "getDownloads"
+    | "cancelDownloads"
+    | "showToast"
+    | "setSelecting"
 >;
 
 /**
@@ -21,16 +26,23 @@ export function bridgeHandlers(
     getCollection: () => StoredCollection,
     hostHandlers: HostHandlers
 ): Handlers {
+    const findBook = (bookId: string) => {
+        const path = bookPathFor(bookId);
+        return getCollection().books.find((book) => book.filepath === path);
+    };
     return {
         ...hostHandlers,
         getBookCollection: () => frontendCollection(getCollection()),
         getThumbnail: async ({ bookId }) => {
-            const path = bookPathFor(bookId);
-            const thumbPath = getCollection().books.find(
-                (book) => book.filepath === path
-            )?.thumbPath;
+            const thumbPath = findBook(bookId)?.thumbPath;
             if (!thumbPath) throw new Error("The book has no thumbnail.");
             return { url: await BookStorage.thumbnailUrl(thumbPath) };
+        },
+        // The collection's listeners send the frontend the collection without the book.
+        deleteBook: async ({ bookId }) => {
+            const book = findBook(bookId);
+            if (!book) throw new Error("The book is not in the collection.");
+            await deleteBookOrShelf(book);
         },
         openBook: async ({ bookId }) => {
             const unzippedBookFolder = await safeOpenBookForReading(
