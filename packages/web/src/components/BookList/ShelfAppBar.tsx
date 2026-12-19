@@ -12,6 +12,7 @@ import {
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { Shelf, shelfName } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useIntl } from "react-intl";
+import { deviceLanguage } from "../../l10n/deviceLanguage";
 
 /**
  * The shelf screen's app bar, as the existing Bloom Reader's ShelfActivity sets it up: the shelf's colour, an up arrow
@@ -58,7 +59,7 @@ export function ShelfAppBar(props: { shelf: Shelf; onBack: () => void }) {
                         font-size: 18px;
                     `}
                 >
-                    {shelfName(props.shelf, intl.locale)}
+                    {shelfName(props.shelf, deviceLanguage())}
                 </span>
             </Toolbar>
         </AppBar>

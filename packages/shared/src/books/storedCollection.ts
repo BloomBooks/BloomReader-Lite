@@ -37,6 +37,7 @@ export interface StoredShelf {
     color: string;
     // A shelf's file may have no tags.
     tags?: string[];
+    title?: string;
     filepath: string;
     modifiedAt: number;
 }
@@ -174,6 +175,7 @@ export function shelfForFrontend(shelf: StoredShelf): Shelf {
         ),
         color: shelf.color,
         tags: tagsOf(shelf.tags),
+        ...(typeof shelf.title === "string" ? { title: shelf.title } : {}),
     };
 }
 
