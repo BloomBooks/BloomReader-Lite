@@ -7,6 +7,7 @@ import {
     displayName,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
+import { FormattedMessage } from "react-intl";
 import { describeError } from "bloom-reader-shared/dist/bridge/envelope";
 import { backend } from "../../api/backend";
 
@@ -58,7 +59,9 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
             <div css={styles.titleContainer}>
                 <span css={styles.title}>{displayName(book)}</span>
                 {props.book.features.includes(BookFeatures.talkingBook) && (
-                    <span>Talking Book</span>
+                    <span>
+                        <FormattedMessage id="app.bookList.talkingBook" />
+                    </span>
                     // TODO: IMPLEMENT ME
                     // <Icon
                     //     name="md-volume-high"
@@ -83,7 +86,7 @@ const styles = {
     titleContainer: css`
         display: flex;
         flex-direction: column;
-        padding-left: 8px;
+        padding-inline-start: 8px;
         flex: 1;
     `,
     title: css`

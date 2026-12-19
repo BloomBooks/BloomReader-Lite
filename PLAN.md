@@ -53,12 +53,13 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Localization through Crowdin
 
-None of this is done. There is no Crowdin config, and `I18n.t` returns hard-coded English from a table in `packages/shared/src/i18n/i18n.ts`.
+The web UI's strings are react-intl messages, and the UI language follows the device; `packages/web/src/l10n/README.md` describes how. The app is set up for Crowdin, but nothing is pushed to Crowdin yet.
 
-- Choose an i18n library that works in both the web app and the native layer, and load the JSON locale files with it. `en.json` and `fr.json` exist but nothing reads them.
-- Move every UI string into `en.json`. Several are inline, such as "Get more books from our library".
-- Add a Crowdin project, or add these files to an existing Bloom one, with upload and download in CI.
-- Pick the UI language from the device, and pass it to Bloom Player.
+- The existing Bloom Reader's strings are only read: a script exports its Crowdin file (id 67) for each shipped language, and a converter turns that Android `strings.xml` into react-intl messages at build time. Nothing is added to the existing Bloom Reader or to its repository.
+- New strings live in this repo as ICU messages in `packages/web/src/l10n/new-strings.en.json`, English only, and are not uploaded anywhere.
+- Close to publishing, the app gets a Crowdin file of its own. That cutover means: a Crowdin manager creates the file (such as `BloomReader/messages.json`); the strings that the app uses from file 67, with their ids, and the new strings move into it, seeded from file 67 by translation-memory pre-translation; upload and download scripts replace the export script and the converter; and the shipped languages and the approved-only question are decided again from the translators' progress.
+- MUI does not mirror its own components for Dari and Pashto yet (in the "Get more books" button the icon touches the text, because MUI puts the icon's margin on its left side). That needs MUI's right-to-left setup, a theme direction and an Emotion cache with `stylis-plugin-rtl`.
+- The app name is not translated per language, as the existing Bloom Reader does for bn, hi, my, pbu and prs. It is "BR Preview" until the release.
 
 ### Behind the scenes
 

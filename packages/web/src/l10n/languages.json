@@ -1,0 +1,26 @@
+{
+    "languages": [
+        { "tag": "bn", "crowdin": "bn" },
+        { "tag": "es", "crowdin": "es-ES" },
+        { "tag": "fr", "crowdin": "fr" },
+        { "tag": "hi", "crowdin": "hi" },
+        { "tag": "id", "crowdin": "id" },
+        { "tag": "mam", "crowdin": "mam" },
+        { "tag": "my", "crowdin": "my" },
+        { "tag": "pbu", "crowdin": "pbu" },
+        { "tag": "prs", "crowdin": "prs" },
+        { "tag": "pt", "crowdin": "pt-PT" },
+        { "tag": "quc", "crowdin": "quc" },
+        { "tag": "ru", "crowdin": "ru" },
+        { "tag": "sw", "crowdin": "sw" },
+        { "tag": "vi", "crowdin": "vi" },
+        { "tag": "zh-CN", "crowdin": "zh-CN" }
+    ],
+    "aliases": {
+        "in": "id",
+        "fa-AF": "prs",
+        "ps-AF": "pbu",
+        "zh": "zh-CN"
+    },
+    "rightToLeft": ["pbu", "prs"]
+}
