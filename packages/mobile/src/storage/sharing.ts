@@ -81,6 +81,12 @@ export function createSharing(d: ShareDevice = device) {
     // The bundle being written, if any.
     let currentBundle: { cancelled: boolean } | undefined;
 
+    // The path of a file in the folder of shared files, which it makes if it is missing.
+    function shareFilePath(name: string): string {
+        d.ensureFolder(Locations.ShareFolder);
+        return fileIn(Locations.ShareFolder, name);
+    }
+
     function showShareSheet(path: string, mimeType: string, dialogTitle: string) {
         d.shareFile(path, { mimeType, dialogTitle }).catch((e) =>
             console.warn(`Could not share ${path}.`, e)
@@ -105,28 +111,26 @@ export function createSharing(d: ShareDevice = device) {
             }));
             const run = { cancelled: false };
             currentBundle = run;
-            d.ensureFolder(Locations.ShareFolder);
-            const bundlePath = fileIn(Locations.ShareFolder, `${d.deviceName()}.bloombundle`);
+            const bundlePath = shareFilePath(`${d.deviceName()}.bloombundle`);
             const sink = d.createFile(bundlePath);
             try {
-                await packBundle(
-                    entries,
-                    {
+                try {
+                    await packBundle(entries, {
                         write: async (bytes) => {
                             if (run.cancelled) throw CANCELLED;
                             await sink.write(bytes);
                         },
-                    }
-                );
+                    });
+                } finally {
+                    sink.close();
+                }
             } catch (e) {
-                sink.close();
                 d.remove(bundlePath);
                 if (e === CANCELLED) return { cancelled: true };
                 throw e;
             } finally {
                 if (currentBundle === run) currentBundle = undefined;
             }
-            sink.close();
             showShareSheet(bundlePath, "application/zip", dialogTitle);
             return { cancelled: false };
         },
@@ -138,8 +142,7 @@ export function createSharing(d: ShareDevice = device) {
 
         /** Copies the installed APK to `BloomReader.apk` and shares it, as the existing Bloom Reader does. */
         async shareApp(dialogTitle: string): Promise<void> {
-            d.ensureFolder(Locations.ShareFolder);
-            const apkPath = fileIn(Locations.ShareFolder, "BloomReader.apk");
+            const apkPath = shareFilePath("BloomReader.apk");
             await d.copy(d.apkUrl(), apkPath);
             showShareSheet(apkPath, "application/vnd.android.package-archive", dialogTitle);
         },
