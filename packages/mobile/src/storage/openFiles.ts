@@ -165,8 +165,11 @@ export function createFileOpener(d: ImportDevice = device) {
             const uri = await d.pickFile();
             return uri ? importFile(uri) : { outcome: "none" };
         },
-        /** Adds a book that arrived over WiFi from Bloom Editor, at a file:// URI. */
-        importFromWifi: (uri: string): Promise<FileImport> => importFile(uri),
+        /**
+         * Adds the file at a URI: a book that arrived over WiFi from Bloom Editor, at a file:// URI, or a book or shelf
+         * that a search for lost books found, at a content:// URI.
+         */
+        importFile,
     };
 }
 

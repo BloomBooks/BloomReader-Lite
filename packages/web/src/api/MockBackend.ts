@@ -134,6 +134,14 @@ const mockHandlers: Handlers = {
     emailErrorLog: () => console.info("The mock backend has no error log to email."),
     // The mock backend sends no analytics, so none wait.
     sendReadingStats: () => ({ allSent: true }),
+    // A browser has no Bloom folder, and the mock backend no folder picker.
+    getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
+    takeFirstRunOffer: () => ({ offer: false }),
+    takeArrivedBook: () => ({ outcome: "none" }),
+    importLostBooks: () => {
+        console.info("The mock backend finds no lost books.");
+        return { outcome: "cancelled" };
+    },
 };
 
 function mockBookFolder(bookId: string): URL {

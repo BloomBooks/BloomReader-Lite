@@ -65,7 +65,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={onWifiBookReceived} />
+                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={onWifiBookReceived} onLostBooks={() => {}} />
             </IntlProvider>
         )
     );

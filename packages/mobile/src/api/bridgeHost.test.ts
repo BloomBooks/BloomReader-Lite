@@ -137,6 +137,10 @@ function hostAndPage(
             openFileFromDevice: vi.fn(),
             startWifiReceive: vi.fn(),
             stopWifiReceive: vi.fn(),
+            getOldBloomFolder: vi.fn(),
+            takeFirstRunOffer: vi.fn(),
+            importLostBooks: vi.fn(),
+            takeArrivedBook: vi.fn(),
             bookOpened,
         })
     );
