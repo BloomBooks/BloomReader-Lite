@@ -10,7 +10,15 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
-import { FunctionComponent, ReactNode, useEffect, useRef, useState } from "react";
+import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import {
+    FunctionComponent,
+    ReactNode,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { useIntl } from "react-intl";
 import aboutBloom from "../../about/about_bloom.txt?raw";
 import aboutReader from "../../about/about_reader.txt?raw";
@@ -19,6 +27,7 @@ import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
+import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
 import { formatVersionText } from "./versionText";
 
 /** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
@@ -52,15 +61,30 @@ export const NavigationDrawer: FunctionComponent<{
     onClose: () => void;
     /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
-}> = ({ open, appVersion, onOpen, onClose, onOpenFile }) => {
+    /** The screen that "Receive books via WiFi" opened has closed, after these books arrived, the last one last. */
+    onBooksReceived: (items: BookOrShelf[]) => void;
+}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onBooksReceived }) => {
     const intl = useIntl();
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
     const [dialog, setDialog] = useState<DrawerItem>();
+    // Whether "Receive books via WiFi" shows its screen, and the books that have arrived since it opened.
+    const [receivingWifi, setReceivingWifi] = useState(false);
+    const wifiBooks = useRef<BookOrShelf[]>([]);
+    // As in the existing Bloom Reader, the books that arrived are announced when the screen closes.
+    const closeWifi = useCallback(() => {
+        setReceivingWifi(false);
+        const items = wifiBooks.current;
+        wifiBooks.current = [];
+        if (items.length > 0) onBooksReceived(items);
+    }, [onBooksReceived]);
+    const wifiBookReceived = useCallback((item: BookOrShelf) => {
+        wifiBooks.current.push(item);
+    }, []);
 
-    // The drawer, or the dialog that one of its items opened.
-    const showing = open || dialog !== undefined;
+    // The drawer, or the dialog or screen that one of its items opened.
+    const showing = open || dialog !== undefined || receivingWifi;
     // What the host was last told. The host starts out believing that nothing is showing, so the effect skips its
     // first run.
     const reported = useRef(false);
@@ -75,15 +99,17 @@ export const NavigationDrawer: FunctionComponent<{
     useEffect(() => {
         if (!showing) return;
         return backend().on("closeDrawer", () => {
-            if (dialog) setDialog(undefined);
+            if (receivingWifi) closeWifi();
+            else if (dialog) setDialog(undefined);
             else onClose();
         });
-    }, [showing, dialog, onClose]);
+    }, [showing, dialog, receivingWifi, closeWifi, onClose]);
 
     const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
             icon: <WifiIcon />,
+            action: () => setReceivingWifi(true),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
@@ -177,6 +203,9 @@ export const NavigationDrawer: FunctionComponent<{
                     text={dialog.text}
                     onClose={() => setDialog(undefined)}
                 />
+            )}
+            {receivingWifi && (
+                <ReceiveWifiDialog onBookReceived={wifiBookReceived} onClose={closeWifi} />
             )}
         </>
     );

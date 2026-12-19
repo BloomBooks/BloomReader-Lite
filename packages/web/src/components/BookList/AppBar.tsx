@@ -4,6 +4,7 @@ import MenuIcon from "@mui/icons-material/Menu";
 import AppBar from "@mui/material/AppBar";
 import IconButton from "@mui/material/IconButton";
 import Toolbar from "@mui/material/Toolbar";
+import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useCallback, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
@@ -12,9 +13,12 @@ import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 
 export function BloomReaderAppBar({
     onOpenFile,
+    onBooksReceived,
 }: {
     /** Shows the system's file picker, for the drawer's "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
+    /** The drawer's "Receive books via WiFi" screen closed, after these books arrived, the last one last. */
+    onBooksReceived: (items: BookOrShelf[]) => void;
 }) {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -67,6 +71,7 @@ export function BloomReaderAppBar({
                 onOpen={openDrawer}
                 onClose={closeDrawer}
                 onOpenFile={onOpenFile}
+                onBooksReceived={onBooksReceived}
             />
         </>
     );
