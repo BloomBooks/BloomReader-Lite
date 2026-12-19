@@ -9,18 +9,20 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, getBookCollection, getDownloads } = vi.hoisted(() => ({
+const { listeners, showToast, getBookCollection, getDownloads, openBook } = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getBookCollection: vi.fn(),
     getDownloads: vi.fn(),
+    openBook: vi.fn(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection,
             getDownloads,
+            openBook,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
             setSelecting: async () => {},
@@ -170,4 +172,16 @@ test("a book list that loads while a download runs shows its bar", async () => {
     getDownloads.mockResolvedValue({ titles: ["Spider"], progress: 0.5 });
     await showBookList();
     expect(container.textContent).toContain("Downloading Spider");
+});
+test("a book that cannot be opened says so in one message, and the book list stays", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    openBook.mockRejectedValue(new Error("The book could not be unpacked."));
+    const before = window.location.href;
+    await act(async () =>
+        container.querySelector<HTMLElement>('[data-book-id="book-1"]')!.click()
+    );
+    expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
+    expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);
+    expect(window.location.href).toBe(before);
+    expect(row("book-1")).not.toBeNull();
 });

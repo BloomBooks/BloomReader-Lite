@@ -75,12 +75,26 @@ export function receiveMessage(
 }
 
 /**
- * Handles a message of Bloom Player's own: backButtonClicked shows the book list, and every other message is ignored.
+ * Handles a message of Bloom Player's own: backButtonClicked shows the book list, storePageData keeps a value for the
+ * open book's page, and every other message is ignored.
  */
-export function receiveBloomPlayerMessage(data: unknown, showBookList: () => void): void {
-    const backButtonClicked: BloomPlayerMessageTypes = "backButtonClicked";
-    if (fieldOf(data, "messageType") === backButtonClicked) showBookList();
+export function receiveBloomPlayerMessage(
+    data: unknown,
+    handlers: BloomPlayerMessageHandlers
+): void {
+    const messageType = fieldOf(data, "messageType") as BloomPlayerMessageTypes;
+    if (messageType === "backButtonClicked") handlers.showBookList();
+    else if (messageType === "storePageData") {
+        const key = fieldOf(data, "key");
+        if (typeof key === "string") handlers.storePageData(key, fieldOf(data, "value"));
+    }
 }
+
+/** What the app does with the Bloom Player messages that it handles. */
+export type BloomPlayerMessageHandlers = {
+    showBookList(): void;
+    storePageData(key: string, value: unknown): void;
+};
 
 /** A field of a message that has not been checked yet, or undefined when it has none. */
 function fieldOf(data: unknown, name: string): unknown {

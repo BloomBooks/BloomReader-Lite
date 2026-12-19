@@ -148,8 +148,9 @@ export const BookList: FunctionComponent = () => {
                 bookId: book.id,
             }));
         } catch (e) {
-            // TODO: Inform the user that extracting the book failed and tell them what to try next.
+            // The book list stays, with one message.
             console.warn("Could not open the book.", e);
+            showToast(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
         }
 

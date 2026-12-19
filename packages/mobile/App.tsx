@@ -3,11 +3,12 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
 import { WebviewHost } from "./src/WebviewHost";
+import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
 import {
     getCurrentCollection,
     subscribeToCollectionChanges,
@@ -19,6 +20,8 @@ SplashScreen.preventAutoHideAsync();
 
 export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);
+    // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
+    const [startupFailed, setStartupFailed] = useState(false);
     const [drawerLockMode, setDrawerLockMode] = useState<
         "unlocked" | "locked-closed"
     >("unlocked");
@@ -52,7 +55,7 @@ export default function App() {
                 await startupTasks();
             } catch (e) {
                 console.warn(e);
-                // TODO: Politely inform the end user too.
+                setStartupFailed(true);
             } finally {
                 // Tell the application to render
                 console.info("Setting appIsReady=true.");
@@ -72,6 +75,7 @@ export default function App() {
             // To counteract Hot Reload preserving the state, we should explicitly reset appIsReady
             // when the component unmounts.
             setAppIsReady(false);
+            setStartupFailed(false);
         };
     });
 
@@ -106,7 +110,9 @@ export default function App() {
                     style={styles.container}
                     onLayout={onLayoutRootView}
                 >
-                    <WebviewHost />
+                    {startupFailed ? <StartupFailed /> : <WebviewHost />}
+                    {/* The test is for Android's System WebView, which iOS does not have. */}
+                    {Platform.OS === "android" && <WebViewVersionCheck />}
                     <StatusBar style="auto" />
                 </SafeAreaView>
             </SafeAreaProvider>
