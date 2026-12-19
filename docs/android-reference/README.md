@@ -113,8 +113,8 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | The existing Bloom Reader | This app |
 |---|---|
 | Segment analytics with location, a device and project id, and queuing while offline | `BRAnalytics.ts` is a stub |
-| 86 strings, translated through Crowdin, in 15 languages besides English | English strings hard-coded in `packages/shared/src/i18n/i18n.ts` |
-| UI language follows the device | Always `en` |
+| 86 strings, translated through Crowdin, in 15 languages besides English | The same strings in the same 15 languages, read from the existing Bloom Reader's Crowdin file and converted to react-intl messages (`packages/web/src/l10n`). The few strings that only this app has are English only. |
+| UI language follows the device | Follows the device. Book titles and shelf labels are still chosen in English. |
 | Alpha and production flavors with separate application ids; published to Google Play | EAS channels exist. Nothing has been published. |
 
 ## Decisions needed

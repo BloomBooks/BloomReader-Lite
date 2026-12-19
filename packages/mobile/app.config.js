@@ -3,7 +3,12 @@
  * Documentation: https://docs.expo.dev/versions/latest/config/app/
  */
 
+import { readFileSync } from "node:fs";
+
 const releaseChannel = process.env.RELEASE_CHANNEL?.toLowerCase();
+
+// The languages that the web UI ships, from packages/web/src/l10n/languages.json.
+const uiLanguages = JSON.parse(readFileSync(new URL("../web/src/l10n/languages.json", import.meta.url), "utf8"));
 
 export default {
     name: getAppName(),
@@ -20,6 +25,11 @@ export default {
         supportsTablet: true,
         bundleIdentifier: getPackageIdentifier(),
         buildNumber: "1", // typically a single integer (but as a string)
+        infoPlist: {
+            // Without these, WKWebView reports "en" as navigator.language whatever the device's language, so the web UI,
+            // bloom-player and Bloom Library would all show English.
+            CFBundleLocalizations: getIosLocalizations(),
+        },
     },
     android: {
         package: getPackageIdentifier(),
@@ -76,6 +86,14 @@ function getAppName() {
             console.warn("Unknown releaseChannel " + releaseChannel);
             return baseAppName;
     }
+}
+
+// The shipped languages and their aliases, in iOS's codes: zh-Hans for zh-CN. "in" is Android's old code for
+// Indonesian, which iOS calls "id".
+function getIosLocalizations() {
+    const tags = uiLanguages.languages.map(({ tag }) => (tag === "zh-CN" ? "zh-Hans" : tag));
+    const aliases = Object.keys(uiLanguages.aliases).filter((alias) => alias !== "in");
+    return ["en", ...tags, ...aliases];
 }
 
 // Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).

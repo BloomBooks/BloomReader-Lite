@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="app_name">ဘလွန်းဖတ်စာ</string>
+    <string name="delete">ဖျက်ပါ</string>
+    <string name="deleteConfirmation">သင့်ကွန်ပြူတာ (သို့) ဖုန်းမှ ဖျက်မလား?</string>
+    <!-- %1$s is a book title -->
+    <string name="deleteExplanationBook">%1$s will disappear from your device.</string>
+    <!-- %1$s is the name of the shelf -->
+    <string name="deleteExplanationEmptyShelf">The %1$s bookshelf will disappear from your device.</string>
+    <!-- %1$d is the number of books and shelves to be deleted; %2$s is the name of the shelf -->
+    <string name="deleteExplanationShelf">All %1$d books and shelves in the %2$s bookshelf will disappear from your device.</string>
+    <string name="deleteConfirmButton">ယခုဖျက်ပါ</string>
+    <string name="share">မျှဝေရန်</string>
+    <!-- %1$s is a book title -->
+    <string name="shareBook">%1$s ကို မျှဝေပြီးပြီ</string>
+    <string name="cancel">မလုပ်တော့/ ပယ်</string>
+    <string name="ok">အိုကေဟုတ်ပြီ</string>
+    <string name="navigation_drawer_open">လမ်းညွှန်အံဆွဲကို ဖွင့်ပါ။</string>
+    <string name="navigation_drawer_close">လမ်းညွှန်အံဆွဲကို ပိတ်ပါ။</string>
+    <string name="get_books_local_wifi">ဘလွန်းမှစာအုပ်ကို ကွန်ပြူတာတွင် ဝိုင်ဖိုင်မှတဆင့် လက်ခံမည်။</string>
+    <!-- %1$s is a book title -->
+    <string name="already_have_version">\"%1$s\" ကို တွေ့သည်။ ဤ ဝါရှင်မူရှိပြီးသား ဖြစ်သည်။ </string>
+    <!-- %1$s is a book title; %2$s is a description of the sending network -->
+    <string name="found_new_version">တောင်းဆိုထားသော \"%1$s\" ၏ဝါရှင်မူအသစ်ကို \"%2$s\" မှတွေ့သည်။ </string>
+    <!-- %1$s is a book title; %2$s is a description of the sending network -->
+    <string name="found_file">တောင်းဆိုထားသော \"%1$s\" ၏ဝါရှင်မူအသစ်ကို \"%2$s\" မှတွေ့သည်။ </string>
+    <!-- As in, Done receiving a file-->
+    <string name="done">ရပြီ</string>
+    <string name="transferFailed">တစ်ခုခုမှားနေသည်။ အကယ်၍ အခြားရင်းမြစ်ရှိအုံးမည်ဆိုပါက မကြာမီပြန်လည်ကြိုးစားပါမည်။</string>
+    <string name="downloading">ဒေါင်းလုပ် လုပ်နေသည်။</string>
+    <!-- %1$s is a description of the sending network -->
+    <string name="looking_for_adds">ဝိုင်ဖိုင်ဆက်သွယ်မှု%1s…တွင် စာအုပ်ကြော်ငြာကို ရှာနေသည်။</string>
+    <string name="device_hotspot">Device Hotspot</string>
+    <string name="no_wifi_connected">ကိရိယာ(ကွန်ပြူတာ/ဖုန်း) သည် ဝိုင်ဖိုင်ဆက်သွယ်မှုနှင့် မဆက်နိုင်သေး။</string>
+    <string name="failed_book_import">စာအုပ်ကို မပို့နိုင်သေးပါ။</string>
+    <string name="failed_book_import2">Bloom Reader was not able to read the book \"%1$s\".</string>
+    <string name="external_storage_unavailable">ဖိုင်သိုလှောင်ခန်းကို မဆက်သွယ်နိုင်ပါ။ SD ကဒ်ပျောက်နေသလား?</string>
+    <string name="need_newer_webview">In order to use this app, you will need to update the <a href="https://play.google.com/store/apps/details?id=com.google.android.webview">Android System WebView</a> from the Google Play Store and then restart the app.</string>
+    <string name="share_app_link"><u>ဘလွန်းဖတ်စာကို ဂူဂဲပလေးမှ ရနိုင်ရန် ဆက်သွယ်ရမည့် လင့်လိပ်စာကို မျှဝေပါ။</u></string>
+    <string name="share_app_with_friend">ဘလွန်းဖတ်စာအဲပ်ကို မိတ်ဆွေအား မျှဝေမည်။</string>
+    <string name="share_books_with_friend">ဘလွန်းဖတ်စာထည့်ပြီးသောမိတ်ဆွေအား စာအုပ်အားလုံးကို မျှဝေမည်။</string>
+    <string name="share_app_via">...မှတဆင့် အဲပ်ကို ဝေမျှမည်။</string>
+    <string name="share_link_via">…မှတဆင့် ဆက်သွယ်ရမည့် လင့်လိပ်စာကို မျှဝေမည်။</string>
+    <string name="share_books_via">…မှတဆင့် စာအုပ်များကို ဝေမျှမည်။</string>
+    <!-- %1$s is the app name (defined by app_name) -->
+    <string name="recommend_app">ဘလွန်းဖတ်စာကို %1$sအဲပ်ဖြင့် ဖတ်မည်။</string>
+    <string name="failed_to_share_apk">အဲပ်ဖိုင် မျှဝေရန် ပျက်ကွက်သည်။</string>
+    <string name="failed_to_share_books">စာအုပ်များကို မျှဝေရန် ပျက်ကွက်သည်။</string>
+    <string name="failed_to_open_book">စာအုပ်ကို မဖွင့်နိုင်ပါ။</string>
+    <!-- %1$s is a book title -->
+    <string name="missing_book">%1$s is missing. It may have been on an sd card that was removed, or it may have been deleted.</string>
+    <string name="device_storage_is_full">စာအုပ်ကို မဖွင့်နိုင်ပါ။ ကိရိယာ(ကွန်ပြူတာ/ဖုန်း)၏ သိုလှောင်ရုံ ပြည့်နေသည်။ နေရာလွှတ်အောင်လုပ်ပြီး နောက်တစ်ကြိမ်ပြန်လည် ကြိုးစားကြည့်ပါ။</string>
+    <!-- %1$s is the name of a book or shelf being added from a bloombundle -->
+    <string name="adding_book">Adding %1$s...</string>
+    <string name="bundle_import_out_of_space">Not enough space on the device for all the books in this bundle.</string>
+    <!-- %1$s is the name of a bloombundle that failed to import -->
+    <string name="bundle_import_error">There was a problem reading %1$s. Try downloading it again.</string>
+    <string name="share_app">ဘလွန်းဖတ်စာအဲပ်ကို မျှဝေမည်။</string>
+    <string name="open_bloompub_file">Open BloomPUB file</string>
+    <string name="open_bloombundle_file">Open BloomBundle file</string>
+    <string name="searching">Searching...</string>
+    <string name="no_books_added">No new Bloom books or bundles found on the device.</string>
+    <string name="release_notes">ထုတ်ကုန် မှတ်တမ်း</string>
+    <string name="about_bloom_reader">ဘလွန်းဖတ်စာ၏အကြောင်း</string>
+    <string name="about_bloom">ဘလွန်းဖတ်စာ၏အကြောင်း</string>
+    <string name="about_sil">အဲစ်အိုင်အယ်လ် (SIL) ၏အကြောင်း</string>
+    <string name="or">သို့မဟုတ်</string>
+    <!-- Prior to BR 2.3, this message was "Receive books from computer"-->
+    <string name="receive_books_over_wifi">ကွန်ပြူတာမှ စာအုပ်ကို လက်ခံရယူမည်။</string>
+    <!-- Used both as a menu option and as the title of the resulting dialog-->
+    <string name="receive_books_over_usb">Receive books via USB</string>
+    <string name="ready_to_receive_usb">Bloom Reader is ready to receive books via USB cable from the Bloom Editor program</string>
+    <string name="please_send_book">Please send a book from Bloom Editor and then choose this command again</string>
+    <string name="need_storage_permission">Bloom Reader needs access to file storage in order to work.</string>
+    <string name="grant_storage_permission">Grant Storage Permission</string>
+    <string name="renaming_invalid_book">Renaming invalid book to %1$s</string>
+    <string name="preparing_to_show_books">Preparing to show books…</string>
+    <string name="show_books_on_sd_card">Show Books on SD Card</string>
+    <string name="please_click_use_this_folder">Bloom Reader will need your permission to show the books on your SD Card. After you touch \"OK\", Android will open a window. Touch the button that looks like this:</string>
+    <string name="show_books_in_old_bloom_folder">Check for Lost Books</string>
+    <string name="get_more_books">Get more books from our library</string>
+    <string name="select_bloom_directory">Select Bloom directory</string>
+    <string name="request_bloom_permission_usb">To receive books via USB, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="request_bloom_permission_lost">To find lost books, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="request_bloom_permission_device_stats">To finish setting up stats reporting, you will need to give Bloom Reader permission to use the \"Bloom\" folder at the root of Internal Storage. Touch \"USE THIS FOLDER\"</string>
+    <string name="share_location">Share location</string>
+    <string name="request_location">We would like to record your city because the people who share these books for free like to know where their books are being read.</string>
+    <string name="allow">Allow</string>
+    <!-- Response button to the above request for permission to use location -->
+    <string name="dont_allow">Don\'t Allow</string>
+    <!-- Response button to the above request for permission to use location -->
+    <string name="turn_on_location">Turn on Location</string>
+    <string name="request_gps">Authors &amp; Illustrators like to know where their free books are being read. But we need you to turn on your device\'s ability to use its GPS Location Service</string>
+    <string name="attempting_to_send_reading_stats">Attempting to send reading stats...</string>
+    <string name="all_reading_stats_sent">All reading stats sent.</string>
+    <string name="find_lost_books">Find lost books</string>
+    <string name="no_lost_books_found">No lost books found.</string>
+    <string name="restart">Restart</string>
+    <string name="close">Close</string>
+    <string name="read_now">Read Now</string>
+    <string name="download_is_complete">Book download is complete</string>
+    <string name="downloads_are_complete">Book downloads are complete</string>
+    <string name="downloading_file">Downloading %s</string>
+    <string name="downloading_books">Downloading books</string>
+    <string name="view_books">View books</string>
+</resources>

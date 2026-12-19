@@ -1,0 +1,6 @@
+{
+    "app.bookList.talkingBook": {
+        "message": "Talking Book",
+        "description": "Shown under the title of a book that has recorded audio."
+    }
+}
