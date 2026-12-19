@@ -54,7 +54,7 @@ describe("the script injected before a page loads", () => {
         const { bridgeToken, message } = JSON.parse(page.received[0]);
         expect(bridgeToken).toBe(token);
         expect(JSON.parse(message)).toMatchObject({
-                    kind: "event",
+            kind: "event",
             method: "consoleLog",
             params: { logLevel: "warn", message: "hi" },
         });
@@ -75,7 +75,7 @@ describe("the script injected before a page loads", () => {
         expect(page.received).toHaveLength(1);
         // A remote page's messages carry no token.
         expect(JSON.parse(page.received[0])).toEqual({
-                    kind: "request",
+            kind: "request",
             id: expect.any(String),
             method: "showBookList",
         });

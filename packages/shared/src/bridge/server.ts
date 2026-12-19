@@ -3,7 +3,6 @@ import {
     BackendEventParams,
     contract,
     FrontendEventHandlers,
-    FrontendEventName,
     Handlers,
     isNameIn,
 } from "./contract";
