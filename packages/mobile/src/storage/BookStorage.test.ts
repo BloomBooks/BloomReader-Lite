@@ -112,8 +112,8 @@ test("deleting a book deletes the unpacked copy of the book opened last", async 
 
     expect(deleted).toContain(OPEN_BOOK_DIR);
 });
-test("a shelf file without a label is not imported, so it cannot keep the collection from the frontend", async () => {
-    texts.set("file:///Books/Bad.bloomshelf", JSON.stringify({ id: "bad", color: "ffcc00" }));
+test("a shelf file without an id is not imported, so it cannot keep the collection from the frontend", async () => {
+    texts.set("file:///Books/Bad.bloomshelf", JSON.stringify({ label: [{ en: "Bad" }], color: "ffcc00" }));
     await expect(importShelfFile("file:///Books/Bad.bloomshelf")).rejects.toThrow();
     texts.set("file:///Books/Good.bloomshelf", JSON.stringify({ id: "good", label: [{ en: "Good" }], color: "ffcc00" }));
     expect(await importShelfFile("file:///Books/Good.bloomshelf")).toMatchObject({
