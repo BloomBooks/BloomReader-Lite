@@ -43,7 +43,8 @@ function undoAndroidEscapes(text: string): string {
 /** Turns the text of one Android string into an ICU message. */
 export function androidTextToIcu(xmlText: string, inPlural = false): string {
     const text = undoAndroidEscapes(decodeXml(xmlText.replace(/<[^>]*>/g, "")));
-    const special = inPlural ? /[{}<#]/g : /[{}<]/g;
+    // A run of special characters goes in one pair of quotes: inside quotes, '' is an apostrophe, not the end.
+    const special = inPlural ? /[{}<#]+/g : /[{}<]+/g;
     let next = 1;
     return text
         .split(/(%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdf%])/)
@@ -59,7 +60,7 @@ export function androidTextToIcu(xmlText: string, inPlural = false): string {
 export function androidStringsToIcu(xml: string): Record<string, string> {
     const messages: Record<string, string> = {};
     const body = xml.replace(/<!--[\s\S]*?-->/g, "");
-    const element = /<(string|plurals)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g;
+    const element = /<(string|plurals)(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g;
     for (const [, kind, attributes, content = ""] of body.matchAll(element)) {
         const name = /\bname="([^"]+)"/.exec(attributes)?.[1];
         if (!name || /\btranslatable="false"/.test(attributes)) continue;

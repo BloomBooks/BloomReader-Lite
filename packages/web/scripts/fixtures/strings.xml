@@ -14,6 +14,11 @@
         lines  </string>
     <string name="markup"><u>Share the link</u> on <a href="https://example.org">the store</a></string>
     <string name="braces">Use {curly} braces &lt;here&gt;</string>
+    <string name="adjacent">{{x}} and {}</string>
+    <string-array name="list">
+        <item>One</item>
+    </string-array>
+    <string name="after_array">After the array</string>
     <string name="url" translatable="false"><u>bloomlibrary.org</u></string>
     <string name="empty"/>
     <plurals name="books">
