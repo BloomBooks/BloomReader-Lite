@@ -48,7 +48,6 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 - Bookshelves. `openShelf` throws, and a shelf cannot be selected or deleted.
 - Opening a `.bloompub` file sent to the app.
 - Book list styling to match Bloom Reader, and a talking-book icon in place of the text "Talking Book".
-- Telling the user when a book fails to open or startup fails. Both are silent.
 
 ### Localization through Crowdin
 
@@ -63,7 +62,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 ### Behind the scenes
 
 - Analytics. `BRAnalytics` is stubbed, and Bloom Player's analytics, book stats and page messages are ignored.
-- Saving Bloom Player page data, so that a reader's place survives rotation and reopening.
+- Refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does. react-native-webview gives no hook for the requests of a page's images, scripts and fonts, so this needs a native change.
 - Error log writing and the "email error log" action.
 - The WebView's `originWhitelist` is `*`. The app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether Bloom Player is shown (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
 

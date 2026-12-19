@@ -21,10 +21,12 @@ export type HostHandlers = Pick<
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
  * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
  * models/BookCollection.ts), so an answer never holds a collection older than the last write.
+ * @param bookOpened Told the file path of each book that openBook unpacks, which Bloom Player shows next.
  */
 export function bridgeHandlers(
     getCollection: () => StoredCollection,
-    hostHandlers: HostHandlers
+    hostHandlers: HostHandlers,
+    bookOpened: (bookPath: string) => void = () => {}
 ): Handlers {
     const findBook = (bookId: string) => {
         const path = bookPathFor(bookId);
@@ -45,10 +47,10 @@ export function bridgeHandlers(
             await deleteBookOrShelf(book);
         },
         openBook: async ({ bookId }) => {
-            const unzippedBookFolder = await safeOpenBookForReading(
-                bookPathFor(bookId)
-            );
+            const bookPath = bookPathFor(bookId);
+            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
+            bookOpened(bookPath);
             // When it didn't have the file:// protocol, it generated "network error"
             return {
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,

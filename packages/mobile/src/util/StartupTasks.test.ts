@@ -23,6 +23,7 @@ vi.mock("./FileUtil", () => ({
     safeUnlink: () => {},
 }));
 vi.mock("expo-asset", () => ({ Asset: {} }));
+vi.mock("../reader/hostFonts", () => ({ hostFonts: () => [] }));
 
 import startupTasks from "./StartupTasks";
 

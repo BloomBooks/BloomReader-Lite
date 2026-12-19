@@ -6,6 +6,7 @@
 import fs from "fs";
 import { unlink } from "fs/promises";
 import path from "path";
+import { nativeMessagesModule } from "./nativeMessages.ts";
 
 const logPrefix = "[copyWebDist.ts]";
 const sourceFolderPath = "../web/dist/"; // Or from node_modules/bloom-reader-web/dist
@@ -166,6 +167,10 @@ ${bloomPlayerAssets
     );
     mkdirSafe(generatedCodeFileFolder);
     fs.writeFileSync(generatedCodeFileLocation, fileContents);
+    fs.writeFileSync(
+        `${generatedCodeFileFolder}/NativeMessages.ts`,
+        nativeMessagesModule()
+    );
 }
 
 async function cleanupOutdatedFilesAsync() {

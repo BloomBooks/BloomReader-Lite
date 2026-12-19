@@ -11,7 +11,12 @@ import {
     useRef,
     useState,
 } from "react";
-import { BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+    bloomPlayerDeliveryScript,
+    ToBloomPlayerMessage,
+} from "@shared/toBackend/bloomPlayerMessages";
+import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -30,6 +35,8 @@ import {
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
+import { createPageDataStore } from "./reader/pageData";
+import { controlMessageFor } from "./reader/playerControl";
 import {
     getCurrentCollection,
     syncCollectionAndFetch,
@@ -152,10 +159,32 @@ export const WebviewHost: FunctionComponent = () => {
         }),
         [showBookList, downloads]
     );
+    // What the activities in each book keep for their pages, such as a quiz's answers.
+    const [pageData] = useState(() => createPageDataStore(AsyncStorage));
     const handlers = useMemo(
-        () => bridgeHandlers(getCurrentCollection, hostHandlers),
-        [hostHandlers]
+        () =>
+            bridgeHandlers(getCurrentCollection, hostHandlers, pageData.bookOpened),
+        [hostHandlers, pageData]
     );
+    const sendToBloomPlayer = useCallback(
+        (message: ToBloomPlayerMessage | undefined) => {
+            if (message)
+                webviewRef.current?.injectJavaScript(
+                    bloomPlayerDeliveryScript(message)
+                );
+        },
+        [webviewRef]
+    );
+
+    // An effect, because the app's state is a system outside React. While a book is open, Bloom Player pauses when the
+    // app goes to the background and resumes when it returns, as in the existing Bloom Reader.
+    useEffect(() => {
+        if (appScreen !== "book") return;
+        const subscription = AppState.addEventListener("change", (state) =>
+            sendToBloomPlayer(controlMessageFor(state))
+        );
+        return () => subscription.remove();
+    }, [appScreen, sendToBloomPlayer]);
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -195,7 +224,8 @@ export const WebviewHost: FunctionComponent = () => {
             topPageUrl.current,
             {
                 bridge: transport.deliver,
-                bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
+                bloomPlayer: (data) =>
+                    receiveBloomPlayerMessage(data, showBookList, pageData.store),
             }
         );
 
@@ -214,9 +244,6 @@ export const WebviewHost: FunctionComponent = () => {
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
                 injectedJavaScriptBeforeContentLoaded={APP_SCRIPT}
-                // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
-                // again once the page has loaded. In a page that already has it, it does nothing.
-                onLoadEnd={() => webviewRef.current?.injectJavaScript(APP_SCRIPT)}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -240,6 +267,14 @@ export const WebviewHost: FunctionComponent = () => {
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
+                }}
+                onLoadEnd={(event) => {
+                    // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
+                    // again once the page has loaded. In a page that already has it, it does nothing.
+                    webviewRef.current?.injectJavaScript(APP_SCRIPT);
+                    // Bloom Player gets back what the book's pages stored the last time it was open.
+                    if (screenAt(event.nativeEvent.url) === "book")
+                        pageData.restoreMessage().then(sendToBloomPlayer);
                 }}
                 onMessage={onMessageFrom("app")}
                 {...replaceWhenProcessEnds("app", replaceAppWebView)}
