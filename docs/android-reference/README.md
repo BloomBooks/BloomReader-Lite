@@ -62,8 +62,8 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Receive books via WiFi | Listed, disabled |
 | Receive books via USB | Listed, disabled |
 | Share Bloom Reader app | Listed, disabled |
-| Open BloomPUB file | Listed, disabled |
-| Open BloomBundle file | Listed, disabled |
+| Open BloomPUB file | On Android, shows the system's file picker, of every kind of file, and adds the file picked as one sent from another app is added (see "Getting books in by other routes"). Not done on iOS. |
+| Open BloomBundle file | The same as Open BloomPUB file, as in the existing Bloom Reader. |
 | Find lost books | Listed, disabled |
 | "Check Location Analytics", in alpha and debug builds only | Missing |
 | Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | The same dialogs, with the texts in `packages/web/src/about`. Web addresses and email addresses in them are links that open outside the app. About Bloom Reader's text names this app's repository and leaves out the credits for parts that only the existing Bloom Reader uses. |
@@ -106,10 +106,10 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files sent from other apps | Not done. No file associations in `app.config.js`. |
+| Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files sent from other apps | On Android, the same three intent filters, in `app.config.js`, with `.bloomshelf` patterns added. The name of the file chooses what to do with it, as in the existing Bloom Reader; `modules/file-display-name` reads the name of a `content://` file. A book or shelf is copied into the books folder in place of a file of the same name, checked, added and highlighted with a download's sound and message. A file that cannot be added says so in one message and leaves nothing behind. Not done on iOS. |
 | Receive over WiFi from Bloom Editor (UDP advertisement, then HTTP) | Not done |
 | Receive over USB into the `Bloom` folder | Not done |
-| Bloom bundles (a tar archive of books and shelves) | Not done |
+| Bloom bundles (a tar archive of books and shelves) | On Android, every book and shelf in a bundle is added, read by the short tar reader in `packages/shared/src/books/bundle.ts`. No book is highlighted, as in the existing Bloom Reader. Not done on iOS. |
 | Sharing a book, a shelf, or the app itself | Not done |
 
 ### Analytics, localization, release
@@ -141,6 +141,12 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
 - The drawer items whose features this app does not have yet are shown disabled, where the existing Bloom Reader's work. Each is enabled when its feature is built.
 - A tap outside the rows ends a selection, as Back does. The existing Bloom Reader ends its action mode only through Back, the bar's close control, or by removing the last selected item. A tap on the empty part of the list does nothing there.
+- A book or shelf that another app sends, or that the user picks, is highlighted in the book list with a download's sound and message. The existing Bloom Reader opens a book that another app sends, with no sound or message, and shows nothing for a book that it already has. The card for this work asked for the highlight.
+- An opened book or shelf always takes the place of a file of the same name, as a download does. The existing Bloom Reader keeps the file that it has when that file is older than the one sent. The card for this work asked for the replacement.
+- A `.bloomshelf` file that another app sends is added, and the intent filters have `.bloomshelf` patterns. The existing Bloom Reader has no such patterns, and ignores a shelf that reaches it through its MIME type filter. A `.bloombundle.enc` file is unpacked, where the existing Bloom Reader ignores it.
+- A file that cannot be added is checked before anything is replaced, and leaves nothing behind. In a bundle, a book or shelf that cannot be read stops the whole bundle. The existing Bloom Reader keeps the entries that it unpacked before a bundle failed, and renames a book that cannot be read with the suffix `-BAD`. A bundle's entries are each saved by their own name without any folder, and an entry that is not a book or shelf is skipped; the existing Bloom Reader writes every entry under its full path.
+- The messages for a file that cannot be added are toasts. The existing Bloom Reader shows a dialog, "Failed to import book.", for a file sent from another app, and the toast "Adding %1$s..." for each entry of a bundle as it unpacks; this app has neither.
+- A book whose name is that of a book the app has plus a number, such as `The Moon (1).bloompub`, which a browser gives a repeated download, is added as a book of its own. The existing Bloom Reader's `FixDuplicate` puts it in place of `The Moon.bloompub` when both have the same `bookInstanceId`.
 - Deleting a book also deletes its thumbnail and the unpacked copy of the book opened last, which is made again when a book is opened. The existing Bloom Reader leaves the cached thumbnail in `.thumbs`. Nothing else uses them once the book is gone.
 - A book with no thumbnail shows the Material icon `LocalFloristOutlined`, where the existing Bloom Reader draws its own Bloom icon outline. This project adds no icon image files, and the repository holds no SVG of the Bloom icon.
 - The app keeps, for each book, what bloom-player's activities store for their pages (`storePageData`, such as a quiz's answers), and gives it back in `restorePageData` when the book opens again, also after the app restarts. The existing Bloom Reader handles neither message, so its quizzes start empty each time. bloom-player sends the data for its host to keep, and the card for this work asked for it.
