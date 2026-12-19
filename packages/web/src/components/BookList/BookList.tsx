@@ -9,14 +9,13 @@ import {
 } from "bloom-reader-shared/dist/models/BookCollection";
 import {
     Book,
-    BookOrShelf,
     Shelf,
     isShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useEffect, useRef, useState } from "react";
+import { FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import bookArrivalSound from "../../assets/bookarrival.mp3";
@@ -87,6 +86,7 @@ function reportSelecting(selecting: boolean) {
         .methods.setSelecting({ selecting })
         .catch((e) => console.warn("Could not report the selection.", e));
 }
+
 // TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
     // The ids of the selected books. As in the existing Bloom Reader, a long press starts the selection, and while it
@@ -136,12 +136,6 @@ export const BookList: FunctionComponent = () => {
     //     }
     // };
 
-    const itemTouch = (item: BookOrShelf) => {
-        if (selecting) {
-            if (!isShelf(item)) toggleSelected(item);
-        } else if (isShelf(item)) openShelf(item);
-        else openBook(item);
-    };
 
     const openBook = async (book: Book) => {
         // navigation.navigate("BookReader", {
@@ -245,13 +239,12 @@ export const BookList: FunctionComponent = () => {
     const startSelection = (book: Book) => {
         setSelectedIds([book.id]);
         setArrival(undefined);
-        reportSelecting(true);
     };
-    const endSelection = () => {
+    // It only sets state, so the Back listener below can keep the first copy.
+    const endSelection = useCallback(() => {
         setSelectedIds([]);
         setArrival(undefined);
-        reportSelecting(false);
-    };
+    }, []);
     const toggleSelected = (book: Book) => {
         if (!selectedIds.includes(book.id))
             setSelectedIds([...selectedIds, book.id]);
@@ -262,23 +255,23 @@ export const BookList: FunctionComponent = () => {
     // A long press on a selected book does nothing, and on another book adds it.
     const longPress = (book: Book) => {
         if (!selecting) startSelection(book);
-        else if (!selectedIds.includes(book.id)) toggleSelected(book);
+        else if (!selectedIds.includes(book.id))
+            setSelectedIds([...selectedIds, book.id]);
     };
+
+    // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
+    // what the host was told by the book list's last page.
+    useEffect(() => reportSelecting(selecting), [selecting]);
 
     // An effect, because Back is pressed in the native host, outside React. It subscribes again when the dialog opens
     // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
     useEffect(
         () =>
             backend().on("endSelection", () => {
-                if (bookToDelete) {
-                    setBookToDelete(undefined);
-                    return;
-                }
-                setSelectedIds([]);
-                setArrival(undefined);
-                reportSelecting(false);
+                if (bookToDelete) setBookToDelete(undefined);
+                else endSelection();
             }),
-        [bookToDelete]
+        [bookToDelete, endSelection]
     );
 
     const deleteBook = (book: Book) => {
@@ -299,9 +292,8 @@ export const BookList: FunctionComponent = () => {
             return (
                 <div
                     key={key}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        itemTouch(item);
+                    onClick={() => {
+                        if (!selecting) openShelf(item);
                     }}
                 >
                     <span>ShelfListItem is not implemented yet.</span>
@@ -318,7 +310,7 @@ export const BookList: FunctionComponent = () => {
                 `}
                 {...longPressHandlers(
                     () => longPress(item),
-                    () => itemTouch(item)
+                    () => (selecting ? toggleSelected(item) : openBook(item))
                 )}
             >
                 <BookListItem
@@ -344,9 +336,9 @@ export const BookList: FunctionComponent = () => {
         <>
             <div
                 ref={listRef}
-                // A tap outside the rows ends the selection. The rows and the selection bar stop their own clicks.
-                onClick={() => {
-                    if (selecting) endSelection();
+                // A tap on the list's own background, outside the rows, ends the selection.
+                onClick={(e) => {
+                    if (selecting && e.target === e.currentTarget) endSelection();
                 }}
                 css={css`
                     min-height: 100vh;
@@ -387,7 +379,7 @@ export const BookList: FunctionComponent = () => {
                 </div>
                 <DownloadBar />
             </div>
-            {/* Outside the list, because React passes the dialog's clicks up to the list, which would end the selection. */}
+
             {bookToDelete && (
                 <DeleteBookDialog
                     book={bookToDelete}

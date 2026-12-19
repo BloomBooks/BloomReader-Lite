@@ -7,7 +7,7 @@ import {
     ShelfLike,
     tagsOf,
 } from "../models/BookOrShelf";
-import { nameFromPath } from "../util/FileUtil";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
@@ -128,19 +128,10 @@ export function asStoredPaths(
 ): string[] {
     const storedPaths = new Map<string, string>();
     for (const item of [...collection.books, ...collection.shelves])
-        storedPaths.set(decodedPath(item.filepath), item.filepath);
+        storedPaths.set(decodeIfEncoded(item.filepath), item.filepath);
     return filePaths.map(
-        (filePath) => storedPaths.get(decodedPath(filePath)) ?? filePath
+        (filePath) => storedPaths.get(decodeIfEncoded(filePath)) ?? filePath
     );
-}
-
-function decodedPath(path: string): string {
-    try {
-        return decodeURIComponent(path);
-    } catch {
-        // A "%" that does not start an escape: the path is not encoded.
-        return path;
-    }
 }
 
 /**

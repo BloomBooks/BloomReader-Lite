@@ -127,7 +127,7 @@ describe("selecting", () => {
         expect(selected("book-2")).toBe(false);
         expect(button("Delete")).not.toBeNull();
         expect(button("Open navigation drawer")).toBeNull();
-        expect(setSelecting).toHaveBeenCalledExactlyOnceWith({ selecting: true });
+        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: true });
         expect(openBook).not.toHaveBeenCalled();
     });
 
@@ -136,7 +136,11 @@ describe("selecting", () => {
 
         expect(selected("book-1")).toBe(false);
         expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
-        expect(setSelecting).not.toHaveBeenCalled();
+        expect(setSelecting).not.toHaveBeenCalledWith({ selecting: true });
+    });
+
+    test("the list tells the backend that nothing is selected when it appears", () => {
+        expect(setSelecting).toHaveBeenCalledExactlyOnceWith({ selecting: false });
     });
 
     test("a touch that moves is a scroll, not a long press", () => {

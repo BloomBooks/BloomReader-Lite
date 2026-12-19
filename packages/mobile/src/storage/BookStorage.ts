@@ -73,12 +73,8 @@ export async function importShelfFile(filepath: string): Promise<StoredShelf> {
     return { ...fileContents, filepath, modifiedAt };
 }
 
-function privateStorageDirs() {
-    return [PRIVATE_BOOKS_DIR];
-}
-
 async function storageDirs() {
-    const dirs = privateStorageDirs();
+    const dirs = [PRIVATE_BOOKS_DIR];
     if (Platform.OS === "android") {
         console.warn(
             "Skipping androidExternalStorageDirs, not implemented yet."
@@ -103,9 +99,6 @@ export async function getBookFolderFiles(): Promise<string[]> {
             .filter((uri) => isBookFile(uri) || isShelfFile(uri));
     });
 }
-
-// The book file whose unpacked copy is in OPEN_BOOK_DIR.
-let unpackedBookPath: string | undefined;
 
 /**
  * From BloomReader-RN's corresponding version
@@ -143,14 +136,8 @@ async function withPathWithoutPercent<T>(
     }
 }
 
-export async function safeOpenBookForReading(bookFilePath: string) {
-    unpackedBookPath = undefined;
-    const folder = await withPathWithoutPercent(
-        bookFilePath,
-        openBookForReading
-    );
-    unpackedBookPath = bookFilePath;
-    return folder;
+export function safeOpenBookForReading(bookFilePath: string) {
+    return withPathWithoutPercent(bookFilePath, openBookForReading);
 }
 
 /**
@@ -197,17 +184,16 @@ export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
     return new File(htmPath).text();
 }
 
-/** Deletes each item's file, and for a book its thumbnail and its unpacked copy, if it is the book last opened. */
+/**
+ * Deletes each item's file and each book's thumbnail. It also deletes the unpacked copy of the book opened last, which
+ * may be one of the deleted books; opening any book makes that copy again, so nothing is lost when it was another.
+ */
 export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     items.forEach((item) => {
         safeUnlink(item.filepath);
-        if (isShelf(item)) return;
-        if (item.thumbPath) safeUnlink(item.thumbPath);
-        if (item.filepath === unpackedBookPath) {
-            safeUnlink(OPEN_BOOK_DIR);
-            unpackedBookPath = undefined;
-        }
+        if (!isShelf(item) && item.thumbPath) safeUnlink(item.thumbPath);
     });
+    safeUnlink(OPEN_BOOK_DIR);
 }
 
 //   export function openBookFolderPath(): string {

@@ -31,8 +31,8 @@ export function opensInDeviceBrowser(url: string): boolean {
 export function backAction(
     screen: Screen,
     canGoBack: boolean,
-    selecting = false
-): "leave-app" | "end-selection" | "show-book-list" | "back-in-library" {
+    selecting: boolean
+):"leave-app" | "end-selection" | "show-book-list" | "back-in-library" {
     if (screen === "book-list") return selecting ? "end-selection" : "leave-app";
     return screen === "library" && canGoBack ? "back-in-library" : "show-book-list";
 }

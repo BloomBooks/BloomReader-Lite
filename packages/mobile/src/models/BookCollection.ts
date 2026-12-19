@@ -120,15 +120,16 @@ async function addNewOrUpdatedFilesToCollection(
     console.log(
         "addNewOrUpdatedFilesToCollection: " + JSON.stringify(filePaths)
     );
-    const booksAndShelves = (collection.books as StoredBookOrShelf[]).concat(
-        collection.shelves
+    // The app's own folder now holds every book, so each file is looked up in a map, not by a search of the list.
+    const itemsByPath = new Map<string, StoredBookOrShelf>(
+        [...collection.books, ...collection.shelves].map((item) => [
+            item.filepath,
+            item,
+        ])
     );
     const newItems = emptyStoredCollection();
-    for (let i = 0; i < filePaths.length; ++i) {
-        const filePath = filePaths[i];
-        const existing = booksAndShelves.find(
-            (item) => item.filepath === filePath
-        );
+    for (const filePath of filePaths) {
+        const existing = itemsByPath.get(filePath);
         const fileInfo = new File(filePath).info();
         if (
             isUpToDate(
