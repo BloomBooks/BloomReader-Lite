@@ -30,6 +30,20 @@ describe("parseBookMeta", () => {
         });
     });
 
+    test("reads the fields that the Download Book analytics event names, when they are text", () => {
+        const meta = parseBookMeta(
+            JSON.stringify({
+                allTitles: "{}",
+                bookInstanceId: "a1b2",
+                originalTitle: "La lune",
+                publisher: "SIL",
+                originalPublisher: 7,
+            })
+        );
+        expect(meta).toMatchObject({ bookInstanceId: "a1b2", originalTitle: "La lune", publisher: "SIL" });
+        expect(meta.originalPublisher).toBeUndefined();
+    });
+
     test("gives bloomdVersion 0 when meta.json has none", () => {
         const meta = parseBookMeta(
             JSON.stringify({ title: "Old", allTitles: '{"en":"Old"}' })

@@ -1,0 +1,116 @@
+/** Where the queue is kept between runs of the app. AsyncStorage has this shape. */
+export type QueueStorage = {
+    getItem(key: string): Promise<string | null>;
+    setItem(key: string, value: string): Promise<void>;
+};
+
+/** An analytics event that waits to be sent. */
+export type QueuedEvent = {
+    /** Unique to the event, so that the service can drop a copy that it receives twice. */
+    messageId: string;
+    event: string;
+    properties: Record<string, unknown>;
+    /** When the event happened, in ISO 8601. */
+    timestamp: string;
+};
+
+/**
+ * The most events that wait. The existing Bloom Reader's analytics library keeps at most 1000 and drops the oldest
+ * when one more arrives; so does this queue.
+ */
+export const MAX_QUEUED_EVENTS = 1000;
+/** The most events sent in one request. */
+export const EVENTS_PER_BATCH = 100;
+
+/**
+ * Keeps analytics events until they are sent, also across runs of the app, as the existing Bloom Reader's analytics
+ * library does while the phone is offline. Events are sent in the order they happened, in batches, and each batch
+ * leaves the queue once `send` resolves. When `send` rejects, the batch and every later event stay for the next
+ * `flush`.
+ * @param send Sends a batch. It rejects when the batch should be tried again later.
+ */
+export function createEventQueue({
+    storage,
+    storageKey,
+    send,
+    maxEvents = MAX_QUEUED_EVENTS,
+    batchSize = EVENTS_PER_BATCH,
+}: {
+    storage: QueueStorage;
+    storageKey: string;
+    send: (batch: QueuedEvent[]) => Promise<void>;
+    maxEvents?: number;
+    batchSize?: number;
+}) {
+    // The queue, read from storage once. Every change is made to this one array and then saved.
+    let events: Promise<QueuedEvent[]> | undefined;
+    const queued = () => {
+        if (!events) events = read();
+        return events;
+    };
+    const read = async (): Promise<QueuedEvent[]> => {
+        try {
+            const json = await storage.getItem(storageKey);
+            const saved: unknown = json ? JSON.parse(json) : [];
+            return Array.isArray(saved) ? saved : [];
+        } catch (e) {
+            console.warn("Could not read the analytics events that wait to be sent.", e);
+            return [];
+        }
+    };
+    // Each save waits for the one before, so that the last state of the queue is the one saved.
+    let saving: Promise<void> = Promise.resolve();
+    const save = (list: QueuedEvent[]): Promise<void> => {
+        const json = JSON.stringify(list);
+        saving = saving
+            .then(() => storage.setItem(storageKey, json))
+            .catch((e) => console.warn("Could not save the analytics events that wait to be sent.", e));
+        return saving;
+    };
+
+    // Each flush starts when the one before has ended, so that no event is sent twice.
+    let flushes: Promise<unknown> = Promise.resolve();
+    const sendAll = async (): Promise<boolean> => {
+        const list = await queued();
+        while (list.length > 0) {
+            const batch = list.slice(0, batchSize);
+            try {
+                await send(batch);
+            } catch (e) {
+                console.warn("Could not send analytics events; they wait for the next try.", e);
+                return false;
+            }
+            // The oldest events may have been dropped while the batch was sent, so each is found by its id.
+            const sent = new Set(batch.map((e) => e.messageId));
+            for (let i = list.length - 1; i >= 0; i--) {
+                if (sent.has(list[i].messageId)) list.splice(i, 1);
+            }
+            await save(list);
+        }
+        return true;
+    };
+
+    return {
+        /** Keeps an event, dropping the oldest when the queue is full. */
+        async add(event: QueuedEvent): Promise<void> {
+            const list = await queued();
+            list.push(event);
+            if (list.length > maxEvents) list.splice(0, list.length - maxEvents);
+            await save(list);
+        },
+
+        /** Sends every event that waits. Resolves true when none is left, false when a batch could not be sent. */
+        flush(): Promise<boolean> {
+            const flush = flushes.then(sendAll);
+            flushes = flush.catch(() => {});
+            return flush;
+        },
+
+        /** How many events wait. */
+        async size(): Promise<number> {
+            return (await queued()).length;
+        },
+    };
+}
+
+export type EventQueue = ReturnType<typeof createEventQueue>;

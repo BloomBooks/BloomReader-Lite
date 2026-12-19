@@ -88,8 +88,8 @@ function onBookUnpacked(bookIndexUrl: string) {
         hideFullScreenButton: "true",
         independent: "false",
         // host=bloomreader is the value that the existing Bloom Reader sends, so bloom-player names this app "Bloom Reader" too.
-        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app) and by this app's own
-        // analytics properties, once this app forwards bloom-player's analytics, which it does not do yet.
+        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app), which every event
+        // that the app forwards from bloom-player carries in its context.
         host: "bloomreader",
     };
     // Additional params that might possibly be useful, or might not

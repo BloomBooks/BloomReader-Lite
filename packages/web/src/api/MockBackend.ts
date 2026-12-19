@@ -131,6 +131,8 @@ const mockHandlers: Handlers = {
     cancelShareBundle: () => {},
     shareApp: () => console.info("The mock backend does not share the app."),
     shareText: ({ text }) => console.info(`The mock backend does not share: ${text}`),
+    // The mock backend sends no analytics, so none wait.
+    sendReadingStats: () => ({ allSent: true }),
 };
 
 function mockBookFolder(bookId: string): URL {

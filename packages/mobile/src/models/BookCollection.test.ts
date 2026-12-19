@@ -45,7 +45,6 @@ vi.mock("../storage/BookStorage", () => ({
     importShelfFile,
     getBookFolderFiles: async () => [...folderFiles.keys()],
 }));
-vi.mock("../util/BRAnalytics", () => ({ addedBooks: () => {} }));
 vi.mock("../util/ErrorLog", () => ({
     castUnknownErrorToString: String,
     logError: () => {},
@@ -91,7 +90,7 @@ test("finishes importing a book only once the collection with the book is stored
     };
 
     let imported = false;
-    const importing = importBookToCollection(sampleBook.filepath, null).then(
+    const importing = importBookToCollection(sampleBook.filepath).then(
         () => (imported = true)
     );
 
@@ -122,10 +121,28 @@ test("returns the imported book even when saving the collection fails", async ()
         throw new Error("storage full");
     };
 
-    const collection = await importBookToCollection(sampleBook.filepath, null);
+    const collection = await importBookToCollection(sampleBook.filepath);
 
     expect(collection.newBook).toEqual(sampleBook);
     expect(collection.books).toEqual([sampleBook]);
+});
+
+test("gives the book's meta.json to a caller that asks, once the book is stored, and not for a book that cannot be read", async () => {
+    const meta = { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" };
+    importBookFile.mockImplementationOnce(async (filepath: string, onMeta?: (m: typeof meta) => void) => {
+        onMeta?.(meta);
+        return { filepath, title: meta.title };
+    });
+    const onAdded = vi.fn((_meta: unknown) =>
+        expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([sampleBook])
+    );
+
+    await importBookToCollection(sampleBook.filepath, onAdded);
+    expect(onAdded.mock.calls).toEqual([[meta]]);
+
+    onAdded.mockClear();
+    await expect(importBookToCollection("file:///Books/bad.bloompub", onAdded)).rejects.toThrow();
+    expect(onAdded).not.toHaveBeenCalled();
 });
 
 test("importing a file that the collection holds under another spelling of its path replaces that book", async () => {
@@ -133,8 +150,7 @@ test("importing a file that the collection holds under another spelling of its p
     stored.set("bloomreader.books.books", JSON.stringify([storedBook]));
 
     const collection = await importBookToCollection(
-        "file:///Books/The Moon.bloompub",
-        null
+        "file:///Books/The Moon.bloompub"
     );
 
     expect(importBookFile).toHaveBeenCalledWith(storedBook.filepath);
@@ -149,11 +165,11 @@ test("tells its listeners of each change to the collection, whatever made it", a
         seen.push(collection.books.map((b) => b.filepath))
     );
 
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
     // The mocked BookStorage gives books only these two fields.
     await deleteBookOrShelf(sampleBook as StoredBook);
     unsubscribe();
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
 
     expect(seen).toEqual([[sampleBook.filepath], []]);
 });
@@ -167,7 +183,7 @@ test("tells its listeners of the imported book even when saving the collection f
         seen.push(collection.books.map((b) => b.filepath))
     );
 
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
     unsubscribe();
 
     expect(seen).toEqual([[sampleBook.filepath]]);
@@ -193,8 +209,8 @@ test("keeps both books when two imports overlap", async () => {
     const otherBookPath = "file:///Books/Another_Book.bloompub";
 
     await Promise.all([
-        importBookToCollection(sampleBook.filepath, null),
-        importBookToCollection(otherBookPath, null),
+        importBookToCollection(sampleBook.filepath),
+        importBookToCollection(otherBookPath),
     ]);
 
     const storedPaths = JSON.parse(stored.get("bloomreader.books.books")!).map(
@@ -214,7 +230,7 @@ test("goes on changing the collection after a change fails", async () => {
     setItem = async (key, value) => {
         stored.set(key, value);
     };
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
 
     expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
         sampleBook,
@@ -222,7 +238,7 @@ test("goes on changing the collection after a change fails", async () => {
 });
 
 test("gives the collection as last changed, the same object until it changes again", async () => {
-    const imported = await importBookToCollection(sampleBook.filepath, null);
+    const imported = await importBookToCollection(sampleBook.filepath);
     const current = getCurrentCollection();
 
     expect(current.books).toEqual(imported.books);

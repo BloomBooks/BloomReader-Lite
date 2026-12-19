@@ -51,6 +51,10 @@
         "message": "depiction of books transferring from one mobile device to another",
         "description": "What a screen reader says for the picture in the dialog that shows while books are prepared for sharing, which shows two phones, a book and an arrow. The existing Bloom Reader has this text in English only."
     },
+    "app.drawer.readingStatsFailed": {
+        "message": "Failed to check if stats were sent.",
+        "description": "The last line of the navigation drawer, in place of \"Attempting to send reading stats...\", when the app could not tell whether the reading statistics it keeps were sent. The existing Bloom Reader shows this text in English only."
+    },
     "app.share.appPicture": {
         "message": "depiction of Bloom Reader transferring from one mobile device to another",
         "description": "What a screen reader says for the picture at the top of the Share Bloom Reader app dialog, which shows two phones and an arrow. The existing Bloom Reader has this text in English only."
