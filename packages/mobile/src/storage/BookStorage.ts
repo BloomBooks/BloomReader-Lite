@@ -7,6 +7,7 @@ import {
 import { htmlFileToRead } from "@shared/books/htmlFile";
 import { isShelf } from "@shared/models/BookOrShelf";
 import {
+    parseShelfFile,
     StoredBook,
     StoredBookOrShelf,
     StoredShelf,
@@ -32,9 +33,6 @@ const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
 export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
 
-// What a .bloomshelf file holds.
-type ShelfFileContents = Omit<StoredShelf, "filepath" | "modifiedAt">;
-
 // Caches thumbnail and extracts metadata for BookCollection
 export async function importBookFile(filepath: string): Promise<StoredBook> {
     const tmpBookPath = await extractBookToTmp(filepath);
@@ -58,9 +56,7 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
 
 // Parses shelf file and return Shelf based on contents
 export async function importShelfFile(filepath: string): Promise<StoredShelf> {
-    const fileContents = JSON.parse(
-        await new File(filepath).text()
-    ) as ShelfFileContents;
+    const fileContents = parseShelfFile(await new File(filepath).text());
     const fileInfo = new File(filepath).info();
     if (!fileInfo.exists) {
         throw new Error("filepath does not exist: " + filepath);
