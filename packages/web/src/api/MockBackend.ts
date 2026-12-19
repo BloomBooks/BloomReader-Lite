@@ -35,6 +35,21 @@ const mockHandlers: Handlers = {
                 hasThumbnail: true,
                 modifiedAt: 1693406201.6894588,
             },
+            // Books with no files, which show the list's order, a book with no thumbnail, the speaker icon and a
+            // title that wraps. Only the book above opens.
+            ...[
+                "Book 10",
+                "book 2",
+                "A talking book with a title long enough to wrap onto a second line",
+            ].map((title) => ({
+                id: title,
+                title,
+                allTitles: {},
+                tags: [],
+                features: title.includes("talking") ? ["talkingBook"] : [],
+                hasThumbnail: false,
+                modifiedAt: 1,
+            })),
         ],
         shelves: [],
     }),

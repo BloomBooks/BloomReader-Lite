@@ -77,10 +77,9 @@ export function BloomReaderAppBar() {
                     <img
                         src="./bloom-reader-against-dark.png"
                         css={css`
-                            // In bloompubviewer-RN and BloomReader-RN, the width of the logo was about 2/3 of the width of the screen.
-                            /* width: 350px; */
-                            width: calc((100% - 16px) * 2 / 3);
-                            max-width: 350px;
+                            // The size of the existing Bloom Reader's logo, bloom_against_dark.xml.
+                            width: 179px;
+                            height: 46px;
                         `}
                     />
                 </Toolbar>

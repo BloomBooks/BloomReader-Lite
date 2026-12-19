@@ -1,10 +1,8 @@
 import type { BookCollection } from "../models/BookCollection";
 import {
     type Book,
-    getParentShelfId,
     isShelf,
     recursiveListForShelf,
-    ShelfLike,
     tagsOf,
 } from "../models/BookOrShelf";
 import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
@@ -54,7 +52,8 @@ export function emptyStoredCollection(): StoredCollection {
 
 /**
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
- * each new shelf the place of a shelf with the same id.
+ * each new shelf the place of a shelf with the same id. The same file may come spelled with its name percent-encoded
+ * in another way (see asStoredPaths), so paths are compared decoded.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
@@ -62,7 +61,11 @@ export function mergeIntoCollection(
 ): StoredCollection {
     const books = newItems.books.reduce(
         (combinedBooks, newBook) => [
-            ...combinedBooks.filter((b) => b.filepath !== newBook.filepath),
+            ...combinedBooks.filter(
+                (b) =>
+                    decodeIfEncoded(b.filepath) !==
+                    decodeIfEncoded(newBook.filepath)
+            ),
             newBook,
         ],
         collection.books
@@ -148,49 +151,17 @@ export function isUpToDate(
 }
 
 /**
- * The collection may come from more than one folder, and two of them may hold a file with the same name. Of two books
- * that the frontend would show in the same place (on the same shelf, or at the top level) whose files have the same
- * name, keeps only the newer, in the place of the first.
- */
-export function removeDuplicateBooks(
-    books: StoredBook[],
-    shelves: ShelfLike[]
-): StoredBook[] {
-    const shelfIds = new Set(shelves.map((shelf) => shelf.id));
-    const indexByKey = new Map<string, number>();
-    const kept: StoredBook[] = [];
-    for (const book of books) {
-        // As in goesOnShelf, a book whose shelf the collection lacks is shown at the top level.
-        const parentShelfId = getParentShelfId(book.tags);
-        const shownOn =
-            parentShelfId !== null && shelfIds.has(parentShelfId)
-                ? parentShelfId
-                : null;
-        const key = JSON.stringify([shownOn, nameFromPath(book.filepath)]);
-        const index = indexByKey.get(key);
-        if (index === undefined) {
-            indexByKey.set(key, kept.length);
-            kept.push(book);
-        } else if (book.modifiedAt > kept[index].modifiedAt) {
-            kept[index] = book;
-        }
-    }
-    return kept;
-}
-
-/**
- * The collection as the frontend sees it: no paths, each book named by the id that `bookId` gives it, and no
- * duplicate books.
+ * The collection as the frontend sees it: no paths, and each book named by the id that `bookId` gives it. Two books
+ * with the same title both appear, as in the existing Bloom Reader.
  */
 export function collectionForFrontend(
     collection: StoredCollection,
     bookId: (book: StoredBook) => string
 ): BookCollection {
     return {
-        books: removeDuplicateBooks(
-            collection.books,
-            collection.shelves
-        ).map((book) => bookForFrontend(book, bookId(book))),
+        books: collection.books.map((book) =>
+            bookForFrontend(book, bookId(book))
+        ),
         shelves: collection.shelves.map((shelf) => ({
             id: shelf.id,
             label: shelf.label,
@@ -200,11 +171,19 @@ export function collectionForFrontend(
     };
 }
 
-/** One book as the frontend sees it, named by `id`. */
+/**
+ * One book as the frontend sees it, named by `id`. Its title is the `title` of its meta.json, or when that is empty,
+ * the name of its file without the extension, as in the existing Bloom Reader.
+ */
 export function bookForFrontend(book: StoredBook, id: string): Book {
     return {
         id,
-        title: book.title,
+        title:
+            book.title ||
+            decodeIfEncoded(nameFromPath(book.filepath)).replace(
+                /\.(bloompub|bloomd)$/,
+                ""
+            ),
         allTitles: book.allTitles,
         features: book.features,
         hasThumbnail: !!book.thumbPath,

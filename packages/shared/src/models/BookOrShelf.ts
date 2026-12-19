@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { naturalCompare } from "../books/naturalCompare";
 import { currentLang } from "../i18n/i18n";
 import type { BookCollection } from "./BookCollection";
 
@@ -103,17 +104,12 @@ export function displayName(bookOrShelf: BookOrShelf): string {
     const language = currentLang();
     return isShelf(bookOrShelf)
         ? shelfDisplayName(bookOrShelf, language)
-        : bookDisplayName(bookOrShelf, language);
+        : bookOrShelf.title;
 }
 
 function shelfDisplayName(shelf: Shelf, language: string): string {
     const label = shelf.label.find((aLabel) => !!aLabel[language]);
     return label ? label[language] : Object.values(shelf.label[0])[0];
-}
-
-function bookDisplayName(book: Book, language: string): string {
-    const name = book.allTitles[language];
-    return name ? name : book.title;
 }
 
 /** The books and shelves of a collection, as the frontend or a backend holds them. */
@@ -151,8 +147,8 @@ export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
 }
 
 /**
- * The shelves and books directly on a shelf, or at the top level, sorted by the name that the user sees. The
- * backend has already left out duplicate books (see removeDuplicateBooks in src/books/storedCollection.ts).
+ * The shelves and books directly on a shelf, or at the top level, sorted together by the name that the user sees,
+ * as the existing Bloom Reader sorts them. Items with the same name keep the order that the backend gave them.
  */
 export function sortedListForShelf(
     shelf: Shelf | undefined,
@@ -162,5 +158,5 @@ export function sortedListForShelf(
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
-    return list.sort((a, b) => displayName(a).localeCompare(displayName(b)));
+    return list.sort((a, b) => naturalCompare(displayName(a), displayName(b)));
 }
