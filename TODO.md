@@ -8,7 +8,6 @@
 -   Android - status bar needs to be moved down
 -   Drawer needs to be closed
 -   Drawer menu items need to be implemented
--   Bookshelves need to be implemented
 -   Android App Icon - It's slightly cut off (too zoomed in) compared to the native BloomReader version
 -   Books in the BookList need their styling to match the original version BloomReader
 -   I'm sure other things...

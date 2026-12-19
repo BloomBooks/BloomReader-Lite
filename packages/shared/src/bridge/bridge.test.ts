@@ -37,8 +37,10 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         cancelDownloads: async () => {},
         showToast: async () => {},
         deleteBook: async () => {},
+        deleteShelf: async () => {},
         setSelecting: async () => {},
         setDrawerOpen: async () => {},
+        setShelfOpen: async () => {},
         getAppVersion: async () => ({ version: "1.0.0" }),
         openExternally: async () => {},
         ...overrides,
@@ -290,6 +292,7 @@ describe("a collection whose items have no tags", () => {
         const shelfWithoutTags = {
             id: "s",
             label: [{ en: "Shelf" }],
+            name: "Shelf",
             color: "blue",
         };
         const { client } = connect(

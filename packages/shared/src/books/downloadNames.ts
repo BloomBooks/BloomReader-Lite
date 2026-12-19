@@ -25,3 +25,12 @@ export function downloadFileName(url: string): string {
 export function titleFromFileName(name: string): string {
     return decodeIfEncoded(name).replace(/\+/g, " ").replace(/ {2,}/g, " ");
 }
+
+/** Whether a Bloom Library download URL gives a shelf: whether the last segment of its path ends in `.bloomshelf`. */
+export function isShelfDownload(url: string): boolean {
+    try {
+        return nameFromPath(new URL(url).pathname).toLowerCase().endsWith(".bloomshelf");
+    } catch {
+        return false;
+    }
+}
