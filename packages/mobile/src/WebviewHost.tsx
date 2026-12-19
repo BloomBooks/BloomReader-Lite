@@ -168,9 +168,11 @@ export const WebviewHost: FunctionComponent = () => {
     // An effect, because the file that another app sent the app to open it comes from Android, outside React. The book
     // list asks for it when it loads.
     useMountEffect(() => {
-        Linking.getInitialURL().then((url) => {
-            if (url && isSentFile(url)) fileOpener.receive(url);
-        });
+        fileOpener.receive(
+            Linking.getInitialURL().then((url) =>
+                url && isSentFile(url) ? url : undefined
+            )
+        );
     });
     // An effect, because Android delivers a file that is sent while the app runs, outside React. As in the existing
     // Bloom Reader, the book list comes to the front to show it.
