@@ -1,4 +1,4 @@
-import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
+import { decodeIfEncoded, isShelfFile, nameFromPath } from "../util/FileUtil";
 
 /**
  * The name, without its extension, of the file that a Bloom Library download URL gives: the last segment of the URL's
@@ -29,7 +29,7 @@ export function titleFromFileName(name: string): string {
 /** Whether a Bloom Library download URL gives a shelf: whether the last segment of its path ends in `.bloomshelf`. */
 export function isShelfDownload(url: string): boolean {
     try {
-        return nameFromPath(new URL(url).pathname).toLowerCase().endsWith(".bloomshelf");
+        return isShelfFile(new URL(url).pathname);
     } catch {
         return false;
     }

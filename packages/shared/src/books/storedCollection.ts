@@ -175,7 +175,7 @@ export function shelfForFrontend(shelf: StoredShelf): Shelf {
         ),
         color: shelf.color,
         tags: tagsOf(shelf.tags),
-        ...(typeof shelf.title === "string" ? { title: shelf.title } : {}),
+        title: shelf.title,
     };
 }
 

@@ -37,7 +37,7 @@ export function backAction(
     canGoBack: boolean,
     selecting: boolean,
     drawerOpen: boolean,
-    shelfOpen = false
+    shelfOpen: boolean
 ):
     | "leave-app"
     | "end-selection"

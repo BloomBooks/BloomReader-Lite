@@ -34,13 +34,8 @@ const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
 export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
 
-interface ShelfFileContents {
-    id: string;
-    label: Array<{ [localeName: string]: string }>;
-    color: string;
-    tags: string[];
-    title?: string;
-}
+// What a .bloomshelf file holds.
+type ShelfFileContents = Omit<StoredShelf, "filepath" | "modifiedAt">;
 
 // Caches thumbnail and extracts metadata for BookCollection
 export async function importBookFile(filepath: string): Promise<StoredBook> {

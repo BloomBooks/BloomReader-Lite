@@ -61,9 +61,7 @@ export function isBookFile(filePath: string): boolean {
     return toLower.endsWith(".bloomd") || toLower.endsWith(".bloompub");
 }
 
-export function isShelfFile(filePath: string): boolean {
-    return filePath.toLowerCase().endsWith(".bloomshelf");
-}
+export { isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
 export function nameifyPath(filepath: string): string {

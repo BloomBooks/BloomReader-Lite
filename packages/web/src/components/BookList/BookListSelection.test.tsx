@@ -86,7 +86,7 @@ afterEach(() => {
 });
 
 const row = (bookId: string) =>
-    container.querySelector(`[data-book-id="${bookId}"]`)!;
+    container.querySelector(`[data-item-key="book:${bookId}"]`)!;
 const selected = (bookId: string) =>
     getComputedStyle(row(bookId).firstElementChild!).backgroundColor ===
     Color.accent;

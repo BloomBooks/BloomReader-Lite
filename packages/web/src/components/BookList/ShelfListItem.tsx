@@ -3,7 +3,6 @@ import { css } from "@emotion/react";
 import ShelvesIcon from "@mui/icons-material/Shelves";
 import { shelfCssColor } from "bloom-reader-shared/dist/books/shelfColor";
 import { Shelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
-import { deviceLanguage } from "../../l10n/deviceLanguage";
 import { rowStyles } from "./rowStyles";
 
 /**
@@ -33,7 +32,7 @@ export function ShelfListItem(props: {
             />
             <div css={rowStyles.titleContainer}>
                 <span css={rowStyles.title}>
-                    {displayName(props.shelf, deviceLanguage())}
+                    {displayName(props.shelf)}
                 </span>
             </div>
         </div>

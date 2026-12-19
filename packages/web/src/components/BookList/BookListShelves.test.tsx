@@ -116,7 +116,7 @@ afterEach(() => {
 const rowNames = () =>
     [...container.querySelectorAll("[data-item-key]")].map((r) => r.textContent);
 const shelfRow = (shelfId: string) =>
-    container.querySelector(`[data-shelf-id="${shelfId}"]`)!;
+    container.querySelector(`[data-item-key="shelf:${shelfId}"]`)!;
 const appBar = () => container.querySelector<HTMLElement>('[data-testid="shelf-app-bar"]');
 const button = (label: string) =>
     document.querySelector<HTMLElement>(`button[aria-label="${label}"]`);
@@ -198,7 +198,7 @@ describe("opening a shelf", () => {
 
     test("a book on a shelf opens", () => {
         tap(shelfRow("animals"));
-        tap(container.querySelector('[data-book-id="book-elephant"]')!);
+        tap(container.querySelector('[data-item-key="book:book-elephant"]')!);
         expect(openBook).toHaveBeenCalledWith({ bookId: "book-elephant" });
     });
 

@@ -11,7 +11,6 @@ import {
     shelfName,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { FormattedMessage } from "react-intl";
-import { deviceLanguage } from "../../l10n/deviceLanguage";
 
 /**
  * The existing Bloom Reader's "Delete from device?" for one book or one shelf. For a shelf, `itemCount` counts the shelf
@@ -26,7 +25,7 @@ export function DeleteDialog(props: {
 }) {
     // As in the existing Bloom Reader, a shelf is named here by its label, never by a `title` in its file.
     const name = isShelf(props.item)
-        ? shelfName(props.item, deviceLanguage())
+        ? shelfName(props.item)
         : displayName(props.item);
     return (
         <Dialog open onClose={props.onCancel}>
