@@ -238,6 +238,20 @@ describe("a book that arrives", () => {
         expect(fake.device.sendRequest).toHaveBeenCalledOnce();
     });
 
+    test("in place of a version found up to date makes that version one to ask for again", async () => {
+        const books: Record<string, string | undefined> = { "The Moon": "v1" };
+        const { fake, receiver } = setUp(books);
+        receiver.start();
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v2" }));
+        books["The Moon"] = "v2";
+        await fake.sendBook("file:///cache/wifi/The%20Moon.bloompub");
+        // After the three skipped, the old version is offered again, and the phone now has v2.
+        const old = advertisement({ title: "The Moon", version: "v1" });
+        for (let i = 0; i < 4; i++) await fake.broadcast(old);
+        expect(fake.device.sendRequest).toHaveBeenCalledTimes(2);
+    });
+
     test("that broke off is reported as a failure, and asked for again", async () => {
         const { fake, progress } = await requested();
         await fake.sendBook(undefined);
