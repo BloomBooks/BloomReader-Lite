@@ -16,6 +16,7 @@ const event = (name: string): QueuedEvent => ({
     event: name,
     properties: {},
     timestamp: "2026-12-19T00:00:00.000Z",
+    build: { version: "0.1.0", build: "1" },
 });
 
 let batches: string[][];

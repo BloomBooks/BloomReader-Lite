@@ -1,4 +1,5 @@
 import type { KeyValueStorage } from "../reader/pageData";
+import type { AppBuild } from "./events";
 
 /** Where the queue is kept between runs of the app. AsyncStorage has this shape. */
 export type QueueStorage = KeyValueStorage;
@@ -11,6 +12,11 @@ export type QueuedEvent = {
     properties: Record<string, unknown>;
     /** When the event happened, in ISO 8601. */
     timestamp: string;
+    /**
+     * The app's version and build when the event happened, so that an event sent after an update still names the
+     * build that made it, as Segment's library keeps each queued event's context.
+     */
+    build: AppBuild;
 };
 
 /**

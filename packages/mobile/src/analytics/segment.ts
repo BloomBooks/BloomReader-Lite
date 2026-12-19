@@ -1,4 +1,5 @@
 import type { QueuedEvent } from "./eventQueue";
+import type { AppBuild } from "./events";
 
 /**
  * Where the events go: Bloom Library's proxy for Segment's API, which the existing Bloom Reader also uses. It sends
@@ -32,11 +33,14 @@ export function writeKeyFor(releaseChannel: string | undefined, isDevelopmentBui
     return WRITE_KEYS.test;
 }
 
-/** The body of a request to Segment's batch API: one "track" message for each event. */
+/**
+ * The body of a request to Segment's batch API: one "track" message for each event.
+ * @param contextFor The context of an event made by the given build of the app.
+ */
 export function segmentBatch(
     events: QueuedEvent[],
     anonymousId: string,
-    context: Record<string, unknown>,
+    contextFor: (build: AppBuild) => Record<string, unknown>,
     sentAt: Date
 ) {
     return {
@@ -47,7 +51,7 @@ export function segmentBatch(
             properties: e.properties,
             timestamp: e.timestamp,
             anonymousId,
-            context,
+            context: contextFor(e.build),
             integrations: {},
         })),
         sentAt: sentAt.toISOString(),
@@ -59,7 +63,7 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * Posts a batch to the analytics service. It resolves when the service took the batch, and also when it refused it
- * as malformed (a 4xx status other than 429), because such a batch would be refused every time; it is then logged and
+ * as malformed (a 4xx status other than 408 and 429), because such a batch would be refused every time; it is then logged and
  * dropped. It rejects when the device is offline, the request times out, or the service asks to be tried again later,
  * so that the events wait in the queue.
  */
@@ -85,7 +89,7 @@ export async function postBatch(
         clearTimeout(timer);
     }
     if (response.ok) return;
-    if (response.status === 429 || response.status >= 500) {
+    if (response.status === 408 || response.status === 429 || response.status >= 500) {
         throw new Error(`The analytics service answered ${response.status}.`);
     }
     console.warn(

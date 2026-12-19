@@ -31,6 +31,7 @@ function client() {
     return createAnalyticsClient({
         queue,
         newId: () => `id-${++id}`,
+        build: { version: "0.2.0", build: "7" },
         now: () => new Date("2026-12-19T10:00:00Z"),
     });
 }
@@ -48,7 +49,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-test("track sends the events 30 seconds after the first, each with its name, properties, time and an id of its own", async () => {
+test("track sends the events 30 seconds after the first, each with its name, properties, time, build and an id of its own", async () => {
     vi.useFakeTimers();
     setAnalyticsClient(client());
     track("Download Book", { title: "Moon" });
@@ -64,14 +65,36 @@ test("track sends the events 30 seconds after the first, each with its name, pro
             event: "Download Book",
             properties: { title: "Moon" },
             timestamp: "2026-12-19T10:00:00.000Z",
+            build: { version: "0.2.0", build: "7" },
         },
         {
             messageId: "id-2",
             event: "Application Opened",
             properties: {},
             timestamp: "2026-12-19T10:00:00.000Z",
+            build: { version: "0.2.0", build: "7" },
         },
     ]);
+});
+
+test("track's promise resolves once the queue has saved the event", async () => {
+    setAnalyticsClient(client());
+    await track("Pages Read");
+    expect(stored.get("queue")).toContain("Pages Read");
+});
+
+test("a send that fails is tried again 30 seconds later, until it goes", async () => {
+    vi.useFakeTimers();
+    setAnalyticsClient(client());
+    online = false;
+    track("Pages Read");
+    await vi.advanceTimersByTimeAsync(FLUSH_AFTER_MS);
+    await vi.advanceTimersByTimeAsync(FLUSH_AFTER_MS);
+    expect(sent).toEqual([]);
+
+    online = true;
+    await vi.advanceTimersByTimeAsync(FLUSH_AFTER_MS);
+    await vi.waitFor(() => expect(sent.map((e) => e.event)).toEqual(["Pages Read"]));
 });
 
 test("track sends at once when 20 events wait", async () => {
@@ -86,6 +109,7 @@ test("track sends at once when 20 events wait", async () => {
 });
 
 test("an event tracked offline waits, and sendAll sends it once the service can be reached", async () => {
+    vi.useFakeTimers();
     setAnalyticsClient(client());
     online = false;
     track("Pages Read", { pages: 3 });
