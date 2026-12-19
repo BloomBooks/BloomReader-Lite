@@ -278,6 +278,22 @@ describe("on start-up, the collection follows the books folder", () => {
 
         expect(storedPaths()).toEqual(["file:///Books/good.bloompub"]);
     });
+
+    test("drops a listed book whose changed file cannot be read", async () => {
+        stored.set(
+            "bloomreader.books.books",
+            JSON.stringify([
+                storedBook("file:///Books/bad.bloompub", 1),
+                storedBook("file:///Books/good.bloompub", 1),
+            ])
+        );
+        folderFiles.set("file:///Books/bad.bloompub", 2);
+        folderFiles.set("file:///Books/good.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(storedPaths()).toEqual(["file:///Books/good.bloompub"]);
+    });
 });
 
 test("deleting a book deletes its files and leaves the other books in the collection", async () => {

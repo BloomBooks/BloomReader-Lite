@@ -50,7 +50,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Newly arrived book: row highlighted `#80D8FF`, list scrolls to it, a sound plays, toast "<title> added or updated" | The same for a book downloaded from Bloom Library: the row keeps `#80D8FF` until another book arrives, the list scrolls it to the top, `bookarrival.mp3` plays, and the toast shows over whatever screen is in front. The highlight is lost when the book list loads again after a book is read. The toast is Android's own; iOS shows none. |
 | Shelves: `.bloomshelf` files, coloured thumbnail, shelf screen with coloured app bar, nesting through `bookshelf:` tags | The data model and the tag filtering are in `packages/shared`. No shelf row and no shelf screen; `openShelf` throws. |
 | "Check for Lost Books" and "Show Books on SD Card" rows | None. Both are specific to Android storage; see "Decisions needed". |
-| First run copies in the sample book The Moon and the Cap | Mobile copies the same book in on every start |
+| First run copies in the sample book The Moon and the Cap | Mobile copies the same book in on the first start after an install or an update, keyed on the app version from the Expo config rather than the build number |
 | The list is read from the books folders at every load; there is no stored list | Mobile stores the list, and at every start makes it agree with the books folders: it drops the books whose files are gone and reads the files that it lacks or that have changed. A file that cannot be read is left out and logged. |
 
 ### Navigation drawer
