@@ -2,14 +2,16 @@ import type { FileImport, WifiProgress } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { describe, expect, test, vi } from "vite-plus/test";
 
-// The receiver's own device uses these. The tests give it a fake device instead.
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+// The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a
+// fake native module.
+const native = vi.hoisted(() => ({ module: null as unknown }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => native.module }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
-vi.mock("../constants/Locations", () => ({ Locations: {} }));
+vi.mock("../constants/Locations", () => ({ Locations: { CacheFolder: "file:///cache/" } }));
 vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {}, safeUnlink: () => {} }));
 vi.mock("./openFiles", () => ({ fileIn: () => "" }));
 
-import { createWifiReceiver, WifiDevice } from "./wifiReceive";
+import { createWifiReceiver, WifiDevice, wifiDevice } from "./wifiReceive";
 
 const SENDER = "192.168.1.20";
 
@@ -359,5 +361,28 @@ describe("stopping", () => {
         finishImport({ outcome: "added", item: bookFor("The Moon") });
         await new Promise((resolve) => setTimeout(resolve));
         expect(progress).toHaveLength(reported);
+    });
+});
+
+describe("the device", () => {
+    test("gives each file server a folder of its own, so a stopped server's book is never the one arriving", () => {
+        const folders: string[] = [];
+        native.module = {
+            startFileServer: (folder: string) => {
+                folders.push(folder);
+                return folders.length;
+            },
+            stopFileServer: () => {},
+            addListener: () => ({ remove: () => {} }),
+        };
+        const device = wifiDevice(vi.fn());
+        const events = { receiving: () => {}, received: () => {} };
+        device.startFileServer(events);
+        device.stopFileServer();
+        device.startFileServer(events);
+        expect(folders).toHaveLength(2);
+        expect(folders[0]).not.toBe(folders[1]);
+        expect(folders.every((folder) => folder.startsWith("file:///cache/wifi/"))).toBe(true);
+        native.module = null;
     });
 });
