@@ -83,10 +83,19 @@ export function goesOnShelf(
         );
 }
 
+/**
+ * The tags of a book or shelf that a backend stored. They come from a book's meta.json or a shelf's file, which may
+ * have none or something other than a list of strings, so anything else is read as no tags.
+ */
+export function tagsOf(tags: unknown): string[] {
+    return Array.isArray(tags)
+        ? tags.filter((tag): tag is string => typeof tag === "string")
+        : [];
+}
+
 /** The id of the shelf that a `bookshelf:` tag names, or null when there is none. */
-export function getParentShelfId(tags: string[] | undefined): string | null {
-    if (!tags) return null;
-    const shelfTag = tags.find((tag) => tag.startsWith("bookshelf:"));
+export function getParentShelfId(tags: unknown): string | null {
+    const shelfTag = tagsOf(tags).find((tag) => tag.startsWith("bookshelf:"));
     return shelfTag ? shelfTag.replace(/^bookshelf:/, "") : null;
 }
 

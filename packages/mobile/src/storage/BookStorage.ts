@@ -42,16 +42,22 @@ interface ShelfFileContents {
 // Caches thumbnail and extracts metadata for BookCollection
 export async function importBookFile(filepath: string): Promise<StoredBook> {
     const tmpBookPath = await extractBookToTmp(filepath);
-    const thumbPath = await saveThumbnail(tmpBookPath, filepath);
-    const meta = parseBookMeta(await new File(tmpBookPath, "meta.json").text());
-    const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
-    const fileInfo = new File(filepath).info();
-    if (!fileInfo.exists) {
-        throw new Error("File does not exist: " + filepath);
+    try {
+        const thumbPath = await saveThumbnail(tmpBookPath, filepath);
+        const meta = parseBookMeta(
+            await new File(tmpBookPath, "meta.json").text()
+        );
+        const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
+        const fileInfo = new File(filepath).info();
+        if (!fileInfo.exists) {
+            throw new Error("File does not exist: " + filepath);
+        }
+        const modifiedAt = fileInfo.modificationTime ?? 0;
+        return storedBook({ filepath, meta, features, thumbPath, modifiedAt });
+    } finally {
+        // Also when the book cannot be read, so that a bad book leaves no copy in the cache.
+        safeUnlink(tmpBookPath);
     }
-    const modifiedAt = fileInfo.modificationTime ?? 0;
-    safeUnlink(tmpBookPath);
-    return storedBook({ filepath, meta, features, thumbPath, modifiedAt });
 }
 
 // Parses shelf file and return Shelf based on contents
