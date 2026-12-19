@@ -94,15 +94,14 @@ export function tagsOf(tags: unknown): string[] {
 }
 
 /** The id of the shelf that a `bookshelf:` tag names, or null when there is none. */
-export function getParentShelfId(tags: unknown): string | null {
+function getParentShelfId(tags: unknown): string | null {
     const shelfTag = tagsOf(tags).find((tag) => tag.startsWith("bookshelf:"));
     return shelfTag ? shelfTag.replace(/^bookshelf:/, "") : null;
 }
 
 export function displayName(bookOrShelf: BookOrShelf): string {
-    const language = currentLang();
     return isShelf(bookOrShelf)
-        ? shelfDisplayName(bookOrShelf, language)
+        ? shelfDisplayName(bookOrShelf, currentLang())
         : bookOrShelf.title;
 }
 

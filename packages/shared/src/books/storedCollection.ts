@@ -5,7 +5,7 @@ import {
     recursiveListForShelf,
     tagsOf,
 } from "../models/BookOrShelf";
-import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
+import { decodeIfEncoded } from "../util/FileUtil";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
@@ -52,8 +52,7 @@ export function emptyStoredCollection(): StoredCollection {
 
 /**
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
- * each new shelf the place of a shelf with the same id. The same file may come spelled with its name percent-encoded
- * in another way (see asStoredPaths), so paths are compared decoded.
+ * each new shelf the place of a shelf with the same id.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
@@ -61,11 +60,7 @@ export function mergeIntoCollection(
 ): StoredCollection {
     const books = newItems.books.reduce(
         (combinedBooks, newBook) => [
-            ...combinedBooks.filter(
-                (b) =>
-                    decodeIfEncoded(b.filepath) !==
-                    decodeIfEncoded(newBook.filepath)
-            ),
+            ...combinedBooks.filter((b) => b.filepath !== newBook.filepath),
             newBook,
         ],
         collection.books
@@ -171,19 +166,11 @@ export function collectionForFrontend(
     };
 }
 
-/**
- * One book as the frontend sees it, named by `id`. Its title is the `title` of its meta.json, or when that is empty,
- * the name of its file without the extension, as in the existing Bloom Reader.
- */
+/** One book as the frontend sees it, named by `id`. */
 export function bookForFrontend(book: StoredBook, id: string): Book {
     return {
         id,
-        title:
-            book.title ||
-            decodeIfEncoded(nameFromPath(book.filepath)).replace(
-                /\.(bloompub|bloomd)$/,
-                ""
-            ),
+        title: book.title,
         allTitles: book.allTitles,
         features: book.features,
         hasThumbnail: !!book.thumbPath,

@@ -158,18 +158,6 @@ describe("isUpToDate", () => {
     });
 });
 
-test("mergeIntoCollection replaces a book whose path spells the same file name another way", () => {
-    const collection = {
-        books: [book("file:///Books/The%20Moon.bloompub", { title: "old" })],
-        shelves: [],
-    };
-    const result = mergeIntoCollection(collection, {
-        books: [book("file:///Books/The Moon.bloompub", { title: "new" })],
-        shelves: [],
-    });
-    expect(result.books.map((b) => b.title)).toEqual(["new"]);
-});
-
 describe("collectionForFrontend", () => {
     test("keeps two books with the same title, or with the same file name in different folders", () => {
         const collection = {
@@ -189,26 +177,6 @@ describe("collectionForFrontend", () => {
             "file:///Books/Moon 2.bloompub",
             "file:///Bloom/Moon.bloompub",
         ]);
-    });
-
-    test.each([
-        ["no title", undefined],
-        ["an empty title", ""],
-    ])("names a book with %s by its file name, decoded and without the extension", (_, title) => {
-        const collection = {
-            books: [
-                book("file:///Books/The%20Moon.bloompub", {
-                    title: title as string,
-                }),
-                book("file:///Books/Old.bloomd", { title: title as string }),
-            ],
-            shelves: [],
-        };
-        expect(
-            collectionForFrontend(collection, (b) => b.filepath).books.map(
-                (b) => b.title
-            )
-        ).toEqual(["The Moon", "Old"]);
     });
 
     test("gives no paths, names each book by its id, and says whether it has a thumbnail", () => {

@@ -12,8 +12,8 @@ reading and writing (packages/mobile uses expo-file-system, react-native-zip-arc
 - `htmlFile.ts` chooses a book's HTML file from the names of the files in it.
 - `bookIds.ts` gives each book an opaque id for the frontend, and turns the id back into the book's path.
 - `storedCollection.ts` holds what a backend stores about its books and shelves (`StoredCollection`, with paths), and
-  the rules that change it: adding a book, merging, deleting a book or a shelf, dropping items whose files are gone,
-  and removing duplicate books. `collectionForFrontend` makes the collection that the frontend sees, with an opaque
+  the rules that change it: adding a book, merging, deleting a book or a shelf, and dropping items whose files are gone.
+  `collectionForFrontend` makes the collection that the frontend sees, with an opaque
   id for each book in place of its path.
 
 The models in `src/models` are what the frontend sees: no paths, only ids.

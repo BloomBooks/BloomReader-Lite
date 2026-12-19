@@ -1,4 +1,5 @@
 import { BookFeatures } from "../models/BookOrShelf";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import type { StoredBook } from "./storedCollection";
 
 /** What the collection takes from a book's meta.json. */
@@ -67,7 +68,13 @@ export function storedBook({
 }): StoredBook {
     return {
         filepath,
-        title: meta.title,
+        // As in the existing Bloom Reader, a book whose meta.json gives no title is named by its file.
+        title:
+            meta.title ||
+            decodeIfEncoded(nameFromPath(filepath)).replace(
+                /\.(bloompub|bloomd)$/i,
+                ""
+            ),
         allTitles: meta.allTitles,
         tags: meta.tags,
         features,
