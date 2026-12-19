@@ -12,6 +12,17 @@ const downloadsSchema = z.object({
 export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
+/** A URL that `openExternally` may open: http, https or mailto. */
+function externalUrlSchema() {
+    return z.string().refine((url) => {
+        try {
+            return ["http:", "https:", "mailto:"].includes(new URL(url).protocol);
+        } catch {
+            return false;
+        }
+    }, "Only http, https and mailto links open outside the app.");
+}
+
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
  * mock backend, and later the desktop and browser backends) say to each other. The types of both sides come from these
@@ -97,6 +108,27 @@ export const contract = {
             params: z.object({ selecting: z.boolean() }),
             result: z.void(),
         },
+        /**
+         * Tells the backend whether the navigation drawer is open. While it is, Android's Back button closes it (see
+         * `closeDrawer`) instead of leaving the app.
+         */
+        setDrawerOpen: {
+            params: z.object({ open: z.boolean() }),
+            result: z.void(),
+        },
+        /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
+        getAppVersion: {
+            params: z.void(),
+            result: z.object({ version: z.string() }),
+        },
+        /**
+         * Opens a link outside the app: a web address in the device's browser, a mailto: address in its email app.
+         * Other schemes are refused.
+         */
+        openExternally: {
+            params: z.object({ url: externalUrlSchema() }),
+            result: z.void(),
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
@@ -113,6 +145,8 @@ export const contract = {
         downloadCancelled: z.object({ downloads: downloadsSchema }),
         /** Android's Back button was pressed while the book list had books selected: the list clears the selection. */
         endSelection: z.object({}),
+        /** Android's Back button was pressed while the navigation drawer was open: the drawer closes. */
+        closeDrawer: z.object({}),
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */

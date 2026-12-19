@@ -1,6 +1,7 @@
 import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
+import webPackage from "../../package.json";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.
@@ -84,6 +85,13 @@ const mockHandlers: Handlers = {
         console.info(`The mock backend does not delete "${bookId}".`),
     // A browser has no Back button that the mock backend could answer.
     setSelecting: () => {},
+    setDrawerOpen: () => {},
+
+    // The web app's own version, since a browser has no app to ask.
+    getAppVersion: () => ({ version: webPackage.version }),
+    openExternally: ({ url }) => {
+        window.open(url, "_blank", "noopener");
+    },
 };
 
 function mockBookFolder(bookId: string): URL {

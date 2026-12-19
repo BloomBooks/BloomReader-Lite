@@ -38,6 +38,9 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         showToast: async () => {},
         deleteBook: async () => {},
         setSelecting: async () => {},
+        setDrawerOpen: async () => {},
+        getAppVersion: async () => ({ version: "1.0.0" }),
+        openExternally: async () => {},
         ...overrides,
     };
 }

@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants from "expo-constants";
+import { appVersion } from "./appVersion";
 
 // Runs the task on the first run after an install or an update, the way the existing Bloom Reader's
 // isFirstRunAfterInstallOrUpdate gates its sample book. The version is recorded only after the task
@@ -8,8 +8,8 @@ export async function oncePerAppVersion(
     key: string,
     task: () => Promise<void>
 ): Promise<void> {
-    const appVersion = Constants.expoConfig?.version ?? "";
-    if ((await AsyncStorage.getItem(key)) === appVersion) return;
+    const version = appVersion();
+    if ((await AsyncStorage.getItem(key)) === version) return;
     await task();
-    await AsyncStorage.setItem(key, appVersion);
+    await AsyncStorage.setItem(key, version);
 }

@@ -14,5 +14,17 @@
     "app.bookList.downloadFailed": {
         "message": "A problem occurred while downloading that book.",
         "description": "A short message when a book from Bloom Library could not be downloaded. The existing Bloom Reader shows this text in English only."
+    },
+    "app.drawer.bloomReaderLogo": {
+        "message": "Bloom Reader logo",
+        "description": "What a screen reader says for the Bloom Reader logo at the top of the navigation drawer. The existing Bloom Reader has this text in English only."
+    },
+    "app.drawer.silLogo": {
+        "message": "SIL Global logo",
+        "description": "What a screen reader says for the SIL Global logo in the navigation drawer's header. The existing Bloom Reader has this text in English only."
+    },
+    "app.drawer.bloomPlayerVersion": {
+        "message": "Bloom Player {version}",
+        "description": "A line in the navigation drawer's header. {version} is the version of Bloom Player, the part of the app that shows books, such as 2.22.0. The existing Bloom Reader shows this text in English only."
     }
 }
