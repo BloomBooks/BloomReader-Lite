@@ -7,9 +7,8 @@ import { readExternalBloomDir } from "./FileUtil";
 import { logError } from "./ErrorLog";
 //import { NativeModules } from "react-native";
 
-// These keys keep the app's old name because they are stored on users' devices: renaming them would lose the stored values.
-const storageDeviceIdKey = "bloomreader-lite.analytics.deviceId";
-const storageDeviceGroupKey = "bloomreader-lite.analytics.deviceGroup";
+const storageDeviceIdKey = "bloomreader.analytics.deviceId";
+const storageDeviceGroupKey = "bloomreader.analytics.deviceGroup";
 
 const segmentKeys = {
     test: "FSepBapJtfOi3FfhsEWQjc2Dw0O3ixuY",

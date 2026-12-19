@@ -31,7 +31,7 @@ The API is at `https://api-cloud.browserstack.com/app-automate/maestro/v2/`:
    `POST test-suite` with `file=@suite.zip`. Make the zip with `tar -a -c -f suite.zip flows`; Windows PowerShell's
    `Compress-Archive` writes backslashes into the paths, and the upload then fails.
 3. Start a run: `POST android/build` with a JSON body such as
-   `{"app": "bs://...", "testSuite": "bs://...", "devices": ["Samsung Galaxy M32-11.0"], "execute": ["first-launch.yaml"], "deviceLogs": "true", "project": "BloomReader-Lite"}`.
+   `{"app": "bs://...", "testSuite": "bs://...", "devices": ["Samsung Galaxy M32-11.0"], "execute": ["first-launch.yaml"], "deviceLogs": "true", "project": "BloomReader"}`.
    The paths in `execute` are relative to the parent folder, so they do not start with `flows/`. A flow that uses
    `repeat` with `runFlow` runs the same check several times in one session, which is how to catch a bug that comes
    and goes.

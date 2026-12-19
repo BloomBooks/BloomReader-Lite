@@ -3,8 +3,7 @@ import { Platform, ToastAndroid } from "react-native";
 // import email from "react-native-email";
 // import I18n from "../i18n/i18n";
 
-// The file keeps the app's old name because it is on users' devices: renaming it would orphan the log already there.
-const errorLogFile = new File(Paths.document, "bloomreader-lite-errors.log");
+const errorLogFile = new File(Paths.document, "bloomreader-errors.log");
 const issuesEmailAddress = "issues@bloomlibrary.org";
 
 interface Options {
