@@ -7,6 +7,7 @@ vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
 vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {}, safeUnlink: () => {} }));
+vi.mock("./openFiles", () => ({ fileIn: () => "" }));
 
 import { createWifiReceiver, WifiDevice } from "./wifiReceive";
 
@@ -156,6 +157,17 @@ describe("an advertisement", () => {
         await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
         expect(progress.slice(1)).toEqual([{ step: "alreadyHave", title: "The Moon" }]);
         expect(fake.device.sendRequest).not.toHaveBeenCalled();
+    });
+
+    test("for a book found up to date reads its file only once", async () => {
+        const { fake, receiver } = setUp({ "The Moon": "v1" });
+        const versionOf = vi.spyOn(fake.device, "versionOf");
+        receiver.start();
+        for (let i = 0; i < 3; i++) await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
+        expect(versionOf).toHaveBeenCalledOnce();
+        // Another version is looked at again.
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v2" }));
+        expect(versionOf).toHaveBeenCalledTimes(2);
     });
 
     test("that is not a book advertisement is ignored", async () => {

@@ -47,7 +47,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={onOpenFile} onBooksReceived={() => {}} />
+                <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} />
             </IntlProvider>
         )
     );
@@ -134,7 +134,7 @@ describe("opening and closing", () => {
             await act(async () =>
                 root.render(
                     <IntlProvider locale="en" messages={englishMessages}>
-                        <BloomReaderAppBar onOpenFile={onOpenFile} onBooksReceived={() => {}} />
+                        <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} />
                     </IntlProvider>
                 )
             );

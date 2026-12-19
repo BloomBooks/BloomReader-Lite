@@ -12,6 +12,7 @@ import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
+import { fileIn } from "./openFiles";
 
 /** What the WiFi receiver needs from the device. Tests give it a fake. Paths and URIs are file:// URLs. */
 export type WifiDevice = {
@@ -57,6 +58,8 @@ type Run = {
     reportedVersionProblem: boolean;
     /** The titles reported as up to date, or received, which are not reported as up to date again. */
     announced: Set<string>;
+    /** The version that each title was found up to date at, so that its next advertisements need no look at its file. */
+    upToDate: Map<string, string>;
     /** The title of the book asked for last. */
     requestedTitle?: string;
     serverRunning: boolean;
@@ -87,6 +90,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             addsToSkip: 0,
             reportedVersionProblem: false,
             announced: new Set(),
+            upToDate: new Map(),
             serverRunning: false,
         };
         run = r;
@@ -121,6 +125,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             r.reportedVersionProblem = true;
             return;
         }
+        if (r.upToDate.get(title) === version) return;
         r.checking = true;
         try {
             const bookPath = d.bookFileFor(title);
@@ -129,6 +134,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             if (versionTxt !== undefined && isSameBookVersion(versionTxt, version)) {
                 if (!r.announced.has(title)) report({ step: "alreadyHave", title });
                 r.announced.add(title);
+                r.upToDate.set(title, version);
                 return;
             }
             report({ step: "requesting", title, sender, newVersion: bookPath !== undefined });
@@ -157,13 +163,8 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
     }
 
     async function received(r: Run, uri: string | undefined) {
-        if (run !== r) {
-            if (uri) d.remove(uri);
-            return;
-        }
         d.stopFileServer();
         r.serverRunning = false;
-        r.gettingBook = true;
         let result: FileImport | undefined;
         if (uri) {
             try {
@@ -270,9 +271,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         // As in the existing Bloom Reader, which looks for each of its book extensions in turn.
         bookFileFor: (title) =>
             [".bloompub", ".bloomd"]
-                .map((extension) =>
-                    Path.join(Locations.BooksFolder, encodeURIComponent(title + extension))
-                )
+                .map((extension) => fileIn(Locations.BooksFolder, title + extension))
                 .find((path) => new File(path).exists),
         versionOf: async (bookPath) =>
             (await nativeModule().zipEntryText(bookPath, "version.txt")) ?? undefined,

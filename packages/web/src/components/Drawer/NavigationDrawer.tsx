@@ -61,30 +61,27 @@ export const NavigationDrawer: FunctionComponent<{
     onClose: () => void;
     /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
     onOpenFile: () => void;
-    /** The screen that "Receive books via WiFi" opened has closed, after these books arrived, the last one last. */
-    onBooksReceived: (items: BookOrShelf[]) => void;
-}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onBooksReceived }) => {
+    /** The screen that "Receive books via WiFi" opened has closed, and this book was the last to arrive while it showed. */
+    onWifiBookReceived: (item: BookOrShelf) => void;
+}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onWifiBookReceived }) => {
     const intl = useIntl();
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
-    const [dialog, setDialog] = useState<DrawerItem>();
-    // Whether "Receive books via WiFi" shows its screen, and the books that have arrived since it opened.
-    const [receivingWifi, setReceivingWifi] = useState(false);
-    const wifiBooks = useRef<BookOrShelf[]>([]);
-    // As in the existing Bloom Reader, the books that arrived are announced when the screen closes.
-    const closeWifi = useCallback(() => {
-        setReceivingWifi(false);
-        const items = wifiBooks.current;
-        wifiBooks.current = [];
-        if (items.length > 0) onBooksReceived(items);
-    }, [onBooksReceived]);
-    const wifiBookReceived = useCallback((item: BookOrShelf) => {
-        wifiBooks.current.push(item);
-    }, []);
+    // The About dialog, or "wifi" for the screen that receives books over WiFi, that an item opened.
+    const [dialog, setDialog] = useState<DrawerItem | "wifi">();
+    // The last book to arrive over WiFi since the screen opened.
+    const lastWifiBook = useRef<BookOrShelf | undefined>(undefined);
+    // As in the existing Bloom Reader, the last book that arrived is announced when the screen closes.
+    const closeDialog = useCallback(() => {
+        setDialog(undefined);
+        const book = lastWifiBook.current;
+        lastWifiBook.current = undefined;
+        if (book) onWifiBookReceived(book);
+    }, [onWifiBookReceived]);
 
-    // The drawer, or the dialog or screen that one of its items opened.
-    const showing = open || dialog !== undefined || receivingWifi;
+    // The drawer, or the dialog that one of its items opened.
+    const showing = open || dialog !== undefined;
     // What the host was last told. The host starts out believing that nothing is showing, so the effect skips its
     // first run.
     const reported = useRef(false);
@@ -99,17 +96,16 @@ export const NavigationDrawer: FunctionComponent<{
     useEffect(() => {
         if (!showing) return;
         return backend().on("closeDrawer", () => {
-            if (receivingWifi) closeWifi();
-            else if (dialog) setDialog(undefined);
+            if (dialog) closeDialog();
             else onClose();
         });
-    }, [showing, dialog, receivingWifi, closeWifi, onClose]);
+    }, [showing, dialog, closeDialog, onClose]);
 
     const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
             icon: <WifiIcon />,
-            action: () => setReceivingWifi(true),
+            action: () => setDialog("wifi"),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
@@ -197,15 +193,17 @@ export const NavigationDrawer: FunctionComponent<{
                 <Divider />
                 <List>{itemsJsx(about)}</List>
             </SwipeableDrawer>
-            {dialog?.text && (
-                <AboutDialog
-                    title={dialog.label}
-                    text={dialog.text}
-                    onClose={() => setDialog(undefined)}
+            {dialog === "wifi" ? (
+                <ReceiveWifiDialog
+                    onBookReceived={(item) => {
+                        lastWifiBook.current = item;
+                    }}
+                    onClose={closeDialog}
                 />
-            )}
-            {receivingWifi && (
-                <ReceiveWifiDialog onBookReceived={wifiBookReceived} onClose={closeWifi} />
+            ) : (
+                dialog?.text && (
+                    <AboutDialog title={dialog.label} text={dialog.text} onClose={closeDialog} />
+                )
             )}
         </>
     );
