@@ -57,6 +57,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
         takeFirstRunOffer: async () => ({ offer: false }),
         importLostBooks: async () => ({ outcome: "cancelled" }),
+        takeArrivedBook: async () => ({ outcome: "none" }),
         ...overrides,
     };
 }

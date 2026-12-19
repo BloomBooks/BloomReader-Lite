@@ -181,13 +181,14 @@ export const WebviewHost: FunctionComponent = () => {
     );
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
-    // and each time it comes back to the front, and the book list highlights the newest.
+    // and each time it comes back to the front, and the book list highlights the newest. A book list that is loaded
+    // asks for it now; one that loads asks as it starts.
     useEffect(() => {
         const importArrived = () =>
             lostBooks
                 .importArrived()
-                .then((newest) => {
-                    if (newest) sendEvent(transport, "oldBloomFolderBooksAdded", { newest });
+                .then((added) => {
+                    if (added) sendEvent(transport, "oldBloomFolderBooksAdded", {});
                 })
                 .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
         importArrived();
@@ -243,6 +244,7 @@ export const WebviewHost: FunctionComponent = () => {
                 readingReport.bookOpened();
             },
             importReceivedFile: fileOpener.importReceived,
+            takeArrivedBook: lostBooks.takeArrivedBook,
             openFileFromDevice: fileOpener.pickAndImport,
             startWifiReceive: wifiReceiver.start,
             stopWifiReceive: wifiReceiver.stop,

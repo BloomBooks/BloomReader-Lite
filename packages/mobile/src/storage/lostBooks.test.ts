@@ -1,4 +1,4 @@
-import { importedKey, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } from "@shared/books/lostBooks";
+import { foundKey, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } from "@shared/books/lostBooks";
 import type { FileImport } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
@@ -160,16 +160,29 @@ describe("skipping duplicates", () => {
 
     test("a deleted book stays deleted when the app comes to the front, but Find lost books adds it again", async () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
-        expect(await finder.importArrived()).toEqual({ id: "A.bloompub", title: "A.bloompub" });
+        expect(await finder.importArrived()).toBe(true);
         fake.state.local.delete("A.bloompub");
 
-        expect(await finder.importArrived()).toBeUndefined();
+        expect(await finder.importArrived()).toBe(false);
         await finder.importLostBooks({ pickFolder: false });
         expect(imported()).toEqual(["A.bloompub", "A.bloompub"]);
     });
 
+    test("a book that the collection already had stays deleted when the app comes to the front", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        // The user opened the book from elsewhere before the app could read the Bloom folder.
+        fake.state.local.set("A.bloompub", 100);
+        expect(await finder.importArrived()).toBe(false);
+        fake.state.local.delete("A.bloompub");
+
+        expect(await finder.importArrived()).toBe(false);
+        expect(fake.importFile).not.toHaveBeenCalled();
+        await finder.importLostBooks({ pickFolder: false });
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
     test("a book that changed in the Bloom folder is added again when the app comes to the front", async () => {
-        fake.stored.set("lostBooks.imported", JSON.stringify([importedKey({ uri: `${OLD_BLOOM_FOLDER_TREE}/A.bloompub`, name: "A.bloompub", modified: 100 })]));
+        fake.stored.set("lostBooks.found", JSON.stringify([foundKey({ uri: `${OLD_BLOOM_FOLDER_TREE}/A.bloompub`, name: "A.bloompub", modified: 100 })]));
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 200]], folders: [] });
         await finder.importArrived();
         expect(imported()).toEqual(["A.bloompub"]);
@@ -178,8 +191,20 @@ describe("skipping duplicates", () => {
     test("coming to the front does nothing when the app may not read the Bloom folder", async () => {
         fake.state.canRead = false;
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
-        expect(await finder.importArrived()).toBeUndefined();
+        expect(await finder.importArrived()).toBe(false);
         expect(fake.importFile).not.toHaveBeenCalled();
+    });
+
+    test("the newest book that arrived is given to the book list once, whenever the list asks", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Old.bloompub", 100], ["New.bloompub", 200]], folders: [] });
+        expect(await finder.takeArrivedBook()).toEqual({ outcome: "none" });
+        await finder.importArrived();
+
+        expect(await finder.takeArrivedBook()).toEqual({
+            outcome: "added",
+            item: { id: "New.bloompub", title: "New.bloompub" },
+        });
+        expect(await finder.takeArrivedBook()).toEqual({ outcome: "none" });
     });
 
     test("searches that overlap run one after the other, so a book is added once", async () => {

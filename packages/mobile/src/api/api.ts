@@ -35,6 +35,7 @@ export type HostHandlers = Pick<
     | "getOldBloomFolder"
     | "takeFirstRunOffer"
     | "importLostBooks"
+    | "takeArrivedBook"
 > & { bookOpened(bookPath: string): void };
 
 /**

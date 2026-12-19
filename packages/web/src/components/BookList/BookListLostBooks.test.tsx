@@ -7,13 +7,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, setSelecting, getOldBloomFolder, takeFirstRunOffer, importLostBooks } = vi.hoisted(() => ({
+const { listeners, showToast, setSelecting, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivedBook } =
+    vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setSelecting: vi.fn(async (_params: { selecting: boolean }) => {}),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getOldBloomFolder: vi.fn(),
     takeFirstRunOffer: vi.fn(),
     importLostBooks: vi.fn(async (_params: { pickFolder: boolean }): Promise<LostBooks> => ({ outcome: "cancelled" })),
+    takeArrivedBook: vi.fn(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
@@ -29,6 +31,7 @@ vi.mock("../../api/backend", () => ({
             getOldBloomFolder,
             takeFirstRunOffer,
             importLostBooks,
+            takeArrivedBook,
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -79,6 +82,7 @@ beforeEach(() => {
     getOldBloomFolder.mockReset().mockResolvedValue({ exists: true, hasAccess: false });
     takeFirstRunOffer.mockReset().mockResolvedValue({ offer: false });
     importLostBooks.mockReset().mockResolvedValue({ outcome: "cancelled" });
+    takeArrivedBook.mockReset().mockResolvedValue({ outcome: "none" });
 });
 
 afterEach(() => {
@@ -162,11 +166,35 @@ describe("the first-run offer", () => {
     });
 });
 
-test("books that arrive in the Bloom folder while the app was away are highlighted with their sound and message", async () => {
+describe("books that arrive in the Bloom folder while the app was away", () => {
+    test("a loaded list asks for the newest when told, and highlights it with its sound and message", async () => {
+        await showBookList();
+        takeArrivedBook.mockResolvedValue({ outcome: "added", item: moon });
+        await act(async () =>
+            listeners.get("oldBloomFolderBooksAdded" satisfies BackendEventName)?.forEach((l) => l({}))
+        );
+        expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
+        expect(play).toHaveBeenCalledOnce();
+    });
+
+    test("a list that loads after they arrived, such as on closing a book, asks for the newest as it starts", async () => {
+        takeArrivedBook.mockResolvedValue({ outcome: "added", item: moon });
+        await showBookList();
+        expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
+    });
+});
+
+test.each([
+    ["Find lost books", "To find lost books"],
+    ["Receive books via USB", "To receive books via USB"],
+])("%s: Android's Back on the alert opens the folder picker, as any dismissal does", async (item, text) => {
     await showBookList();
-    act(() => listeners.get("oldBloomFolderBooksAdded" satisfies BackendEventName)?.forEach((l) => l({ newest: moon })));
-    expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
-    expect(play).toHaveBeenCalledOnce();
+    await chooseInDrawer(item);
+    await until(() => dialog()?.textContent?.includes(text) === true);
+
+    await act(async () => listeners.get("closeDrawer")?.forEach((listener) => listener(undefined)));
+
+    expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
 });
 
 describe("Find lost books", () => {

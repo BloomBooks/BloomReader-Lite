@@ -139,6 +139,7 @@ function hostAndPage(
             getOldBloomFolder: vi.fn(),
             takeFirstRunOffer: vi.fn(),
             importLostBooks: vi.fn(),
+            takeArrivedBook: vi.fn(),
             bookOpened,
         })
     );
