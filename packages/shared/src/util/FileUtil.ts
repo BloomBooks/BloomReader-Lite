@@ -11,6 +11,11 @@ export function decodeIfEncoded(text: string): string {
     }
 }
 
+export function isBookFile(filePath: string): boolean {
+    const lower = filePath.toLowerCase();
+    return lower.endsWith(".bloomd") || lower.endsWith(".bloompub");
+}
+
 export function isShelfFile(filePath: string): boolean {
     return filePath.toLowerCase().endsWith(".bloomshelf");
 }

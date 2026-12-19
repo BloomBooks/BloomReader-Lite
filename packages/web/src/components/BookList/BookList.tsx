@@ -285,18 +285,21 @@ export const BookList: FunctionComponent = () => {
             .catch((e) => console.warn("Could not open a file.", e));
     }, [showImport]);
 
+    const importReceivedFile = useCallback(() => {
+        backend()
+            .methods.importReceivedFile()
+            .then(showImport)
+            .catch((e) => console.warn("Could not add a file.", e));
+    }, [showImport]);
+
+    // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
+    useMountEffect(importReceivedFile);
+
     // An effect, because the downloads and the files that other apps send arrive in the backend, outside React. It
     // subscribes again when the UI language changes, because the messages that it shows are in that language.
-    // DownloadBar shows how the downloads go. A file may have arrived before the list loaded, so the list asks for one
-    // as it starts; asking again when the language changes finds none.
+    // DownloadBar shows how the downloads go.
     useEffect(() => {
         const client = backend();
-        const importReceivedFile = () =>
-            client.methods
-                .importReceivedFile()
-                .then(showImport)
-                .catch((e) => console.warn("Could not add a file.", e));
-        importReceivedFile();
         const unsubscribe = [
             client.on("downloadDone", ({ item }) => arrive(item)),
             client.on("downloadFailed", () =>
@@ -307,7 +310,7 @@ export const BookList: FunctionComponent = () => {
             client.on("fileReceived", importReceivedFile),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl, arrive, showImport]);
+    }, [intl, arrive, importReceivedFile]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadDone, so this waits for its row, which may be on a shelf that the user opens later.

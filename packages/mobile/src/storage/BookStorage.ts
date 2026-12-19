@@ -4,7 +4,7 @@ import {
     parseBookMeta,
     storedBook,
 } from "@shared/books/bookMeta";
-import { htmlFileToRead } from "@shared/books/htmlFile";
+import { htmlFileOfBook, htmlFileToRead } from "@shared/books/htmlFile";
 import { isShelf } from "@shared/models/BookOrShelf";
 import {
     parseShelfFile,
@@ -57,14 +57,15 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
 }
 
 /**
- * Throws unless the file is a book that importBookFile can read: a zip with an HTML file and a meta.json that parses.
+ * Throws unless the file is a book that importBookFile can read and the reader can open: a zip with a meta.json that
+ * parses and the HTML file that opening a book looks for.
  * It leaves nothing behind, so a file can be checked before it takes the place of a book.
  */
 export async function checkBookFile(filepath: string): Promise<void> {
     const tmpBookPath = await extractBookToTmp(filepath);
     try {
         parseBookMeta(await new File(tmpBookPath, "meta.json").text());
-        if (!htmlFileToRead(listFileNames(tmpBookPath)))
+        if (!htmlFileOfBook(listFileNames(tmpBookPath)))
             throw new Error("The book has no HTML file.");
     } finally {
         safeUnlink(tmpBookPath);
