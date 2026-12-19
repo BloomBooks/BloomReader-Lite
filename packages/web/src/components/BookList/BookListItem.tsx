@@ -87,7 +87,7 @@ const styles = {
         background-color: ${Color.newBookHighlight};
     `,
     containerSelected: css`
-        background-color: ${Color.lightGray};
+        background-color: ${Color.accent};
     `,
     titleContainer: css`
         display: flex;

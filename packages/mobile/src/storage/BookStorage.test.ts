@@ -60,7 +60,13 @@ vi.mock("react-native-zip-archive", () => ({
     },
 }));
 
-const { importBookFile, safeOpenBookForReading, thumbnailUrl } = await import(
+const {
+    deleteBooksAndShelves,
+    importBookFile,
+    OPEN_BOOK_DIR,
+    safeOpenBookForReading,
+    thumbnailUrl,
+} = await import(
     "./BookStorage"
 );
 
@@ -91,4 +97,23 @@ test("a book that cannot be read is not imported, and leaves no unzipped copy in
 
     expect(extracted).toContain(folder);
     expect(deleted).toContain(folder);
+});
+
+test("deleting a book deletes its unpacked copy only when it is the book that was opened", async () => {
+    const book = (name: string) => ({
+        filepath: `file:///documents/Books/${name}.bloompub`,
+        title: name,
+        allTitles: {},
+        features: [],
+        modifiedAt: 1,
+    });
+    await safeOpenBookForReading(book("Opened").filepath);
+    // Only what the deletes below do.
+    deleted.length = 0;
+
+    deleteBooksAndShelves([book("Other")]);
+    expect(deleted).not.toContain(OPEN_BOOK_DIR);
+
+    deleteBooksAndShelves([book("Opened")]);
+    expect(deleted).toContain(OPEN_BOOK_DIR);
 });
