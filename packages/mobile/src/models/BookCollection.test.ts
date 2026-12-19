@@ -5,9 +5,10 @@ const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
 
 // The books folders, as a map from each file's URL to its modification time.
-const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile } = vi.hoisted(
+const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = vi.hoisted(
     () => ({
         folderFiles: new Map<string, number>(),
+        unlinked: [] as string[],
         deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
         importBookFile: vi.fn(async (filepath: string) => {
             if (filepath.includes("bad")) throw new Error("not a zip");
@@ -52,6 +53,7 @@ vi.mock("../util/ErrorLog", () => ({
 vi.mock("../util/FileUtil", () => ({
     isBookFile: () => true,
     isShelfFile: () => false,
+    safeUnlink: (path: string) => unlinked.push(path),
 }));
 
 const {
@@ -361,4 +363,17 @@ test("a shelf that is imported, such as one downloaded, takes the place of the s
 
     expect(shelf.label).toEqual([{ en: "Animals" }]);
     expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([shelf]);
+});
+
+test("a shelf that is imported from another file deletes the file of the shelf with its id, which would otherwise come back", async () => {
+    const older = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+    const other = { id: "birds", label: [{ en: "Birds" }], color: "000000", filepath: "file:///Books/Birds.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([older, other]));
+    unlinked.length = 0;
+
+    const shelf = await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(unlinked).toEqual(["file:///Books/Wildlife.bloomshelf"]);
+    expect(deleteBooksAndShelves).not.toHaveBeenCalled();
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([other, shelf]);
 });

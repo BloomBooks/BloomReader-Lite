@@ -277,3 +277,20 @@ test("a shelf that is downloaded is highlighted", () => {
     const row = shelfRow("animals").firstElementChild!;
     expect(getComputedStyle(row).backgroundColor).toBe("#80D8FF");
 });
+
+test("a book downloaded onto a shelf scrolls into view when that shelf is opened", () => {
+    send("downloadDone", {
+        item: book("book-elephant", "Elephant", ["bookshelf:animals"]),
+        downloads: { titles: [], progress: 0 },
+    });
+    const scrollTo = window.scrollTo as ReturnType<typeof vi.fn>;
+    expect(scrollTo).not.toHaveBeenCalled();
+
+    tap(shelfRow("animals"));
+
+    // Opening the shelf scrolls to the top, then to the book's row.
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior: "smooth" }));
+    scrollTo.mockClear();
+    tap(container.querySelector('[data-item-key="shelf:birds"]')!);
+    expect(scrollTo).not.toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
+});

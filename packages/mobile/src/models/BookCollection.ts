@@ -16,7 +16,7 @@ import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
 import { castUnknownErrorToString, logError } from "../util/ErrorLog";
-import { isBookFile, isShelfFile } from "../util/FileUtil";
+import { isBookFile, isShelfFile, safeUnlink } from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
@@ -61,13 +61,19 @@ export function importBookToCollection(
     });
 }
 
-/** Reads a shelf file into the collection, in place of a shelf with the same id, and gives the shelf as stored. */
+/**
+ * Reads a shelf file into the collection, in place of a shelf with the same id, and gives the shelf as stored. The
+ * file of the shelf it replaces is deleted, so that the old copy does not come back when the folder is next read.
+ */
 export function importShelfToCollection(filepath: string): Promise<StoredShelf> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         const shelf = await BookStorage.importShelfFile(
             asStoredPaths([filepath], stored)[0]
         );
+        stored.shelves
+            .filter((s) => s.id === shelf.id && s.filepath !== shelf.filepath)
+            .forEach((old) => safeUnlink(old.filepath));
         await writeCollection(
             mergeIntoCollection(stored, { books: [], shelves: [shelf] })
         );
