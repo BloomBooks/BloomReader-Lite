@@ -1,5 +1,6 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
+import { sendAllEvents } from "../analytics/analytics";
 import * as Linking from "expo-linking";
 import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
@@ -49,6 +50,7 @@ export function bridgeHandlers(
         ...hostMethods,
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
+        sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
         // As in the existing Bloom Reader, a link that no app can open does nothing.
         openExternally: async ({ url }) => {
             try {

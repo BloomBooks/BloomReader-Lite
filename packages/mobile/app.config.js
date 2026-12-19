@@ -42,6 +42,8 @@ export default {
         // }
     },
     extra: {
+        // Chooses where analytics events go (see src/analytics/segment.ts).
+        releaseChannel,
         eas: {
             projectId: "1fb41809-af21-48d4-9a9b-f39d83c209f1",
         },

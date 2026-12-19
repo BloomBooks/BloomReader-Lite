@@ -27,6 +27,7 @@ import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
+import { ReadingStatsStatus } from "./ReadingStatsStatus";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
 import { ShareAppDialog } from "./ShareAppDialog";
 import { formatVersionText } from "./versionText";
@@ -195,6 +196,10 @@ export const NavigationDrawer: FunctionComponent<{
                 <List>{itemsJsx(getBooks)}</List>
                 <Divider />
                 <List>{itemsJsx(about)}</List>
+                <Divider />
+                <List>
+                    <ReadingStatsStatus />
+                </List>
             </SwipeableDrawer>
             {dialog === "wifi" ? (
                 <ReceiveWifiDialog

@@ -1,0 +1,80 @@
+import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import type { QueuedEvent } from "./eventQueue";
+import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";
+
+test.each([
+    ["release", false, WRITE_KEYS.release],
+    ["beta", false, WRITE_KEYS.beta],
+    ["alpha", false, WRITE_KEYS.test],
+    ["developer", false, WRITE_KEYS.test],
+    ["release-internal", false, WRITE_KEYS.test],
+    [undefined, false, WRITE_KEYS.test],
+    ["release", true, WRITE_KEYS.test],
+])("a build of channel %s (development bundle: %s) sends to its source", (channel, dev, key) => {
+    expect(writeKeyFor(channel, dev)).toBe(key);
+});
+
+const event: QueuedEvent = {
+    messageId: "m1",
+    event: "Pages Read",
+    properties: { pages: 2 },
+    timestamp: "2026-12-19T10:00:00.000Z",
+};
+
+test("a batch is one Segment track message for each event, with the installation's id and the context", () => {
+    const context = { app: { namespace: "org.sil.bloom.reader.preview" } };
+    expect(segmentBatch([event], "anon", context, new Date("2026-12-19T10:00:05Z"))).toEqual({
+        batch: [
+            {
+                type: "track",
+                messageId: "m1",
+                event: "Pages Read",
+                properties: { pages: 2 },
+                timestamp: "2026-12-19T10:00:00.000Z",
+                anonymousId: "anon",
+                context,
+                integrations: {},
+            },
+        ],
+        sentAt: "2026-12-19T10:00:05.000Z",
+    });
+});
+
+describe("postBatch", () => {
+    const body = segmentBatch([event], "anon", {}, new Date());
+    const answering = (status: number) =>
+        vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => new Response(null, { status }));
+
+    afterEach(() => vi.restoreAllMocks());
+
+    test("posts the batch as JSON to Bloom Library's proxy for Segment, with the write key as the user name", async () => {
+        const fetchFn = answering(200);
+        await postBatch(fetchFn as typeof fetch, "key", body);
+
+        const [url, init] = fetchFn.mock.calls[0];
+        expect(url).toBe("https://analytics.bloomlibrary.org/v1/import");
+        expect(init?.method).toBe("POST");
+        expect(init?.headers).toMatchObject({
+            "Content-Type": "application/json",
+            Authorization: `Basic ${btoa("key:")}`,
+        });
+        expect(JSON.parse(String(init?.body))).toEqual(body);
+    });
+
+    test.each([429, 500, 503])("rejects when the service answers %i, so that the events wait", async (status) => {
+        await expect(postBatch(answering(status) as typeof fetch, "key", body)).rejects.toThrow(String(status));
+    });
+
+    test("rejects when the device is offline", async () => {
+        const offline = vi.fn(async () => {
+            throw new TypeError("Network request failed");
+        });
+        await expect(postBatch(offline as typeof fetch, "key", body)).rejects.toThrow("Network");
+    });
+
+    test.each([400, 413])("drops a batch that the service refuses with %i, which would be refused every time", async (status) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        await expect(postBatch(answering(status) as typeof fetch, "key", body)).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledOnce();
+    });
+});

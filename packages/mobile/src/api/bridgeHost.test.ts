@@ -136,6 +136,19 @@ function hostAndPage(
     return { client, hostTransport, showBookList };
 }
 
+test.each([true, false])("sendReadingStats sends the waiting analytics events and says whether all went (%s)", async (allSent) => {
+    const { setAnalyticsClient } = await import("../analytics/analytics");
+    const sendAll = vi.fn(async () => allSent);
+    setAnalyticsClient({ track: vi.fn(), sendAll });
+    try {
+        const { client } = hostAndPage();
+        await expect(client.methods.sendReadingStats()).resolves.toEqual({ allSent });
+        expect(sendAll).toHaveBeenCalledOnce();
+    } finally {
+        setAnalyticsClient(undefined);
+    }
+});
+
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
     await expect(client.methods.getBookCollection()).resolves.toEqual(

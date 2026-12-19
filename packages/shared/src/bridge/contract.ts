@@ -274,6 +274,18 @@ export const contract = {
             params: z.object({ dialogTitle: z.string() }),
             result: z.void(),
         },
+        /**
+         * Sends the analytics events that wait to be sent, for the drawer's line "Attempting to send reading stats...".
+         * When none wait, it sends the event "Check For Sending Events", as the existing Bloom Reader does, so that
+         * `allSent` means that the analytics service was reached just now. `allSent` is false when it could not be
+         * reached, such as when the device is offline; the events then wait for the next try. Many waiting events on a
+         * slow network take a while to send.
+         */
+        sendReadingStats: {
+            params: z.void(),
+            result: z.object({ allSent: z.boolean() }),
+            timeoutMs: 5 * 60_000,
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({

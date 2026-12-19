@@ -7,6 +7,8 @@ import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import type { DownloadTask } from "expo-file-system";
+import { track } from "../analytics/analytics";
+import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
@@ -31,8 +33,11 @@ export type DownloadDevice = {
     bookPathFor: (fileName: string) => string;
     /** Downloads the file to the path given, as downloadBookFile does. */
     download: typeof downloadBookFile;
-    /** Puts the downloaded book into the collection, and gives the book as the frontend sees it. */
-    addBook: (bookPath: string) => Promise<Book>;
+    /**
+     * Puts the downloaded book into the collection, and gives the book as the frontend sees it.
+     * @param sourcePage The Bloom Library page that asked for the download, for the analytics event.
+     */
+    addBook: (bookPath: string, sourcePage?: string) => Promise<Book>;
     /** The path of the shelf file for a name from downloadFileName. */
     shelfPathFor: (fileName: string) => string;
     /** Puts the downloaded shelf into the collection, and gives the shelf as the frontend sees it. */
@@ -45,7 +50,9 @@ const device: DownloadDevice = {
         return Path.join(Locations.BooksFolder, `${fileName}.bloompub`);
     },
     download: downloadBookFile,
-    addBook: (bookPath) => addBookFile(bookPath, "AppHostedLibraryDownload"),
+    // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
+    addBook: (bookPath, sourcePage) =>
+        addBookFile(bookPath, (meta) => track(...downloadBook(meta, sourcePage ?? ""))),
     shelfPathFor: (fileName) => {
         ensureFolder(Locations.BooksFolder);
         return Path.join(Locations.BooksFolder, `${fileName}.bloomshelf`);
@@ -83,15 +90,22 @@ export function createDownloadService(
         };
     };
 
-    async function start(url: string): Promise<void> {
+    /**
+     * Downloads a book or a shelf.
+     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
+     */
+    async function start(url: string, sourcePage?: string): Promise<void> {
         const fileName = downloadFileName(url);
         if (!fileName) {
             console.warn(`[downloads] ${url} names no file.`);
             emit("downloadFailed", { downloads: downloads() });
             return;
         }
+        // A book is told the page that asked for it, when that page is known.
         const [pathFor, add]: [(name: string) => string, (path: string) => Promise<BookOrShelf>] =
-            isShelfDownload(url) ? [shelfPathFor, addShelf] : [bookPathFor, addBook];
+            isShelfDownload(url)
+                ? [shelfPathFor, addShelf]
+                : [bookPathFor, sourcePage ? (path) => addBook(path, sourcePage) : addBook];
         const filePath = pathFor(fileName);
         const entry: Running = {
             title: titleFromFileName(fileName),
