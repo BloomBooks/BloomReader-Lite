@@ -107,4 +107,29 @@ describe("unpackBundle", () => {
         ).rejects.toThrow("middle of an entry");
         expect(files.get("Big.bloompub")).toBe(true);
     });
+
+    test.each(["L", "x"])(
+        "refuses a %s name entry too large to be a name, without reading it",
+        async (type) => {
+            const block = new Uint8Array(512);
+            const put = (offset: number, text: string) =>
+                block.set(new TextEncoder().encode(text), offset);
+            put(0, "././@LongLink");
+            put(124, "77777777777"); // about 8 GB, in octal
+            put(156, type);
+            put(257, "ustar  ");
+            put(148, "        ");
+            const sum = block.reduce((total, byte) => total + byte, 0);
+            put(148, `${sum.toString(8).padStart(6, "0")}\0 `);
+            const lengths: number[] = [];
+            const read: ReadBytes = async (length) => {
+                lengths.push(length);
+                return lengths.length === 1 ? block : new Uint8Array(length);
+            };
+            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {} }))).rejects.toThrow(
+                "too large"
+            );
+            expect(lengths).toEqual([512]);
+        }
+    );
 });

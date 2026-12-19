@@ -11,6 +11,14 @@ import {
 import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import { bookTitle } from "./bookMeta";
 
+/** A book's titles by language, without any that is not a string. */
+function titlesOf(titles: unknown): Record<string, string> {
+    if (!titles || typeof titles !== "object" || Array.isArray(titles)) return {};
+    return Object.fromEntries(
+        Object.entries(titles).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+    );
+}
+
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
 
@@ -204,14 +212,16 @@ export function shelfForFrontend(shelf: StoredShelf): Shelf {
 
 /**
  * One book as the frontend sees it, named by `id`. A book stored before its title rule named an untitled book by its
- * file still has an empty title, so the rule applies here too.
+ * file still has an empty title, so the rule applies here too. Its fields come from the book's meta.json, which may hold
+ * something other than strings; such values are left out, because the bridge refuses a collection with one book that
+ * does not fit bookSchema.
  */
 export function bookForFrontend(book: StoredBook, id: string): Book {
     return {
         id,
-        title: bookTitle(book.title, book.filepath),
-        allTitles: book.allTitles,
-        features: book.features,
+        title: bookTitle(typeof book.title === "string" ? book.title : undefined, book.filepath),
+        allTitles: titlesOf(book.allTitles),
+        features: tagsOf(book.features),
         hasThumbnail: !!book.thumbPath,
         modifiedAt: book.modifiedAt,
         tags: tagsOf(book.tags),

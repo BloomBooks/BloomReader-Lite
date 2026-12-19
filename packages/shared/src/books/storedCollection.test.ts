@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { bookSchema } from "../models/BookOrShelf";
 import {
     StoredBook,
     StoredCollection,
@@ -317,5 +318,24 @@ describe("collectionForFrontend", () => {
             ["bookshelf:a"],
         ]);
         expect(result.shelves[0].tags).toEqual([]);
+    });
+
+    test("leaves out a book's titles and features that are not strings, and names a book with a title that is not a string by its file, so every book fits bookSchema", () => {
+        const odd = (fields: Record<string, unknown>) => fields as Partial<StoredBook>;
+        const collection = {
+            books: [
+                book("file:///Books/Null%20Titles.bloompub", odd({ allTitles: null, title: 5 })),
+                book("file:///Books/list.bloompub", odd({ allTitles: ["Moon"], features: "quiz" })),
+                book("file:///Books/mixed.bloompub", odd({ allTitles: { en: "Moon", fr: 5 }, features: ["quiz", 1] })),
+            ],
+            shelves: [],
+        };
+        const books = collectionForFrontend(collection, (b) => b.filepath).books;
+        expect(books.map((b) => [b.title, b.allTitles, b.features])).toEqual([
+            ["Null Titles", {}, []],
+            ["file:///Books/list.bloompub", {}, []],
+            ["file:///Books/mixed.bloompub", { en: "Moon" }, ["quiz"]],
+        ]);
+        for (const b of books) expect(bookSchema.safeParse(b).success).toBe(true);
     });
 });

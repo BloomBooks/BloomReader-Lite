@@ -58,11 +58,11 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
 
 /**
  * Throws unless the file is a book that importBookFile can read and the reader can open: a zip with a meta.json that
- * parses and the HTML file that opening a book looks for.
- * It leaves nothing behind, so a file can be checked before it takes the place of a book.
+ * parses, and the HTML file that opening a book looks for. It unzips the book into `unzipFolder`, which
+ * no other book may use at the same time, and deletes it, so a file can be checked before it takes the place of a book.
  */
-export async function checkBookFile(filepath: string): Promise<void> {
-    const tmpBookPath = await extractBookToTmp(filepath);
+export async function checkBookFile(filepath: string, unzipFolder: string): Promise<void> {
+    const tmpBookPath = await extractBookToTmp(filepath, unzipFolder);
     try {
         parseBookMeta(await new File(tmpBookPath, "meta.json").text());
         if (!htmlFileOfBook(listFileNames(tmpBookPath)))
@@ -222,14 +222,22 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
 //     return OPEN_BOOK_DIR;
 //   }
 
-function extractBookToTmp(inPath: string): Promise<string> {
-    return withPathWithoutPercent(inPath, unzipToTmp);
+/** Unzips a book into `outPath`, or by default into a folder in the cache named for the book's file. */
+function extractBookToTmp(inPath: string, outPath?: string): Promise<string> {
+    return withPathWithoutPercent(inPath, (path) =>
+        unzipTo(path, outPath ?? Path.join(Locations.CacheFolder, `${nameFromPath(path)}_FILES/`))
+    );
 }
 
-async function unzipToTmp(inPath: string): Promise<string> {
-    const outPath = Path.join(Locations.CacheFolder, `${nameFromPath(inPath)}_FILES/`);
+async function unzipTo(inPath: string, outPath: string): Promise<string> {
     safeUnlink(outPath);
-    return "file://" + (await unzip(inPath, outPath));
+    try {
+        return "file://" + (await unzip(inPath, outPath));
+    } catch (e) {
+        // The entries unzipped before the one that failed.
+        safeUnlink(outPath);
+        throw e;
+    }
 }
 
 async function saveThumbnail(
