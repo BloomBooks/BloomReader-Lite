@@ -10,8 +10,8 @@ import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /**
- * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads or the
- * files that other apps send it, and `bookOpened`, which is told the file path of each book that openBook unpacks,
+ * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads, the
+ * files that other apps send it or the books that arrive over WiFi, and `bookOpened`, which is told the file path of each book that openBook unpacks,
  * the book that Bloom Player shows next.
  */
 export type HostHandlers = Pick<
@@ -25,6 +25,8 @@ export type HostHandlers = Pick<
     | "setShelfOpen"
     | "importReceivedFile"
     | "openFileFromDevice"
+    | "startWifiReceive"
+    | "stopWifiReceive"
 > & { bookOpened(bookPath: string): void };
 
 /**

@@ -43,6 +43,7 @@ import {
 } from "./models/BookCollection";
 import { createDownloadService } from "./storage/downloads";
 import { createFileOpener } from "./storage/openFiles";
+import { createWifiReceiver, wifiDevice } from "./storage/wifiReceive";
 import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
@@ -165,6 +166,20 @@ export const WebviewHost: FunctionComponent = () => {
         })
     );
     const [fileOpener] = useState(() => createFileOpener());
+    const [wifiReceiver] = useState(() =>
+        createWifiReceiver(wifiDevice(fileOpener.importFromWifi), (progress) =>
+            sendEvent(transport, "wifiProgress", progress)
+        )
+    );
+    // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
+    // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
+    useEffect(() => {
+        const subscription = AppState.addEventListener("change", wifiReceiver.appStateChanged);
+        return () => {
+            subscription.remove();
+            wifiReceiver.stop();
+        };
+    }, [wifiReceiver]);
     // An effect, because the file that another app sent the app to open it comes from Android, outside React. The book
     // list asks for it when it loads.
     useMountEffect(() => {
@@ -201,8 +216,10 @@ export const WebviewHost: FunctionComponent = () => {
             bookOpened: pageData.bookOpened,
             importReceivedFile: fileOpener.importReceived,
             openFileFromDevice: fileOpener.pickAndImport,
+            startWifiReceive: wifiReceiver.start,
+            stopWifiReceive: wifiReceiver.stop,
         }),
-        [showBookList, downloads, pageData, fileOpener]
+        [showBookList, downloads, pageData, fileOpener, wifiReceiver]
     );
     const handlers = useMemo(
         () => bridgeHandlers(getCurrentCollection, hostHandlers),
@@ -313,7 +330,11 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                 }}
-                onLoadStart={() => setDrawerOpen(false)}
+                // A page that loads shows no drawer, and so no screen that receives books over WiFi.
+                onLoadStart={() => {
+                    setDrawerOpen(false);
+                    wifiReceiver.stop();
+                }}
                 onLoadEnd={(event) => {
                     // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
                     // again once the page has loaded. In a page that already has it, it does nothing.

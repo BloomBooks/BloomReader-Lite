@@ -45,6 +45,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         openExternally: async () => {},
         importReceivedFile: async () => ({ outcome: "none" }),
         openFileFromDevice: async () => ({ outcome: "none" }),
+        startWifiReceive: async () => {},
+        stopWifiReceive: async () => {},
         ...overrides,
     };
 }
