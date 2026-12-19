@@ -121,6 +121,30 @@ describe("opening and closing", () => {
         expect(getAppVersion).toHaveBeenCalledOnce();
     });
 
+    test.each([
+        ["ltr", "Left"],
+        ["rtl", "Right"],
+    ])("in a %s UI language the drawer is at the start edge, the %s", async (dir, edge) => {
+        act(() => root.unmount());
+        document.documentElement.dir = dir;
+        try {
+            root = createRoot(container);
+            await act(async () =>
+                root.render(
+                    <IntlProvider locale="en" messages={englishMessages}>
+                        <BloomReaderAppBar />
+                    </IntlProvider>
+                )
+            );
+            await openDrawer();
+            expect(document.querySelector(".MuiDrawer-root")!.classList).toContain(
+                `MuiDrawer-anchor${edge}`
+            );
+        } finally {
+            document.documentElement.dir = "";
+        }
+    });
+
     test("only an open drawer listens for Back", async () => {
         expect(listeners.get("closeDrawer")?.size ?? 0).toBe(0);
         await openDrawer();

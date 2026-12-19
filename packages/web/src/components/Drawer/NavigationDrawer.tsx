@@ -141,7 +141,9 @@ export const NavigationDrawer: FunctionComponent<{
     return (
         <>
             <SwipeableDrawer
-                anchor="left"
+                // The start edge, as in the existing Bloom Reader: the right in a right-to-left UI language, which
+                // setUpUiLanguage sets on <html> before the app renders.
+                anchor={document.documentElement.dir === "rtl" ? "right" : "left"}
                 open={open}
                 onOpen={onOpen}
                 onClose={onClose}
