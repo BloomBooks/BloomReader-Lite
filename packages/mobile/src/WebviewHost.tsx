@@ -149,7 +149,7 @@ export const WebviewHost: FunctionComponent = () => {
         })
     );
     // What the activities in each book keep for their pages, such as a quiz's answers.
-    const [pageData] = useState(() => createPageDataStore(AsyncStorage));
+    const [pageData] = useState(() => createPageDataStore(AsyncStorage, Locations.BooksFolder));
     const hostHandlers: HostHandlers = useMemo(
         () => ({
             showBookList,
