@@ -1,8 +1,7 @@
+import type { KeyValueStorage } from "../reader/pageData";
+
 /** Where the queue is kept between runs of the app. AsyncStorage has this shape. */
-export type QueueStorage = {
-    getItem(key: string): Promise<string | null>;
-    setItem(key: string, value: string): Promise<void>;
-};
+export type QueueStorage = KeyValueStorage;
 
 /** An analytics event that waits to be sent. */
 export type QueuedEvent = {
@@ -25,7 +24,7 @@ export const EVENTS_PER_BATCH = 100;
 /**
  * Keeps analytics events until they are sent, also across runs of the app, as the existing Bloom Reader's analytics
  * library does while the phone is offline. Events are sent in the order they happened, in batches, and each batch
- * leaves the queue once `send` resolves. When `send` rejects, the batch and every later event stay for the next
+ * leaves the queue once `send` resolves; the queue is saved when the flush ends. When `send` rejects, the batch and every later event stay for the next
  * `flush`.
  * @param send Sends a batch. It rejects when the batch should be tried again later.
  */
@@ -72,22 +71,28 @@ export function createEventQueue({
     let flushes: Promise<unknown> = Promise.resolve();
     const sendAll = async (): Promise<boolean> => {
         const list = await queued();
+        let sentAny = false;
+        let allSent = true;
         while (list.length > 0) {
             const batch = list.slice(0, batchSize);
             try {
                 await send(batch);
             } catch (e) {
                 console.warn("Could not send analytics events; they wait for the next try.", e);
-                return false;
+                allSent = false;
+                break;
             }
             // The oldest events may have been dropped while the batch was sent, so each is found by its id.
             const sent = new Set(batch.map((e) => e.messageId));
             for (let i = list.length - 1; i >= 0; i--) {
                 if (sent.has(list[i].messageId)) list.splice(i, 1);
             }
-            await save(list);
+            sentAny = true;
         }
-        return true;
+        // Saved once, when the flush ends. Should the app stop before then, the batches already sent go again, and
+        // the service drops the copies by their messageId.
+        if (sentAny) await save(list);
+        return allSent;
     };
 
     return {

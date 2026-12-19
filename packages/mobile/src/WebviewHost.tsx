@@ -251,16 +251,11 @@ export const WebviewHost: FunctionComponent = () => {
         );
         return () => subscription.remove();
     }, [appScreen, sendToBloomPlayer]);
-    // An effect, because the app's state is a system outside React. The book's reading time stops while the app is in
-    // the background, and the book's progress report goes when the book is no longer shown, as the existing Bloom
-    // Reader sends it when its reader screen closes.
+    // An effect, because the reading report lives outside React, and the screen leaving the book is what closes the
+    // book. Its progress report goes then, as the existing Bloom Reader sends it when its reader screen closes.
     useEffect(() => {
         if (appScreen !== "book") return;
-        const subscription = AppState.addEventListener("change", readingReport.appStateChanged);
-        return () => {
-            subscription.remove();
-            readingReport.bookClosed();
-        };
+        return () => readingReport.bookClosed();
     }, [appScreen]);
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(

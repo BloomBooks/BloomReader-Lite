@@ -2,11 +2,18 @@ import type { EventQueue } from "./eventQueue";
 
 /** What the rest of the app asks of analytics. */
 export type AnalyticsClient = {
-    /** Queues an event and starts sending the queue. */
+    /** Queues an event, which goes with the next batch. */
     track(event: string, properties: Record<string, unknown>): void;
     /** Sends every event that waits. Resolves true when none is left. */
     sendAll(): Promise<boolean>;
 };
+
+/**
+ * As the existing Bloom Reader's analytics library sends them by default: once this many events wait, or this long
+ * after an event arrives, whichever comes first.
+ */
+export const FLUSH_AT_EVENTS = 20;
+export const FLUSH_AFTER_MS = 30_000;
 
 /**
  * The client over a queue of events.
@@ -23,17 +30,26 @@ export function createAnalyticsClient({
 }): AnalyticsClient {
     const add = (event: string, properties: Record<string, unknown>) =>
         queue.add({ messageId: newId(), event, properties, timestamp: now().toISOString() });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+        clearTimeout(timer);
+        timer = undefined;
+        return queue.flush();
+    };
     return {
         track(event, properties) {
             add(event, properties)
-                .then(() => queue.flush())
+                .then(async () => {
+                    if ((await queue.size()) >= FLUSH_AT_EVENTS) await flush();
+                    else if (!timer) timer = setTimeout(flush, FLUSH_AFTER_MS);
+                })
                 .catch((e) => console.warn(`Could not queue the analytics event ${event}.`, e));
         },
         async sendAll() {
             // With nothing waiting, an event is sent anyway, as the existing Bloom Reader sends one for its
             // "Attempting to send reading stats..." line, so that success means the service was reached just now.
             if ((await queue.size()) === 0) await add("Check For Sending Events", {});
-            return queue.flush();
+            return flush();
         },
     };
 }

@@ -1,11 +1,8 @@
+import type { KeyValueStorage } from "../reader/pageData";
 import { bloomPlayerAnalytics } from "./events";
 
 /** Where the report that has not been sent yet is kept. AsyncStorage has this shape. */
-export type ReportStorage = {
-    getItem(key: string): Promise<string | null>;
-    setItem(key: string, value: string): Promise<void>;
-    removeItem(key: string): Promise<void>;
-};
+export type ReportStorage = KeyValueStorage & { removeItem(key: string): Promise<void> };
 
 /** The storage key of the progress report that waits for its book to close, as the existing Bloom Reader names it. */
 export const PENDING_REPORT_KEY = "bloomreader.analytics.pendingProgressReport";
@@ -34,8 +31,12 @@ export function createReadingReport({
     let readBefore = 0;
     let resumedAt: number | undefined;
 
-    const readDuration = () =>
-        String(Math.floor((readBefore + (resumedAt === undefined ? 0 : now() - resumedAt)) / 1000));
+    // The report, with the reading time until now.
+    const timed = (r: Report): Report => {
+        const read = readBefore + (resumedAt === undefined ? 0 : now() - resumedAt);
+        r.params.readDuration = String(Math.floor(read / 1000));
+        return r;
+    };
     // Each write waits for the one before, so that a report that was sent is never saved again after it is cleared.
     let writes: Promise<void> = Promise.resolve();
     const write = (change: () => Promise<void>) => {
@@ -65,11 +66,13 @@ export function createReadingReport({
                 return;
             }
             report = { event: message.event, params: message.params };
-            report.params.readDuration = readDuration();
-            save(report);
+            save(timed(report));
         },
 
-        /** The app went to the background or came back. Time in the background is not reading time. */
+        /**
+         * The app went to the background or came back. Time in the background is not reading time. While no book is
+         * open, it changes nothing.
+         */
         appStateChanged(state: string): void {
             if (!open) return;
             if (state === "active") {
@@ -79,17 +82,14 @@ export function createReadingReport({
             if (resumedAt === undefined) return;
             readBefore += now() - resumedAt;
             resumedAt = undefined;
-            if (report) {
-                report.params.readDuration = readDuration();
-                save(report);
-            }
+            if (report) save(timed(report));
         },
 
         /** The book is no longer shown: its progress report, if Bloom Player sent one, goes now. */
         bookClosed(): void {
             if (report) {
-                report.params.readDuration = readDuration();
-                track(report.event, report.params);
+                const { event, params } = timed(report);
+                track(event, params);
                 forget();
             }
             open = false;
