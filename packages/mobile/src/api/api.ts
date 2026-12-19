@@ -11,8 +11,8 @@ import { bookPathFor, frontendCollection } from "./bookIds";
 
 /**
  * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads or the
- * files that other apps send it, and
- * `bookOpened`, which is told the file path of each book that openBook unpacks, the book that Bloom Player shows next.
+ * files that other apps send it, and `bookOpened`, which is told the file path of each book that openBook unpacks,
+ * the book that Bloom Player shows next.
  */
 export type HostHandlers = Pick<
     Handlers,
@@ -25,7 +25,7 @@ export type HostHandlers = Pick<
     | "setShelfOpen"
     | "importReceivedFile"
     | "openFileFromDevice"
-> &{ bookOpened(bookPath: string): void };
+> & { bookOpened(bookPath: string): void };
 
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).

@@ -1,19 +1,14 @@
 import { unpackBundle } from "@shared/books/bundle";
 import { openedFileKind, savedFileName } from "@shared/books/openedFiles";
-import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
 import type { FileImport } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
-import { bookIdFor } from "../api/bookIds";
 import { Locations } from "../constants/Locations";
-import {
-    importBookToCollection,
-    importShelfToCollection,
-} from "../models/BookCollection";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
+import { addBookFile, addShelfFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
 
 /** What the file opener needs from the device. Tests give it a fake. Paths are file:// URLs. */
@@ -91,11 +86,8 @@ const device: ImportDevice = {
         await new File(path).move(new File(savedPath), { overwrite: true });
         return savedPath;
     },
-    addBook: async (path) => {
-        const { newBook } = await importBookToCollection(path, "FileIntent");
-        return bookForFrontend(newBook, bookIdFor(newBook.filepath));
-    },
-    addShelf: async (path) => shelfForFrontend(await importShelfToCollection(path)),
+    addBook: (path) => addBookFile(path, "FileIntent"),
+    addShelf: addShelfFile,
     remove: safeUnlink,
 };
 
@@ -127,11 +119,14 @@ export function createFileOpener(d: ImportDevice = device) {
         const folder = d.newFolder();
         try {
             const copy = savedFileName(fileName);
-            await d.copy(uri, fileIn(folder, copy));
+            const copyPath = fileIn(folder, copy);
+            await d.copy(uri, copyPath);
             // The names of the books and shelves in the folder.
-            const names =
-                kind === "bundle" ? await d.unpackBundle(fileIn(folder, copy), folder) : [copy];
-            if (names.length === 0) throw new Error("The bundle holds no books or shelves.");
+            let names = [copy];
+            if (kind === "bundle") {
+                names = await d.unpackBundle(copyPath, folder);
+                if (names.length === 0) throw new Error("The bundle holds no books or shelves.");
+            }
             const isShelf = (name: string) => openedFileKind(name) === "shelf";
             for (const name of names) {
                 const path = fileIn(folder, name);
@@ -143,17 +138,14 @@ export function createFileOpener(d: ImportDevice = device) {
                 const saved = await d.moveToBooksFolder(fileIn(folder, name), savedFileName(name));
                 items.push(await (isShelf(name) ? d.addShelf(saved) : d.addBook(saved)));
             }
+            // A single book or shelf is the only item; a bundle's items are not highlighted.
             return kind === "bundle"
                 ? { outcome: "bundleAdded" }
                 : { outcome: "added", item: items[0] };
         } catch (e) {
             console.warn(`[openFiles] Could not add ${fileName}: ${describeError(e)}`);
-            const problem =
-                kind !== "bundle"
-                    ? "unreadableBook"
-                    : isOutOfSpace(e)
-                      ? "noSpace"
-                      : "unreadableBundle";
+            let problem: "unreadableBook" | "noSpace" | "unreadableBundle" = "unreadableBook";
+            if (kind === "bundle") problem = isOutOfSpace(e) ? "noSpace" : "unreadableBundle";
             return { outcome: "failed", fileName, problem };
         } finally {
             d.remove(folder);

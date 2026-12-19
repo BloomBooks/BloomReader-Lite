@@ -1,4 +1,4 @@
-import { nameFromPath } from "../util/FileUtil";
+import { isBookFile, isShelfFile, nameFromPath } from "../util/FileUtil";
 
 /** What the app does with a file that another app sent it or that the user picked. */
 export type OpenedFileKind = "book" | "shelf" | "bundle";
@@ -21,10 +21,10 @@ function withoutTransferSuffix(name: string): string {
  * not a Bloom Reader file. The name may be a path.
  */
 export function openedFileKind(name: string): OpenedFileKind | undefined {
-    const lower = withoutTransferSuffix(nameFromPath(name)).toLowerCase();
-    if (lower.endsWith(".bloompub") || lower.endsWith(".bloomd")) return "book";
-    if (lower.endsWith(".bloomshelf")) return "shelf";
-    if (lower.endsWith(".bloombundle")) return "bundle";
+    const fileName = withoutTransferSuffix(nameFromPath(name));
+    if (isBookFile(fileName)) return "book";
+    if (isShelfFile(fileName)) return "shelf";
+    if (fileName.toLowerCase().endsWith(".bloombundle")) return "bundle";
     return undefined;
 }
 

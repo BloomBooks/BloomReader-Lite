@@ -253,17 +253,21 @@ test.each([
     expect(play).not.toHaveBeenCalled();
 });
 
+async function clickDrawerItem(label: string) {
+    await act(async () =>
+        container.querySelector<HTMLElement>('[aria-label="Open navigation drawer"]')!.click()
+    );
+    const item = [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
+        (b) => b.textContent === label
+    )!;
+    await act(async () => item.click());
+}
+
 test.each(["Open BloomPUB file", "Open BloomBundle file"])(
     "the drawer's %s adds the file that the user picks, and highlights it",
     async (label) => {
         openFileFromDevice.mockResolvedValue({ outcome: "added", item: moon });
-        await act(async () =>
-            container.querySelector<HTMLElement>('[aria-label="Open navigation drawer"]')!.click()
-        );
-        const item = [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
-            (b) => b.textContent === label
-        )!;
-        await act(async () => item.click());
+        await clickDrawerItem(label);
         expect(openFileFromDevice).toHaveBeenCalledOnce();
         expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
         expect(highlighted("book-1")).toBe(true);
@@ -272,13 +276,7 @@ test.each(["Open BloomPUB file", "Open BloomBundle file"])(
 
 test("a picker that the user closes without a file does nothing", async () => {
     openFileFromDevice.mockResolvedValue({ outcome: "none" });
-    await act(async () =>
-        container.querySelector<HTMLElement>('[aria-label="Open navigation drawer"]')!.click()
-    );
-    const item = [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
-        (b) => b.textContent === "Open BloomPUB file"
-    )!;
-    await act(async () => item.click());
+    await clickDrawerItem("Open BloomPUB file");
     expect(openFileFromDevice).toHaveBeenCalledOnce();
     expect(showToast).not.toHaveBeenCalled();
 });

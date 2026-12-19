@@ -25,12 +25,7 @@ export function safeUnlink(path: string): void {
     }
 }
 
-export function isBookFile(filePath: string): boolean {
-    const toLower = filePath.toLowerCase();
-    return toLower.endsWith(".bloomd") || toLower.endsWith(".bloompub");
-}
-
-export { isShelfFile } from "@shared/util/FileUtil";
+export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
 export function nameifyPath(filepath: string): string {
