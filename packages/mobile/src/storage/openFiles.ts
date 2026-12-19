@@ -107,13 +107,15 @@ function isOutOfSpace(error: unknown): boolean {
 /**
  * Adds the files that other apps send and that the user picks, as the existing Bloom Reader does: a book or shelf is
  * copied into the books folder, in place of a file of the same name, and added to the collection; a bundle's books and
- * shelves are all added. A file is checked before it is added, so one that cannot be read, or a bundle with any book
- * or shelf that cannot, leaves nothing behind and no copy replaced. The name of the file chooses what to do with it
- * (see openedFileKind).
+ * shelves are all added. Every file is checked before any is moved into the books folder, so one that cannot be read,
+ * or a bundle with any book or shelf that cannot, leaves nothing behind and no copy replaced. A failure after the
+ * check, such as a device that fills up while a bundle's books are added, keeps the items added before it. The name
+ * of the file chooses what to do with it (see openedFileKind).
  */
 export function createFileOpener(d: ImportDevice = device) {
-    // The URI of the file that another app sent, until the book list asks for it.
-    let received: string | undefined;
+    // The URI of the file that another app sent, until the book list asks for it. A promise, because the URI that
+    // started the app arrives asynchronously, and the book list may ask before it has.
+    let received: Promise<string | undefined> = Promise.resolve(undefined);
 
     async function importFile(uri: string): Promise<FileImport> {
         const fileName = d.nameOf(uri);
@@ -159,15 +161,19 @@ export function createFileOpener(d: ImportDevice = device) {
     }
 
     return {
-        /** Keeps the URI of a file that another app sent, until `importReceived`. A later file takes its place. */
-        receive(uri: string): void {
-            received = uri;
+        /**
+         * Keeps the URI of a file that another app sent, or a promise of it, until `importReceived`. A later file takes
+         * its place.
+         */
+        receive(uri: string | Promise<string | undefined>): void {
+            received = Promise.resolve(uri);
         },
         /** Adds the file that another app sent last, once. */
-        importReceived(): Promise<FileImport> {
-            const uri = received;
-            received = undefined;
-            return uri ? importFile(uri) : Promise.resolve({ outcome: "none" });
+        async importReceived(): Promise<FileImport> {
+            const waiting = received;
+            received = Promise.resolve(undefined);
+            const uri = await waiting;
+            return uri ? importFile(uri) : { outcome: "none" };
         },
         /** Shows the file picker and adds the file picked. */
         async pickAndImport(): Promise<FileImport> {
