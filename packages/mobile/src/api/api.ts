@@ -34,6 +34,9 @@ export type HostHandlers = Pick<
     | "openFileFromDevice"
     | "startWifiReceive"
     | "stopWifiReceive"
+    | "getOldBloomFolder"
+    | "takeFirstRunOffer"
+    | "importLostBooks"
 > & { bookOpened(bookPath: string): void };
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */

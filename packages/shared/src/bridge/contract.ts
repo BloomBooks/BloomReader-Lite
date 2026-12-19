@@ -17,24 +17,40 @@ export const noDownloads: Downloads = { titles: [], progress: 0 };
  * in place of any copy that it had; a bundle whose books and shelves now are; a file that could not be added, which
  * left nothing behind; or no file at all.
  */
+const failedImportSchema = z.object({
+    outcome: z.literal("failed"),
+    /** The file's name, as the app that sent it gives it. */
+    fileName: z.string(),
+    /**
+     * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
+     * - `unreadableBook`: a book or shelf that cannot be read.
+     * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
+     * - `noSpace`: the device has no room for the bundle's books.
+     */
+    problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
+});
 const fileImportSchema = z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
     z.object({ outcome: z.literal("bundleAdded") }),
-    z.object({
-        outcome: z.literal("failed"),
-        /** The file's name, as the app that sent it gives it. */
-        fileName: z.string(),
-        /**
-         * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
-         * - `unreadableBook`: a book or shelf that cannot be read.
-         * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
-         * - `noSpace`: the device has no room for the bundle's books.
-         */
-        problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
-    }),
+    failedImportSchema,
     z.object({ outcome: z.literal("none") }),
 ]);
 export type FileImport = z.output<typeof fileImportSchema>;
+
+/**
+ * What became of a search for lost books (see `importLostBooks`): the user picked no folder, or the search ended. Then
+ * `newest` is the book or shelf added that changed last, the one that the book list highlights, when any was added, and
+ * `failed` holds a file that could not be added for each such file.
+ */
+const lostBooksSchema = z.discriminatedUnion("outcome", [
+    z.object({ outcome: z.literal("cancelled") }),
+    z.object({
+        outcome: z.literal("searched"),
+        newest: z.union([bookSchema, shelfSchema]).optional(),
+        failed: z.array(failedImportSchema),
+    }),
+]);
+export type LostBooks = z.output<typeof lostBooksSchema>;
 
 /**
  * One line of the progress text of "Receive books via WiFi", as the existing Bloom Reader appends them. The frontend
@@ -296,6 +312,36 @@ export const contract = {
             result: z.void(),
             timeoutMs: 60 * 60_000,
         },
+        /**
+         * Whether the folder `Bloom` at the root of the phone's shared storage exists, which the existing Bloom Reader
+         * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it, because the
+         * user chose it in the folder picker. A backend without such a folder says that it does not exist.
+         */
+        getOldBloomFolder: {
+            params: z.void(),
+            result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
+        },
+        /**
+         * Whether the book list offers, as it starts, to import the books in the `Bloom` folder: true once, on the
+         * app's first run, when that folder exists and the app may not read it yet (see offerOldBloomFolder).
+         */
+        takeFirstRunOffer: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+        },
+        /**
+         * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at
+         * least as new, and leaves the files where they are. With `pickFolder`, it first shows the system's folder
+         * picker, open at the `Bloom` folder, and searches the folder that the user picks, which may be on an SD card
+         * or a USB drive; the app may read the `Bloom` folder from then on when the user picks it. Without, it
+         * searches the `Bloom` folder, which the app must already be allowed to read. It waits for as long as the user
+         * may take to pick, and for many books to be added.
+         */
+        importLostBooks: {
+            params: z.object({ pickFolder: z.boolean() }),
+            result: lostBooksSchema,
+            timeoutMs: 60 * 60_000,
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
@@ -344,6 +390,11 @@ export const contract = {
         fileReceived: z.object({}),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
+        /**
+         * As the app started or came back to the front, it added the books that had arrived in the `Bloom` folder,
+         * such as from Bloom Editor over USB. `newest` is the one that changed last, which the book list highlights.
+         */
+        oldBloomFolderBooksAdded: z.object({ newest: z.union([bookSchema, shelfSchema]) }),
     },
     frontendEvents: {
         /**

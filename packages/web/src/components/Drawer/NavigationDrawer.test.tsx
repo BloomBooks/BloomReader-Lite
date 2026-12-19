@@ -47,7 +47,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} />
+                <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
             </IntlProvider>
         )
     );
@@ -134,7 +134,7 @@ describe("opening and closing", () => {
             await act(async () =>
                 root.render(
                     <IntlProvider locale="en" messages={englishMessages}>
-                        <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} />
+                        <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
                     </IntlProvider>
                 )
             );
@@ -192,14 +192,6 @@ describe("items", () => {
         // The drawer stays closed: Back closed only the dialog.
         expect(drawerOpen()).toBe(false);
         expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
-    });
-
-    test.each([
-        "Receive books via USB",
-        "Find lost books",
-    ])("%s is disabled until its feature is built", async (label) => {
-        await openDrawer();
-        expect(item(label)!.getAttribute("aria-disabled")).toBe("true");
     });
 
     test.each(["Open BloomPUB file", "Open BloomBundle file"])(

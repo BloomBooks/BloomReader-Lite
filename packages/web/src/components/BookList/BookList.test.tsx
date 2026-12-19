@@ -38,6 +38,7 @@ vi.mock("../../api/backend", () => ({
             setSelecting: async () => {},
             setShelfOpen: async () => {},
             importReceivedFile,
+            takeFirstRunOffer: async () => ({ offer: false }),
             openFileFromDevice,
             setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "1.0.0" }),

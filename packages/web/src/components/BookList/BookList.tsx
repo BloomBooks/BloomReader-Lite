@@ -16,7 +16,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
-import type { FileImport } from "bloom-reader-shared/dist/bridge/contract";
+import type { FileImport, LostBooks } from "bloom-reader-shared/dist/bridge/contract";
 import { shareSelection } from "bloom-reader-shared/dist/books/sharing";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import {
@@ -31,6 +31,7 @@ import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
 import { playArrivalSound } from "../arrivalSound";
+import { MessageDialog } from "../MessageDialog";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -308,6 +309,37 @@ export const BookList: FunctionComponent = () => {
     // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
     useMountEffect(importReceivedFile);
 
+    // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
+    // a file that could not be added says so. When nothing was added, "No lost books found." shows if `reportNone`.
+    const showLostBooks = useCallback(
+        (result: LostBooks, reportNone: boolean) => {
+            if (result.outcome !== "searched") return;
+            result.failed.forEach((failure) => showToast(importFailureMessage(intl, failure)));
+            if (result.newest) arrive(result.newest);
+            else if (reportNone && result.failed.length === 0)
+                showToast(intl.formatMessage({ id: "no_lost_books_found" }));
+        },
+        [arrive, intl]
+    );
+
+    // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
+    // app's first run, when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`).
+    const [offeringBloomFolder, setOfferingBloomFolder] = useState(false);
+    // An effect, because the backend keeps whether the app has run before.
+    useMountEffect(() => {
+        backend()
+            .methods.takeFirstRunOffer()
+            .then(({ offer }) => setOfferingBloomFolder(offer))
+            .catch((e) => console.warn("Could not check for the Bloom folder.", e));
+    });
+    const acceptBloomFolderOffer = () => {
+        setOfferingBloomFolder(false);
+        backend()
+            .methods.importLostBooks({ pickFolder: true })
+            .then((result) => showLostBooks(result, false))
+            .catch((e) => console.warn("Could not search for lost books.", e));
+    };
+
     // An effect, because the downloads and the files that other apps send arrive in the backend, outside React. It
     // subscribes again when the UI language changes, because the messages that it shows are in that language.
     // DownloadBar shows how the downloads go.
@@ -321,6 +353,7 @@ export const BookList: FunctionComponent = () => {
                 )
             ),
             client.on("fileReceived", importReceivedFile),
+            client.on("oldBloomFolderBooksAdded", ({ newest }) => arrive(newest)),
         ];
         return () => unsubscribe.forEach((stop) => stop());
     }, [intl, arrive, importReceivedFile]);
@@ -407,7 +440,10 @@ export const BookList: FunctionComponent = () => {
     // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
     // what the host was told by the book list's last page. While a bundle is written, the host is told that books are
     // selected too, so that Back cancels it.
-    useEffect(() => reportSelecting(selecting || sharingBundle), [selecting, sharingBundle]);
+    useEffect(
+        () => reportSelecting(selecting || sharingBundle || offeringBloomFolder),
+        [selecting, sharingBundle, offeringBloomFolder]
+    );
 
     // An effect, because Back is pressed in the native host, outside React. It subscribes again when a dialog opens
     // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
@@ -416,9 +452,10 @@ export const BookList: FunctionComponent = () => {
             backend().on("endSelection", () => {
                 if (sharingBundle) cancelSharing();
                 else if (itemToDelete) setItemToDelete(undefined);
+                else if (offeringBloomFolder) setOfferingBloomFolder(false);
                 else endSelection();
             }),
-        [itemToDelete, endSelection, sharingBundle, cancelSharing]
+        [itemToDelete, endSelection, sharingBundle, cancelSharing, offeringBloomFolder]
     );
 
     // An effect, because the native host is outside React. On mount it says whether the page that loaded shows a shelf.
@@ -514,6 +551,7 @@ export const BookList: FunctionComponent = () => {
                     <BloomReaderAppBar
                         onOpenFile={openFileFromDevice}
                         onWifiBookReceived={announce}
+                        onLostBooks={showLostBooks}
                     />
                 )}
                 {booksJsx}
@@ -540,6 +578,16 @@ export const BookList: FunctionComponent = () => {
             </div>
 
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
+            {offeringBloomFolder && (
+                // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this
+                // text when it is tapped.
+                <MessageDialog
+                    title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
+                    message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
+                    onOk={acceptBloomFolderOffer}
+                    onCancel={() => setOfferingBloomFolder(false)}
+                />
+            )}
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

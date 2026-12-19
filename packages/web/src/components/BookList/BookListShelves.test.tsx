@@ -31,6 +31,7 @@ vi.mock("../../api/backend", () => ({
             deleteShelf,
             deleteBook,
             importReceivedFile: async () => ({ outcome: "none" }),
+            takeFirstRunOffer: async () => ({ offer: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

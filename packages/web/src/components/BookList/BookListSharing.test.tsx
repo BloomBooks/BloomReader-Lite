@@ -32,6 +32,7 @@ vi.mock("../../api/backend", () => ({
             setSelecting,
             setShelfOpen: async () => {},
             importReceivedFile: async () => ({ outcome: "none" }),
+            takeFirstRunOffer: async () => ({ offer: false }),
             shareBook,
             shareBundle,
             cancelShareBundle,

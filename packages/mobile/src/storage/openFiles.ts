@@ -167,6 +167,8 @@ export function createFileOpener(d: ImportDevice = device) {
         },
         /** Adds a book that arrived over WiFi from Bloom Editor, at a file:// URI. */
         importFromWifi: (uri: string): Promise<FileImport> => importFile(uri),
+        /** Adds a book or shelf that a search for lost books found, at a content:// URI. */
+        importFound: (uri: string): Promise<FileImport> => importFile(uri),
     };
 }
 
