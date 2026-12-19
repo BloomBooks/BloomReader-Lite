@@ -1,0 +1,150 @@
+/** @jsxImportSource @emotion/react **/
+import LibraryBooksIcon from "@mui/icons-material/LibraryBooks";
+import ShareIcon from "@mui/icons-material/Share";
+import UsbIcon from "@mui/icons-material/Usb";
+import WifiIcon from "@mui/icons-material/Wifi";
+import Divider from "@mui/material/Divider";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import SwipeableDrawer from "@mui/material/SwipeableDrawer";
+import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { FunctionComponent, ReactNode, useEffect, useState } from "react";
+import { useIntl } from "react-intl";
+import aboutBloom from "../../about/about_bloom.txt?raw";
+import aboutReader from "../../about/about_reader.txt?raw";
+import aboutSil from "../../about/about_sil.txt?raw";
+import releaseNotes from "../../about/release_notes.txt?raw";
+import { backend } from "../../api/backend";
+import { AboutDialog } from "./AboutDialog";
+import { DrawerHeader } from "./DrawerHeader";
+import { versionText as formatVersionText } from "./versionText";
+
+interface DrawerItem {
+    label: string;
+    icon?: ReactNode;
+    /** The About or Release Notes text that the item shows. An item without one belongs to a feature still to come. */
+    text?: string;
+}
+
+/**
+ * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
+ * features this app does not have yet are disabled.
+ *
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button (the backend sends
+ * `closeDrawer`) or chooses an item.
+ */
+export const NavigationDrawer: FunctionComponent<{
+    open: boolean;
+    /** The app's version, once the backend has said it. */
+    appVersion?: string;
+    onOpen: () => void;
+    onClose: () => void;
+}> = ({ open, appVersion, onOpen, onClose }) => {
+    const intl = useIntl();
+    const versionText =
+        appVersion &&
+        formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
+    const [dialog, setDialog] = useState<DrawerItem>();
+
+    // An effect, because Back is pressed in the native host, outside React.
+    useEffect(() => {
+        if (open) return backend().on("closeDrawer", onClose);
+    }, [open, onClose]);
+
+    const comingLater: DrawerItem[] = [
+        {
+            label: intl.formatMessage({ id: "receive_books_over_wifi" }),
+            icon: <WifiIcon />,
+        },
+        {
+            label: intl.formatMessage({ id: "receive_books_over_usb" }),
+            icon: <UsbIcon />,
+        },
+        {
+            label: intl.formatMessage({ id: "share_app" }),
+            icon: <ShareIcon />,
+        },
+        {
+            label: intl.formatMessage({ id: "open_bloompub_file" }),
+            icon: <LibraryBooksIcon />,
+        },
+        {
+            label: intl.formatMessage({ id: "open_bloombundle_file" }),
+            icon: <LibraryBooksIcon />,
+        },
+        {
+            label: intl.formatMessage({ id: "find_lost_books" }),
+            icon: <LibraryBooksIcon />,
+        },
+    ];
+    const about: DrawerItem[] = [
+        {
+            label: intl.formatMessage({ id: "release_notes" }),
+            text: releaseNotes,
+        },
+        {
+            label: intl.formatMessage({ id: "about_bloom_reader" }),
+            // It starts with the version and build date, when the app can say them.
+            text: versionText ? `${versionText}\n\n${aboutReader}` : aboutReader,
+        },
+        {
+            label: intl.formatMessage({ id: "about_bloom" }),
+            text: aboutBloom,
+        },
+        { label: intl.formatMessage({ id: "about_sil" }), text: aboutSil },
+    ];
+
+    const itemsJsx = (items: DrawerItem[]) =>
+        items.map((item) => (
+            <ListItemButton
+                key={item.label}
+                disabled={!item.text}
+                onClick={() => {
+                    onClose();
+                    setDialog(item);
+                }}
+            >
+                {item.icon && (
+                    <ListItemIcon sx={{ color: Color.primaryDark }}>
+                        {item.icon}
+                    </ListItemIcon>
+                )}
+                <ListItemText primary={item.label} />
+            </ListItemButton>
+        ));
+
+    return (
+        <>
+            <SwipeableDrawer
+                anchor="left"
+                open={open}
+                onOpen={onOpen}
+                onClose={onClose}
+                // A closed drawer leaves the page, as the existing Bloom Reader's drawer leaves the screen, so that
+                // nothing hidden in it is found by a screen reader or a search for the page's dialogs.
+                ModalProps={{ keepMounted: false }}
+                sx={{
+                    "& .MuiDrawer-paper": {
+                        // Android's DrawerLayout leaves at least 64dp of the screen uncovered.
+                        width: "min(350px, calc(100% - 64px))",
+                        color: Color.primaryDark,
+                    },
+                }}
+            >
+                <DrawerHeader versionText={versionText} />
+                <List>{itemsJsx(comingLater)}</List>
+                <Divider />
+                <List>{itemsJsx(about)}</List>
+            </SwipeableDrawer>
+            {dialog?.text && (
+                <AboutDialog
+                    title={dialog.label}
+                    text={dialog.text}
+                    onClose={() => setDialog(undefined)}
+                />
+            )}
+        </>
+    );
+};

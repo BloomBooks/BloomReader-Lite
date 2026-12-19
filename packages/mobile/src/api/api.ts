@@ -2,9 +2,11 @@ import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
 import { useContext, useMemo } from "react";
 import { BloomContext } from "../BloomContext";
+import * as Linking from "expo-linking";
 import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
+import { appVersion } from "../util/appVersion";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
@@ -20,6 +22,7 @@ export type HostHandlers = Pick<
     | "cancelDownloads"
     | "showToast"
     | "setSelecting"
+    | "setDrawerOpen"
 > & { bookOpened(bookPath: string): void };
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
@@ -42,6 +45,15 @@ export function bridgeHandlers(
     return {
         ...hostMethods,
         getBookCollection: () => frontendCollection(bookCollection),
+        getAppVersion: () => ({ version: appVersion() }),
+        // As in the existing Bloom Reader, a link that no app can open does nothing.
+        openExternally: async ({ url }) => {
+            try {
+                await Linking.openURL(url);
+            } catch (e) {
+                console.warn(`Could not open ${url}.`, e);
+            }
+        },
         getThumbnail: async ({ bookId }) => {
             const thumbPath = findBook(bookId)?.thumbPath;
             if (!thumbPath) throw new Error("The book has no thumbnail.");

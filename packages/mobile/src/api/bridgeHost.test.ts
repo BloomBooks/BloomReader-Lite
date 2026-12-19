@@ -4,10 +4,17 @@ import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails, deleteBookOrShelf } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
+    openURL: vi.fn(async (_url: string) => {}),
 }));
+
+// Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
+vi.mock("expo-constants", async () => ({
+    default: { expoConfig: (await import("../../app.config.js")).default },
+}));
+vi.mock("expo-linking", () => ({ openURL }));
 
 vi.mock("../BloomContext", () => ({ BloomContext: {} }));
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
@@ -75,6 +82,7 @@ const collection = {
 afterEach(() => {
     vi.restoreAllMocks();
     thumbnails.clear();
+    openURL.mockClear();
 });
 
 /**
@@ -101,6 +109,7 @@ function hostAndPage(showBookList = vi.fn(), bookOpened = vi.fn()) {
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
             setSelecting: vi.fn(),
+            setDrawerOpen: vi.fn(),
             bookOpened,
         })
     );
@@ -199,3 +208,31 @@ test("a message to a WebView that is not ready is logged, not thrown", () => {
     transport.send("{}");
     expect(warn.mock.calls[0][0]).toContain("not ready");
 });
+
+test("getAppVersion gives the version in app.config.js", async () => {
+    const appConfig = (await import("../../app.config.js")).default;
+    const { client } = hostAndPage();
+    expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
+    await expect(client.methods.getAppVersion()).resolves.toEqual({
+        version: appConfig.version,
+    });
+});
+
+test.each(["https://bloomlibrary.org", "mailto:someone@example.org"])(
+    "openExternally opens %s outside the app",
+    async (url) => {
+        const { client } = hostAndPage();
+        await client.methods.openExternally({ url });
+        expect(openURL.mock.calls).toEqual([[url]]);
+    }
+);
+
+test.each(["javascript:alert(1)", "file:///books/a.bloompub", "bloomlibrary.org"])(
+    "openExternally refuses %s",
+    async (url) => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { client } = hostAndPage();
+        await expect(client.methods.openExternally({ url })).rejects.toThrow();
+        expect(openURL).not.toHaveBeenCalled();
+    }
+);
