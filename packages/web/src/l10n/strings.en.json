@@ -2,5 +2,13 @@
     "app.bookList.talkingBook": {
         "message": "Talking Book",
         "description": "Shown under the title of a book that has recorded audio."
+    },
+    "app.bookList.bookAdded": {
+        "message": "{title} added or updated",
+        "description": "A short message when a book has arrived from Bloom Library. {title} is the book's title. The existing Bloom Reader shows this text in English only."
+    },
+    "app.bookList.downloadFailed": {
+        "message": "A problem occurred while downloading that book.",
+        "description": "A short message when a book from Bloom Library could not be downloaded. The existing Bloom Reader shows this text in English only."
     }
 }

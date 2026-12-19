@@ -8,20 +8,27 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
+/** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
+export type HostHandlers = Pick<
+    Handlers,
+    "showBookList" | "getDownloads" | "cancelDownloads" | "showToast"
+>;
+
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
-export function useBridgeHandlers(showBookList: () => void): Handlers {
+export function useBridgeHandlers(hostHandlers: HostHandlers): Handlers {
     const { bookCollection } = useContext(BloomContext);
     return useMemo(
-        () => bridgeHandlers(bookCollection, showBookList),
-        [bookCollection, showBookList]
+        () => bridgeHandlers(bookCollection, hostHandlers),
+        [bookCollection, hostHandlers]
     );
 }
 
 export function bridgeHandlers(
     bookCollection: StoredCollection,
-    showBookList: () => void
+    hostHandlers: HostHandlers
 ): Handlers {
     return {
+        ...hostHandlers,
         getBookCollection: () => frontendCollection(bookCollection),
         getThumbnail: async ({ bookId }) => {
             const path = bookPathFor(bookId);
@@ -41,7 +48,6 @@ export function bridgeHandlers(
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
             };
         },
-        showBookList,
     };
 }
 

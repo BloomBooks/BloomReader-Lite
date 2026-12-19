@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { backAction, screenAt } from "./Screen";
+import { backAction, opensInDeviceBrowser, screenAt } from "./Screen";
 
 test.each([
     ["file:///cache/web/index.html?booksUrlRoot=file%3A%2F%2F", "book-list"],
@@ -28,3 +28,14 @@ test.each([
         expect(backAction(screen, canGoBack)).toBe(action);
     }
 );
+
+test.each([
+    ["https://example.org/donate?external=true", true],
+    ["https://bloomlibrary.org/about?lang=fr&external=true", true],
+    ["https://bloomlibrary.org/about?external=false", false],
+    ["https://bloomlibrary.org/about?external=TRUE", false],
+    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false],
+    ["not a url", false],
+])("a link to %s opens in the device's browser: %s", (url, external) => {
+    expect(opensInDeviceBrowser(url)).toBe(external);
+});

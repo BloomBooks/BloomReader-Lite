@@ -24,7 +24,7 @@ const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 export const COLLECTION_FORMAT_VERSION = "4";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
-    newBook?: StoredBook;
+    newBook: StoredBook;
 }
 
 export function syncCollectionAndFetch(): Promise<StoredCollection> {

@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vite-plus/test";
 // A fake file system: each path holds a string.
 const { files, outcome } = vi.hoisted(() => ({
     files: new Map<string, string>(),
-    outcome: { of: "complete" as "complete" | "fail" | "pause" },
+    outcome: { of: "complete" as "complete" | "fail" | "pause" | "cancel" },
 }));
 
 vi.mock("expo-file-system", () => {
@@ -22,12 +22,19 @@ vi.mock("expo-file-system", () => {
             files.delete(this.uri);
         }
         static createDownloadTask(_url: string, destination: File) {
+            let cancelled = () => {};
             return {
+                // Like Expo's, cancel makes downloadAsync reject.
+                cancel: () => cancelled(),
                 downloadAsync: async () => {
                     // Like Expo's on Android, the download writes to its destination as the bytes arrive.
                     files.set(destination.uri, "part of the new book");
                     if (outcome.of === "fail")
                         throw new Error("The connection was lost");
+                    if (outcome.of === "cancel") {
+                        await new Promise<void>((resolve) => (cancelled = resolve));
+                        throw new Error("Cancelled");
+                    }
                     if (outcome.of === "pause") return null;
                     files.set(destination.uri, "the new book");
                     return destination;
@@ -90,6 +97,18 @@ test("a finished download replaces the book, and leaves no other file", async ()
 
 test("a download that fails part way leaves the earlier copy of the book as it was", async () => {
     await expect(download("fail")).rejects.toThrow();
+    expect([...files]).toEqual([[bookPath, "the old book"]]);
+});
+
+test("a cancelled download leaves the earlier copy of the book as it was, and no part of the new one", async () => {
+    outcome.of = "cancel";
+    const done = downloadBookFile(
+        "https://example.org/Spider.bloompub",
+        bookPath,
+        () => {},
+        (task) => setTimeout(() => task.cancel(), 0)
+    );
+    await expect(done).rejects.toThrow("Cancelled");
     expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
 
