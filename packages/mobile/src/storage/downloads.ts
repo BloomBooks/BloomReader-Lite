@@ -1,12 +1,19 @@
-import { downloadFileName, titleFromFileName } from "@shared/books/downloadNames";
+import {
+    downloadFileName,
+    isShelfDownload,
+    titleFromFileName,
+} from "@shared/books/downloadNames";
 import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
-import type { Book } from "@shared/models/BookOrShelf";
-import { bookForFrontend } from "@shared/books/storedCollection";
+import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
+import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
 import type { DownloadTask } from "expo-file-system";
 import { bookIdFor } from "../api/bookIds";
 import { Locations } from "../constants/Locations";
-import { importBookToCollection } from "../models/BookCollection";
+import {
+    importBookToCollection,
+    importShelfToCollection,
+} from "../models/BookCollection";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { downloadBookFile } from "./downloadBook";
@@ -27,10 +34,14 @@ export type EmitDownloadEvent = <E extends DownloadEvent>(
 export type DownloadDevice = {
     /** The path of the book file for a name from downloadFileName. */
     bookPathFor: (fileName: string) => string;
-    /** Downloads the file to bookPath, as downloadBookFile does. */
+    /** Downloads the file to the path given, as downloadBookFile does. */
     download: typeof downloadBookFile;
     /** Puts the downloaded book into the collection, and gives the book as the frontend sees it. */
     addBook: (bookPath: string) => Promise<Book>;
+    /** The path of the shelf file for a name from downloadFileName. */
+    shelfPathFor: (fileName: string) => string;
+    /** Puts the downloaded shelf into the collection, and gives the shelf as the frontend sees it. */
+    addShelf: (shelfPath: string) => Promise<Shelf>;
 };
 
 const device: DownloadDevice = {
@@ -46,6 +57,12 @@ const device: DownloadDevice = {
         );
         return bookForFrontend(newBook, bookIdFor(newBook.filepath));
     },
+    shelfPathFor: (fileName) => {
+        ensureFolder(Locations.BooksFolder);
+        return Path.join(Locations.BooksFolder, `${fileName}.bloomshelf`);
+    },
+    addShelf: async (shelfPath) =>
+        shelfForFrontend(await importShelfToCollection(shelfPath)),
 };
 
 type Running = {
@@ -56,14 +73,15 @@ type Running = {
 };
 
 /**
- * Downloads books from Bloom Library and tells the frontend how they go. Several may run at once, as in the existing
+ * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
+ * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at once, as in the existing
  * Bloom Reader, and cancelling stops them all. Each download sends `downloadProgress` as bytes arrive, then
  * `downloadDone`, `downloadFailed` or `downloadCancelled`. A download that does not finish leaves no file behind
  * (see downloadBookFile).
  */
 export function createDownloadService(
     emit: EmitDownloadEvent,
-    { bookPathFor, download, addBook }: DownloadDevice = device
+    { bookPathFor, download, addBook, shelfPathFor, addShelf }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
 
@@ -84,7 +102,9 @@ export function createDownloadService(
             emit("downloadFailed", { downloads: downloads() });
             return;
         }
-        const bookPath = bookPathFor(fileName);
+        const [pathFor, add]: [(name: string) => string, (path: string) => Promise<BookOrShelf>] =
+            isShelfDownload(url) ? [shelfPathFor, addShelf] : [bookPathFor, addBook];
+        const filePath = pathFor(fileName);
         const entry: Running = {
             title: titleFromFileName(fileName),
             progress: 0,
@@ -93,12 +113,12 @@ export function createDownloadService(
         running.add(entry);
         emit("downloadProgress", { downloads: downloads() });
 
-        let book: Book | undefined;
+        let item: BookOrShelf | undefined;
         try {
             // Once the download ends, Cancel cannot stop this book: a finished one has its file in place.
             const finished = await download(
                 url,
-                bookPath,
+                filePath,
                 ({ bytesWritten, totalBytes }) => {
                     // totalBytes is not positive until the server says how long the file is.
                     if (totalBytes <= 0) return;
@@ -113,14 +133,14 @@ export function createDownloadService(
                     if (entry.cancelled) task.cancel();
                 }
             ).finally(() => running.delete(entry));
-            if (finished) book = await addBook(bookPath);
+            if (finished) item = await add(filePath);
         } catch (e) {
             if (!entry.cancelled) {
                 console.warn(`[downloads] ${url} failed: ${describeError(e)}`);
             }
         }
 
-        if (book) emit("downloadDone", { book, downloads: downloads() });
+        if (item) emit("downloadDone", { item, downloads: downloads() });
         else if (entry.cancelled) emit("downloadCancelled", { downloads: downloads() });
         else emit("downloadFailed", { downloads: downloads() });
     }

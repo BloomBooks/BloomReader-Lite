@@ -36,28 +36,46 @@ const mockHandlers: Handlers = {
                 hasThumbnail: true,
                 modifiedAt: 1693406201.6894588,
             },
-            // Books with no files, which show the list's order, a book with no thumbnail, the speaker icon and a
-            // title that wraps. Only the book above opens.
+            // Books with no files, which show the list's order, a book with no thumbnail, the speaker icon, a title
+            // that wraps, and books on a shelf and on a shelf inside it. Only the book above opens.
             ...(
                 [
-                    ["Book 10", []],
-                    ["book 2", []],
+                    ["Book 10", [], []],
+                    ["book 2", [], []],
                     [
                         "A talking book with a title long enough to wrap onto a second line",
                         ["talkingBook"],
+                        [],
                     ],
+                    ["Elephant", [], ["bookshelf:animals"]],
+                    ["Owl", [], ["bookshelf:birds"]],
                 ] as const
-            ).map(([title, features]) => ({
+            ).map(([title, features, tags]) => ({
                 id: title,
                 title,
                 allTitles: {},
-                tags: [],
+                tags: [...tags],
                 features: [...features],
                 hasThumbnail: false,
                 modifiedAt: 1,
             })),
         ],
-        shelves: [],
+        shelves: [
+            {
+                id: "animals",
+                label: [{ en: "Animals", fr: "Animaux" }],
+                name: "Animals",
+                color: "ffcc00",
+                tags: [],
+            },
+            {
+                id: "birds",
+                label: [{ en: "Birds", fr: "Oiseaux" }],
+                name: "Birds",
+                color: "1d4f91",
+                tags: ["bookshelf:animals"],
+            },
+        ],
     }),
 
     getThumbnail: ({ bookId }) => ({
@@ -83,9 +101,12 @@ const mockHandlers: Handlers = {
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>
         console.info(`The mock backend does not delete "${bookId}".`),
+    deleteShelf: ({ shelfId }) =>
+        console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
     setSelecting: () => {},
     setDrawerOpen: () => {},
+    setShelfOpen: () => {},
 
     // The web app's own version, since a browser has no app to ask.
     getAppVersion: () => ({ version: webVersion }),

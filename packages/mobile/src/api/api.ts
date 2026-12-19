@@ -23,6 +23,7 @@ export type HostHandlers = Pick<
     | "showToast"
     | "setSelecting"
     | "setDrawerOpen"
+    | "setShelfOpen"
 > & { bookOpened(bookPath: string): void };
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
@@ -64,6 +65,12 @@ export function bridgeHandlers(
             const book = findBook(bookId);
             if (!book) throw new Error("The book is not in the collection.");
             await deleteBookOrShelf(book);
+        },
+        // Deletes what is on the shelf too, as the existing Bloom Reader does.
+        deleteShelf: async ({ shelfId }) => {
+            const shelf = bookCollection.shelves.find((s) => s.id === shelfId);
+            if (!shelf) throw new Error("The shelf is not in the collection.");
+            await deleteBookOrShelf(shelf);
         },
         openBook: async ({ bookId }) => {
             const bookPath = bookPathFor(bookId);

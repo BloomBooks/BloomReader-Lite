@@ -5,14 +5,22 @@ const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
 
 // The books folders, as a map from each file's URL to its modification time.
-const { folderFiles, deleteBooksAndShelves, importBookFile } = vi.hoisted(
+const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = vi.hoisted(
     () => ({
         folderFiles: new Map<string, number>(),
+        unlinked: [] as string[],
         deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
         importBookFile: vi.fn(async (filepath: string) => {
             if (filepath.includes("bad")) throw new Error("not a zip");
             return { filepath, title: "The Moon and the Cap" };
         }),
+        importShelfFile: vi.fn(async (filepath: string) => ({
+            filepath,
+            id: "animals",
+            label: [{ en: "Animals" }],
+            color: "ffcc00",
+            modifiedAt: 2,
+        })),
     })
 );
 
@@ -34,6 +42,7 @@ vi.mock("expo-file-system", () => ({
 vi.mock("../storage/BookStorage", () => ({
     deleteBooksAndShelves,
     importBookFile,
+    importShelfFile,
     getBookFolderFiles: async () => [...folderFiles.keys()],
 }));
 vi.mock("../util/BRAnalytics", () => ({ addedBooks: () => {} }));
@@ -44,12 +53,14 @@ vi.mock("../util/ErrorLog", () => ({
 vi.mock("../util/FileUtil", () => ({
     isBookFile: () => true,
     isShelfFile: () => false,
+    safeUnlink: (path: string) => unlinked.push(path),
 }));
 
 const {
     deleteBookOrShelf,
     getCurrentCollection,
     importBookToCollection,
+    importShelfToCollection,
     subscribeToCollectionChanges,
     updateBookListFormatIfNeeded,
     syncCollectionAndFetch,
@@ -328,4 +339,41 @@ test("deleting a book deletes its files and leaves the other books in the collec
     expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
         otherBook,
     ]);
+});
+test("deleting a shelf deletes its file and the files of everything on it, at any depth, and nothing else", async () => {
+    const animals = { id: "animals", label: [{ en: "Animals" }], color: "ffcc00", filepath: "file:///Books/Animals.bloomshelf", modifiedAt: 1, tags: [] };
+    const birds = { id: "birds", label: [{ en: "Birds" }], color: "1d4f91", filepath: "file:///Books/Birds.bloomshelf", modifiedAt: 1, tags: ["bookshelf:animals"] };
+    const elephant = { filepath: "file:///Books/Elephant.bloompub", title: "Elephant", tags: ["bookshelf:animals"] };
+    const owl = { filepath: "file:///Books/Owl.bloompub", title: "Owl", tags: ["bookshelf:birds"] };
+    stored.set("bloomreader.books.books", JSON.stringify([sampleBook, elephant, owl]));
+    stored.set("bloomreader.books.shelves", JSON.stringify([animals, birds]));
+
+    const remaining = await deleteBookOrShelf(animals);
+
+    expect(deleteBooksAndShelves).toHaveBeenCalledExactlyOnceWith([animals, elephant, birds, owl]);
+    expect(remaining).toEqual({ books: [sampleBook], shelves: [] });
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([]);
+});
+
+test("a shelf that is imported, such as one downloaded, takes the place of the shelf with its id", async () => {
+    const older = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "file:///Books/Animals.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([older]));
+
+    const shelf = await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(shelf.label).toEqual([{ en: "Animals" }]);
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([shelf]);
+});
+
+test("a shelf that is imported from another file deletes the file of the shelf with its id, which would otherwise come back", async () => {
+    const older = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+    const other = { id: "birds", label: [{ en: "Birds" }], color: "000000", filepath: "file:///Books/Birds.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([older, other]));
+    unlinked.length = 0;
+
+    const shelf = await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(unlinked).toEqual(["file:///Books/Wildlife.bloomshelf"]);
+    expect(deleteBooksAndShelves).not.toHaveBeenCalled();
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([other, shelf]);
 });

@@ -84,6 +84,8 @@ export const WebviewHost: FunctionComponent = () => {
     // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
     // shows neither.
     const [drawerOpen, setDrawerOpen] = useState(false);
+    // Whether the book list shows a shelf, as it last said. Each time the book list loads, it says which it shows.
+    const [shelfOpen, setShelfOpen] = useState(false);
 
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
@@ -91,15 +93,17 @@ export const WebviewHost: FunctionComponent = () => {
             screen,
             library?.canGoBack ?? false,
             selecting,
-            drawerOpen
+            drawerOpen,
+            shelfOpen
         );
         if (action === "leave-app") return false;
         if (action === "close-drawer") sendEvent(transport, "closeDrawer", {});
         else if (action === "end-selection") sendEvent(transport, "endSelection", {});
+        else if (action === "close-shelf") sendEvent(transport, "closeShelf", {});
         else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, selecting, drawerOpen, transport, showBookList]);
+    }, [screen, library?.canGoBack, selecting, drawerOpen, shelfOpen, transport, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -139,6 +143,7 @@ export const WebviewHost: FunctionComponent = () => {
                 ToastAndroid.show(message, ToastAndroid.SHORT),
             setSelecting: ({ selecting }) => setSelecting(selecting),
             setDrawerOpen: ({ open }) => setDrawerOpen(open),
+            setShelfOpen: ({ open }) => setShelfOpen(open),
             bookOpened: pageData.bookOpened,
         }),
         [showBookList, downloads, pageData]

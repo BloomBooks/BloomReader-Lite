@@ -8,6 +8,7 @@ import {
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
+    parseShelfFile,
     withoutItems,
     withoutMissingFiles,
 } from "./storedCollection";
@@ -35,6 +36,46 @@ function shelf(id: string, fields: Partial<StoredShelf> = {}): StoredShelf {
         ...fields,
     };
 }
+
+test("a new shelf takes the place of a shelf from the same file, whatever its id", () => {
+    const result = mergeIntoCollection(
+        { books: [], shelves: [shelf("old", { filepath: "file:///Books/Animals.bloomshelf" }), shelf("s2")] },
+        { books: [], shelves: [shelf("new", { filepath: "file:///Books/Animals.bloomshelf" })] }
+    );
+    expect(result.shelves.map((s) => s.id)).toEqual(["s2", "new"]);
+});
+
+describe("parseShelfFile", () => {
+    test("reads a shelf file's fields", () => {
+        expect(
+            parseShelfFile(
+                JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: ["bookshelf:b"], title: "T" })
+            )
+        ).toEqual({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: ["bookshelf:b"], title: "T" });
+    });
+    test("reads tags and a title that are missing or not strings as none", () => {
+        expect(
+            parseShelfFile(
+                JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: null, title: null })
+            )
+        ).toEqual({ id: "a", label: [{ en: "A" }], color: "ffcc00", tags: [], title: undefined });
+        expect(
+            parseShelfFile(JSON.stringify({ id: "a", label: [{ en: "A" }], color: "ffcc00" }))
+        ).toMatchObject({ tags: [] });
+    });
+    test("reads a missing colour as white and a missing label as empty, as the existing Bloom Reader does", () => {
+        expect(parseShelfFile(JSON.stringify({ id: "a" }))).toMatchObject({
+            id: "a",
+            color: "ffffff",
+            label: [],
+        });
+    });
+    test("refuses a file without an id", () => {
+        expect(() =>
+            parseShelfFile(JSON.stringify({ label: [{ en: "A" }], color: "ffcc00" }))
+        ).toThrow();
+    });
+});
 
 const paths = (collection: StoredCollection) =>
     collection.books.map((b) => b.filepath);
@@ -231,9 +272,29 @@ describe("collectionForFrontend", () => {
                 },
             ],
             shelves: [
-                { id: "s", label: [{ en: "s" }], color: "blue", tags: [] },
+                { id: "s", label: [{ en: "s" }], name: "s", color: "blue", tags: [] },
             ],
         });
+    });
+
+    test("names each shelf by its file, without the folder, the extension or percent-escapes", () => {
+        const collection = {
+            books: [],
+            shelves: [shelf("s", { filepath: "file:///Books/My%20Animals.bloomshelf" })],
+        };
+        expect(collectionForFrontend(collection, (b) => b.filepath).shelves[0].name).toBe(
+            "My Animals"
+        );
+    });
+
+    test("gives a shelf the title in its file, and none when its file has none", () => {
+        const collection = {
+            books: [],
+            shelves: [shelf("a", { title: "Animals" }), shelf("b")],
+        };
+        const shelves = collectionForFrontend(collection, (b) => b.filepath).shelves;
+        expect(shelves[0].title).toBe("Animals");
+        expect(shelves[1].title).toBeUndefined();
     });
 
     test("reads tags that are not a list of strings as no tags, and still gives the rest of the collection", () => {
