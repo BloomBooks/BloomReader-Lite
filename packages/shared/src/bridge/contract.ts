@@ -165,8 +165,9 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the book list has books selected. While it has, Android's Back button ends the
-         * selection (see `endSelection`) instead of leaving the app.
+         * Tells the backend whether the book list has books selected, or shows a dialog of its own. While it does,
+         * Android's Back button sends `endSelection`, which closes the dialog or else ends the selection, instead of
+         * leaving the app.
          */
         setSelecting: {
             params: z.object({ selecting: z.boolean() }),
@@ -236,6 +237,52 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        /**
+         * Sends the book's file through the system's share sheet, whose title is `dialogTitle`. It resolves once the
+         * sheet is shown, without waiting for the user to choose.
+         */
+        shareBook: {
+            params: z.object({ bookId: z.string(), dialogTitle: z.string() }),
+            result: z.void(),
+        },
+        /**
+         * Writes the books and shelves into one bundle (see packBundle) and sends it through the system's share sheet,
+         * as the existing Bloom Reader shares a shelf or several items. It resolves once the sheet is shown, or with
+         * `cancelled` when `cancelShareBundle` stopped it first. It rejects when the bundle cannot be written, and
+         * leaves no bundle behind. Writing many large books on a slow phone takes a while. A client whose request
+         * fails, a timeout included, sends `cancelShareBundle`, because a timeout does not stop the backend.
+         */
+        shareBundle: {
+            params: z.object({
+                bookIds: z.array(z.string()),
+                shelfIds: z.array(z.string()),
+                dialogTitle: z.string(),
+            }),
+            result: z.object({ cancelled: z.boolean() }),
+            timeoutMs: 5 * 60_000,
+        },
+        /** Stops the bundle that `shareBundle` is writing, for the Cancel button of the dialog shown meanwhile. */
+        cancelShareBundle: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
+         * Sends a copy of the app's own installed APK through the system's share sheet, as the drawer's "Share Bloom
+         * Reader app" dialog does on Android. It rejects when the copy cannot be made.
+         */
+        shareApp: {
+            params: z.object({ dialogTitle: z.string() }),
+            result: z.void(),
+        },
+        /** Sends text, such as a link to the app's store page, through the system's share sheet. */
+        shareText: {
+            params: z.object({
+                text: z.string(),
+                subject: z.string(),
+                dialogTitle: z.string(),
+            }),
+            result: z.void(),
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
@@ -256,7 +303,10 @@ export const contract = {
         downloadFailed: z.object({ downloads: downloadsSchema }),
         /** The download was cancelled and left no file behind. */
         downloadCancelled: z.object({ downloads: downloadsSchema }),
-        /** Android's Back button was pressed while the book list had books selected: the list clears the selection. */
+        /**
+         * Android's Back button was pressed while the book list had books selected or showed a dialog of its own: the
+         * list closes the dialog, or else clears the selection.
+         */
         endSelection: z.object({}),
         /**
          * Android's Back button was pressed while the navigation drawer or one of its dialogs was showing: the dialog

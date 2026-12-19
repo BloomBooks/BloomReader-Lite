@@ -1,0 +1,139 @@
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { IntlProvider } from "react-intl";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { englishMessages } from "../../l10n/messages";
+import { BloomReaderAppBar } from "../BookList/AppBar";
+
+const { listeners, setDrawerOpen, shareApp, shareText, showToast } = vi.hoisted(() => ({
+    listeners: new Map<string, Set<(params: unknown) => void>>(),
+    setDrawerOpen: vi.fn(async (_params: { open: boolean }) => {}),
+    shareApp: vi.fn(async (_params: { dialogTitle: string }) => {}),
+    shareText: vi.fn(async (_params: unknown) => {}),
+    showToast: vi.fn(async (_params: { message: string }) => {}),
+}));
+vi.mock("../../api/backend", () => ({
+    backend: () => ({
+        methods: {
+            setDrawerOpen,
+            getAppVersion: async () => ({ version: "3.4.0" }),
+            shareApp,
+            shareText,
+            showToast,
+        },
+        on: (event: string, listener: (params: unknown) => void) => {
+            const set = listeners.get(event) ?? new Set();
+            listeners.set(event, set.add(listener));
+            return () => set.delete(listener);
+        },
+    }),
+}));
+
+// Tells React that act() wraps each update here, as in a test renderer.
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(async () => {
+    listeners.clear();
+    [setDrawerOpen, shareApp, shareText, showToast].forEach((fn) => fn.mockClear());
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+        root.render(
+            <IntlProvider locale="en" messages={englishMessages}>
+                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={() => {}} />
+            </IntlProvider>
+        )
+    );
+});
+
+afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+});
+
+const dialog = () => document.querySelector<HTMLElement>(".MuiDialog-paper");
+const button = (text: string) =>
+    [...(dialog()?.querySelectorAll<HTMLElement>("button") ?? [])].find(
+        (b) => b.textContent === text
+    );
+
+/** Waits for MUI's transitions, which take real time, until the condition holds. */
+async function until(condition: () => boolean) {
+    for (let i = 0; i < 100 && !condition(); i++)
+        await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(condition()).toBe(true);
+}
+
+/** Opens the drawer and chooses "Share Bloom Reader app". */
+async function openShareDialog() {
+    await act(async () =>
+        document
+            .querySelector<HTMLElement>('button[aria-label="Open navigation drawer"]')!
+            .click()
+    );
+    const item = () =>
+        [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
+            (b) => b.textContent === "Share Bloom Reader app"
+        );
+    await until(() => item() !== undefined);
+    await act(async () => item()!.click());
+    await until(() => button("Share") !== undefined);
+}
+
+test("Share Bloom Reader app shows the dialog with Share, the store link and Cancel, and Back closes it", async () => {
+    await openShareDialog();
+    expect(dialog()!.textContent).toContain("Share this Bloom Reader app with a friend!");
+    expect(button("Share the link to get Bloom Reader on Google Play")).toBeDefined();
+    // So that Back closes the dialog.
+    expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: true });
+    await act(async () => listeners.get("closeDrawer")?.forEach((listener) => listener({})));
+    await until(() => dialog() === null);
+    expect(shareApp).not.toHaveBeenCalled();
+    expect(shareText).not.toHaveBeenCalled();
+});
+
+test("Share closes the dialog and shares the app's APK", async () => {
+    await openShareDialog();
+    await act(async () => button("Share")!.click());
+    await until(() => dialog() === null);
+    expect(shareApp.mock.calls).toEqual([[{ dialogTitle: "Share App via" }]]);
+    expect(showToast).not.toHaveBeenCalled();
+});
+
+test("Share shows the existing Bloom Reader's message when the APK cannot be shared", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    shareApp.mockRejectedValueOnce(new Error("no APK"));
+    await openShareDialog();
+    await act(async () => button("Share")!.click());
+    await until(() => showToast.mock.calls.length > 0);
+    expect(showToast.mock.calls).toEqual([[{ message: "Failed to share app file." }]]);
+});
+
+test("the link closes the dialog and shares the existing Bloom Reader's text with the store page", async () => {
+    await openShareDialog();
+    await act(async () => button("Share the link to get Bloom Reader on Google Play")!.click());
+    await until(() => dialog() === null);
+    expect(shareText.mock.calls).toEqual([
+        [
+            {
+                text:
+                    "\nRead Bloom books with the Bloom Reader app:\n\n" +
+                    "https://play.google.com/store/apps/details?id=org.sil.bloom.reader \n\n",
+                subject: "Bloom Reader",
+                dialogTitle: "Share Link via",
+            },
+        ],
+    ]);
+});
+
+test("Cancel closes the dialog and shares nothing", async () => {
+    await openShareDialog();
+    await act(async () => button("Cancel")!.click());
+    await until(() => dialog() === null);
+    expect(shareApp).not.toHaveBeenCalled();
+    expect(shareText).not.toHaveBeenCalled();
+});

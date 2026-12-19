@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
-import { FileSink, ReadBytes, unpackBundle } from "./bundle";
+import {
+    BundleEntry,
+    FileSink,
+    nameInBundle,
+    namesInBundle,
+    packBundle,
+    ReadBytes,
+    unpackBundle,
+} from "./bundle";
 
 // gnu-long-names.bloombundle was made by GNU tar 1.35 with --format=gnu, as the existing Bloom Reader writes bundles. It
 // holds, in order: "First Book.bloompub", a .bloomd whose name is longer than a tar header's 100 bytes,
@@ -132,4 +140,141 @@ describe("unpackBundle", () => {
             expect(lengths).toEqual([512]);
         }
     );
+});
+
+/** A file in memory, for packBundle, that records whether it was closed. */
+function entry(name: string, content: string | Uint8Array) {
+    const bytes = typeof content === "string" ? new TextEncoder().encode(content) : content;
+    const state = { closed: false };
+    const value: BundleEntry = {
+        name,
+        size: bytes.length,
+        open: () => ({
+            read: reader(bytes),
+            close: () => {
+                state.closed = true;
+            },
+        }),
+    };
+    return { entry: value, state };
+}
+
+/** Packs the entries into one array of bytes. */
+async function pack(entries: BundleEntry[]): Promise<Uint8Array> {
+    const chunks: Uint8Array[] = [];
+    await packBundle(entries, {
+        write: async (chunk) => {
+            chunks.push(chunk.slice());
+        },
+    });
+    return new Uint8Array(Buffer.concat(chunks));
+}
+
+describe("nameInBundle", () => {
+    test("puts a .bloompub in as .bloomd, as the existing Bloom Reader does, and keeps other names", () => {
+        expect(nameInBundle("The Moon.bloompub")).toBe("The Moon.bloomd");
+        expect(nameInBundle("Upper.BLOOMPUB")).toBe("Upper.bloomd");
+        expect(nameInBundle("animals.bloomshelf")).toBe("animals.bloomshelf");
+    });
+});
+
+describe("namesInBundle", () => {
+    test("numbers a name that would arrive as the same file as an earlier one, and leaves other names alone", () => {
+        expect(
+            namesInBundle([
+                "Moon.bloompub",
+                "Moon.BLOOMPUB",
+                "Moon.bloomd",
+                "Moon (2).bloompub",
+                "moon.bloompub",
+                "animals.bloomshelf",
+                "animals.bloomshelf",
+            ])
+        ).toEqual([
+            "Moon.bloomd",
+            "Moon (2).bloomd",
+            "Moon (3).bloomd",
+            "Moon (2) (2).bloomd",
+            "moon.bloomd",
+            "animals.bloomshelf",
+            "animals (2).bloomshelf",
+        ]);
+    });
+});
+
+describe("packBundle", () => {
+    test("writes books and shelves that unpackBundle reads back, books as .bloomd, in the order given", async () => {
+        const big = "0123456789\n".repeat(30000);
+        const files = [
+            entry("First Book.bloompub", "book one bytes"),
+            entry("animals.bloomshelf", '{"id":"animals"}'),
+            entry("Big.bloompub", big),
+        ];
+        const bundle = await pack(files.map((f) => f.entry));
+
+        expect(bundle.length % 512).toBe(0);
+        const { names, text } = await unpack(bundle);
+        expect(names).toEqual(["First Book.bloomd", "animals.bloomshelf", "Big.bloomd"]);
+        expect(text("First Book.bloomd")).toBe("book one bytes");
+        expect(text("animals.bloomshelf")).toBe('{"id":"animals"}');
+        expect(text("Big.bloomd")).toBe(big);
+        expect(files.every((f) => f.state.closed)).toBe(true);
+    });
+
+    test("writes a GNU long-name entry for a name of 100 bytes or more, and a UTF-8 name", async () => {
+        const long = `${"Ñ".repeat(60)}.bloompub`; // 120 bytes in UTF-8, so the name is longer than the header's field
+        const exactly100 = `${"a".repeat(93)}.bloomd`;
+        const bundle = await pack([
+            entry(long, "long"),
+            entry(exactly100, "hundred"),
+            entry("Ñandú.bloompub", "short"),
+        ].map((f) => f.entry));
+
+        // The first header is the long-name entry, as GNU tar and the existing Bloom Reader write it.
+        expect(new TextDecoder().decode(bundle.subarray(0, 13))).toBe("././@LongLink");
+        expect(String.fromCharCode(bundle[156])).toBe("L");
+        const { names, text } = await unpack(bundle);
+        const longInBundle = `${"Ñ".repeat(60)}.bloomd`;
+        expect(names).toEqual([longInBundle, exactly100, "Ñandú.bloomd"]);
+        expect(text(longInBundle)).toBe("long");
+        expect(text(exactly100)).toBe("hundred");
+        expect(text("Ñandú.bloomd")).toBe("short");
+    });
+
+    test("keeps both of two books whose names differ only in the case of .bloompub", async () => {
+        const bundle = await pack(
+            [entry("Moon.bloompub", "first"), entry("Moon.BLOOMPUB", "second")].map((f) => f.entry)
+        );
+        const { names, text } = await unpack(bundle);
+        expect(names).toEqual(["Moon.bloomd", "Moon (2).bloomd"]);
+        expect(text("Moon.bloomd")).toBe("first");
+        expect(text("Moon (2).bloomd")).toBe("second");
+    });
+
+    test("writes an empty archive, which unpacks to nothing, for no files", async () => {
+        const bundle = await pack([]);
+        expect(bundle).toEqual(new Uint8Array(1024));
+        expect((await unpack(bundle)).names).toEqual([]);
+    });
+
+    test("refuses a file that is shorter than its size, after closing it", async () => {
+        const short = entry("Short.bloompub", "abc");
+        short.entry.size = 10;
+        await expect(pack([short.entry])).rejects.toThrow("shorter than its size");
+        expect(short.state.closed).toBe(true);
+    });
+
+    test("stops at the first write that throws, which is how a caller cancels it", async () => {
+        const file = entry("Book.bloompub", "bytes");
+        let writes = 0;
+        await expect(
+            packBundle([file.entry], {
+                write: async () => {
+                    if (++writes === 2) throw new Error("cancelled");
+                },
+            })
+        ).rejects.toThrow("cancelled");
+        expect(writes).toBe(2);
+        expect(file.state.closed).toBe(true);
+    });
 });

@@ -46,5 +46,13 @@
     "app.wifi.picture": {
         "message": "depiction of a book transferring from a laptop to a mobile device",
         "description": "What a screen reader says for the picture at the top of Receive books via WiFi, which shows a laptop, a book, an arrow and a phone. The existing Bloom Reader has this text in English only."
+    },
+    "app.share.booksPicture": {
+        "message": "depiction of books transferring from one mobile device to another",
+        "description": "What a screen reader says for the picture in the dialog that shows while books are prepared for sharing, which shows two phones, a book and an arrow. The existing Bloom Reader has this text in English only."
+    },
+    "app.share.appPicture": {
+        "message": "depiction of Bloom Reader transferring from one mobile device to another",
+        "description": "What a screen reader says for the picture at the top of the Share Bloom Reader app dialog, which shows two phones and an arrow. The existing Bloom Reader has this text in English only."
     }
 }

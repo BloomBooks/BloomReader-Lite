@@ -122,6 +122,15 @@ const mockHandlers: Handlers = {
     // A browser cannot listen for Bloom Editor.
     startWifiReceive: () => console.info("The mock backend receives no books over WiFi."),
     stopWifiReceive: () => {},
+    // A browser has no share sheet that the mock backend could show.
+    shareBook: ({ bookId }) => console.info(`The mock backend does not share "${bookId}".`),
+    shareBundle: ({ bookIds, shelfIds }) => {
+        console.info("The mock backend does not share", { bookIds, shelfIds });
+        return { cancelled: false };
+    },
+    cancelShareBundle: () => {},
+    shareApp: () => console.info("The mock backend does not share the app."),
+    shareText: ({ text }) => console.info(`The mock backend does not share: ${text}`),
 };
 
 function mockBookFolder(bookId: string): URL {

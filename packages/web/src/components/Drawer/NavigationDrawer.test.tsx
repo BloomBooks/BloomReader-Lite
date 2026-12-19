@@ -196,7 +196,6 @@ describe("items", () => {
 
     test.each([
         "Receive books via USB",
-        "Share Bloom Reader app",
         "Find lost books",
     ])("%s is disabled until its feature is built", async (label) => {
         await openDrawer();
