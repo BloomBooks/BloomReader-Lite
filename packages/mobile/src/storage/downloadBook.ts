@@ -24,7 +24,7 @@ export async function downloadBookFile(
     url: string,
     bookPath: string,
     onProgress: (progress: DownloadProgress) => void,
-    onTaskCreated: (task: DownloadTask) => void
+    onTaskCreated: (task: Pick<DownloadTask, "cancel">) => void
 ): Promise<boolean> {
     const downloadPath = Path.join(
         Locations.DownloadsFolder,
@@ -33,9 +33,19 @@ export async function downloadBookFile(
     const downloadFile = new File(downloadPath);
     try {
         const task = File.createDownloadTask(url, downloadFile, { onProgress });
-        onTaskCreated(task);
-        // Rejects when the server answers with an error status, or the connection fails.
-        if (!(await task.downloadAsync())) return false;
+        // Expo's Android task (58.0.17) leaves downloadAsync unsettled when it sees the cancel between two reads, so the
+        // cancel ends the wait here itself.
+        const cancelled = new Promise<never>((_, reject) =>
+            onTaskCreated({
+                cancel: () => {
+                    task.cancel();
+                    reject(new Error("Cancelled"));
+                },
+            })
+        );
+        // Rejects when the server answers with an error status, the connection fails, or the download is cancelled.
+        if (!(await Promise.race([task.downloadAsync(), cancelled])))
+            return false;
         // The two folders are on the same file system, so this renames the file in one step.
         await downloadFile.move(new File(bookPath), { overwrite: true });
         return true;

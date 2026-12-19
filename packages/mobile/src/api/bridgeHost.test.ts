@@ -91,7 +91,15 @@ function hostAndPage(showBookList = vi.fn()) {
     };
     const hostTransport = createWebViewHostTransport();
     hostTransport.setWebView(webView);
-    createServer(hostTransport, bridgeHandlers(storedCollection, showBookList));
+    createServer(
+        hostTransport,
+        bridgeHandlers(storedCollection, {
+            showBookList,
+            getDownloads: vi.fn(),
+            cancelDownloads: vi.fn(),
+            showToast: vi.fn(),
+        })
+    );
     const client = createClient(createWebViewPageTransport(window), {
         timeoutMs: 1000,
     });

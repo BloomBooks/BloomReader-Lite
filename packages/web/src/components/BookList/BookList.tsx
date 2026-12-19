@@ -14,12 +14,38 @@ import {
     isShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useState } from "react";
-import { FormattedMessage } from "react-intl";
+import { FunctionComponent, useEffect, useRef, useState } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
+import bookArrivalSound from "../../assets/bookarrival.mp3";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
+import { DownloadBar } from "./DownloadBar";
+
+/** The sound that the existing Bloom Reader plays when a book arrives. */
+function playArrivalSound() {
+    new Audio(bookArrivalSound)
+        .play()
+        .catch((e) => console.warn("Could not play the arrival sound.", e));
+}
+
+function showToast(message: string) {
+    backend()
+        .methods.showToast({ message })
+        .catch((e) => console.warn("Could not show a message.", e));
+}
+
+/** Scrolls the page so that the row is at the top, just below the app bar, which stays at the top of the screen. */
+function scrollToTop(row: Element) {
+    const appBarHeight =
+        document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({
+        top: window.scrollY + row.getBoundingClientRect().top - appBarHeight,
+        behavior: "smooth",
+    });
+}
 
 const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
@@ -244,11 +270,59 @@ export const BookList: FunctionComponent = () => {
         return backend().on("collectionChanged", setBookCollection);
     });
 
+    const intl = useIntl();
+    // The book that arrived last, which stays highlighted until another arrives, as in the existing Bloom Reader.
+    // A new object for each arrival, so that a book that arrives again renders, and scrolls, again.
+    const [arrival, setArrival] = useState<{ bookId: string }>();
+    const highlightedBookId = arrival?.bookId;
+    // The book to scroll to once its row is in the list. A ref, because the list scrolls to it once and shows nothing of it.
+    const scrollToBookId = useRef<string | undefined>(undefined);
+    const listRef = useRef<HTMLDivElement>(null);
+
+    // An effect, because the downloads run in the backend, outside React. It subscribes again when the UI language
+    // changes, because the messages that it shows are in that language. DownloadBar shows how the downloads go.
+    useEffect(() => {
+        const client = backend();
+        const unsubscribe = [
+            client.on("downloadDone", ({ book }) => {
+                setArrival({ bookId: book.id });
+                scrollToBookId.current = book.id;
+                playArrivalSound();
+                showToast(
+                    intl.formatMessage(
+                        { id: "app.bookList.bookAdded" },
+                        { title: displayName(book) }
+                    )
+                );
+            }),
+            client.on("downloadFailed", () =>
+                showToast(
+                    intl.formatMessage({ id: "app.bookList.downloadFailed" })
+                )
+            ),
+        ];
+        return () => unsubscribe.forEach((stop) => stop());
+    }, [intl]);
+
+    // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
+    // after its downloadDone, so this waits for its row.
+    useEffect(() => {
+        const bookId = scrollToBookId.current;
+        if (!bookId) return;
+        const row = [
+            ...(listRef.current?.querySelectorAll("[data-book-id]") ?? []),
+        ].find((element) => element.getAttribute("data-book-id") === bookId);
+        if (!row) return;
+        scrollToBookId.current = undefined;
+        scrollToTop(row);
+    }, [arrival, bookCollection]);
+
     const booksJsx = list.map((item) => {
         return (
             <div
                 // A shelf's id comes from its file and a book's from the backend, so the two could be equal.
                 key={`${isShelf(item) ? "shelf" : "book"}:${item.id}`}
+                data-book-id={isShelf(item) ? undefined : item.id}
                 onClick={() => itemTouch(item)}
                 // onContextMenu={(e) => {
                 //     //     // TODO: Figure out longpress instead
@@ -264,6 +338,7 @@ export const BookList: FunctionComponent = () => {
                     <BookListItem
                         book={item}
                         isSelected={selectedItem === item}
+                        isHighlighted={item.id === highlightedBookId}
                     />
                 )}
             </div>
@@ -276,7 +351,7 @@ export const BookList: FunctionComponent = () => {
     const libraryUrl = host + "/app-hosted-v1/langs";
 
     return (
-        <div>
+        <div ref={listRef}>
             <BloomReaderAppBar />
             {booksJsx}
             <div
@@ -298,6 +373,7 @@ export const BookList: FunctionComponent = () => {
                     <FormattedMessage id="get_more_books" />
                 </Button>
             </div>
+            <DownloadBar />
         </div>
     );
 };

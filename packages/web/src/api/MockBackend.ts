@@ -1,4 +1,4 @@
-import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 
@@ -52,6 +52,12 @@ const mockHandlers: Handlers = {
     showBookList: () => {
         throw new Error("The mock backend does not show the book list.");
     },
+
+    // The mock backend downloads nothing.
+    getDownloads: () => noDownloads,
+    cancelDownloads: () => {},
+
+    showToast: ({ message }) => console.info(`[toast] ${message}`),
 };
 
 function mockBookFolder(bookId: string): URL {

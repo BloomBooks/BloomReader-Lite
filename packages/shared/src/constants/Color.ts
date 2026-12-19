@@ -7,6 +7,7 @@ export class Color {
     static background = "#FFFFFF";
     static deemphasizeText = "#AAAAAA";
     static downloadButtons = "#4DF63E";
+    static newBookHighlight = "#80D8FF";
 
     // BloomReader-RN colors
     static darkRed = "#9C3F36";
