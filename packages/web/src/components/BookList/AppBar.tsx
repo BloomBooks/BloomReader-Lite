@@ -10,7 +10,12 @@ import { backend } from "../../api/backend";
 import { darkTheme } from "../../bloomMaterialUiTheme";
 import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 
-export function BloomReaderAppBar() {
+export function BloomReaderAppBar({
+    onOpenFile,
+}: {
+    /** Shows the system's file picker, for the drawer's "Open BloomPUB file" and "Open BloomBundle file". */
+    onOpenFile: () => void;
+}) {
     const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [appVersion, setAppVersion] = useState<string>();
@@ -61,6 +66,7 @@ export function BloomReaderAppBar() {
                 appVersion={appVersion}
                 onOpen={openDrawer}
                 onClose={closeDrawer}
+                onOpenFile={onOpenFile}
             />
         </>
     );

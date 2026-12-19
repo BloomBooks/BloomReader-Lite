@@ -116,6 +116,8 @@ function hostAndPage(
             setSelecting: vi.fn(),
             setDrawerOpen: vi.fn(),
             setShelfOpen: vi.fn(),
+            importReceivedFile: vi.fn(),
+            openFileFromDevice: vi.fn(),
             bookOpened,
         })
     );
