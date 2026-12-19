@@ -8,6 +8,7 @@ import CircularProgress from "@mui/material/CircularProgress";
 import Dialog from "@mui/material/Dialog";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useIntl } from "react-intl";
+import { TransferPicture } from "../TransferPicture";
 
 /**
  * The dialog that shows while a shelf, or several items, are written into a bundle to share, as the existing Bloom
@@ -26,25 +27,17 @@ export function ShareBooksDialog(props: { onCancel: () => void }) {
                     padding: 4px;
                 `}
             >
-                <div
-                    role="img"
-                    aria-label={intl.formatMessage({ id: "app.share.booksPicture" })}
+                <TransferPicture
+                    label={intl.formatMessage({ id: "app.share.booksPicture" })}
                     css={css`
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
                         padding: 10px 40px 20px;
-                        color: ${Color.primaryDark};
-                        svg {
-                            font-size: 48px;
-                        }
                     `}
                 >
                     <PhoneAndroidIcon />
                     <MenuBookIcon />
                     <ArrowForwardIcon />
                     <PhoneAndroidIcon />
-                </div>
+                </TransferPicture>
                 <CircularProgress
                     css={css`
                         margin-bottom: 70px;

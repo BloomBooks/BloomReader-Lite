@@ -53,7 +53,7 @@ export async function unpackBundle(
             throw new Error("The bundle ends in the middle of a header.");
         if (block.every((byte) => byte === 0)) break;
         const header = parseHeader(block);
-        const padding = (BLOCK - (header.size % BLOCK)) % BLOCK;
+        const padding = paddingSize(header.size);
 
         if (header.type === "L" || header.type === "x") {
             if (header.size > MAX_NAME_ENTRY)
@@ -86,11 +86,20 @@ export async function unpackBundle(
 
 type Header = { name: string; size: number; type: string };
 
-function parseHeader(block: Uint8Array): Header {
-    // The checksum is the sum of the header's bytes, with its own eight bytes counted as spaces.
+// The number of zeros that fill an entry's data of `size` bytes out to a whole block.
+function paddingSize(size: number): number {
+    return (BLOCK - (size % BLOCK)) % BLOCK;
+}
+
+// The sum of the header's bytes, with its own eight checksum bytes counted as spaces.
+function checksum(block: Uint8Array): number {
     let sum = 0;
     block.forEach((byte, i) => (sum += i >= 148 && i < 156 ? 32 : byte));
-    if (parseNumber(block.subarray(148, 156)) !== sum)
+    return sum;
+}
+
+function parseHeader(block: Uint8Array): Header {
+    if (parseNumber(block.subarray(148, 156)) !== checksum(block))
         throw new Error("The bundle is not a tar archive.");
 
     const name = text(block.subarray(0, 100));
@@ -222,9 +231,8 @@ export async function packBundle(
     await sink.write(new Uint8Array(2 * BLOCK));
 }
 
-// The zeros that fill an entry's data out to a whole block.
 function padding(size: number): Uint8Array {
-    return new Uint8Array((BLOCK - (size % BLOCK)) % BLOCK);
+    return new Uint8Array(paddingSize(size));
 }
 
 function header(name: Uint8Array, size: number, type: string, mtime: number): Uint8Array {
@@ -240,10 +248,7 @@ function header(name: Uint8Array, size: number, type: string, mtime: number): Ui
     put(136, octal(mtime, 11));
     put(156, type);
     put(257, "ustar\0" + "00");
-    // The checksum is the sum of the header's bytes, with its own eight bytes counted as spaces.
-    put(148, "        ");
-    const sum = block.reduce((total, byte) => total + byte, 0);
-    put(148, sum.toString(8).padStart(6, "0") + "\0 ");
+    put(148, checksum(block).toString(8).padStart(6, "0") + "\0 ");
     return block;
 }
 

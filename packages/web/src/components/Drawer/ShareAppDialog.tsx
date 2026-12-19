@@ -7,18 +7,14 @@ import Dialog from "@mui/material/Dialog";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
+import { showToast } from "../../api/showToast";
+import { TransferPicture } from "../TransferPicture";
 
 /**
  * The store page that "Share the link" sends. The existing Bloom Reader sends the page of its production app in every
  * flavor, and so does this app.
  */
 const STORE_URL = "https://play.google.com/store/apps/details?id=org.sil.bloom.reader";
-
-function showToast(message: string) {
-    backend()
-        .methods.showToast({ message })
-        .catch((e) => console.warn("Could not show a message.", e));
-}
 
 /**
  * The dialog that the drawer's "Share Bloom Reader app" opens, as the existing Bloom Reader's ShareDialogFragment: a
@@ -66,24 +62,16 @@ export function ShareAppDialog(props: { onClose: () => void }) {
                     padding: 4px;
                 `}
             >
-                <div
-                    role="img"
-                    aria-label={intl.formatMessage({ id: "app.share.appPicture" })}
+                <TransferPicture
+                    label={intl.formatMessage({ id: "app.share.appPicture" })}
                     css={css`
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
                         padding: 10px 40px 20px;
-                        color: ${Color.primaryDark};
-                        svg {
-                            font-size: 48px;
-                        }
                     `}
                 >
                     <PhoneAndroidIcon />
                     <ArrowForwardIcon />
                     <PhoneAndroidIcon />
-                </div>
+                </TransferPicture>
                 <div
                     css={css`
                         ${textCss};
