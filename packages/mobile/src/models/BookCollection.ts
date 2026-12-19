@@ -22,7 +22,7 @@ const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
-    newBook?: StoredBook;
+    newBook: StoredBook;
 }
 
 export function syncCollectionAndFetch(): Promise<StoredCollection> {

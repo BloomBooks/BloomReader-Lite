@@ -43,8 +43,8 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 ### Features that are stubbed or missing on every target
 
 - Delete book. The bridge has no method for it yet, and the book list has no way to ask.
-- Download progress and "book added" messages. The UI for these is commented out.
-- Point "Get more books" at bloomlibrary.org instead of alpha.bloomlibrary.org.
+- Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.
+- The "Book download is complete" bar with Read Now, or "Book downloads are complete" with View books, which the existing Bloom Reader shows when a download from Bloom Library finishes.
 - Drawer: it does not close, and its menu items do nothing.
 - Bookshelves. `openShelf` throws.
 - Opening a `.bloompub` file sent to the app.

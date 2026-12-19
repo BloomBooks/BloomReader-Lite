@@ -6,17 +6,28 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
-/**
- * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
- * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
- * models/BookCollection.ts), so an answer never holds a collection older than the last write.
- */
+/** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
+export type HostHandlers = Pick<
+    Handlers,
+    "showBookList" | "getDownloads" | "cancelDownloads" | "showToast"
+>;
+
+/** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
+export function useBridgeHandlers(hostHandlers: HostHandlers): Handlers {
+    const { bookCollection } = useContext(BloomContext);
+    return useMemo(
+        () => bridgeHandlers(bookCollection, hostHandlers),
+        [bookCollection, hostHandlers]
+    );
+}
+
 export function bridgeHandlers(
-    getCollection: () => StoredCollection,
-    showBookList: () => void
+    bookCollection: StoredCollection,
+    hostHandlers: HostHandlers
 ): Handlers {
     return {
-        getBookCollection: () => frontendCollection(getCollection()),
+        ...hostHandlers,
+        getBookCollection: () => frontendCollection(bookCollection),
         getThumbnail: async ({ bookId }) => {
             const path = bookPathFor(bookId);
             const thumbPath = getCollection().books.find(
@@ -35,7 +46,6 @@ export function bridgeHandlers(
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
             };
         },
-        showBookList,
     };
 }
 
