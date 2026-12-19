@@ -136,7 +136,7 @@ export function createFileOpener(d: ImportDevice = device) {
                 ? { outcome: "bundleAdded" }
                 : { outcome: "added", item: items[0] };
         } catch (e) {
-            logError({ logMessage: `[openFiles] Could not add ${fileName}: ${errorWithStack(e)}` });
+            logError(`[openFiles] Could not add ${fileName}: ${errorWithStack(e)}`);
             let problem: "unreadableBook" | "noSpace" | "unreadableBundle" = "unreadableBook";
             if (kind === "bundle") problem = isOutOfSpace(e) ? "noSpace" : "unreadableBundle";
             return { outcome: "failed", fileName, problem };

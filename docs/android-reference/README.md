@@ -67,7 +67,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Find lost books | Listed, disabled |
 | "Check Location Analytics", in alpha and debug builds only | Missing |
 | Release Notes, About Bloom Reader, About Bloom, About SIL: dialogs showing text files | The same dialogs, with the texts in `packages/web/src/about`. Web addresses and email addresses in them are links that open outside the app. About Bloom Reader's text names this app's repository and leaves out the credits for parts that only the existing Bloom Reader uses. |
-| No item for errors | On Android, "Email error log", with a Material email icon, after About SIL: it opens an email app with the error log attached (see "Analytics, localization, release" and "Deliberate differences"). If the phone has no email app, it shows "Could not email the error log." |
+| No item for errors | On Android, "Email error log", after About SIL and like it without an icon: it opens an email app with the error log attached (see "Analytics, localization, release" and "Deliberate differences"). If the phone has no email app, it shows "Could not email the error log." |
 | Two analytics lines: "Attempting to send reading stats..." and "Stats ID: ..." | The first, in the same colours: each time the drawer opens it sends the events that wait, sending "Check For Sending Events" when none do, and then says "✓ All reading stats sent.". While the service cannot be reached it tries again every 5 seconds (see "Deliberate differences"). "Stats ID" is missing, with the device and project id. |
 
 ### Reader

@@ -63,7 +63,7 @@ export default function App() {
                 // Pre-load fonts, make any API calls you need to do here
                 await startupTasks();
             } catch (e) {
-                logError({ logMessage: `Bloom Reader could not start: ${errorWithStack(e)}` });
+                logError(`Bloom Reader could not start: ${errorWithStack(e)}`);
                 setStartupFailed(true);
             } finally {
                 // Tell the application to render

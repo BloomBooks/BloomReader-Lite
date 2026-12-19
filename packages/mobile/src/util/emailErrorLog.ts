@@ -3,11 +3,11 @@ import { Platform } from "react-native";
 import { appVersion } from "./appVersion";
 
 /** Where the error log goes: the Bloom team's address for problem reports. */
-export const ERROR_LOG_RECIPIENT = "issues@bloomlibrary.org";
-export const ERROR_LOG_SUBJECT = "Bloom Reader Error Log";
+const ERROR_LOG_RECIPIENT = "issues@bloomlibrary.org";
+const ERROR_LOG_SUBJECT = "Bloom Reader Error Log";
 
 /** What the email says about the app and the phone. */
-export interface DeviceDetails {
+interface DeviceDetails {
     appVersion: string;
     /** Android's version, such as "14". */
     osVersion: string;
@@ -19,7 +19,7 @@ export interface DeviceDetails {
  * The email that sends the error log: to the Bloom team, with the app's version and the phone's details in its body,
  * and the log attached when there is one.
  */
-export function errorLogEmail(details: DeviceDetails, logUri: string | undefined): MailComposerOptions {
+function errorLogEmail(details: DeviceDetails, logUri: string | undefined): MailComposerOptions {
     const body = [
         `Bloom Reader version: ${details.appVersion}`,
         `Android version: ${details.osVersion}`,
@@ -36,7 +36,7 @@ export function errorLogEmail(details: DeviceDetails, logUri: string | undefined
 }
 
 /** This app and phone, as Android describes them. */
-export function deviceDetails(): DeviceDetails {
+function deviceDetails(): DeviceDetails {
     const constants = Platform.constants as { Manufacturer?: string; Model?: string; Release?: string };
     return {
         appVersion: appVersion(),
