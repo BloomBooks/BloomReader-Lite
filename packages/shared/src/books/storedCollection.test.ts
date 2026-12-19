@@ -226,6 +226,28 @@ describe("collectionForFrontend", () => {
         });
     });
 
+    test("reads tags that are not a list of strings as no tags, and still gives the rest of the collection", () => {
+        const collection = {
+            books: [
+                book("file:///Books/bad.bloompub", {
+                    tags: "bookshelf:a" as unknown as string[],
+                }),
+                book("file:///Books/mixed.bloompub", {
+                    tags: [42, "topic:Story Book"] as unknown as string[],
+                }),
+                book("file:///Books/good.bloompub", { tags: ["bookshelf:a"] }),
+            ],
+            shelves: [shelf("a", { tags: {} as unknown as string[] })],
+        };
+        const result = collectionForFrontend(collection, (b) => b.filepath);
+        expect(result.books.map((b) => b.tags)).toEqual([
+            [],
+            ["topic:Story Book"],
+            ["bookshelf:a"],
+        ]);
+        expect(result.shelves[0].tags).toEqual([]);
+    });
+
     test("leaves out duplicate books", () => {
         const collection = {
             books: [

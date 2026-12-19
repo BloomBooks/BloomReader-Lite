@@ -4,6 +4,7 @@ import {
     isShelf,
     recursiveListForShelf,
     ShelfLike,
+    tagsOf,
 } from "../models/BookOrShelf";
 import { nameFromPath } from "../util/FileUtil";
 
@@ -181,13 +182,13 @@ export function collectionForFrontend(
             features: book.features,
             hasThumbnail: !!book.thumbPath,
             modifiedAt: book.modifiedAt,
-            tags: book.tags ?? [],
+            tags: tagsOf(book.tags),
         })),
         shelves: collection.shelves.map((shelf) => ({
             id: shelf.id,
             label: shelf.label,
             color: shelf.color,
-            tags: shelf.tags ?? [],
+            tags: tagsOf(shelf.tags),
         })),
     };
 }
