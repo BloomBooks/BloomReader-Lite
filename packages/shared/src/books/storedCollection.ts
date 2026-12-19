@@ -1,5 +1,6 @@
 import type { BookCollection } from "../models/BookCollection";
 import {
+    type Book,
     getParentShelfId,
     isShelf,
     recursiveListForShelf,
@@ -175,20 +176,25 @@ export function collectionForFrontend(
         books: removeDuplicateBooks(
             collection.books,
             collection.shelves
-        ).map((book) => ({
-            id: bookId(book),
-            title: book.title,
-            allTitles: book.allTitles,
-            features: book.features,
-            hasThumbnail: !!book.thumbPath,
-            modifiedAt: book.modifiedAt,
-            tags: tagsOf(book.tags),
-        })),
+        ).map((book) => bookForFrontend(book, bookId(book))),
         shelves: collection.shelves.map((shelf) => ({
             id: shelf.id,
             label: shelf.label,
             color: shelf.color,
             tags: tagsOf(shelf.tags),
         })),
+    };
+}
+
+/** One book as the frontend sees it, named by `id`. */
+export function bookForFrontend(book: StoredBook, id: string): Book {
+    return {
+        id,
+        title: book.title,
+        allTitles: book.allTitles,
+        features: book.features,
+        hasThumbnail: !!book.thumbPath,
+        modifiedAt: book.modifiedAt,
+        tags: tagsOf(book.tags),
     };
 }

@@ -33,6 +33,9 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getThumbnail: async () => ({ url: "data:image/png;base64,AAAA" }),
         openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
         showBookList: async () => {},
+        getDownloads: async () => ({ titles: [], progress: 0 }),
+        cancelDownloads: async () => {},
+        showToast: async () => {},
         ...overrides,
     };
 }
