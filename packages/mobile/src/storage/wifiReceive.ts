@@ -247,9 +247,12 @@ function nativeModule(): NativeWifiBookTransfer {
 
 /** The device that receives books over WiFi, which adds the books that arrive with `importBook`. */
 export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
-    // Where the server writes the books that arrive, until they are added. In the cache, so that a file left there when
+    // Where the servers write the books that arrive, until they are added. In the cache, so that a file left there when
     // the app stops is not kept for ever.
     const receivedFolder = Path.join(Locations.CacheFolder, "wifi");
+    // Each server writes into a folder of its own, so that a stopped server's book, which may still be being added and
+    // is then deleted, is never the file that a later server is writing.
+    let servers = 0;
     let advertisements: { remove(): void } | undefined;
     let serverEvents: { remove(): void }[] = [];
     return {
@@ -282,10 +285,11 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());
-            ensureFolder(receivedFolder);
+            const folder = Path.join(receivedFolder, String(++servers));
+            ensureFolder(folder);
             // The native module delivers events after this call returns, so none is missed. Only this server's events
             // count: one that was stopped may still report the book that it was taking.
-            const server = native.startFileServer(receivedFolder);
+            const server = native.startFileServer(folder);
             serverEvents = [
                 native.addListener("onFileReceiving", (event) => {
                     if (event.server === server) receiving();

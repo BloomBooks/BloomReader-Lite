@@ -37,6 +37,11 @@ private const val ADVERTISEMENT_BUFFER_SIZE = 15000
 // As in the existing Bloom Reader, a transfer that waits longer than this for its next block of data has failed.
 private const val BLOCK_TIMEOUT_MS = 1000
 
+// A request's head (its first line and headers) that takes longer than this to arrive, or has more lines than this, is
+// refused, so that a sender that never finishes its head cannot keep Bloom Editor's books waiting behind it.
+private const val HEAD_TIMEOUT_MS = 10_000L
+private const val MAX_HEAD_LINES = 100
+
 /**
  * The sockets for receiving books from Bloom Editor over WiFi, as the existing Bloom Reader's NewBookListenerService,
  * SyncServer and AcceptFileHandler use them. The decisions (which advertisement to answer, what to report, what to do
@@ -285,10 +290,13 @@ private class FileServer(
     client.soTimeout = BLOCK_TIMEOUT_MS
     val input = client.getInputStream().buffered()
     val output = client.getOutputStream()
-    val target = readLine(input)?.split(" ")?.getOrNull(1) ?: return
+    val headDeadline = System.currentTimeMillis() + HEAD_TIMEOUT_MS
+    val target = readLine(input, headDeadline)?.split(" ")?.getOrNull(1) ?: return
     val headers = mutableMapOf<String, String>()
+    var lines = 0
     while (true) {
-      val line = readLine(input) ?: return
+      if (++lines > MAX_HEAD_LINES) throw IOException("The request has too many headers.")
+      val line = readLine(input, headDeadline) ?: return
       if (line.isEmpty()) break
       val colon = line.indexOf(':')
       if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
@@ -311,11 +319,13 @@ private class FileServer(
       val length = headers["content-length"]?.toLongOrNull()
       if (file != null && length != null) {
         folder.mkdirs()
+        // A book bigger than the space left is refused before it is written, rather than filling the phone.
+        if (length > folder.usableSpace) throw IOException("There is no room for a book of $length bytes.")
         received = file.outputStream().buffered().use { copy(input, it, length) } == length
       }
     } catch (e: Exception) {
-      // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException, and a target that Uri cannot
-      // read throws UnsupportedOperationException.
+      // A block that took longer than BLOCK_TIMEOUT_MS throws a SocketTimeoutException, a target that Uri cannot read
+      // throws UnsupportedOperationException, and a book with no room for it an IOException.
       Log.w(TAG, "The book did not arrive whole.", e)
     }
     // A server that was stopped while the book arrived has nobody to add it.
@@ -347,9 +357,10 @@ private class FileServer(
   }
 
   // One line of the request's head, without its line ending, or null at the end of the stream.
-  private fun readLine(input: InputStream): String? {
+  private fun readLine(input: InputStream, deadline: Long): String? {
     val bytes = java.io.ByteArrayOutputStream()
     while (true) {
+      if (System.currentTimeMillis() > deadline) throw IOException("The request's head took too long to arrive.")
       val b = input.read()
       if (b < 0) return if (bytes.size() == 0) null else bytes.toString("ISO-8859-1")
       if (b == '\n'.code) break
