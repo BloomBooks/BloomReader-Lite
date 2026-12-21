@@ -6,7 +6,7 @@ import {
 } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { FunctionComponent, useEffect, useEffectEvent, useRef } from "react";
 import { backend } from "../api/backend";
-import { showToast } from "../api/showToast";
+import { showMessage } from "../api/userMessages";
 import { useBackHandler } from "../api/useBackHandler";
 import { warn } from "../api/warn";
 
@@ -79,7 +79,7 @@ export const ReaderFrame: FunctionComponent<{
         const stopClosing = backend().on("closeBook", () => close());
         // As in the existing Bloom Reader, whose message is in English only.
         const stopActivityErrors = backend().on("activityError", ({ message, line, source }) =>
-            showToast(
+            showMessage(
                 `There might be a problem with an activity on this page or the next: ${message} at line ${line} in ${source}`
             )
         );
@@ -124,7 +124,9 @@ export const ReaderFrame: FunctionComponent<{
                 width: 100vw;
                 height: 100vh;
                 border: none;
-                z-index: 2000;
+                /* Over MUI's app bar and drawer (1100, 1200) and under its dialogs and snackbars (1300, 1400), so that the
+                   app's messages show over the book, as the existing Bloom Reader's toasts do. */
+                z-index: 1250;
                 background: black;
             `}
         />
