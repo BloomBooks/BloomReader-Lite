@@ -8,8 +8,11 @@ const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 /** A message as the app's own pages send it. */
 const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, message });
 
-/** A page's window, as far as the injected scripts use it, before the bridge script has run in it. */
-function fakePageWithoutBridge(protocol: string) {
+const appScript = WebviewUtil.appScript(token);
+const libraryScript = WebviewUtil.libraryScript();
+
+/** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
+function fakePage(protocol: string, script = protocol === "file:" ? appScript : libraryScript) {
     const received: string[] = [];
     const ownPostMessage = (_data: unknown) => {};
     const window = {
@@ -37,8 +40,8 @@ function fakePageWithoutBridge(protocol: string) {
 function fakePage(protocol: string) {
     const page = fakePageWithoutBridge(protocol);
     // The WebView runs this before the page's content loads.
-    page.runBridgeScript();
-    return page;
+    vm.runInNewContext(script, context);
+    return { window, context, received, ownPostMessage, ownConsole };
 }
 
 describe("the script injected before a page loads", () => {
@@ -104,6 +107,18 @@ describe("the script injected before a page loads", () => {
 
     test("a remote page keeps its own postMessage and console", () => {
         const page = fakePage("https:");
+        expect(page.window.postMessage).toBe(page.ownPostMessage);
+        expect(page.context.console).toBe(page.ownConsole);
+    });
+
+    test("Bloom Library's script does not hold the token", () => {
+        expect(libraryScript).not.toContain(token);
+        expect(libraryScript).not.toContain("bridgeToken");
+    });
+
+    test("a remote page in the app's WebView gets neither the bridge nor ParentProxy", () => {
+        const page = fakePage("https:", appScript);
+        expect(page.window.ParentProxy).toBeUndefined();
         expect(page.window.postMessage).toBe(page.ownPostMessage);
         expect(page.context.console).toBe(page.ownConsole);
     });

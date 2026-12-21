@@ -2,7 +2,15 @@ import * as Linking from "expo-linking";
 import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
-import { FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+    FunctionComponent,
+    useCallback,
+    useEffect,
+    useMemo,
+    useReducer,
+    useRef,
+    useState,
+} from "react";
 import { BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
@@ -14,7 +22,11 @@ import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
 import { bridgeEventHandlers, HostHandlers, useBridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
-import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage";
+import {
+    MessageSender,
+    receiveBloomPlayerMessage,
+    receiveMessage,
+} from "./api/receiveMessage";
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
@@ -24,9 +36,11 @@ import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
+import { replaceWhenProcessEnds } from "./util/webViewProcess";
 
 // Never log this: it holds the token.
-const BRIDGE_SCRIPT = WebviewUtil.beforeContentLoaded(BRIDGE_TOKEN);
+const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
+const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 
 export const WebviewHost: FunctionComponent = () => {
@@ -45,6 +59,12 @@ export const WebviewHost: FunctionComponent = () => {
         canGoBack: boolean;
     }>();
     const [downloading, setDownloading] = useState(false);
+    // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
+    const [appWebViewKey, replaceAppWebView] = useReducer((key: number) => key + 1, 0);
+    const [libraryWebViewKey, replaceLibraryWebView] = useReducer(
+        (key: number) => key + 1,
+        0
+    );
     const appScreen = screenAt(activeUrl);
     const screen = library ? "library" : appScreen;
     const coveredByLibrary = library !== undefined && !downloading;
@@ -149,16 +169,24 @@ export const WebviewHost: FunctionComponent = () => {
         );
     }, [bloomContext.bookCollection, transport, appScreen]);
 
-    // Both WebViews post to the app. receiveMessage checks each message against the page that posted it.
-    const onMessage = (event: WebViewMessageEvent) =>
-        receiveMessage(event.nativeEvent, Locations.WebRootFolder, BRIDGE_TOKEN, {
-            bridge: transport.deliver,
-            bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
-        });
+    // Each WebView has an onMessage of its own, so receiveMessage knows which one a message came from, and checks
+    // it against that WebView and the page that posted it.
+    const onMessageFrom = (sender: MessageSender) => (event: WebViewMessageEvent) =>
+        receiveMessage(
+            event.nativeEvent,
+            sender,
+            Locations.WebRootFolder,
+            BRIDGE_TOKEN,
+            {
+                bridge: transport.deliver,
+                bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
+            }
+        );
 
     return (
         <View style={styles.host}>
             <WebView<object>
+                key={appWebViewKey}
                 ref={attachWebView}
                 // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
                 // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
@@ -169,10 +197,7 @@ export const WebviewHost: FunctionComponent = () => {
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
-                injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
-                // An old Android System WebView loses the script above (see WebviewUtil.beforeContentLoaded), so it
-                // goes in again once the page has loaded. In a page that already has it, it does nothing.
-                onLoadEnd={() => webviewRef.current?.injectJavaScript(BRIDGE_SCRIPT)}
+                injectedJavaScriptBeforeContentLoaded={APP_SCRIPT}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -196,7 +221,8 @@ export const WebviewHost: FunctionComponent = () => {
                 onNavigationStateChange={(event: WebViewNavigation) =>
                     setActiveUrl(event.url)
                 }
-                onMessage={onMessage}
+                onMessage={onMessageFrom("app")}
+                {...replaceWhenProcessEnds("app", replaceAppWebView)}
                 onShouldStartLoadWithRequest={(
                     event: ShouldStartLoadRequest
                 ) => {
@@ -244,11 +270,12 @@ export const WebviewHost: FunctionComponent = () => {
                         onMyBooks={showBookList}
                     />
                     <WebView<object>
+                        key={libraryWebViewKey}
                         ref={libraryRef}
                         style={styles.webViewStyles}
                         source={{ uri: library.url }}
                         // The script gives Bloom Library its ParentProxy, whose go_home shows the book list.
-                        injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
+                        injectedJavaScriptBeforeContentLoaded={LIBRARY_SCRIPT}
                         javaScriptEnabled={true}
                         mediaPlaybackRequiresUserAction={false}
                         onNavigationStateChange={(event: WebViewNavigation) => {
@@ -266,7 +293,8 @@ export const WebviewHost: FunctionComponent = () => {
                                     }
                             );
                         }}
-                        onMessage={onMessage}
+                        onMessage={onMessageFrom("library")}
+                        {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
                         onShouldStartLoadWithRequest={(
                             event: ShouldStartLoadRequest
                         ) => {
