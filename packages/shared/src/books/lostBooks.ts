@@ -1,15 +1,5 @@
 import { openedFileKind, savedFileName } from "./openedFiles";
 
-/**
- * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
- * which Bloom Editor copies books into over USB, as the Storage Access Framework names it: the tree that the folder
- * picker grants, and the document that the picker opens at, as the existing Bloom Reader's SAFUtilities names them.
- */
-export const OLD_BLOOM_FOLDER_TREE =
-    "content://com.android.externalstorage.documents/tree/primary%3ABloom";
-export const OLD_BLOOM_FOLDER_DOCUMENT =
-    "content://com.android.externalstorage.documents/document/primary%3ABloom";
-
 /** A file found in a folder that the app looks in for lost books. */
 export type FoundFile = {
     uri: string;

@@ -5,8 +5,6 @@ import {
     booksToImport,
     FoundFile,
     foundKey,
-    OLD_BLOOM_FOLDER_DOCUMENT,
-    OLD_BLOOM_FOLDER_TREE,
 } from "@shared/books/lostBooks";
 import type { FileImport, LostBooks } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
@@ -17,6 +15,17 @@ import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+
+/**
+ * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
+ * which Bloom Editor copies books into over USB, as Android's Storage Access Framework names it: the tree that the
+ * folder picker grants, and the document that the picker opens at, as the existing Bloom Reader's SAFUtilities names
+ * them.
+ */
+export const OLD_BLOOM_FOLDER_TREE =
+    "content://com.android.externalstorage.documents/tree/primary%3ABloom";
+export const OLD_BLOOM_FOLDER_DOCUMENT =
+    "content://com.android.externalstorage.documents/document/primary%3ABloom";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
 export type LostBooksDevice = {

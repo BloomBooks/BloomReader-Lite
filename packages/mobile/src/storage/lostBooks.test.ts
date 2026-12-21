@@ -1,4 +1,4 @@
-import { foundKey, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } from "@shared/books/lostBooks";
+import { foundKey } from "@shared/books/lostBooks";
 import type { FileImport } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
@@ -13,7 +13,7 @@ vi.mock("../util/ErrorLog", () => ({
 vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: (uri: string) => uri }));
 vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///books" } }));
 
-const { createLostBooksFinder } = await import("./lostBooks");
+const { createLostBooksFinder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./lostBooks");
 type LostBooksDevice = import("./lostBooks").LostBooksDevice;
 
 const PICKED = "content://docs/tree/sdcard%3ABooks";
