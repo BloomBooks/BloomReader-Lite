@@ -40,6 +40,7 @@ vi.mock("../../api/backend", () => ({
             takeFirstRunOffer,
             takeStatsFolderRequest,
             getStatsId,
+            showsLocationCheck: async () => ({ shown: false }),
             importLostBooks,
             takeArrivals,
         },

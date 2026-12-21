@@ -102,6 +102,18 @@ export const NavigationDrawer: FunctionComponent<{
             .then((result) => setAppVersion(result.version))
             .catch(warn("Could not get the app's version."));
     }, [open]);
+    // Whether the build has "Check Location Analytics", once the backend has said.
+    const [showsLocationCheck, setShowsLocationCheck] = useState(false);
+    const askedForLocationCheck = useRef(false);
+    // An effect, because the build's kind is in the backend, outside React. The drawer asks the first time it opens.
+    useEffect(() => {
+        if (!open || askedForLocationCheck.current) return;
+        askedForLocationCheck.current = true;
+        backend()
+            .methods.showsLocationCheck()
+            .then((result) => setShowsLocationCheck(result.shown))
+            .catch(warn("Could not ask whether the drawer has Check Location Analytics."));
+    }, [open]);
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
@@ -216,6 +228,18 @@ export const NavigationDrawer: FunctionComponent<{
             icon: <LibraryBooksIcon />,
             action: findLostBooks,
         },
+        // In English and without an icon, as in the existing Bloom Reader, which has it only in debug and alpha builds.
+        ...(showsLocationCheck
+            ? [
+                  {
+                      label: "Check Location Analytics",
+                      action: () =>
+                          backend()
+                              .methods.checkLocationAnalytics()
+                              .catch(warn("Could not check the location analytics.")),
+                  },
+              ]
+            : []),
     ];
     const about: DrawerItem[] = [
         {

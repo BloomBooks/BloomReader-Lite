@@ -62,6 +62,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getStatsId: async () => ({ statsId: null }),
         setStatsId: async () => {},
         takeStatsFolderRequest: async () => ({ ask: false }),
+        showsLocationCheck: async () => ({ shown: false }),
+        checkLocationAnalytics: async () => {},
         ...overrides,
     };
 }

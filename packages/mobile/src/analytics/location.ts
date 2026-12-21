@@ -109,6 +109,21 @@ export function locationProperties(locations: ProviderLocation[] | null): Record
     };
 }
 
+/** A number as Java writes a double or a float in a string, such as "12.0" for 12. */
+const javaNumber = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+/**
+ * The message of "Check Location Analytics", in the existing Bloom Reader's English (MainActivity.showLocationMessage).
+ * @param best The location that events carry, or undefined when no provider knows one.
+ */
+export function locationMessage(best: ProviderLocation | undefined): string {
+    const where = best
+        ? `(${javaNumber(best.latitude)}, ${javaNumber(best.longitude)}) from provider ${best.source}` +
+          ` with age ${ageDays(best)} days and accuracy ${javaNumber(best.accuracy)}m`
+        : "unknown";
+    return `Bloom Reader will include location information in analytics reports. Current location is ${where}`;
+}
+
 /** The existing Bloom Reader's location analytics: its requests to the user, and the location in each event. */
 export function createLocationAnalytics(d: LocationDevice) {
     const readLocations = async () => ((await d.hasPermission()) ? d.lastKnownLocations() : null);
@@ -158,6 +173,26 @@ export function createLocationAnalytics(d: LocationDevice) {
                 if (granted) d.openLocationSettings();
                 d.track("requestGps", { granted });
             }
+        },
+
+        /**
+         * The drawer's "Check Location Analytics": with permission and the location service on, an alert shows the
+         * location that events carry; without permission, the system's request; with the service off, the location
+         * settings. As in the existing Bloom Reader, the alert does not follow the request or the settings; the user
+         * chooses the item again.
+         */
+        async check(): Promise<void> {
+            if (!(await d.hasPermission())) {
+                await d.requestPermission();
+                return;
+            }
+            if (!d.isLocationEnabled()) {
+                d.openLocationSettings();
+                return;
+            }
+            const best = d.lastKnownLocations().reduce<ProviderLocation | undefined>(betterLocation, undefined);
+            // The existing Bloom Reader's "OK" here is not translated.
+            await d.ask(d.text("share_location"), locationMessage(best), ["OK"]);
         },
     };
 }

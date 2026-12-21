@@ -4,6 +4,7 @@ import {
     createLocationAnalytics,
     LocationDevice,
     locationProperties,
+    locationMessage,
     ProviderLocation,
     REQUESTED_LOCATION_KEY,
     REQUESTED_TURN_ON_GPS_KEY,
@@ -201,5 +202,41 @@ describe("requestAccess, as the existing Bloom Reader asks as it starts", () => 
         });
         await createLocationAnalytics(device).requestAccess();
         expect(asked.map((a) => a.title)).toEqual(["[share_location]"]);
+    });
+});
+
+describe("Check Location Analytics", () => {
+    test("the message gives the best location as the existing Bloom Reader writes it, numbers as Java writes them", () => {
+        expect(
+            locationMessage(at("network", { source: "gps", latitude: 5, longitude: -0.25, accuracy: 12, ageMs: 2 * DAY }))
+        ).toBe(
+            "Bloom Reader will include location information in analytics reports. Current location is " +
+                "(5.0, -0.25) from provider gps with age 2 days and accuracy 12.0m"
+        );
+        expect(locationMessage(undefined)).toBe(
+            "Bloom Reader will include location information in analytics reports. Current location is unknown"
+        );
+    });
+
+    test("with permission and the service on, it shows the location that events carry, with OK", async () => {
+        const rough = at("network", { accuracy: 500, latitude: 1 });
+        const fine = at("gps", { accuracy: 5, latitude: 2 });
+        const { device, asked } = fakeDevice({ permitted: true, locations: [rough, fine] });
+        await createLocationAnalytics(device).check();
+        expect(asked).toEqual([{ title: "[share_location]", message: locationMessage(fine), buttons: ["OK"] }]);
+    });
+
+    test("without permission, it asks the system, and shows nothing", async () => {
+        const { device, asked } = fakeDevice({ answer: 1 });
+        await createLocationAnalytics(device).check();
+        expect(device.requestPermission).toHaveBeenCalledOnce();
+        expect(asked).toEqual([]);
+    });
+
+    test("with the service off, it opens the location settings, and shows nothing", async () => {
+        const { device, asked } = fakeDevice({ permitted: true, enabled: false });
+        await createLocationAnalytics(device).check();
+        expect(device.openLocationSettings).toHaveBeenCalledOnce();
+        expect(asked).toEqual([]);
     });
 });

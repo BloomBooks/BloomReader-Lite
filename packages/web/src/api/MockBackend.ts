@@ -149,6 +149,9 @@ const mockHandlers: Handlers = {
     setStatsId: ({ project, device }) =>
         console.info(`The mock backend keeps no Stats ID: ${device} (${project})`),
     takeStatsFolderRequest: () => ({ ask: false }),
+    // A browser has no device location for the mock backend to show.
+    showsLocationCheck: () => ({ shown: false }),
+    checkLocationAnalytics: () => console.info("The mock backend has no location to check."),
 };
 
 function mockBookFolder(bookId: string): URL {

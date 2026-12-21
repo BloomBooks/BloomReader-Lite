@@ -18,7 +18,7 @@ import {
 import { createReadingReport } from "@shared/analytics/readingReport";
 import { createLocationAnalytics, LocationAnalytics } from "./location";
 import { locationDevice } from "./locationDevice";
-import { postBatch, segmentBatch, writeKeyFor } from "./segment";
+import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";
 import { createStatsId } from "./statsId";
 import { statsIdDevice } from "./statsIdDevice";
 
@@ -38,6 +38,8 @@ export const statsId = createStatsId(statsIdDevice());
 
 /** The location in analytics events, and the requests for it; set as analytics starts on Android. */
 let location: LocationAnalytics | undefined;
+/** The Segment source that events go to; set as analytics starts on Android. */
+let writeKey: string | undefined;
 
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the Stats ID's identify and group calls,
@@ -49,14 +51,15 @@ export function startAnalytics(): void {
     if (Platform.OS !== "android") return;
     const current: AppBuild = { version: appVersion(), build: bloomReaderAndroid?.versionCode() ?? "" };
     const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
-    const writeKey = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
+    const key = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
+    writeKey = key;
     const anonymousId = loadAnonymousId();
     const contextFor = analyticsContext();
     const queue = createEventQueue({
         storage: AsyncStorage,
         storageKey: QUEUE_KEY,
         send: async (batch) =>
-            postBatch(fetch, writeKey, segmentBatch(batch, await anonymousId, contextFor, new Date())),
+            postBatch(fetch, key, segmentBatch(batch, await anonymousId, contextFor, new Date())),
     });
     const locationAnalytics = createLocationAnalytics(locationDevice());
     location = locationAnalytics;
@@ -96,6 +99,20 @@ const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
  */
 export function requestLocationAccess(): void {
     location?.requestAccess().catch((e) => console.warn("Could not request the device's location.", e));
+}
+
+/**
+ * Whether the drawer has "Check Location Analytics": in the builds whose events go to the test source, as the existing
+ * Bloom Reader has the item in its debug builds and alpha flavor, which are the builds that it sends there. Only on
+ * Android, where analytics run.
+ */
+export function showsLocationCheck(): boolean {
+    return location !== undefined && writeKey === WRITE_KEYS.test;
+}
+
+/** The drawer's "Check Location Analytics" (see location.ts). */
+export async function checkLocationAnalytics(): Promise<void> {
+    await location?.check();
 }
 
 async function reportStart(current: AppBuild): Promise<void> {

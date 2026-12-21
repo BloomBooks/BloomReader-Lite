@@ -25,6 +25,7 @@ vi.mock("../../api/backend", () => ({
             openExternally,
             sendReadingStats: async () => ({ allSent: true }),
             getStatsId,
+            showsLocationCheck: async () => ({ shown: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

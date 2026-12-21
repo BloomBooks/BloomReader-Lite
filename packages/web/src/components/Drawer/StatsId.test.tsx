@@ -18,6 +18,7 @@ vi.mock("../../api/backend", () => ({
             getAppVersion: async () => ({ version: "3.4.0" }),
             sendReadingStats: async () => ({ allSent: true }),
             getStatsId,
+            showsLocationCheck: async () => ({ shown: false }),
             setStatsId,
         },
         on: () => () => {},

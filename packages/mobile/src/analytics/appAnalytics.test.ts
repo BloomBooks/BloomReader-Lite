@@ -61,7 +61,7 @@ vi.mock("./locationDevice", () => ({
     }),
 }));
 
-const { readingReport, startAnalytics } = await import("./appAnalytics");
+const { readingReport, showsLocationCheck, startAnalytics } = await import("./appAnalytics");
 const { sendAllEvents, setAnalyticsClient } = await import("./analytics");
 
 afterEach(() => {
@@ -173,3 +173,26 @@ test("with a stored Stats ID, each start first identifies the device, and the st
         ["track", "Install Attributed", "Ghana-tab-7"],
     ]);
 });
+
+test.each([
+    [undefined, true, true],
+    ["alpha", false, true],
+    ["developer", false, true],
+    ["beta", false, false],
+    ["release", false, false],
+])(
+    "a build of channel %s (development bundle: %s) has Check Location Analytics: %s, as the existing Bloom Reader's test-analytics builds do",
+    async (channel, dev, shown) => {
+        platform.OS = "android";
+        vi.stubGlobal("__DEV__", dev);
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+        const extra = (await import("expo-constants")).default.expoConfig!.extra!;
+        extra.releaseChannel = channel;
+        try {
+            startAnalytics();
+            expect(showsLocationCheck()).toBe(shown);
+        } finally {
+            delete extra.releaseChannel;
+        }
+    }
+);

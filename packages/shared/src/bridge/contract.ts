@@ -404,6 +404,23 @@ export const contract = {
             params: z.void(),
             result: z.object({ ask: z.boolean() }),
         },
+        /**
+         * Whether the drawer has "Check Location Analytics", as the existing Bloom Reader has it only in its debug
+         * builds and alpha flavor: true in the builds whose analytics go to the test source.
+         */
+        showsLocationCheck: {
+            params: z.void(),
+            result: z.object({ shown: z.boolean() }),
+        },
+        /**
+         * The drawer's "Check Location Analytics": the backend shows the location that analytics events carry, or asks
+         * for the location permission, or opens the location settings, as the existing Bloom Reader does.
+         */
+        checkLocationAnalytics: {
+            params: z.void(),
+            result: z.void(),
+            timeoutMs: 60 * 60_000,
+        },
     },
     backendEvents: {
         collectionChanged: bookCollectionSchema,
