@@ -4,6 +4,7 @@ import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { appCapabilities } from "../util/appCapabilities";
 
 const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
@@ -44,6 +45,8 @@ vi.mock("expo-constants", async () => ({
     default: { expoConfig: (await import("../../app.config.js")).default },
 }));
 vi.mock("expo-linking", () => ({ openURL }));
+// The host answers as it does on Android.
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
@@ -344,12 +347,13 @@ test("a message to a WebView that is not ready is logged, not thrown", () => {
     expect(warn.mock.calls[0][0]).toContain("not ready");
 });
 
-test("getAppVersion gives the version in app.config.js", async () => {
+test("getAppVersion gives the version in app.config.js, and on Android every feature of the drawer and the store page", async () => {
     const appConfig = (await import("../../app.config.js")).default;
     const { client } = hostAndPage();
     expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
     await expect(client.methods.getAppVersion()).resolves.toEqual({
         version: appConfig.version,
+        ...appCapabilities("android"),
     });
 });
 

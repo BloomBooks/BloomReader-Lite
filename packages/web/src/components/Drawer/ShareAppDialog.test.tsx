@@ -2,12 +2,14 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/appVersion.testFixture";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
-const { listeners, setHandlesBack, shareApp, shareText, showMessage, showProblem } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, getAppVersion, shareApp, shareText, showMessage, showProblem } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
+    getAppVersion: vi.fn(async () => androidAppVersion("3.4.0")),
     shareApp: vi.fn(async (_params: { dialogTitle: string }) => {}),
     shareText: vi.fn(async (_params: unknown) => {}),
     showMessage: vi.fn((_text: string) => {}),
@@ -17,7 +19,7 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             setHandlesBack,
-            getAppVersion: async () => ({ version: "3.4.0" }),
+            getAppVersion,
             sendReadingStats: async () => ({ allSent: true }),
             shareApp,
             shareText,
@@ -119,7 +121,7 @@ test("Share shows the existing Bloom Reader's message when the APK cannot be sha
     expect(showMessage.mock.calls).toEqual([["Failed to share app file."]]);
 });
 
-test("the link closes the dialog and shares the existing Bloom Reader's text with the store page", async () => {
+test("the link closes the dialog and shares the existing Bloom Reader's text with the store page that the backend gives", async () => {
     await openShareDialog();
     await act(async () => button("Share the link to get Bloom Reader on Google Play")!.click());
     await until(() => dialog() === null);
@@ -142,4 +144,12 @@ test("Cancel closes the dialog and shares nothing", async () => {
     await until(() => dialog() === null);
     expect(shareApp).not.toHaveBeenCalled();
     expect(shareText).not.toHaveBeenCalled();
+});
+
+test("without a store page from the backend, the dialog has Share but no link", async () => {
+    getAppVersion.mockResolvedValueOnce({ ...androidAppVersion("3.4.0"), storeUrl: undefined });
+    await openShareDialog();
+    expect(button("Share")).toBeDefined();
+    expect(button("Share the link to get Bloom Reader on Google Play")).toBeUndefined();
+    expect(dialog()!.textContent).not.toContain("or");
 });

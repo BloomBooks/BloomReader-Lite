@@ -1,0 +1,21 @@
+import type { AppFeature } from "@shared/bridge/contract";
+
+/**
+ * The store page that "Share Bloom Reader app" sends as a link. The existing Bloom Reader sends the page of its
+ * production app in every flavor, and so does this app.
+ */
+export const ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=org.sil.bloom.reader";
+
+/**
+ * The features of the navigation drawer that this backend has on the platform `os` (React Native's `Platform.OS`), and
+ * the store page that "Share Bloom Reader app" sends. Android has them all, as the existing Bloom Reader does: each
+ * needs an Android module (WiFi transfer, the `Bloom` folder, the APK) or, for the reading stats, the analytics that
+ * only Android sends. Other platforms have none of them yet.
+ */
+export function appCapabilities(os: string): { features: AppFeature[]; storeUrl?: string } {
+    if (os !== "android") return { features: [] };
+    return {
+        features: ["receiveOverWifi", "receiveOverUsb", "shareApp", "findLostBooks", "readingStats"],
+        storeUrl: ANDROID_STORE_URL,
+    };
+}

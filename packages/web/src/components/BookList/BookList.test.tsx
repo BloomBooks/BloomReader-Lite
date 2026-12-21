@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/appVersion.testFixture";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
@@ -53,7 +54,7 @@ vi.mock("../../api/backend", () => ({
             showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,
-            getAppVersion: async () => ({ version: "1.0.0" }),
+            getAppVersion: async () => androidAppVersion("1.0.0"),
             sendReadingStats: async () => ({ allSent: true }),
             startWifiReceive: async () => {},
             stopWifiReceive: async () => {},
