@@ -1,9 +1,8 @@
 import type { BookMeta } from "@shared/books/bookMeta";
-import { describe, expect, test, vi } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import {
     applicationLaunched,
     appStateEvent,
-    bloomPlayerAnalytics,
     downloadBook,
     installAttributed,
     lifecycleEvent,
@@ -118,48 +117,5 @@ describe("downloadBook", () => {
     ])("reads %s as book %s in language %s, as the existing Bloom Reader does", (page, bookDbId, lang) => {
         const [, properties] = downloadBook(meta, page);
         expect(properties).toMatchObject({ bookDbId, lang });
-    });
-});
-
-describe("bloomPlayerAnalytics", () => {
-    test("reads sendAnalytics as an event to send now", () => {
-        const params = { title: "Moon", possiblePoints: 2 };
-        expect(bloomPlayerAnalytics({ messageType: "sendAnalytics", event: "comprehension", params })).toEqual({
-            kind: "send",
-            event: "comprehension",
-            params,
-        });
-    });
-
-    test("reads updateBookProgressReport as the progress report", () => {
-        expect(
-            bloomPlayerAnalytics({
-                messageType: "updateBookProgressReport",
-                event: "Pages Read",
-                params: { audioPages: 3 },
-            })
-        ).toEqual({ kind: "progress", event: "Pages Read", params: { audioPages: 3 } });
-    });
-
-    test("gives a copy of the params, which the app may change", () => {
-        const params = { a: 1 };
-        const read = bloomPlayerAnalytics({ messageType: "sendAnalytics", event: "e", params });
-        expect(read?.params).not.toBe(params);
-    });
-
-    test.each([
-        [{ messageType: "sendAnalytics", params: {} }],
-        [{ messageType: "sendAnalytics", event: "e" }],
-        [{ messageType: "updateBookProgressReport", event: "e", params: null }],
-        [{ messageType: "updateBookProgressReport", event: "e", params: [1] }],
-    ])("logs and drops %j", (data) => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-        expect(bloomPlayerAnalytics(data)).toBeUndefined();
-        expect(warn).toHaveBeenCalledOnce();
-        warn.mockRestore();
-    });
-
-    test.each([[{ messageType: "backButtonClicked" }], ["text"], [null]])("ignores %j", (data) => {
-        expect(bloomPlayerAnalytics(data)).toBeUndefined();
     });
 });

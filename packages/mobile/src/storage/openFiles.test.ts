@@ -128,8 +128,7 @@ describe("a file that another app sends", () => {
         ["The Moon.bloomd.enc", "The Moon.bloompub"],
     ])("%s is added as the book %s, and highlighted", async (name, saved) => {
         fake.send("content://chat/1", name, "a book");
-        opener.receive("content://chat/1");
-        const result = await opener.importReceived();
+        const result = await opener.importFile("content://chat/1");
         expect(result).toMatchObject({ outcome: "added", item: { title: `${BOOKS}/${saved}` } });
         expect(fake.device.checkBook).toHaveBeenCalledOnce();
         expect(fake.booksFolder()).toEqual([saved]);
@@ -140,8 +139,7 @@ describe("a file that another app sends", () => {
         "%s is added as a shelf",
         async (name) => {
             fake.send("content://files/2", name, "{}");
-            opener.receive("content://files/2");
-            expect(await opener.importReceived()).toMatchObject({
+            expect(await opener.importFile("content://files/2")).toMatchObject({
                 outcome: "added",
                 item: { name: `${BOOKS}/animals.bloomshelf` },
             });
@@ -155,36 +153,13 @@ describe("a file that another app sends", () => {
     test("takes the place of a book of the same name, as a download does", async () => {
         fake.files.set(`${BOOKS}/The%20Moon.bloompub`, bytes("old"));
         fake.send("content://chat/1", "The Moon.bloompub", "new");
-        opener.receive("content://chat/1");
-        await opener.importReceived();
+        await opener.importFile("content://chat/1");
         expect(new TextDecoder().decode(fake.files.get(`${BOOKS}/The%20Moon.bloompub`))).toBe("new");
-    });
-
-    test("is added once, for the first request after it arrives", async () => {
-        fake.send("content://chat/1", "The Moon.bloompub", "a book");
-        opener.receive("content://chat/1");
-        await opener.importReceived();
-        expect(await opener.importReceived()).toEqual({ outcome: "none" });
-        expect(fake.device.add).toHaveBeenCalledOnce();
-    });
-
-    test("that started the app is added even when the book list asks before its URI arrives", async () => {
-        fake.send("content://chat/1", "The Moon.bloompub", "a book");
-        let arrive!: (uri: string) => void;
-        opener.receive(new Promise<string>((resolve) => (arrive = resolve)));
-        const result = opener.importReceived();
-        arrive("content://chat/1");
-        expect(await result).toMatchObject({ outcome: "added" });
-    });
-
-    test("gives nothing when no file has arrived", async () => {
-        expect(await opener.importReceived()).toEqual({ outcome: "none" });
     });
 
     test("that is not a Bloom Reader file is refused by its name, without being copied", async () => {
         fake.send("content://chat/1", "photo.jpg", "a book");
-        opener.receive("content://chat/1");
-        expect(await opener.importReceived()).toEqual({
+        expect(await opener.importFile("content://chat/1")).toEqual({
             outcome: "failed",
             fileName: "photo.jpg",
             problem: "notBloomFile",
@@ -196,8 +171,7 @@ describe("a file that another app sends", () => {
     test("that cannot be read is refused, leaves nothing behind and keeps the copy it would replace", async () => {
         fake.files.set(`${BOOKS}/The%20Moon.bloompub`, bytes("old"));
         fake.send("content://chat/1", "The Moon.bloompub", "bad");
-        opener.receive("content://chat/1");
-        expect(await opener.importReceived()).toEqual({
+        expect(await opener.importFile("content://chat/1")).toEqual({
             outcome: "failed",
             fileName: "The Moon.bloompub",
             problem: "unreadableBook",
@@ -208,9 +182,8 @@ describe("a file that another app sends", () => {
     });
 
     test("that cannot be copied is refused as unreadable", async () => {
-        opener.receive("content://gone/1");
         fake.device.nameOf = () => "The Moon.bloompub";
-        expect(await opener.importReceived()).toMatchObject({ problem: "unreadableBook" });
+        expect(await opener.importFile("content://gone/1")).toMatchObject({ problem: "unreadableBook" });
         expect(fake.leftovers()).toEqual([]);
     });
 });
@@ -218,8 +191,7 @@ describe("a file that another app sends", () => {
 describe("a bundle", () => {
     test("adds every book and shelf in it, a .bloomd as a .bloompub, and nothing else", async () => {
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
-        opener.receive("content://chat/3");
-        expect(await opener.importReceived()).toEqual({ outcome: "bundleAdded" });
+        expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
         expect(fake.booksFolder()).toEqual(
             [`${LONG_BOOK}.bloompub`, "Big.bloompub", "First Book.bloompub", "animals.bloomshelf"].sort()
         );
@@ -231,8 +203,7 @@ describe("a bundle", () => {
     test("with a book that cannot be read adds none of its books", async () => {
         fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
-        opener.receive("content://chat/3");
-        expect(await opener.importReceived()).toEqual({
+        expect(await opener.importFile("content://chat/3")).toEqual({
             outcome: "failed",
             fileName: "Shared.bloombundle",
             problem: "unreadableBundle",
@@ -245,8 +216,7 @@ describe("a bundle", () => {
         fake.send("content://chat/4", "Broken.bloombundle", "not a tar archive at all");
         fake.send("content://chat/5", "Empty.bloombundle", new Uint8Array(1024));
         for (const uri of ["content://chat/4", "content://chat/5"]) {
-            opener.receive(uri);
-            expect(await opener.importReceived()).toMatchObject({
+            expect(await opener.importFile(uri)).toMatchObject({
                 outcome: "failed",
                 problem: "unreadableBundle",
             });
@@ -260,8 +230,7 @@ describe("a bundle", () => {
             throw new Error("write failed: ENOSPC (No space left on device)");
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
-        opener.receive("content://chat/3");
-        expect(await opener.importReceived()).toMatchObject({ problem: "noSpace" });
+        expect(await opener.importFile("content://chat/3")).toMatchObject({ problem: "noSpace" });
         expect(fake.leftovers()).toEqual([]);
     });
 });

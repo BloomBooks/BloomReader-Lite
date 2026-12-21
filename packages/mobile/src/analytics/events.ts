@@ -86,24 +86,3 @@ export function downloadBook(meta: BookMeta, sourceUrl: string): AnalyticsEvent 
         },
     ];
 }
-
-/**
- * A Bloom Player message that carries an analytics event: `sendAnalytics`, to send now, or
- * `updateBookProgressReport`, the reading progress to send when the book closes. Undefined for any other message. As
- * in the existing Bloom Reader, one without a text `event` or an object `params` is logged and dropped.
- */
-export function bloomPlayerAnalytics(
-    data: unknown
-): { kind: "send" | "progress"; event: string; params: Record<string, unknown> } | undefined {
-    if (typeof data !== "object" || data === null) return undefined;
-    const { messageType, event, params } = data as Record<string, unknown>;
-    let kind: "send" | "progress";
-    if (messageType === "sendAnalytics") kind = "send";
-    else if (messageType === "updateBookProgressReport") kind = "progress";
-    else return undefined;
-    if (typeof event !== "string" || typeof params !== "object" || params === null || Array.isArray(params)) {
-        console.warn(`[analytics] Bloom Player's ${messageType} has no event or params, so it is dropped.`);
-        return undefined;
-    }
-    return { kind, event, params: { ...(params as Record<string, unknown>) } };
-}

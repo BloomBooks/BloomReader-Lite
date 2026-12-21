@@ -21,6 +21,24 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErro
     writeToErrorLog: vi.fn((_message: string) => {}),
 }));
 
+const { services, readingReport } = vi.hoisted(() => ({
+    services: {
+        downloads: { cancelAll: vi.fn() },
+        arrivals: { take: vi.fn(() => []) },
+        fileOpener: { pickAndImport: vi.fn() },
+        wifiReceiver: { start: vi.fn(), stop: vi.fn() },
+        lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
+        reader: { open: false },
+        pageData: {
+            get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
+            store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
+        },
+    },
+    readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
+}));
+vi.mock("../host/services", () => services);
+vi.mock("../analytics/appAnalytics", () => ({ readingReport }));
+
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
 vi.mock("expo-constants", async () => ({
     default: { expoConfig: (await import("../../app.config.js")).default },
@@ -44,7 +62,7 @@ vi.mock("../util/FileUtil", () => ({
     findHtmFile: () => "The Moon & the Cap.htm",
 }));
 
-const { bridgeHandlers, bridgeEventHandlers } = await import("./api");
+const { appPageEnded, bridgeHandlers, bridgeEventHandlers } = await import("./api");
 const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
@@ -98,8 +116,8 @@ const collection = {
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.clearAllMocks();
     thumbnails.clear();
-    openURL.mockClear();
 });
 
 /**
@@ -108,8 +126,7 @@ afterEach(() => {
  */
 function hostAndPage(
     showBookList = vi.fn(),
-    getCollection = (): StoredCollection => storedCollection,
-    bookOpened = vi.fn()
+    getCollection = (): StoredCollection => storedCollection
 ) {
     const window = {
         location: { protocol: "file:" },
@@ -126,19 +143,8 @@ function hostAndPage(
         hostTransport,
         bridgeHandlers(getCollection, {
             showBookList,
-            getDownloads: vi.fn(),
-            cancelDownloads: vi.fn(),
             showToast: vi.fn(),
             setHandlesBack: vi.fn(),
-            importReceivedFile: vi.fn(),
-            openFileFromDevice: vi.fn(),
-            startWifiReceive: vi.fn(),
-            stopWifiReceive: vi.fn(),
-            getOldBloomFolder: vi.fn(),
-            takeFirstRunOffer: vi.fn(),
-            importLostBooks: vi.fn(),
-            takeArrivedBook: vi.fn(),
-            bookOpened,
         })
     );
     const client = createClient(createWebViewPageTransport(window), {
@@ -189,11 +195,58 @@ test("openBook gives the URL of the book's HTML file, encoded", async () => {
     });
 });
 
-test("openBook says which book Bloom Player shows next, once the book is unpacked", async () => {
-    const bookOpened = vi.fn();
-    const { client } = hostAndPage(vi.fn(), undefined, bookOpened);
+test("openBook starts the book's reading time and marks a book open, once the book is unpacked; bookClosed sends the reading report and marks none open", async () => {
+    const { client } = hostAndPage();
     await client.methods.openBook({ bookId: bookA });
-    expect(bookOpened.mock.calls).toEqual([["file:///books/a.bloompub"]]);
+    expect(readingReport.bookOpened).toHaveBeenCalledOnce();
+    expect(services.reader.open).toBe(true);
+
+    await client.methods.bookClosed();
+    expect(readingReport.bookClosed).toHaveBeenCalledOnce();
+    expect(services.reader.open).toBe(false);
+});
+
+test("when the app's page process ends with a book open, the book's reading report is sent, no book is open, and WiFi receiving stops", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    appPageEnded();
+    expect(readingReport.bookClosed).toHaveBeenCalledOnce();
+    expect(services.reader.open).toBe(false);
+    expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
+});
+
+test("Bloom Player's analytics events and reading progress reach the reading report", async () => {
+    const { client } = hostAndPage();
+    await client.methods.trackEvent({ event: "BookOrShelf opened", params: { title: "A" } });
+    await client.methods.updateReadingReport({ event: "Pages Read", params: { pages: 2 } });
+    expect(readingReport.send.mock.calls).toEqual([["BookOrShelf opened", { title: "A" }]]);
+    expect(readingReport.updateProgress.mock.calls).toEqual([["Pages Read", { pages: 2 }]]);
+});
+
+test("a book's page data is kept and given back by the book's file", async () => {
+    services.pageData.get.mockResolvedValue({ "p2.answer": "B" });
+    const { client } = hostAndPage();
+    await client.methods.storePageData({ bookId: bookA, key: "p2.answer", value: "B" });
+    await expect(client.methods.getPageData({ bookId: bookA })).resolves.toEqual({
+        pageData: { "p2.answer": "B" },
+    });
+    expect(services.pageData.store.mock.calls).toEqual([["file:///books/a.bloompub", "p2.answer", "B"]]);
+    expect(services.pageData.get.mock.calls).toEqual([["file:///books/a.bloompub"]]);
+});
+
+test("page data for an id that the page was never given gets an error and keeps nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { client } = hostAndPage();
+    await expect(
+        client.methods.storePageData({ bookId: "file:///books/a.bloompub", key: "k", value: 1 })
+    ).rejects.toMatchObject({ code: "handler-error" });
+    expect(services.pageData.store).not.toHaveBeenCalled();
+});
+
+test("takeArrivals gives what arrived", async () => {
+    services.arrivals.take.mockReturnValue([{ outcome: "bundleAdded" }] as never);
+    const { client } = hostAndPage();
+    await expect(client.methods.takeArrivals()).resolves.toEqual([{ outcome: "bundleAdded" }]);
 });
 
 test("openBook with an id that the page was never given gets an error", async () => {

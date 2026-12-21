@@ -37,6 +37,7 @@ function fakePageWithoutBridge(
             },
         },
         postMessage: ownPostMessage,
+        bloomReaderPostToNative: undefined as ((message: string) => void) | undefined,
         ParentProxy: undefined as
             | { postMessage: (data: string) => void }
             | undefined,
@@ -56,18 +57,12 @@ function fakePage(protocol: string, script?: string) {
 }
 
 describe("the script injected before a page loads", () => {
-    test("a string message from the app's page reaches native unchanged", () => {
+    test("the app's page gets a function that posts a message to native unchanged, and keeps its own postMessage", () => {
         const page = fakePage("file:");
         const message = JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" });
-        page.window.postMessage(message);
+        page.window.bloomReaderPostToNative?.(message);
         expect(page.received).toEqual([wrapped(message)]);
-    });
-
-    test("an object message from the app's page reaches native as JSON", () => {
-        const page = fakePage("file:");
-        const message = { messageType: "backButtonClicked" };
-        page.window.postMessage(message);
-        expect(page.received).toEqual([wrapped(JSON.stringify(message))]);
+        expect(page.window.postMessage).toBe(page.ownPostMessage);
     });
 
     test("a console message from the app's page reaches native with the token", () => {
@@ -153,7 +148,7 @@ describe("the script injected before a page loads", () => {
         ]);
     });
 
-    test("Bloom Player does not get the object that Bloom Library uses", () => {
+    test("the app's page does not get the object that Bloom Library uses, which Bloom Player in its frame would post to", () => {
         expect(fakePage("file:").window.ParentProxy).toBeUndefined();
     });
 
@@ -193,10 +188,10 @@ describe("on a WebView that runs the bridge script only after the page has loade
 
     test("running the script again in a page that has it changes nothing", () => {
         const page = fakePage("file:");
-        const bridgedPostMessage = page.window.postMessage;
+        const transport = createWebViewPageTransport(page.window);
         page.runBridgeScript();
-        expect(page.window.postMessage).toBe(bridgedPostMessage);
-        page.window.postMessage("hello");
+        expect(page.window.bloomReaderPostToNative).toBeUndefined();
+        transport.send("hello");
         expect(page.received).toEqual([wrapped("hello")]);
     });
 

@@ -2,20 +2,7 @@ import * as Linking from "expo-linking";
 import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
-import {
-    FunctionComponent,
-    useCallback,
-    useEffect,
-    useMemo,
-    useReducer,
-    useRef,
-    useState,
-} from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-    bloomPlayerDeliveryScript,
-    ToBloomPlayerMessage,
-} from "@shared/toBackend/bloomPlayerMessages";
+import { FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
@@ -25,32 +12,32 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { readingReport } from "./analytics/appAnalytics";
-import { bridgeEventHandlers, bridgeHandlers, HostHandlers } from "./api/api";
+import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
-import {
-    MessageSender,
-    receiveBloomPlayerMessage,
-    receiveMessage,
-} from "./api/receiveMessage";
-import { createWebViewHostTransport } from "./api/webViewHostTransport";
+import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
-import { createPageDataStore } from "./reader/pageData";
-import { controlMessageFor } from "./reader/playerControl";
+import {
+    arrivals,
+    downloads,
+    fileOpener,
+    lostBooks,
+    reader,
+    transport,
+    watchDownloading,
+    wifiReceiver,
+} from "./host/services";
 import {
     getCurrentCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
-import { createDownloadService } from "./storage/downloads";
-import { createLostBooksFinder, lostBooksDevice } from "./storage/lostBooks";
-import { createFileOpener } from "./storage/openFiles";
-import { createWifiReceiver, wifiDevice } from "./storage/wifiReceive";
-import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
+import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
+import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
+import { createSentFiles } from "./host/sentFiles";
 
 // Never log this: it holds the token.
 const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
@@ -58,25 +45,19 @@ const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 const nextKey = (key: number) => key + 1;
 
-// Another app sends a file as a content:// URI, or on old versions of Android as a file:// one. Other URLs that open the
-// app, such as a development build's, are not files.
-function isSentFile(url: string): boolean {
-    return url.startsWith("content:") || url.startsWith("file:");
-}
-
 export const WebviewHost: FunctionComponent = () => {
-    // The app's WebView shows the book list and Bloom Player. Bloom Library has a WebView of its own, which covers the
-    // book list, so that the book list stays loaded underneath with its download progress bar and the book it
-    // highlights. While a download runs, the library's WebView stops short of the bottom, where the bar shows.
+    // The app's WebView shows the book list, which shows Bloom Player in a frame over itself, so that the book list
+    // stays loaded underneath with its scroll position and its shelf. Bloom Library has a WebView of its own, which
+    // covers the book list, so that the book list stays loaded underneath with its download progress bar and the book
+    // it highlights. While a download runs, the library's WebView stops short of the bottom, where the bar shows.
     const bloomContext = React.useContext(BloomContext);
     const webviewRef = bloomContext.activeWebviewRef;
     const libraryRef = useRef<WebView<object>>(null);
 
-    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the app's WebView shows
     // The page that the app's WebView shows, for deciding which messages to accept. A ref, set as each navigation
-    // starts, because a page may post before React renders with the new activeUrl, and its message must not be judged
-    // by the page before.
-    const topPageUrl = useRef(activeUrl);
+    // starts, because a page may post before React renders again, and its message must not be judged by the page
+    // before.
+    const topPageUrl = useRef(WEB_BUNDLE_PATH);
     // Bloom Library, while it is open: the page it opened at, and what its WebView last reported.
     const [library, setLibrary] = useState<{
         url: string;
@@ -90,8 +71,7 @@ export const WebviewHost: FunctionComponent = () => {
     // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
     const [appWebViewKey, replaceAppWebView] = useReducer(nextKey, 0);
     const [libraryWebViewKey, replaceLibraryWebView] = useReducer(nextKey, 0);
-    const appScreen = screenAt(activeUrl);
-    const screen = library ? "library" : appScreen;
+    const screen = library ? "library" : "book-list";
     const coveredByLibrary = library !== undefined && !downloading;
 
     if (!webviewRef) {
@@ -100,22 +80,12 @@ export const WebviewHost: FunctionComponent = () => {
         );
     }
 
-    // The WebView loads its source again only when the URL changes, so each visit to the book list needs a URL of its own.
-    // A script in the page cannot do this, because a page from the web may not go to a file.
-    const [visit, setVisit] = useState(1);
-    const showBookList = useCallback(() => {
-        setLibrary(undefined);
-        // Under Bloom Library the book list is still loaded, and loading it again would lose its highlight.
-        if (appScreen !== "book-list") setVisit((v) => v + 1);
-    }, [appScreen]);
+    // Closes Bloom Library, which shows the book list under it.
+    const showBookList = useCallback(() => setLibrary(undefined), []);
 
     const uri = createUrlSafely(WEB_BUNDLE_PATH, {
         booksUrlRoot: Locations.BooksFolder,
-        visit: visit.toString(),
     });
-
-    // Carries the bridge's messages to and from the book list's page.
-    const [transport] = useState(createWebViewHostTransport);
 
     // Whether the book list shows something that Back closes, as it last said. A page that loads shows nothing, and
     // the book list says so as it loads.
@@ -129,7 +99,7 @@ export const WebviewHost: FunctionComponent = () => {
         else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, pageHandlesBack, transport, showBookList]);
+    }, [screen, library?.canGoBack, pageHandlesBack, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -152,31 +122,17 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    const [downloads] = useState(() =>
-        createDownloadService((params) => {
-            sendEvent(transport, "downloadsChanged", params);
-            setDownloading(params.downloads.titles.length > 0);
-        })
-    );
-    const [fileOpener] = useState(() => createFileOpener());
-    const [wifiReceiver] = useState(() =>
-        createWifiReceiver(wifiDevice(fileOpener.importFile), (progress) =>
-            sendEvent(transport, "wifiProgress", progress)
-        )
-    );
-    const [lostBooks] = useState(() =>
-        createLostBooksFinder(lostBooksDevice(fileOpener.importFile))
-    );
+    // An effect, because the downloads run outside React. Bloom Library's WebView leaves room for the download bar.
+    useMountEffect(() => watchDownloading(setDownloading));
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
-    // and each time it comes back to the front, and the book list highlights the newest. A book list that is loaded
-    // asks for it now; one that loads asks as it starts.
-    useEffect(() => {
+    // and each time it comes back to the front, and the book list highlights the newest.
+    useMountEffect(() => {
         const importArrived = () =>
             lostBooks
                 .importArrived()
-                .then((added) => {
-                    if (added) sendEvent(transport, "oldBloomFolderBooksAdded", {});
+                .then((newest) => {
+                    if (newest) arrivals.bloomFolderBookAdded(newest);
                 })
                 .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
         importArrived();
@@ -184,118 +140,65 @@ export const WebviewHost: FunctionComponent = () => {
             if (state === "active") importArrived();
         });
         return () => subscription.remove();
-    }, [lostBooks, transport]);
+    });
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
-    useEffect(() => {
+    useMountEffect(() => {
         const subscription = AppState.addEventListener("change", wifiReceiver.appStateChanged);
         return () => {
             subscription.remove();
             wifiReceiver.stop();
         };
-    }, [wifiReceiver]);
-    // An effect, because the file that another app sent the app to open it comes from Android, outside React. The book
-    // list asks for it when it loads.
-    useMountEffect(() => {
-        fileOpener.receive(
-            Linking.getInitialURL().then((url) =>
-                url && isSentFile(url) ? url : undefined
-            )
-        );
     });
-    // An effect, because Android delivers a file that is sent while the app runs, outside React. As in the existing
-    // Bloom Reader, the book list comes to the front to show it.
-    useEffect(() => {
-        const subscription = Linking.addEventListener("url", ({ url }) => {
-            if (!isSentFile(url)) return;
-            fileOpener.receive(url);
-            showBookList();
-            // A book list that is loaded asks now; one that loads asks as it starts.
-            sendEvent(transport, "fileReceived", {});
-        });
-        return () => subscription.remove();
-    }, [fileOpener, showBookList, transport]);
-    // What the activities in each book keep for their pages, such as a quiz's answers.
-    const [pageData] = useState(() => createPageDataStore(AsyncStorage, Locations.BooksFolder));
-    const hostHandlers: HostHandlers = useMemo(
-        () => ({
-            showBookList,
-            getDownloads: downloads.getDownloads,
-            cancelDownloads: downloads.cancelAll,
-            showToast: ({ message }) =>
-                ToastAndroid.show(message, ToastAndroid.SHORT),
-            setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
-            bookOpened: (bookPath) => {
-                pageData.bookOpened(bookPath);
-                readingReport.bookOpened();
+    // An effect, because the files that other apps send come from Android, outside React: the one that started the
+    // app, and each one sent while it runs. Each is added as it arrives, and the book list shows what became of it. As
+    // in the existing Bloom Reader, a file sent while the app runs brings the book list to the front.
+    useMountEffect(() => {
+        const sentFiles = createSentFiles({
+            importFile: fileOpener.importFile,
+            fileSent: arrivals.fileSent,
+            showBookList: () => {
+                showBookList();
+                sendEvent(transport, "closeBook", {});
             },
-            importReceivedFile: fileOpener.importReceived,
-            takeArrivedBook: lostBooks.takeArrivedBook,
-            openFileFromDevice: fileOpener.pickAndImport,
-            startWifiReceive: wifiReceiver.start,
-            stopWifiReceive: wifiReceiver.stop,
-            getOldBloomFolder: lostBooks.getOldBloomFolder,
-            takeFirstRunOffer: lostBooks.takeFirstRunOffer,
-            importLostBooks: lostBooks.importLostBooks,
-        }),
-        [showBookList, downloads, pageData, fileOpener, wifiReceiver, lostBooks]
-    );
-    const handlers = useMemo(
-        () => bridgeHandlers(getCurrentCollection, hostHandlers),
-        [hostHandlers]
-    );
-    const sendToBloomPlayer = useCallback(
-        (message: ToBloomPlayerMessage | undefined) => {
-            if (message)
-                webviewRef.current?.injectJavaScript(
-                    bloomPlayerDeliveryScript(message)
-                );
-        },
-        [webviewRef]
-    );
-
-    // An effect, because the app's state is a system outside React. While a book is open, Bloom Player pauses when the
-    // app goes to the background and resumes when it returns, as in the existing Bloom Reader.
-    useEffect(() => {
-        if (appScreen !== "book") return;
-        const subscription = AppState.addEventListener("change", (state) =>
-            sendToBloomPlayer(controlMessageFor(state))
-        );
+        });
+        Linking.getInitialURL()
+            .then(sentFiles.appStarted)
+            .catch((e) => console.warn("Could not read the file that started the app.", e));
+        const subscription = Linking.addEventListener("url", ({ url }) => sentFiles.received(url));
         return () => subscription.remove();
-    }, [appScreen, sendToBloomPlayer]);
-    // An effect, because the reading report lives outside React, and the screen leaving the book is what closes the
-    // book. Its progress report goes then, as the existing Bloom Reader sends it when its reader screen closes.
-    useEffect(() => {
-        if (appScreen !== "book") return;
-        return () => readingReport.bookClosed();
-    }, [appScreen]);
+    });
+
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
             webviewRef.current = webView;
             transport.setWebView(webView);
         },
-        [transport, webviewRef]
+        [webviewRef]
     );
 
     // An effect, because the server subscribes to the transport, which is a system outside React. Its handlers read
-    // the collection when each request arrives, but showBookList changes with the screen, so the server is made again
-    // when the handlers change and stopped when the component goes.
-    useEffect(() => {
-        const server = createServer(transport, handlers, bridgeEventHandlers);
-        return server.close;
-    }, [transport, handlers]);
+    // the collection when each request arrives, and the host's own handlers do not change, so it is made once.
+    useMountEffect(() => {
+        const handlers = bridgeHandlers(getCurrentCollection, {
+            showBookList,
+            showToast: ({ message }) => ToastAndroid.show(message, ToastAndroid.SHORT),
+            setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
+        });
+        return createServer(transport, handlers, bridgeEventHandlers).close;
+    });
 
+    // An effect, because the book list's page is a system outside React. It hears of each change to the collection.
     useEffect(() => {
-        // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
-        if (appScreen !== "book-list") return;
+        sendEvent(transport, "collectionChanged", frontendCollection(bloomContext.bookCollection));
+    }, [bloomContext.bookCollection]);
 
-        sendEvent(
-            transport,
-            "collectionChanged",
-            frontendCollection(bloomContext.bookCollection)
-        );
-    }, [bloomContext.bookCollection, transport, appScreen]);
+    // A new WebView loads the book list afresh, with no book open and no screen that receives books over WiFi.
+    const appWebViewEnded = useCallback(() => {
+        appPageEnded();
+        replaceAppWebView();
+    }, []);
 
     // Each WebView has an onMessage of its own, so receiveMessage knows which one a message came from, and checks
     // it against that WebView and the page that posted it.
@@ -306,16 +209,7 @@ export const WebviewHost: FunctionComponent = () => {
             Locations.WebRootFolder,
             BRIDGE_TOKEN,
             topPageUrl.current,
-            {
-                bridge: transport.deliver,
-                bloomPlayer: (data) => {
-                    receiveBloomPlayerMessage(data, {
-                        showBookList,
-                        storePageData: pageData.store,
-                    });
-                    readingReport.receive(data);
-                },
-            }
+            transport.deliver
         );
 
     return (
@@ -354,50 +248,31 @@ export const WebviewHost: FunctionComponent = () => {
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
-                    topPageUrl.current = event.url;
-                    setActiveUrl(event.url);
+                    topPageUrl.current = topPageAfterNavigation(
+                        topPageUrl.current,
+                        event.url,
+                        Locations.WebRootFolder,
+                        reader.open
+                    );
                 }}
-                // A page that loads shows nothing that Back closes, and no screen that receives books over WiFi.
-                onLoadStart={() => {
-                    setPageHandlesBack(false);
-                    wifiReceiver.stop();
-                }}
-                onLoadEnd={(event) => {
+                onLoadEnd={() => {
                     // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
                     // again once the page has loaded. In a page that already has it, it does nothing.
                     webviewRef.current?.injectJavaScript(APP_SCRIPT);
-                    // Bloom Player gets back what the book's pages stored the last time it was open.
-                    if (screenAt(event.nativeEvent.url) === "book")
-                        pageData.restoreMessage().then(sendToBloomPlayer);
                 }}
                 onMessage={onMessageFrom("app")}
-                {...replaceWhenProcessEnds("app", replaceAppWebView)}
-                onShouldStartLoadWithRequest={(
-                    event: ShouldStartLoadRequest
-                ) => {
-                    const url = new URL(event.url);
-                    if (url.protocol === "file:") return true;
-
-                    // Goal: If a book has a normal hyperlink (not file:///), it should open in the OS's browser, not the webview.
-                    if (appScreen === "book") {
-                        Linking.openURL(event.url);
-                        console.log(
-                            "[WebviewHost] Opening URL in default browser instead of webview. URL: " +
-                                url
+                {...replaceWhenProcessEnds("app", appWebViewEnded)}
+                onShouldStartLoadWithRequest={(event: ShouldStartLoadRequest) => {
+                    const action = appNavigation(event.url, reader.open);
+                    if (action === "device-browser") {
+                        console.log(`[WebviewHost] Opening ${event.url} in the device's browser.`);
+                        Linking.openURL(event.url).catch((e) =>
+                            console.warn(`Could not open ${event.url}.`, e)
                         );
-                        return false;
+                    } else if (action === "library") {
+                        setLibrary({ url: event.url, title: "Bloom Reader", canGoBack: false });
                     }
-                    // The book list's "Get more books" goes to Bloom Library, which opens in its own WebView.
-                    if (url.protocol === "https:" || url.protocol === "http:") {
-                        setLibrary({
-                            url: event.url,
-                            title: "Bloom Reader",
-                            canGoBack: false,
-                        });
-                        return false;
-                    }
-                    console.log("Loading url: " + url);
-                    return true;
+                    return action === "load";
                 }}
                 //
                 // BloomReader-RN used these, but not sure if they're needed or not

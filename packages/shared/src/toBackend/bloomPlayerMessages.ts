@@ -1,16 +1,13 @@
 // Note: Hmm, this file is broader than just this app and maybe should live elsewhere.
 // it could live in its own repository, or maybe better would be to be distributed with BloomPlayer
 
-import { SCRIPT_LAST_LINE, scriptStringLiteral } from "../bridge/webView";
-
+/** The messages of Bloom Player's that the app handles. Bloom Player posts each to its parent window as JSON. */
 export type BloomPlayerMessage =
     | SendAnalyticsMessage
     | UpdateBookProgressReportMessage
     | LogErrorMessage
     | BackButtonClickedMessage
     | StorePageDataMessage;
-
-export type BloomPlayerMessageTypes = BloomPlayerMessage["messageType"];
 
 /**
  * An analytics event to send now, such as "BookOrShelf opened" or a quiz's result. `params` are the event's
@@ -51,24 +48,52 @@ export type StorePageDataMessage = {
     value: unknown;
 };
 
-// TODO: Add the remaining ones.
+/** Bloom Player's page, in the folder that holds the book list. */
+export const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
 
-/** The file name of Bloom Player's page. */
-export const BLOOM_PLAYER_PAGE = "bloomplayer.htm";
-
-/** A message from the app to Bloom Player. */
+/** A message from the app to Bloom Player, which the app posts to Bloom Player's window as JSON. */
 export type ToBloomPlayerMessage =
     | { messageType: "control"; pause: true }
     | { messageType: "control"; resume: true }
     | { messageType: "restorePageData"; pageData: Record<string, unknown> };
 
 /**
- * The script with which the app sends Bloom Player a message: a "message" event on the page's window, which is where
- * Bloom Player listens. (react-native-webview's own postMessage on Android sends the event to the document, which
- * Bloom Player does not hear.) It does nothing unless the page is Bloom Player's, because the WebView may have moved
- * on to the book list by the time the message goes.
+ * Reads what Bloom Player posted: its JSON text, or an object. Gives undefined for a message that the app does not
+ * handle (such as `hideNavBar`) and for anything that is not a message. As in the existing Bloom Reader, an analytics
+ * message without a text `event` or an object `params` is logged and dropped. The params are a copy, which the app may
+ * change.
  */
-export function bloomPlayerDeliveryScript(message: ToBloomPlayerMessage): string {
-    return `if (window.location.pathname.endsWith("/${BLOOM_PLAYER_PAGE}")) { window.dispatchEvent(new MessageEvent("message", { data: ${scriptStringLiteral(JSON.stringify(message))} })); }
-${SCRIPT_LAST_LINE}`;
+export function readBloomPlayerMessage(posted: unknown): BloomPlayerMessage | undefined {
+    let data = posted;
+    if (typeof posted === "string") {
+        try {
+            data = JSON.parse(posted);
+        } catch {
+            return undefined;
+        }
+    }
+    if (typeof data !== "object" || data === null) return undefined;
+    const fields = data as Record<string, unknown>;
+    const { messageType } = fields;
+    switch (messageType) {
+        case "backButtonClicked":
+            return { messageType };
+        case "logError":
+            return { messageType, message: String(fields.message) };
+        case "storePageData":
+            return typeof fields.key === "string"
+                ? { messageType, key: fields.key, value: fields.value }
+                : undefined;
+        case "sendAnalytics":
+        case "updateBookProgressReport": {
+            const { event, params } = fields;
+            if (typeof event !== "string" || typeof params !== "object" || params === null || Array.isArray(params)) {
+                console.warn(`[analytics] Bloom Player's ${messageType} has no event or params, so it is dropped.`);
+                return undefined;
+            }
+            return { messageType, event, params: { ...(params as Record<string, unknown>) } };
+        }
+        default:
+            return undefined;
+    }
 }

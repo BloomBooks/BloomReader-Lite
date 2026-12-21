@@ -1,0 +1,150 @@
+/** @jsxImportSource @emotion/react **/
+import { css } from "@emotion/react";
+import {
+    readBloomPlayerMessage,
+    ToBloomPlayerMessage,
+} from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
+import { FunctionComponent, useEffect, useEffectEvent, useRef } from "react";
+import { backend } from "../api/backend";
+import { useBackHandler } from "../api/useBackHandler";
+import { warn } from "../api/warn";
+
+/**
+ * Bloom Player, showing a book, in a frame that covers the whole book list, which stays loaded underneath with its
+ * scroll position and its shelf. Bloom Player posts its messages to this page (`window.parent.postMessage`); this
+ * passes them on to the backend, and closes the book on Bloom Player's Back. Android's Back closes it too, and so does
+ * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`.
+ *
+ * Bloom Player's frame is the same origin as the book list, so a book's own script could reach the book list's objects.
+ */
+export const ReaderFrame: FunctionComponent<{
+    /** The book that the backend's openBook unpacked. */
+    bookId: string;
+    /** Bloom Player's page, with the book in its query. */
+    url: string;
+    onClose: () => void;
+}> = ({ bookId, url, onClose }) => {
+    const frameRef = useRef<HTMLIFrameElement>(null);
+
+    const close = useEffectEvent(onClose);
+    useBackHandler(true, onClose);
+
+    // An effect, because Bloom Player's messages, the backend's events and the page's visibility come from outside
+    // React.
+    useEffect(() => {
+        const receive = (event: MessageEvent) => {
+            // Only what Bloom Player's frame posted. Other frames, such as a book's activities, post to their own parent.
+            if (!frameRef.current || event.source !== frameRef.current.contentWindow) return;
+            const message = readBloomPlayerMessage(event.data);
+            if (!message) return;
+            const methods = backend().methods;
+            switch (message.messageType) {
+                case "backButtonClicked":
+                    close();
+                    break;
+                case "storePageData":
+                    methods
+                        .storePageData({ bookId, key: message.key, value: message.value })
+                        .catch(warn("Could not keep the book's page data."));
+                    break;
+                case "sendAnalytics":
+                    methods
+                        .trackEvent({ event: message.event, params: message.params })
+                        .catch(warn("Could not send Bloom Player's analytics event."));
+                    break;
+                case "updateBookProgressReport":
+                    methods
+                        .updateReadingReport({ event: message.event, params: message.params })
+                        .catch(warn("Could not keep the reading report."));
+                    break;
+                case "logError":
+                    console.error(`[Bloom Player] ${message.message}`);
+                    break;
+            }
+        };
+        window.addEventListener("message", receive);
+        // As in the existing Bloom Reader, Bloom Player pauses when the app goes to the background and resumes when it
+        // returns. The page is hidden then.
+        const visibilityChanged = () =>
+            postTo(
+                frameRef.current,
+                document.visibilityState === "hidden"
+                    ? { messageType: "control", pause: true }
+                    : { messageType: "control", resume: true }
+            );
+        document.addEventListener("visibilitychange", visibilityChanged);
+        const stopClosing = backend().on("closeBook", () => close());
+        return () => {
+            window.removeEventListener("message", receive);
+            document.removeEventListener("visibilitychange", visibilityChanged);
+            stopClosing();
+        };
+    }, [bookId]);
+
+    // Bloom Player listens once its page has loaded: it gets back what the book's pages stored the last time it was
+    // open, and its console's errors go to the app's log, as the book list's own do.
+    // Reaching into the frame's console needs the frame to be this page's origin, which it is in the app's WebView; the
+    // book's answers come back even where it is not.
+    const loaded = () => {
+        backend()
+            .methods.getPageData({ bookId })
+            .then(({ pageData }) => postTo(frameRef.current, { messageType: "restorePageData", pageData }))
+            .catch(warn("Could not get the book's page data."));
+        // A keyboard starts in the book, not in the list that it covers.
+        frameRef.current?.focus();
+        const frameWindow = frameRef.current?.contentWindow;
+        try {
+            if (frameWindow) passErrorsOn(frameWindow);
+        } catch (e) {
+            console.warn("Bloom Player's errors cannot be logged: its frame is not this page's origin.", e);
+        }
+    };
+
+    return (
+        <iframe
+            ref={frameRef}
+            src={url}
+            title="Bloom Player"
+            allow="autoplay; fullscreen"
+            onLoad={loaded}
+            css={css`
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                border: none;
+                z-index: 2000;
+                background: black;
+            `}
+        />
+    );
+};
+
+/** Posts a message to Bloom Player, which listens on its window and reads the message as JSON. */
+function postTo(frame: HTMLIFrameElement | null, message: ToBloomPlayerMessage) {
+    frame?.contentWindow?.postMessage(JSON.stringify(message), "*");
+}
+
+/**
+ * Logs in this page, at the level "error", each error that the frame's page logs or does not catch, so that the
+ * native host's bridge script passes it on to the app's error log. An Error from the frame is not an `instanceof`
+ * this page's Error, so it goes as its stack.
+ */
+function passErrorsOn(frameWindow: Window) {
+    const asText = (value: unknown) =>
+        typeof value === "object" && value !== null && "message" in value
+            ? String((value as Error).stack ?? (value as Error).message)
+            : value;
+    const report = (...values: unknown[]) => console.error("[Bloom Player]", ...values.map(asText));
+    const frameConsole = (frameWindow as Window & typeof globalThis).console;
+    const ownError = frameConsole.error.bind(frameConsole);
+    frameConsole.error = (...values: unknown[]) => {
+        ownError(...values);
+        report(...values);
+    };
+    frameWindow.addEventListener("error", (event) => report("Uncaught error:", event.error ?? event.message));
+    frameWindow.addEventListener("unhandledrejection", (event) =>
+        report("Unhandled promise rejection:", event.reason)
+    );
+}

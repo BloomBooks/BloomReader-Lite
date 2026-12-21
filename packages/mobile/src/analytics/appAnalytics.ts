@@ -15,7 +15,7 @@ import {
     installAttributed,
     lifecycleEvent,
 } from "./events";
-import { createReadingReport } from "./readingReport";
+import { createReadingReport } from "@shared/analytics/readingReport";
 import { postBatch, segmentBatch, writeKeyFor } from "./segment";
 
 const QUEUE_KEY = "bloomreader.analytics.queue";
