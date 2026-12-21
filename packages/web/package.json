@@ -1,5 +1,5 @@
 {
-    "name": "bloom-reader-lite-web",
+    "name": "bloom-reader-web",
     "version": "0.1.0",
     "license": "MIT",
     "scripts": {
@@ -18,7 +18,7 @@
         "@mui/icons-material": "^9.6.0",
         "@mui/material": "^9.6.0",
         "bloom-player": "^2.22.0",
-        "bloom-reader-lite-shared": "workspace:*",
+        "bloom-reader-shared": "workspace:*",
         "react": "19.3.0",
         "react-dom": "19.3.0"
     },

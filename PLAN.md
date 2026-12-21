@@ -78,7 +78,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 
 - Switch the app identifier from `org.sil.bloom.reader.preview` to the real one and generate credentials. The Android app Bloom Reader is `org.sil.bloom.reader`. To reach its users as an update, this app needs that same identifier, the same signing key, a higher version code, and a way to pick up the books that they already have.
 - Google Play: the whole submission.
-- App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `ascAppId` in `eas.json` is the App Store record of the old identifier `org.sil.bloomreaderlite.preview`; change it when the record for the new one exists.
+- App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `eas.json` must get an `ascAppId` in its iOS submit section once the App Store record for the current bundle identifier, `org.sil.bloom.reader.preview`, exists.
 - Android adaptive icon. The current icon is cropped.
 - Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
 - Before a Windows installer is signed or published:

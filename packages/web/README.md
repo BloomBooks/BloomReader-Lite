@@ -1,4 +1,4 @@
-# @bloom-reader-lite/web
+# @bloom-reader/web
 
 The web-based frontend of the app, which the mobile app shows in a WebView and which also runs in a browser.
 

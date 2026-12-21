@@ -7,7 +7,7 @@ import { Listeners, Transport } from "./transport";
  * script has replaced that function with one that passes the message to `ReactNativeWebView.postMessage` together with
  * the per-launch token (packages/mobile/src/util/WebviewUtil.ts).
  *
- * Native to page: the host injects webViewDeliveryScript(message), which calls `window.bloomReaderLite.receive`.
+ * Native to page: the host injects webViewDeliveryScript(message), which calls `window.bloomReader.receive`.
  */
 
 /** The last line of every script that the native host injects into the WebView. */
@@ -15,13 +15,13 @@ export const SCRIPT_LAST_LINE =
     "true; // note: this is required, or you'll sometimes get silent failures";
 
 /** What the frontend puts on its window for the native host to call. */
-export type BloomReaderLiteWindowObject = {
+export type BloomReaderWindowObject = {
     receive(message: string): void;
 };
 
 type PageWindow = {
     postMessage(message: string, targetOrigin?: string): void;
-    bloomReaderLite?: BloomReaderLiteWindowObject;
+    bloomReader?: BloomReaderWindowObject;
 };
 
 /** The frontend's half. Call it once, in the app's page. */
@@ -29,7 +29,7 @@ export function createWebViewPageTransport(
     page: PageWindow = window as unknown as PageWindow
 ): Transport {
     const listeners = new Listeners();
-    page.bloomReaderLite = {
+    page.bloomReader = {
         receive: (message: string) => listeners.deliver(String(message)),
     };
     return {
@@ -42,7 +42,7 @@ export function createWebViewPageTransport(
  * The script with which the native host delivers one message to the page. It is a single call whose one argument is
  * the message as a JavaScript string literal, so nothing in the message, such as a book title, can end the call and
  * run as script. It does nothing unless the page is one of the app's own (file://), because the WebView may be showing
- * a remote page by the time a message goes, and such a page could define `bloomReaderLite` to catch it. A page cannot
+ * a remote page by the time a message goes, and such a page could define `bloomReader` to catch it. A page cannot
  * redefine `location`.
  */
 export function webViewDeliveryScript(message: string): string {
@@ -50,6 +50,6 @@ export function webViewDeliveryScript(message: string): string {
     const literal = JSON.stringify(String(message))
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
-    return `if (window.location.protocol === "file:") { window.bloomReaderLite?.receive?.(${literal}); }
+    return `if (window.location.protocol === "file:") { window.bloomReader?.receive?.(${literal}); }
 ${SCRIPT_LAST_LINE}`;
 }

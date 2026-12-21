@@ -1,6 +1,6 @@
-# @bloom-reader-lite/mobile
+# @bloom-reader/mobile
 
-The mobile app (an Expo/React Native driver wrapping @bloom-reader-lite/web. Handles native-specific requests of the app).
+The mobile app (an Expo/React Native driver wrapping @bloom-reader/web. Handles native-specific requests of the app).
 
 ## Initial Setup for dev machine
 

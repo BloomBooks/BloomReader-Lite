@@ -1,4 +1,4 @@
-// Note: Hmm, this file is broader than just BR-Lite and maybe should live elsewhere.
+// Note: Hmm, this file is broader than just this app and maybe should live elsewhere.
 // it could live in its own repository, or maybe better would be to be distributed with BloomPlayer
 
 export type BloomPlayerMessage =

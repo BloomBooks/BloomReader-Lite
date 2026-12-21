@@ -325,7 +325,7 @@ describe("a book title with quotes and backslashes", () => {
         const window = {
             location: { protocol: "file:" },
             postMessage: vi.fn(),
-            bloomReaderLite: undefined as { receive(m: string): void } | undefined,
+            bloomReader: undefined as { receive(m: string): void } | undefined,
         };
         const client = createClient(createWebViewPageTransport(window));
         const listener = vi.fn();
@@ -349,7 +349,7 @@ describe("the WebView's delivery script", () => {
         (protocol) => {
             const receive = vi.fn();
             vm.runInNewContext(webViewDeliveryScript("{}"), {
-                window: { location: { protocol }, bloomReaderLite: { receive } },
+                window: { location: { protocol }, bloomReader: { receive } },
             });
             expect(receive).not.toHaveBeenCalled();
         }

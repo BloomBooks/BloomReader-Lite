@@ -1,6 +1,6 @@
-import { Handlers } from "bloom-reader-lite-shared/dist/bridge/contract";
-import { createServer } from "bloom-reader-lite-shared/dist/bridge/server";
-import { Transport } from "bloom-reader-lite-shared/dist/bridge/transport";
+import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { createServer } from "bloom-reader-shared/dist/bridge/server";
+import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.

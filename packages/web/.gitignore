@@ -21,7 +21,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# BloomReader-Lite-web
+# bloom-reader-web
 mock-data
 
 # auto-generated

@@ -6,15 +6,15 @@ import SearchIcon from "@mui/icons-material/Search";
 import {
     BookCollection,
     emptyBookCollection,
-} from "bloom-reader-lite-shared/dist/models/BookCollection";
+} from "bloom-reader-shared/dist/models/BookCollection";
 import {
     Book,
     BookOrShelf,
     Shelf,
     isShelf,
     sortedListForShelf,
-} from "bloom-reader-lite-shared/dist/models/BookOrShelf";
-import { useMountEffect } from "bloom-reader-lite-shared/dist/util/useMountEffect";
+} from "bloom-reader-shared/dist/models/BookOrShelf";
+import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
 import { backend } from "../../api/backend";
 import { BloomReaderAppBar } from "./AppBar";
@@ -33,7 +33,10 @@ function onBookUnpacked(bookIndexUrl: string) {
         initiallyShowAppBar: "false",
         hideFullScreenButton: "true",
         independent: "false",
-        host: "bloomreaderlite",
+        // host=bloomreader is the value that the existing Bloom Reader sends, so bloom-player names this app "Bloom Reader" too.
+        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app) and by this app's own
+        // analytics properties, once this app forwards bloom-player's analytics, which it does not do yet.
+        host: "bloomreader",
     };
     // Additional params that might possibly be useful, or might not
     // &useOriginalPageSize=true&lang=en

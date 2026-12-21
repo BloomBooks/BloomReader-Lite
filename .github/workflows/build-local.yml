@@ -100,7 +100,7 @@ jobs:
             - name: "[${{ matrix.platform }}] Upload binary"
               uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
-                  name: BloomReaderLite-${{ matrix.platform }}-${{ inputs.releaseChannel }}
+                  name: BloomReader-${{ matrix.platform }}-${{ inputs.releaseChannel }}
                   path: packages/mobile/build-*
 
             # ENHANCE: You could have it automatically upload to Diawi: https://github.com/marketplace/actions/upload-diawi

@@ -66,6 +66,6 @@ export default defineConfig({
     },
     optimizeDeps: {
         // Pre-bundling would cache this package, so that rebuilding packages/shared had no effect on a running dev server.
-        exclude: ["bloom-reader-lite-shared"],
+        exclude: ["bloom-reader-shared"],
     },
 });
