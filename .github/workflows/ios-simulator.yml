@@ -37,7 +37,9 @@ env:
 jobs:
     simulator:
         name: Run in the iPhone simulator
-        runs-on: macos-26
+        # This image ships the simulator that SIMULATOR names. Not macos-latest or macos-26: both name the macOS 26 arm64
+        # image, whose pool in December 2026 cancelled runs that waited 15 minutes for a machine.
+        runs-on: xcode-27
         timeout-minutes: 75
         defaults:
             run:
