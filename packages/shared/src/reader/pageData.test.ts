@@ -71,3 +71,17 @@ test("page data that cannot be read counts as none", async () => {
     expect(await store.get(moon)).toEqual({});
     warn.mockRestore();
 });
+
+test("a value stored while the book's page data cannot be read does not replace the values it already has", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const storage = memoryStorage();
+    const store = createPageDataStore(storage, books);
+    await store.store(moon, "p2.answer", "B");
+    const getItem = storage.getItem;
+    storage.getItem = () => Promise.reject(new Error("storage busy"));
+    await store.store(moon, "p3.answer", "C");
+    expect(await store.get(moon)).toEqual({});
+    storage.getItem = getItem;
+    expect(await store.get(moon)).toEqual({ "p2.answer": "B" });
+    warn.mockRestore();
+});

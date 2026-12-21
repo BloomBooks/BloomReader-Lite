@@ -29,22 +29,28 @@ export function createPageDataStore(storage: KeyValueStorage, booksFolder: strin
     // book that opens again gets the values that it stored as it closed.
     const inTurn = serialQueue();
 
+    // Text that is not page data counts as none. Storage that cannot be read rejects, so that a value stored then
+    // does not replace the book's other values.
     const read = async (bookPath: string): Promise<PageData> => {
+        const json = await storage.getItem(storageKey(bookPath));
         try {
-            const json = await storage.getItem(storageKey(bookPath));
             const data: unknown = json ? JSON.parse(json) : {};
             return typeof data === "object" && data !== null ? (data as PageData) : {};
         } catch (e) {
-            console.warn("Could not read the book's page data.", e);
+            console.warn("The book's page data is not JSON.", e);
             return {};
         }
     };
 
     return {
         /** What the book's pages stored, for Bloom Player's `restorePageData`. */
-        get: (bookPath: string): Promise<PageData> => inTurn(() => read(bookPath)),
+        get: (bookPath: string): Promise<PageData> =>
+            inTurn(() => read(bookPath)).catch((e) => {
+                console.warn("Could not read the book's page data.", e);
+                return {};
+            }),
 
-        /** Keeps one value for one of the book's pages. */
+        /** Keeps one value for one of the book's pages, unless the values that it already has cannot be read. */
         store: (bookPath: string, key: string, value: unknown): Promise<void> =>
             inTurn(async () => {
                 const data = await read(bookPath);

@@ -96,29 +96,30 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
             .catch(warn("Could not open a file."));
     }, [showImport]);
 
-    const takeArrivals = useCallback(() => {
+    // What arrived while a book is open, which shows when the book closes.
+    const held = useRef<Arrival[]>([]);
+    const received = useEffectEvent((arrivals: Arrival[]) => {
+        if (reading) held.current.push(...arrivals);
+        else arrivals.forEach(showImport);
+    });
+    const takeArrivals = useEffectEvent(() => {
         backend()
             .methods.takeArrivals()
-            .then((arrivals: Arrival[]) => arrivals.forEach(showImport))
+            .then((arrivals) => received(arrivals))
             .catch(warn("Could not check for books that arrived."));
-    }, [showImport]);
-    // A book downloaded while a book is open, which is announced when that book closes, as the others are.
-    const downloadedWhileReading = useRef<BookOrShelf | undefined>(undefined);
+    });
     // An effect, because what arrives waits in the backend. The list asks as it starts, because a file that another app
-    // sent may have arrived before the list was ready to hear of it, and when a book closes.
+    // sent may have arrived before the list was ready to hear of it, and when a book closes, when it also shows what
+    // arrived meanwhile.
     useEffect(() => {
         if (reading) return;
+        const arrivedWhileReading = held.current;
+        held.current = [];
+        received(arrivedWhileReading);
         takeArrivals();
-        const downloaded = downloadedWhileReading.current;
-        downloadedWhileReading.current = undefined;
-        if (downloaded) arrive(downloaded);
-    }, [reading, takeArrivals, arrive]);
+    }, [reading]);
     const arrivalsWaiting = useEffectEvent(() => {
         if (!reading) takeArrivals();
-    });
-    const downloaded = useEffectEvent((item: BookOrShelf) => {
-        if (reading) downloadedWhileReading.current = item;
-        else arrive(item);
     });
 
     // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
@@ -139,7 +140,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         const client = backend();
         const unsubscribe = [
             client.on("downloadsChanged", ({ added, failed }) => {
-                if (added) downloaded(added);
+                if (added) received([{ outcome: "added", item: added }]);
                 else if (failed)
                     showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
             }),
