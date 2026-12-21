@@ -3,7 +3,7 @@ import { Platform, ToastAndroid } from "react-native";
 // import email from "react-native-email";
 // import I18n from "../i18n/i18n";
 
-const errorLogFile = new File(Paths.document, "bloomreader-lite-errors.log");
+const errorLogFile = new File(Paths.document, "bloomreader-errors.log");
 const issuesEmailAddress = "issues@bloomlibrary.org";
 
 interface Options {

@@ -83,7 +83,7 @@ function hostAndPage(showBookList = vi.fn()) {
     const window = {
         location: { protocol: "file:" },
         postMessage: (message: string) => hostTransport.deliver(message),
-        bloomReaderLite: undefined as { receive(m: string): void } | undefined,
+        bloomReader: undefined as { receive(m: string): void } | undefined,
     };
     const webView = {
         injectJavaScript: (script: string) =>

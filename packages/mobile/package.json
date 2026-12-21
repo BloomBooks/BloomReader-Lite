@@ -1,5 +1,5 @@
 {
-    "name": "bloom-reader-lite-mobile",
+    "name": "bloom-reader-mobile",
     "version": "1.0.0",
     "license": "MIT",
     "main": "index.ts",
@@ -13,11 +13,11 @@
         "eas": "node ../../tools/eas/eas.mjs",
         "eas:build:android": "node ../../tools/eas/eas.mjs build --platform android --profile developer",
         "eas:build:ios": "node ../../tools/eas/eas.mjs build --platform ios --profile developer",
-        "eas-build-post-install": "pnpm --filter \"bloom-reader-lite-mobile^...\" build && pnpm copy:webDist",
+        "eas-build-post-install": "pnpm --filter \"bloom-reader-mobile^...\" build && pnpm copy:webDist",
         "watchComments": "This will watch the local packages that this app depends on, but you need to run start:expo to get hot reloading of the mobile app itself to trigger",
         "watch": "npm-run-all --parallel watch:shared watch:web watch:webDist",
-        "watch:shared": "vp run bloom-reader-lite-shared#watch",
-        "watch:web": "vp run bloom-reader-lite-web#watch",
+        "watch:shared": "vp run bloom-reader-shared#watch",
+        "watch:web": "vp run bloom-reader-web#watch",
         "watch:webDist": "node scripts/copyWebDist.ts --watch",
         "test": "vp test run",
         "emulator": "node scripts/startEmulator.ts --automation --dont-disturb"
@@ -25,7 +25,7 @@
     "dependencies": {
         "@expo/vector-icons": "^15.1.1",
         "@react-native-async-storage/async-storage": "2.2.0",
-        "bloom-reader-lite-shared": "workspace:*",
+        "bloom-reader-shared": "workspace:*",
         "expo": "^58.1.2",
         "expo-asset": "~58.0.21",
         "expo-dev-client": "~58.0.22",
@@ -44,7 +44,7 @@
     "devDependencies": {
         "@types/node": "catalog:",
         "@types/react": "~19.3.0",
-        "bloom-reader-lite-web": "workspace:*",
+        "bloom-reader-web": "workspace:*",
         "cross-env": "^10.1.0",
         "npm-run-all2": "^9.1.0",
         "typescript": "catalog:",

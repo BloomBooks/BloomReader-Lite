@@ -1,5 +1,5 @@
-import type { BridgeClient } from "bloom-reader-lite-shared/dist/bridge/client";
-import type { Book } from "bloom-reader-lite-shared/dist/models/BookOrShelf";
+import type { BridgeClient } from "bloom-reader-shared/dist/bridge/client";
+import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";

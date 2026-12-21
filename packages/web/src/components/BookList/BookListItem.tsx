@@ -1,13 +1,13 @@
 /** @jsxImportSource @emotion/react **/
 import { css } from "@emotion/react";
-import { Color } from "bloom-reader-lite-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/dist/constants/Color";
 import {
     Book,
     BookFeatures,
     displayName,
-} from "bloom-reader-lite-shared/dist/models/BookOrShelf";
+} from "bloom-reader-shared/dist/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
-import { describeError } from "bloom-reader-lite-shared/dist/bridge/envelope";
+import { describeError } from "bloom-reader-shared/dist/bridge/envelope";
 import { backend } from "../../api/backend";
 
 export interface IProps {

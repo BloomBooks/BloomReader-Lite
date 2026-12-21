@@ -1,5 +1,5 @@
 {
-    "name": "bloom-reader-lite-eas",
+    "name": "bloom-reader-eas",
     "description": "The Expo build tools. Keep both packages at the same version.",
     "private": true,
     "license": "MIT",
