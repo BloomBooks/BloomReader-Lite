@@ -1,6 +1,7 @@
 import type { BookMeta } from "@shared/books/bookMeta";
+import { openedFileKind } from "@shared/books/openedFiles";
 import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
-import type { Book, Shelf } from "@shared/models/BookOrShelf";
+import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { bookIdFor } from "../api/bookIds";
 import {
     importBookToCollection,
@@ -8,15 +9,13 @@ import {
 } from "../models/BookCollection";
 
 /**
- * Puts a book file in the books folder into the collection, and gives the book as the frontend sees it, with its
- * meta.json, once the book is in the collection.
+ * Puts a book or shelf file in the books folder into the collection, as its name says it is (see openedFileKind), and
+ * gives the item as the frontend sees it once it is in the collection. A book comes with its meta.json.
  */
-export async function addBookFile(path: string): Promise<{ book: Book; meta: BookMeta }> {
+export async function addFile(path: string): Promise<{ item: BookOrShelf; meta?: BookMeta }> {
+    if (openedFileKind(path) === "shelf") {
+        return { item: shelfForFrontend(await importShelfToCollection(path)) };
+    }
     const { newBook, meta } = await importBookToCollection(path);
-    return { book: bookForFrontend(newBook, bookIdFor(newBook.filepath)), meta };
-}
-
-/** Puts a shelf file in the books folder into the collection, and gives the shelf as the frontend sees it. */
-export async function addShelfFile(path: string): Promise<Shelf> {
-    return shelfForFrontend(await importShelfToCollection(path));
+    return { item: bookForFrontend(newBook, bookIdFor(newBook.filepath)), meta };
 }

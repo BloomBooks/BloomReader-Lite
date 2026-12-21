@@ -1,5 +1,5 @@
 import { unpackBundle } from "@shared/books/bundle";
-import type { Book, Shelf } from "@shared/models/BookOrShelf";
+import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -76,25 +76,20 @@ function fakeDevice() {
             files.delete(path);
             return saved;
         },
-        addBook: vi.fn(
-            async (path: string): Promise<Book> => ({
-                id: path,
-                title: decodeURIComponent(path),
-                allTitles: {},
-                features: [],
-                hasThumbnail: false,
-                modifiedAt: 1,
-                tags: [],
-            })
-        ),
-        addShelf: vi.fn(
-            async (path: string): Promise<Shelf> => ({
-                id: path,
-                label: [],
-                name: decodeURIComponent(path),
-                color: "ffffff",
-                tags: [],
-            })
+        // As addFile does, a .bloomshelf is added as a shelf and anything else as a book.
+        add: vi.fn(
+            async (path: string): Promise<BookOrShelf> =>
+                path.endsWith(".bloomshelf")
+                    ? { id: path, label: [], name: decodeURIComponent(path), color: "ffffff", tags: [] }
+                    : {
+                          id: path,
+                          title: decodeURIComponent(path),
+                          allTitles: {},
+                          features: [],
+                          hasThumbnail: false,
+                          modifiedAt: 1,
+                          tags: [],
+                      }
         ),
         remove: (path: string) => {
             folders.delete(path);
@@ -151,7 +146,8 @@ describe("a file that another app sends", () => {
                 item: { name: `${BOOKS}/animals.bloomshelf` },
             });
             expect(fake.device.checkShelf).toHaveBeenCalledOnce();
-            expect(fake.device.addBook).not.toHaveBeenCalled();
+            expect(fake.device.checkBook).not.toHaveBeenCalled();
+            expect(fake.device.add.mock.calls).toEqual([[`${BOOKS}/animals.bloomshelf`]]);
             expect(fake.booksFolder()).toEqual(["animals.bloomshelf"]);
         }
     );
@@ -169,7 +165,7 @@ describe("a file that another app sends", () => {
         opener.receive("content://chat/1");
         await opener.importReceived();
         expect(await opener.importReceived()).toEqual({ outcome: "none" });
-        expect(fake.device.addBook).toHaveBeenCalledOnce();
+        expect(fake.device.add).toHaveBeenCalledOnce();
     });
 
     test("that started the app is added even when the book list asks before its URI arrives", async () => {
@@ -208,7 +204,7 @@ describe("a file that another app sends", () => {
         });
         expect(fake.leftovers()).toEqual([]);
         expect(new TextDecoder().decode(fake.files.get(`${BOOKS}/The%20Moon.bloompub`))).toBe("old");
-        expect(fake.device.addBook).not.toHaveBeenCalled();
+        expect(fake.device.add).not.toHaveBeenCalled();
     });
 
     test("that cannot be copied is refused as unreadable", async () => {
@@ -227,8 +223,7 @@ describe("a bundle", () => {
         expect(fake.booksFolder()).toEqual(
             [`${LONG_BOOK}.bloompub`, "Big.bloompub", "First Book.bloompub", "animals.bloomshelf"].sort()
         );
-        expect(fake.device.addBook).toHaveBeenCalledTimes(3);
-        expect(fake.device.addShelf).toHaveBeenCalledOnce();
+        expect(fake.device.add).toHaveBeenCalledTimes(4);
         expect(fake.files.get(`${BOOKS}/Big.bloompub`)!.length).toBe(300000);
         expect(fake.leftovers()).toEqual([]);
     });

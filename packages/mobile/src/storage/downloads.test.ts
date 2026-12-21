@@ -31,8 +31,7 @@ type FakeDownload = {
 
 let running: FakeDownload[];
 let events: Parameters<EmitDownloadsChanged>[0][];
-let addBook: ReturnType<typeof vi.fn<DownloadDevice["addBook"]>>;
-let addShelf: ReturnType<typeof vi.fn<DownloadDevice["addShelf"]>>;
+let add: ReturnType<typeof vi.fn<DownloadDevice["add"]>>;
 let service: ReturnType<typeof createDownloadService>;
 
 function book(bookPath: string): Book {
@@ -53,13 +52,14 @@ beforeEach(() => {
     running = [];
     events = [];
     track.mockClear();
-    addBook = vi.fn(async (bookPath: string) => ({ book: book(bookPath), meta }));
-    addShelf = vi.fn(async (shelfPath: string) => shelf(shelfPath));
+    add = vi.fn(async (path: string) =>
+        path.endsWith(".bloomshelf") ? { item: shelf(path) } : { item: book(path), meta }
+    );
     const emit: EmitDownloadsChanged = (params) => {
         events.push(params);
     };
     service = createDownloadService(emit, {
-        bookPathFor: (fileName) => `file:///books/${fileName}.bloompub`,
+        pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
         download: (_url, bookPath, onProgress, onTaskCreated) =>
             new Promise<boolean>((resolve, reject) => {
                 const download: FakeDownload = {
@@ -79,9 +79,7 @@ beforeEach(() => {
                 } as DownloadTask);
                 running.push(download);
             }),
-        addBook,
-        shelfPathFor: (fileName) => `file:///books/${fileName}.bloomshelf`,
-        addShelf,
+        add,
     });
 });
 
@@ -116,7 +114,7 @@ test("a download reports its progress in whole percents, then puts the book in t
     running[0].finish();
     await done;
     expect(running[0].bookPath).toBe("file:///books/Spider+Book.bloompub");
-    expect(addBook).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
+    expect(add).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
     expect(events.at(-1)).toEqual({
             added: book("file:///books/Spider+Book.bloompub"),
             downloads: { titles: [], progress: 0 },
@@ -127,12 +125,12 @@ test("a download that fails sends that it failed and adds no book", async () => 
     const done = service.start("https://example.org/b/Spider.bloompub");
     running[0].fail();
     await done;
-    expect(addBook).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
 });
 
 test("a book that downloads but cannot be added sends that it failed", async () => {
-    addBook.mockRejectedValueOnce(new Error("Not a book"));
+    add.mockRejectedValueOnce(new Error("Not a book"));
     const done = service.start("https://example.org/b/Spider.bloompub");
     running[0].finish();
     await done;
@@ -162,7 +160,7 @@ test("several downloads show the average of their progress, and Cancel stops the
     await Promise.all([first, second]);
     expect(service.getDownloads()).toEqual({ titles: [], progress: 0 });
     expect(running.map((d) => d.cancelled)).toEqual([true, true]);
-    expect(addBook).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
     expect(events.slice(-2)).toEqual([
         { downloads: { titles: [], progress: 0 } },
         { downloads: { titles: [], progress: 0 } },
@@ -171,7 +169,7 @@ test("several downloads show the average of their progress, and Cancel stops the
 
 test("Cancel leaves alone a book whose file has already arrived", async () => {
     let addedBook: (book: Book) => void = () => {};
-    addBook.mockReturnValueOnce(new Promise((resolve) => (addedBook = (b) => resolve({ book: b, meta }))));
+    add.mockReturnValueOnce(new Promise((resolve) => (addedBook = (b) => resolve({ item: b, meta }))));
     const done = service.start("https://example.org/b/Spider.bloompub");
     running[0].finish();
     await settle();
@@ -188,8 +186,7 @@ test("a .bloomshelf download is saved as a shelf, put in the collection as a she
     running[0].finish();
     await done;
     expect(running[0].bookPath).toBe("file:///books/Animals.bloomshelf");
-    expect(addShelf).toHaveBeenCalledWith("file:///books/Animals.bloomshelf");
-    expect(addBook).not.toHaveBeenCalled();
+    expect(add.mock.calls).toEqual([["file:///books/Animals.bloomshelf"]]);
     expect(events.at(-1)).toEqual({
             added: shelf("file:///books/Animals.bloomshelf"),
             downloads: { titles: [], progress: 0 },
@@ -199,7 +196,7 @@ test("a .bloomshelf download is saved as a shelf, put in the collection as a she
 test("a downloaded book sends Download Book, naming the Bloom Library page that asked for it, once it is in the collection", async () => {
     const page = "https://alpha.bloomlibrary.org/app-hosted-v1/language:af/book/FONq0aa85h?lang=af";
     let addedBook: (b: Book) => void = () => {};
-    addBook.mockReturnValueOnce(new Promise((resolve) => (addedBook = (b) => resolve({ book: b, meta }))));
+    add.mockReturnValueOnce(new Promise((resolve) => (addedBook = (b) => resolve({ item: b, meta }))));
     const done = service.start("https://example.org/b/Spider.bloompub", page);
     running[0].finish();
     await settle();
