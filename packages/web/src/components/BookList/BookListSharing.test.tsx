@@ -10,7 +10,7 @@ import { LONG_PRESS_MS } from "./useLongPress";
 
 type BundleParams = { bookIds: string[]; shelfIds: string[]; dialogTitle: string };
 
-const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, showToast } = vi.hoisted(
+const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, showMessage, showProblem } = vi.hoisted(
     () => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
         setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
@@ -19,7 +19,8 @@ const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, sh
             (_params: BundleParams): Promise<{ cancelled: boolean }> => new Promise(() => {})
         ),
         cancelShareBundle: vi.fn(async () => {}),
-        showToast: vi.fn(async (_params: { message: string }) => {}),
+        showMessage: vi.fn((_text: string) => {}),
+    showProblem: vi.fn((_text: string, _title?: string) => {}),
     })
 );
 vi.mock("../../api/backend", () => ({
@@ -27,7 +28,6 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection: async () => ({ books: [moon, elephant, owl], shelves: [animals, birds] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast,
             setHandlesBack,
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
@@ -42,6 +42,7 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
+vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -64,7 +65,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    [setHandlesBack, shareBook, shareBundle, cancelShareBundle, showToast].forEach((fn) => fn.mockClear());
+    [setHandlesBack, shareBook, shareBundle, cancelShareBundle, showMessage, showProblem].forEach((fn) => fn.mockClear());
     vi.stubGlobal("scrollTo", vi.fn());
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -161,7 +162,7 @@ describe("sharing", () => {
         await settle();
         expect(textButton("Cancel")).toBeUndefined();
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
-        expect(showToast).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
     });
 
     test("Share with several items selected bundles each book, and each shelf with what is on it", () => {
@@ -205,7 +206,7 @@ describe("sharing", () => {
         click(button("Share")!);
         await settle();
 
-        expect(showToast.mock.calls).toEqual([[{ message: "Failed to share books" }]]);
+        expect(showMessage.mock.calls).toEqual([["Failed to share books"]]);
         expect(textButton("Cancel")).toBeUndefined();
         // A request that timed out would leave the backend writing.
         expect(cancelShareBundle).toHaveBeenCalledOnce();
@@ -239,7 +240,7 @@ describe("sharing", () => {
         await settle();
         // Only the Cancel of the first bundle stopped anything.
         expect(cancelShareBundle).toHaveBeenCalledOnce();
-        expect(showToast).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
         expect(textButton("Cancel")).toBeDefined();
     });
 });

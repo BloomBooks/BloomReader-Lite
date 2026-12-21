@@ -25,7 +25,7 @@ import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
-type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
+type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack">;
 
 /** Sends the open book's reading report, and marks no book open. */
 function closeBook() {

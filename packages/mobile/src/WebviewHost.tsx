@@ -3,7 +3,7 @@ import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
 import { FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
+import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -183,7 +183,6 @@ export const WebviewHost: FunctionComponent = () => {
     useMountEffect(() => {
         const handlers = bridgeHandlers(getCurrentCollection, {
             showBookList,
-            showToast: ({ message }) => ToastAndroid.show(message, ToastAndroid.SHORT),
             setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
         });
         return createServer(transport, handlers, bridgeEventHandlers).close;

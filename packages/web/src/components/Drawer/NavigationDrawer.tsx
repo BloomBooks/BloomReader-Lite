@@ -26,7 +26,7 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
@@ -43,7 +43,7 @@ function emailErrorLog(failedMessage: string) {
         .methods.emailErrorLog()
         .catch((e) => {
             console.warn("Could not email the error log.", e);
-            showToast(failedMessage);
+            showMessage(failedMessage);
         });
 }
 
@@ -141,7 +141,7 @@ export const NavigationDrawer: FunctionComponent<{
             .methods.getOldBloomFolder()
             .then(({ exists, hasAccess }) => {
                 if (hasAccess) setDialog({ kind: "usbReady" });
-                else if (!exists) showToast(intl.formatMessage({ id: "please_send_book" }));
+                else if (!exists) showProblem(intl.formatMessage({ id: "please_send_book" }));
                 else
                     setDialog({
                         kind: "folderAlert",
@@ -165,7 +165,7 @@ export const NavigationDrawer: FunctionComponent<{
         importLostBooks(pickFolder)
             .then((result) => {
                 if (result.outcome === "searched" && !result.newest && result.failed.length === 0)
-                    showToast(intl.formatMessage({ id: "no_lost_books_found" }));
+                    showMessage(intl.formatMessage({ id: "no_lost_books_found" }));
             })
             .catch(warnSearchFailed);
     const findLostBooks = () =>

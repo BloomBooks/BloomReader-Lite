@@ -154,14 +154,6 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Shows a short message on top of whatever is on the screen, as an Android toast does, so that it is seen even
-         * when Bloom Library covers the book list. The frontend gives the text, already in the UI language.
-         */
-        showToast: {
-            params: z.object({ message: z.string() }),
-            result: z.void(),
-        },
-        /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
          * change through `collectionChanged`.
          */

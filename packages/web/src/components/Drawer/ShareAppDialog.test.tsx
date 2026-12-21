@@ -5,12 +5,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
-const { listeners, setHandlesBack, shareApp, shareText, showToast } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, shareApp, shareText, showMessage, showProblem } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     shareApp: vi.fn(async (_params: { dialogTitle: string }) => {}),
     shareText: vi.fn(async (_params: unknown) => {}),
-    showToast: vi.fn(async (_params: { message: string }) => {}),
+    showMessage: vi.fn((_text: string) => {}),
+    showProblem: vi.fn((_text: string, _title?: string) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
@@ -20,7 +21,6 @@ vi.mock("../../api/backend", () => ({
             sendReadingStats: async () => ({ allSent: true }),
             shareApp,
             shareText,
-            showToast,
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -29,6 +29,7 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
+vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -38,7 +39,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    [setHandlesBack, shareApp, shareText, showToast].forEach((fn) => fn.mockClear());
+    [setHandlesBack, shareApp, shareText, showMessage, showProblem].forEach((fn) => fn.mockClear());
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -102,7 +103,7 @@ test("Share closes the dialog and shares the app's APK", async () => {
     await act(async () => button("Share")!.click());
     await until(() => dialog() === null);
     expect(shareApp.mock.calls).toEqual([[{ dialogTitle: "Share App via" }]]);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
 });
 
 test("Share shows the existing Bloom Reader's message when the APK cannot be shared", async () => {
@@ -110,8 +111,8 @@ test("Share shows the existing Bloom Reader's message when the APK cannot be sha
     shareApp.mockRejectedValueOnce(new Error("no APK"));
     await openShareDialog();
     await act(async () => button("Share")!.click());
-    await until(() => showToast.mock.calls.length > 0);
-    expect(showToast.mock.calls).toEqual([[{ message: "Failed to share app file." }]]);
+    await until(() => showMessage.mock.calls.length > 0);
+    expect(showMessage.mock.calls).toEqual([["Failed to share app file."]]);
 });
 
 test("the link closes the dialog and shares the existing Bloom Reader's text with the store page", async () => {

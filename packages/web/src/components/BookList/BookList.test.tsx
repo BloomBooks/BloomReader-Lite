@@ -11,7 +11,7 @@ import { BookList } from "./BookList";
 
 const {
     listeners,
-    showToast,
+    showMessage, showProblem,
     getBookCollection,
     openBook,
     takeArrivals,
@@ -21,7 +21,8 @@ const {
 } = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
     listeners: new Map<string, Set<(params: unknown) => void>>(),
-    showToast: vi.fn(async (_params: { message: string }) => {}),
+    showMessage: vi.fn((_text: string) => {}),
+    showProblem: vi.fn((_text: string, _title?: string) => {}),
     getBookCollection: vi.fn(),
     openBook: vi.fn(),
     takeArrivals: vi.fn(),
@@ -42,7 +43,6 @@ vi.mock("../../api/backend", () => ({
             getBookCollection,
             openBook,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast,
             takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
             setHandlesBack,
@@ -60,6 +60,7 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
+vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -87,7 +88,8 @@ const noDownloads = { titles: [], progress: 0 };
 
 beforeEach(async () => {
     listeners.clear();
-    showToast.mockClear();
+    showMessage.mockClear();
+    showProblem.mockClear();
     play.mockClear();
     vi.stubGlobal(
         "Audio",
@@ -141,9 +143,7 @@ const highlighted = (bookId: string) =>
 
 test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and message", () => {
     send("downloadsChanged", { added: spider, downloads: noDownloads });
-    expect(showToast).toHaveBeenCalledWith({
-        message: "Spider added or updated",
-    });
+    expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
     expect(play).toHaveBeenCalledOnce();
     // The collection that holds the book has not come yet.
     expect(scrollTo).not.toHaveBeenCalled();
@@ -180,9 +180,7 @@ test("the highlighted book, downloaded again after its collection came, is scrol
 
 test("a download that fails says so", () => {
     send("downloadsChanged", { downloads: noDownloads, failed: true });
-    expect(showToast).toHaveBeenCalledWith({
-        message: "A problem occurred while downloading that book.",
-    });
+    expect(showMessage).toHaveBeenCalledWith("A problem occurred while downloading that book.");
     expect(play).not.toHaveBeenCalled();
 });
 
@@ -194,7 +192,7 @@ test("the progress bar shows while a download runs, and goes when it is cancelle
 
     send("downloadsChanged", { downloads: noDownloads });
     expect(container.textContent).not.toContain("Downloading");
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
 });
 
 test("a book that cannot be opened says so in one message, and the book list stays", async () => {
@@ -205,7 +203,7 @@ test("a book that cannot be opened says so in one message, and the book list sta
         container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click()
     );
     expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
-    expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);
+    expect(showMessage.mock.calls).toEqual([["Unable to open book"]]);
     expect(window.location.href).toBe(before);
     expect(row("book-1")).not.toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
@@ -221,7 +219,7 @@ test("a book that another app sent before the list loaded is added as the list s
     takeArrivals.mockResolvedValue([{ outcome: "added", item: spider }]);
     getBookCollection.mockResolvedValue(collection(moon, spider));
     await reloadBookList();
-    expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+    expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
     expect(play).toHaveBeenCalledOnce();
     expect(highlighted("book-2")).toBe(true);
     expect(scrollTo).toHaveBeenCalledOnce();
@@ -232,14 +230,14 @@ test("a file that another app sends while the list is loaded is asked for and hi
     takeArrivals.mockResolvedValue([{ outcome: "added", item: moon }]);
     await act(async () => send("arrivalsWaiting", {}));
     expect(takeArrivals).toHaveBeenCalledTimes(2);
-    expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
+    expect(showMessage).toHaveBeenCalledWith("The Moon and the Cap added or updated");
     expect(highlighted("book-1")).toBe(true);
 });
 
 test("a bundle that is added shows only in the list, with no message or highlight, as in the existing Bloom Reader", async () => {
     takeArrivals.mockResolvedValue([{ outcome: "bundleAdded" }]);
     await act(async () => send("arrivalsWaiting", {}));
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
     expect(highlighted("book-1")).toBe(false);
 });
@@ -251,13 +249,20 @@ test.each([
         "This does not appear to be a Bloom Reader file. Try files ending with .bloompub, .bloombundle, .bloomshelf, or .bloomd.",
     ],
     // Android drops the unescaped quotes around %1$s in the existing Bloom Reader's string, and so does the converter.
-    ["unreadableBook", "Spider.bloompub", "Bloom Reader was not able to read the book Spider.bloompub."],
+    [
+        "unreadableBook",
+        "Spider.bloompub",
+        "Bloom Reader was not able to read the book Spider.bloompub.",
+        // The title of the existing Bloom Reader's dialog for it.
+        "Failed to import book.",
+    ],
     ["unreadableBundle", "Mine.bloombundle", "There was a problem reading Mine.bloombundle. Try downloading it again."],
     ["noSpace", "Mine.bloombundle", "Not enough space on the device for all the books in this bundle."],
-])("a file that is not added because of %s says so in one message", async (problem, fileName, message) => {
+])("a file that is not added because of %s says so in one dialog", async (problem, fileName, ...dialog) => {
     takeArrivals.mockResolvedValue([{ outcome: "failed", problem, fileName }]);
     await act(async () => send("arrivalsWaiting", {}));
-    expect(showToast.mock.calls).toEqual([[{ message }]]);
+    expect(showProblem.mock.calls).toEqual([dialog]);
+    expect(showMessage).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
 });
 
@@ -277,7 +282,7 @@ test.each(["Open BloomPUB file", "Open BloomBundle file"])(
         openFileFromDevice.mockResolvedValue({ outcome: "added", item: moon });
         await clickDrawerItem(label);
         expect(openFileFromDevice).toHaveBeenCalledOnce();
-        expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
+        expect(showMessage).toHaveBeenCalledWith("The Moon and the Cap added or updated");
         expect(highlighted("book-1")).toBe(true);
     }
 );
@@ -286,7 +291,7 @@ test("a picker that the user closes without a file does nothing", async () => {
     openFileFromDevice.mockResolvedValue({ outcome: "none" });
     await clickDrawerItem("Open BloomPUB file");
     expect(openFileFromDevice).toHaveBeenCalledOnce();
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
 });
 
 test("the last book that arrived over WiFi is highlighted and announced when the WiFi screen closes, without a second sound", async () => {
@@ -303,14 +308,14 @@ test("the last book that arrived over WiFi is highlighted and announced when the
     send("collectionChanged", collection(moon, spider));
     // The screen played the sound; the list does nothing until the screen closes.
     play.mockClear();
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
     expect(highlighted("book-2")).toBe(false);
 
     const ok = [...document.querySelectorAll<HTMLElement>(".MuiDialog-paper button")].find(
         (b) => b.textContent === "OK"
     )!;
     await act(async () => ok.click());
-    expect(showToast.mock.calls).toEqual([[{ message: "Spider added or updated" }]]);
+    expect(showMessage.mock.calls).toEqual([["Spider added or updated"]]);
     expect(highlighted("book-2")).toBe(true);
     expect(highlighted("book-1")).toBe(false);
     expect(play).not.toHaveBeenCalled();
@@ -451,10 +456,10 @@ describe("a book open in Bloom Player's frame", () => {
         takeArrivals.mockClear().mockResolvedValue([{ outcome: "added", item: spider }]);
         await act(async () => send("arrivalsWaiting", {}));
         expect(takeArrivals).toHaveBeenCalledOnce();
-        expect(showToast).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
 
         await act(async () => send("backPressed", {}));
-        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
     });
 
     test("what the list asked for before a book opened, and that comes back after, waits until the book closes", async () => {
@@ -464,10 +469,10 @@ describe("a book open in Bloom Player's frame", () => {
         expect(takeArrivals).toHaveBeenCalledOnce();
         await openMoon();
         await act(async () => answer([{ outcome: "added", item: spider }]));
-        expect(showToast).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
 
         await act(async () => send("backPressed", {}));
-        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
     });
 
     test("a download that finishes while it is open is announced at once, with its sound, as the existing Bloom Reader does", async () => {
@@ -475,7 +480,7 @@ describe("a book open in Bloom Player's frame", () => {
         play.mockClear();
         await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
         expect(play).toHaveBeenCalledOnce();
-        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
         expect(frame()).not.toBeNull();
     });
 });

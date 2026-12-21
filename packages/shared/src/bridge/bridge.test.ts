@@ -34,7 +34,6 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
         showBookList: async () => {},
         cancelDownloads: async () => {},
-        showToast: async () => {},
         deleteBook: async () => {},
         deleteShelf: async () => {},
         setHandlesBack: async () => {},

@@ -143,7 +143,6 @@ function hostAndPage(
         hostTransport,
         bridgeHandlers(getCollection, {
             showBookList,
-            showToast: vi.fn(),
             setHandlesBack: vi.fn(),
         })
     );

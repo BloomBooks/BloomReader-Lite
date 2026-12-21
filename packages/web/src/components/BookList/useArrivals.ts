@@ -3,7 +3,7 @@ import { BookOrShelf, displayName, isShelf } from "bloom-reader-shared/dist/mode
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage, showProblem } from "../../api/userMessages";
 import { warn } from "../../api/warn";
 import { playArrivalSound } from "../arrivalSound";
 
@@ -12,20 +12,27 @@ export function itemKey(item: BookOrShelf): string {
     return `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
 }
 
-/** The one message that says why a file that another app sent, or that the user picked, was not added. */
-function importFailureMessage(
+/**
+ * Says, in a dialog, why a file that another app sent, or that the user picked, was not added. A dialog, because the
+ * user has to pick another file, download it again or free space; a book that cannot be read has the title of the
+ * existing Bloom Reader's dialog for it, "Failed to import book.".
+ */
+function showImportFailure(
     intl: IntlShape,
     { fileName, problem }: Extract<FileImport, { outcome: "failed" }>
-): string {
+): void {
     switch (problem) {
         case "notBloomFile":
-            return intl.formatMessage({ id: "app.openFile.notBloomFile" });
+            return showProblem(intl.formatMessage({ id: "app.openFile.notBloomFile" }));
         case "unreadableBook":
-            return intl.formatMessage({ id: "failed_book_import2" }, { 1: fileName });
+            return showProblem(
+                intl.formatMessage({ id: "failed_book_import2" }, { 1: fileName }),
+                intl.formatMessage({ id: "failed_book_import" })
+            );
         case "unreadableBundle":
-            return intl.formatMessage({ id: "bundle_import_error" }, { 1: fileName });
+            return showProblem(intl.formatMessage({ id: "bundle_import_error" }, { 1: fileName }));
         case "noSpace":
-            return intl.formatMessage({ id: "bundle_import_out_of_space" });
+            return showProblem(intl.formatMessage({ id: "bundle_import_out_of_space" }));
     }
 }
 
@@ -63,7 +70,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         (item: BookOrShelf) => {
             setArrival({ key: itemKey(item) });
             scrollToKey.current = itemKey(item);
-            showToast(
+            showMessage(
                 intl.formatMessage(
                     { id: "app.bookList.bookAdded" },
                     { title: displayName(item) }
@@ -85,8 +92,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
     const showImport = useCallback(
         (result: FileImport) => {
             if (result.outcome === "added") arrive(result.item);
-            else if (result.outcome === "failed")
-                showToast(importFailureMessage(intl, result));
+            else if (result.outcome === "failed") showImportFailure(intl, result);
         },
         [arrive, intl]
     );
@@ -128,7 +134,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
     const showLostBooks = useCallback(
         (result: LostBooks) => {
             if (result.outcome !== "searched") return;
-            result.failed.forEach((failure) => showToast(importFailureMessage(intl, failure)));
+            result.failed.forEach((failure) => showImportFailure(intl, failure));
             if (result.newest) arrive(result.newest);
         },
         [arrive, intl]
@@ -143,7 +149,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
             client.on("downloadsChanged", ({ added, failed }) => {
                 if (added) arrive(added);
                 else if (failed)
-                    showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
+                    showMessage(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
             }),
             client.on("arrivalsWaiting", () => takeArrivals()),
         ];

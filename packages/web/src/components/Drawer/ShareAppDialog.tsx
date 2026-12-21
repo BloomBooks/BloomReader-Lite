@@ -7,7 +7,7 @@ import Button from "@mui/material/Button";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage } from "../../api/userMessages";
 import { DialogColumn } from "../DialogColumn";
 import { TransferPicture } from "../TransferPicture";
 
@@ -32,7 +32,7 @@ export function ShareAppDialog(props: { onClose: () => void }) {
             .methods.shareApp({ dialogTitle: intl.formatMessage({ id: "share_app_via" }) })
             .catch((e) => {
                 console.warn("Could not share the app.", e);
-                showToast(intl.formatMessage({ id: "failed_to_share_apk" }));
+                showMessage(intl.formatMessage({ id: "failed_to_share_apk" }));
             });
     };
     const shareLink = () => {
