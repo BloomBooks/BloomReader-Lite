@@ -22,6 +22,8 @@ export type BloomReaderWindowObject = {
 type PageWindow = {
     postMessage(message: string, targetOrigin?: string): void;
     bloomReader?: BloomReaderWindowObject;
+    /** SPIKE (player frame): what the host's bridge script gives the page to post to native (see WebviewUtil.ts). */
+    bloomReaderPostToNative?: (message: string) => void;
 };
 
 /** The frontend's half. Call it once, in the app's page. */
@@ -29,11 +31,14 @@ export function createWebViewPageTransport(
     page: PageWindow = window as unknown as PageWindow
 ): Transport {
     const listeners = new Listeners();
+    // SPIKE (player frame): taken before any frame exists, so that Bloom Player's frame cannot find it on its parent.
+    const postToNative = page.bloomReaderPostToNative;
+    delete page.bloomReaderPostToNative;
     page.bloomReader = {
         receive: (message: string) => listeners.deliver(String(message)),
     };
     return {
-        send: (message) => page.postMessage(message),
+        send: (message) => (postToNative ? postToNative(message) : page.postMessage(message)),
         onMessage: (callback) => listeners.add(callback),
     };
 }

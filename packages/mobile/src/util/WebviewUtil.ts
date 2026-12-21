@@ -3,11 +3,12 @@ import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 export class WebviewUtil {
     // Pieces of beforeContentLoaded's script, which work only inside it (they call its postToNative).
     private static JavaScriptInjections = {
+        // SPIKE (player frame): the page's bridge transport takes this function once, as it starts, and removes it
+        // (see createWebViewPageTransport). window.postMessage stays the browser's own, so that what Bloom Player posts
+        // from its frame to this page arrives as a "message" event, which the book list passes on.
         PostMessageWorkaround: `
-window.postMessage = function(data) {
-    // ReactNativeWebView.postMessage throws when it is given anything but a string, and Bloom Library posts objects.
-    postToNative(typeof data === "string" ? data : JSON.stringify(data));
-};`,
+window.bloomReaderPostToNative = (data) =>
+    postToNative(typeof data === "string" ? data : JSON.stringify(data));`,
         PassConsoleLoggingToNative: `
         // An Error as text: its name, message and stack. JSON.stringify gives an Error as {}.
         const errorText = (error) => {
