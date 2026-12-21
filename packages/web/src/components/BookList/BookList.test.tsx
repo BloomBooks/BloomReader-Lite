@@ -361,6 +361,15 @@ describe("a book open in Bloom Player's frame", () => {
         expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
     });
 
+    test("a talking book's icon hides with the list", async () => {
+        const talkingMoon = { ...moon, features: ["talkingBook"] } as Book;
+        send("collectionChanged", collection(talkingMoon));
+        const icon = () => container.querySelector<HTMLElement>('[data-testid="speaker-icon"]')!;
+        expect(getComputedStyle(icon()).visibility).toBe("visible");
+        await openMoon();
+        expect(getComputedStyle(icon()).visibility).toBe("hidden");
+    });
+
     test.each<[string, () => void]>([
         ["Bloom Player's Back", () => postToList({ messageType: "backButtonClicked" })],
         ["Android's Back", () => send("backPressed", {})],
@@ -372,7 +381,7 @@ describe("a book open in Bloom Player's frame", () => {
         expect(frame()).toBeNull();
         expect(reading.bookClosed).toHaveBeenCalledOnce();
         expect(row("book-1")).toBe(rowBefore);
-        expect(getComputedStyle(list()).visibility).toBe("visible");
+        expect(getComputedStyle(list()).visibility).not.toBe("hidden");
         expect(getComputedStyle(document.documentElement).overflow).not.toBe("hidden");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
