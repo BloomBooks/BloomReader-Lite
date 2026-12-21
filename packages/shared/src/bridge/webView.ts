@@ -30,8 +30,6 @@ type PageWindow = {
     bloomReader?: BloomReaderWindowObject;
     /** Present only in a React Native WebView. */
     ReactNativeWebView?: unknown;
-    /** The bridge script sets this when it has run in the page. */
-    bloomReaderBridgeReady?: boolean;
     /** What the bridge script gives the page to post to native with. The transport takes it off the window. */
     bloomReaderPostToNative?: (message: string) => void;
 };
@@ -86,7 +84,7 @@ ${SCRIPT_LAST_LINE}`;
 }
 
 /** The text as a JavaScript string literal, which nothing in the text can end. */
-export function scriptStringLiteral(text: string): string {
+function scriptStringLiteral(text: string): string {
     // JSON is valid JavaScript since ES2019, and these two characters are the reason it was not before.
     return JSON.stringify(String(text))
         .replace(/\u2028/g, "\\u2028")

@@ -1,3 +1,5 @@
+import { BLOOM_PLAYER_PAGE } from "@shared/toBackend/bloomPlayerMessages";
+
 /**
  * Which messages the app accepts from the page that posted one.
  * - "full": the book list, which may send every message.
@@ -58,9 +60,6 @@ export function bridgeAccess(
     }
     return isBloomLibrary(url) ? "library" : "none";
 }
-
-/** Bloom Player's page in the web root folder, which the book list shows in a frame. */
-const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
 
 /**
  * The top page after the app's WebView reports a navigation to `url`. An old Android System WebView reports the

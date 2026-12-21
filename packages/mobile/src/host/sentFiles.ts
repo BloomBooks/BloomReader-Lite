@@ -4,7 +4,7 @@ import type { Arrival } from "@shared/bridge/contract";
  * Whether a URL that opened the app is a file that another app sent: a content:// URI, or on old versions of Android a
  * file:// one. Other URLs that open the app, such as a development build's, are not files.
  */
-export function isSentFile(url: string): boolean {
+function isSentFile(url: string): boolean {
     return url.startsWith("content:") || url.startsWith("file:");
 }
 

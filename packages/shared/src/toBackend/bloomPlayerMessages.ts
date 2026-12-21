@@ -48,6 +48,9 @@ export type StorePageDataMessage = {
     value: unknown;
 };
 
+/** Bloom Player's page, in the folder that holds the book list. */
+export const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
+
 /** A message from the app to Bloom Player, which the app posts to Bloom Player's window as JSON. */
 export type ToBloomPlayerMessage =
     | { messageType: "control"; pause: true }

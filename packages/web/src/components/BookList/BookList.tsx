@@ -15,6 +15,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
@@ -36,7 +37,6 @@ import { itemKey, useArrivals } from "./useArrivals";
 import { useLongPress } from "./useLongPress";
 import { useShareSelection } from "./useShareSelection";
 
-const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
 // The URL of Bloom Player showing the unpacked book.
 function bloomPlayerUrl(bookIndexUrl: string): string {
@@ -61,7 +61,7 @@ function bloomPlayerUrl(bookIndexUrl: string): string {
         .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
         .join("&");
 
-    const readUri = `${BLOOM_PLAYER_PATH}?${queryParamsString}`;
+    const readUri = `./${BLOOM_PLAYER_PAGE}?${queryParamsString}`;
     console.info("Read uri: " + readUri);
     return readUri;
 }

@@ -34,4 +34,3 @@ export function createArrivals(announce: () => void) {
     };
 }
 
-export type Arrivals = ReturnType<typeof createArrivals>;

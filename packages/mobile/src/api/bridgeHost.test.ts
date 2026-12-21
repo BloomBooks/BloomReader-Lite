@@ -118,7 +118,6 @@ afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
     thumbnails.clear();
-    openURL.mockClear();
 });
 
 /**

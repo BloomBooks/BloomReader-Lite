@@ -54,4 +54,3 @@ export function createPageDataStore(storage: KeyValueStorage, booksFolder: strin
     };
 }
 
-export type PageDataStore = ReturnType<typeof createPageDataStore>;
