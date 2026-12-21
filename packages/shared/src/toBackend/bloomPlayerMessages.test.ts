@@ -1,28 +1,69 @@
-import { expect, test } from "vite-plus/test";
-import { bloomPlayerDeliveryScript, ToBloomPlayerMessage } from "./bloomPlayerMessages";
+import { describe, expect, test, vi } from "vite-plus/test";
+import { readBloomPlayerMessage } from "./bloomPlayerMessages";
 
-/** Runs the script in a page at the path, and gives the data of each message event that it sends to the window. */
-function deliver(message: ToBloomPlayerMessage, pathname: string): unknown[] {
-    const sent: unknown[] = [];
-    const window = {
-        location: { pathname },
-        dispatchEvent: (event: MessageEvent) => sent.push(event.data),
-    };
-    new Function("window", bloomPlayerDeliveryScript(message))(window);
-    return sent;
-}
+describe("readBloomPlayerMessage", () => {
+    test("reads the JSON text that Bloom Player posts", () => {
+        expect(readBloomPlayerMessage(JSON.stringify({ messageType: "backButtonClicked" }))).toEqual({
+            messageType: "backButtonClicked",
+        });
+    });
 
-test("Bloom Player gets the message as the JSON text of a message event on its window", () => {
-    const message: ToBloomPlayerMessage = {
-        messageType: "restorePageData",
-        // A value that would end a string literal or a script.
-        pageData: { "p3.answer": `"); alert("x"); ("\u2028` },
-    };
-    const sent = deliver(message, "/cache/www/bloom-player/bloomplayer.htm");
-    expect(sent).toHaveLength(1);
-    expect(JSON.parse(sent[0] as string)).toEqual(message);
-});
+    test("reads sendAnalytics as an event to send now", () => {
+        const params = { title: "Moon", possiblePoints: 2 };
+        expect(readBloomPlayerMessage({ messageType: "sendAnalytics", event: "comprehension", params })).toEqual({
+            messageType: "sendAnalytics",
+            event: "comprehension",
+            params,
+        });
+    });
 
-test("a page other than Bloom Player's gets nothing", () => {
-    expect(deliver({ messageType: "control", pause: true }, "/cache/www/index.html")).toEqual([]);
+    test("reads updateBookProgressReport as the progress report", () => {
+        expect(
+            readBloomPlayerMessage({
+                messageType: "updateBookProgressReport",
+                event: "Pages Read",
+                params: { audioPages: 3 },
+            })
+        ).toEqual({ messageType: "updateBookProgressReport", event: "Pages Read", params: { audioPages: 3 } });
+    });
+
+    test("gives a copy of the params, which the app may change", () => {
+        const params = { a: 1 };
+        const read = readBloomPlayerMessage({ messageType: "sendAnalytics", event: "e", params });
+        expect(read?.messageType === "sendAnalytics" && read.params).not.toBe(params);
+    });
+
+    test("reads storePageData's key and value, and logError's message", () => {
+        expect(readBloomPlayerMessage({ messageType: "storePageData", key: "p2.answer", value: { a: 1 } })).toEqual({
+            messageType: "storePageData",
+            key: "p2.answer",
+            value: { a: 1 },
+        });
+        expect(readBloomPlayerMessage({ messageType: "logError", message: "oops" })).toEqual({
+            messageType: "logError",
+            message: "oops",
+        });
+    });
+
+    test.each([
+        [{ messageType: "sendAnalytics", params: {} }],
+        [{ messageType: "sendAnalytics", event: "e" }],
+        [{ messageType: "updateBookProgressReport", event: "e", params: null }],
+        [{ messageType: "updateBookProgressReport", event: "e", params: [1] }],
+    ])("logs and drops %j", (data) => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        expect(readBloomPlayerMessage(data)).toBeUndefined();
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
+    });
+
+    test.each([
+        [{ messageType: "hideNavBar" }],
+        [{ messageType: "storePageData", value: 1 }],
+        ["not JSON"],
+        ["7"],
+        [null],
+    ])("ignores %j", (data) => {
+        expect(readBloomPlayerMessage(data)).toBeUndefined();
+    });
 });

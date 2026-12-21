@@ -6,14 +6,13 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { DownloadBar } from "./DownloadBar";
 
-const { listeners, cancelDownloads, getDownloads } = vi.hoisted(() => ({
+const { listeners, cancelDownloads } = vi.hoisted(() => ({
     listeners: new Map<string, (params: unknown) => void>(),
     cancelDownloads: vi.fn(async () => {}),
-    getDownloads: vi.fn(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { cancelDownloads, getDownloads },
+        methods: { cancelDownloads },
         on: (event: string, listener: (params: unknown) => void) => {
             listeners.set(event, listener);
             return () => listeners.delete(event);
@@ -31,7 +30,6 @@ let root: Root;
 beforeEach(() => {
     listeners.clear();
     cancelDownloads.mockClear();
-    getDownloads.mockResolvedValue({ titles: [], progress: 0 });
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -91,23 +89,6 @@ test.each([
         expect(container.innerHTML).toBe("");
     }
 );
-
-test("a bar that appears while a download runs shows it at once", async () => {
-    getDownloads.mockResolvedValue({ titles: ["Spider"], progress: 0.5 });
-    await showBar();
-    expect(container.textContent).toContain("Downloading Spider");
-});
-
-test("an answer to the bar's question that comes after a download event does not bring back what that event replaced", async () => {
-    let answer!: (downloads: Downloads) => void;
-    getDownloads.mockReturnValue(
-        new Promise<Downloads>((resolve) => (answer = resolve))
-    );
-    await showBar();
-    send({ titles: [], progress: 0 });
-    await act(async () => answer({ titles: ["Spider"], progress: 0.9 }));
-    expect(container.innerHTML).toBe("");
-});
 
 test("Cancel asks the backend to cancel the downloads", async () => {
     await showBar();

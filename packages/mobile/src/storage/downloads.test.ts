@@ -150,15 +150,9 @@ test("several downloads show the average of their progress, and Cancel stops the
     const second = service.start("https://example.org/b/Moon.bloompub");
     running[0].progress(50, 100);
     expect(events.at(-1)).toEqual({ downloads: { titles: ["Spider", "Moon"], progress: 0.25 } });
-    // What a book list that loads now is told.
-    expect(service.getDownloads()).toEqual({
-        titles: ["Spider", "Moon"],
-        progress: 0.25,
-    });
 
     service.cancelAll();
     await Promise.all([first, second]);
-    expect(service.getDownloads()).toEqual({ titles: [], progress: 0 });
     expect(running.map((d) => d.cancelled)).toEqual([true, true]);
     expect(add).not.toHaveBeenCalled();
     expect(events.slice(-2)).toEqual([

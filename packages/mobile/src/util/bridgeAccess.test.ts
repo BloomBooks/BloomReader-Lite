@@ -3,14 +3,14 @@ import {
     BridgeAccess,
     bridgeAccess,
     mayHandle,
-    mayHandleBloomPlayerMessage,
+    topPageAfterNavigation,
 } from "./bridgeAccess";
 
 const iosWebRoot =
     "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/www";
 const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/www";
 /** The top page's URL while the WebView shows the book list. */
-const bookList = (webRoot: string) => `${webRoot}/index.html?booksUrlRoot=x&visit=1`;
+const bookList = (webRoot: string) => `${webRoot}/index.html?booksUrlRoot=x`;
 const bloomPlayer = (webRoot: string) => `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
 describe("bridgeAccess with what Android gives", () => {
@@ -19,8 +19,8 @@ describe("bridgeAccess with what Android gives", () => {
         ["null", true, "full"],
         ["null", false, "none"],
         // What an old WebView gives: the top page's URL.
-        [`${androidWebRoot}/index.html?visit=1`, true, "full"],
-        [`${androidWebRoot}/index.html?visit=1`, false, "none"],
+        [`${androidWebRoot}/index.html`, true, "full"],
+        [`${androidWebRoot}/index.html`, false, "none"],
         ["file:///data/user/0/org.sil.bloom.reader.preview/files/Books/x/book.htm", true, "none"],
         ["file://", true, "none"],
         ["https://alpha.bloomlibrary.org", false, "library"],
@@ -49,12 +49,12 @@ describe("bridgeAccess with what Android gives", () => {
 
 describe("bridgeAccess with what iOS gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
-        [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, true, "full"],
-        [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, false, "none"],
-        // A frame that is not the book list's page gets only Bloom Player's access, even while the book list is on top.
-        [`${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "player"],
-        [`${iosWebRoot}/`, true, "player"],
-        [`${iosWebRoot}/other.html`, true, "player"],
+        [`${iosWebRoot}/index.html?booksUrlRoot=x`, true, "full"],
+        [`${iosWebRoot}/index.html?booksUrlRoot=x`, false, "none"],
+        // A frame that is not the book list's page gets nothing, even while the book list is on top.
+        [`${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "none"],
+        [`${iosWebRoot}/`, true, "none"],
+        [`${iosWebRoot}/other.html`, true, "none"],
         // A book's own pages are in the book's folder, not in the app's.
         [
             "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/currentbook/book.htm",
@@ -84,35 +84,16 @@ describe("bridgeAccess with what iOS gives", () => {
                 `${iosWebRoot}/index.html`,
                 true,
                 `${iosWebRoot}/`,
-                `${iosWebRoot}/index.html?visit=2`
+                `${iosWebRoot}/index.html`
             )
         ).toBe("full");
-    });
-});
-
-describe("bridgeAccess while the WebView shows Bloom Player", () => {
-    // A book's script runs in Bloom Player's page and can post through the bridge script, token and all.
-    test.each<[string, string, boolean, BridgeAccess]>([
-        ["Android", "null", true, "player"],
-        ["Android", "null", false, "none"],
-        ["Android", `${androidWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "player"],
-        ["Android", "https://alpha.bloomlibrary.org", false, "library"],
-        ["iOS", `${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "player"],
-        ["iOS", `${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, false, "none"],
-        // The book list's URL, posted while the screen still says Bloom Player, gets no more than Bloom Player.
-        ["iOS", `${iosWebRoot}/index.html?visit=2`, true, "player"],
-        ["iOS", "https://example.com", true, "none"],
-    ])("on %s, %s with token %s gets %s", (platform, url, hasToken, expected) => {
-        const webRoot = platform === "iOS" ? iosWebRoot : androidWebRoot;
-        expect(bridgeAccess(url, hasToken, webRoot, bloomPlayer(webRoot))).toBe(
-            expected
-        );
     });
 });
 
 describe("bridgeAccess while the WebView shows a page that is not the book list", () => {
     // A book's script could send the WebView to any file:// page, where the bridge script gives it the token too.
     test.each<[string, string]>([
+        ["Bloom Player's page", bloomPlayer(androidWebRoot)],
         ["a book's own page", "file:///data/user/0/org.sil.bloom.reader.preview/cache/currentbook/book.htm"],
         ["another page in the web root", `${androidWebRoot}/other.html`],
         ["a page in a folder below the web root", `${androidWebRoot}/sub/index.html`],
@@ -121,9 +102,9 @@ describe("bridgeAccess while the WebView shows a page that is not the book list"
         ["Bloom Library", "https://alpha.bloomlibrary.org"],
         ["a blob: page", "blob:null/0c6a1b2e-0000-4000-8000-000000000000"],
         ["an unreadable URL", "not a url"],
-    ])("%s gives the app's pages only Bloom Player's access", (_case, topPageUrl) => {
+    ])("%s gives the app's pages no access", (_case, topPageUrl) => {
         expect(bridgeAccess("null", true, androidWebRoot, topPageUrl)).toBe(
-            "player"
+            "none"
         );
     });
 });
@@ -135,14 +116,6 @@ describe("mayHandle", () => {
         ["full", "consoleLog", true],
         ["full", "getBookCollection", true],
         ["full", "openBook", true],
-        ["player", "consoleLog", true],
-        ["player", "showBookList", true],
-        ["player", "getBookCollection", false],
-        ["player", "getThumbnail", false],
-        ["player", "openBook", false],
-        ["player", "backButtonClicked", false],
-        ["player", "toString", false],
-        ["player", undefined, false],
         ["library", "showBookList", true],
         ["library", "go_home", false],
         ["library", "getThumbnail", false],
@@ -159,13 +132,14 @@ describe("mayHandle", () => {
     });
 });
 
-describe("mayHandleBloomPlayerMessage", () => {
-    test.each<[BridgeAccess, boolean]>([
-        ["full", true],
-        ["player", true],
-        ["library", false],
-        ["none", false],
-    ])("%s access: %s", (access, expected) => {
-        expect(mayHandleBloomPlayerMessage(access)).toBe(expected);
+describe("topPageAfterNavigation", () => {
+    const web = androidWebRoot;
+    test("while a book is open, Bloom Player's page loading in its frame leaves the book list as the top page", () => {
+        expect(topPageAfterNavigation(bookList(web), bloomPlayer(web), web, true)).toBe(bookList(web));
+    });
+    test("any other page that the WebView reports becomes the top page", () => {
+        expect(topPageAfterNavigation(bookList(web), bloomPlayer(web), web, false)).toBe(bloomPlayer(web));
+        expect(topPageAfterNavigation(bookList(web), `${web}/other.htm`, web, true)).toBe(`${web}/other.htm`);
+        expect(topPageAfterNavigation(bloomPlayer(web), bookList(web), web, true)).toBe(bookList(web));
     });
 });

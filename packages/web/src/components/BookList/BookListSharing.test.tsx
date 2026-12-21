@@ -26,13 +26,11 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection: async () => ({ books: [moon, elephant, owl], shelves: [animals, birds] }),
-            getDownloads: async () => ({ titles: [], progress: 0 }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
             setHandlesBack,
-            importReceivedFile: async () => ({ outcome: "none" }),
+            takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
-            takeArrivedBook: async () => ({ outcome: "none" }),
             shareBook,
             shareBundle,
             cancelShareBundle,

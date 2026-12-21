@@ -5,7 +5,7 @@ import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
-import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
@@ -13,32 +13,40 @@ const {
     listeners,
     showToast,
     getBookCollection,
-    getDownloads,
     openBook,
-    importReceivedFile,
+    takeArrivals,
     openFileFromDevice,
+    setHandlesBack,
+    reading,
 } = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getBookCollection: vi.fn(),
-    getDownloads: vi.fn(),
     openBook: vi.fn(),
-    importReceivedFile: vi.fn(),
+    takeArrivals: vi.fn(),
     openFileFromDevice: vi.fn(),
+    setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
+    // What the reader tells the backend.
+    reading: {
+        getPageData: vi.fn(),
+        storePageData: vi.fn(async (_params: unknown) => {}),
+        trackEvent: vi.fn(async (_params: unknown) => {}),
+        updateReadingReport: vi.fn(async (_params: unknown) => {}),
+        bookClosed: vi.fn(async () => {}),
+    },
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection,
-            getDownloads,
             openBook,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
-            importReceivedFile,
+            takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
-            takeArrivedBook: async () => ({ outcome: "none" }),
-            setHandlesBack: async () => {},
+            setHandlesBack,
+            ...reading,
             openFileFromDevice,
             getAppVersion: async () => ({ version: "1.0.0" }),
             sendReadingStats: async () => ({ allSent: true }),
@@ -90,8 +98,11 @@ beforeEach(async () => {
     scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
-    getDownloads.mockResolvedValue({ titles: [], progress: 0 });
-    importReceivedFile.mockReset().mockResolvedValue({ outcome: "none" });
+    takeArrivals.mockReset().mockResolvedValue([]);
+    openBook.mockReset();
+    setHandlesBack.mockClear();
+    Object.values(reading).forEach((method) => method.mockClear());
+    reading.getPageData.mockResolvedValue({ pageData: {} });
     openFileFromDevice.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -186,13 +197,6 @@ test("the progress bar shows while a download runs, and goes when it is cancelle
     expect(showToast).not.toHaveBeenCalled();
 });
 
-test("a book list that loads while a download runs shows its bar", async () => {
-    act(() => root.unmount());
-    root = createRoot(container);
-    getDownloads.mockResolvedValue({ titles: ["Spider"], progress: 0.5 });
-    await showBookList();
-    expect(container.textContent).toContain("Downloading Spider");
-});
 test("a book that cannot be opened says so in one message, and the book list stays", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     openBook.mockRejectedValue(new Error("The book could not be unpacked."));
@@ -204,6 +208,7 @@ test("a book that cannot be opened says so in one message, and the book list sta
     expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);
     expect(window.location.href).toBe(before);
     expect(row("book-1")).not.toBeNull();
+    expect(document.querySelector("iframe")).toBeNull();
 });
 /** Shows the book list again, as the app does when it loads the page. */
 async function reloadBookList() {
@@ -213,7 +218,7 @@ async function reloadBookList() {
 }
 
 test("a book that another app sent before the list loaded is added as the list starts, highlighted with its sound and message", async () => {
-    importReceivedFile.mockResolvedValue({ outcome: "added", item: spider });
+    takeArrivals.mockResolvedValue([{ outcome: "added", item: spider }]);
     getBookCollection.mockResolvedValue(collection(moon, spider));
     await reloadBookList();
     expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
@@ -223,17 +228,17 @@ test("a book that another app sent before the list loaded is added as the list s
 });
 
 test("a file that another app sends while the list is loaded is asked for and highlighted", async () => {
-    expect(importReceivedFile).toHaveBeenCalledOnce();
-    importReceivedFile.mockResolvedValue({ outcome: "added", item: moon });
-    await act(async () => send("fileReceived", {}));
-    expect(importReceivedFile).toHaveBeenCalledTimes(2);
+    expect(takeArrivals).toHaveBeenCalledOnce();
+    takeArrivals.mockResolvedValue([{ outcome: "added", item: moon }]);
+    await act(async () => send("arrivalsWaiting", {}));
+    expect(takeArrivals).toHaveBeenCalledTimes(2);
     expect(showToast).toHaveBeenCalledWith({ message: "The Moon and the Cap added or updated" });
     expect(highlighted("book-1")).toBe(true);
 });
 
 test("a bundle that is added shows only in the list, with no message or highlight, as in the existing Bloom Reader", async () => {
-    importReceivedFile.mockResolvedValue({ outcome: "bundleAdded" });
-    await act(async () => send("fileReceived", {}));
+    takeArrivals.mockResolvedValue([{ outcome: "bundleAdded" }]);
+    await act(async () => send("arrivalsWaiting", {}));
     expect(showToast).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
     expect(highlighted("book-1")).toBe(false);
@@ -250,8 +255,8 @@ test.each([
     ["unreadableBundle", "Mine.bloombundle", "There was a problem reading Mine.bloombundle. Try downloading it again."],
     ["noSpace", "Mine.bloombundle", "Not enough space on the device for all the books in this bundle."],
 ])("a file that is not added because of %s says so in one message", async (problem, fileName, message) => {
-    importReceivedFile.mockResolvedValue({ outcome: "failed", problem, fileName });
-    await act(async () => send("fileReceived", {}));
+    takeArrivals.mockResolvedValue([{ outcome: "failed", problem, fileName }]);
+    await act(async () => send("arrivalsWaiting", {}));
     expect(showToast.mock.calls).toEqual([[{ message }]]);
     expect(play).not.toHaveBeenCalled();
 });
@@ -309,4 +314,168 @@ test("the last book that arrived over WiFi is highlighted and announced when the
     expect(highlighted("book-2")).toBe(true);
     expect(highlighted("book-1")).toBe(false);
     expect(play).not.toHaveBeenCalled();
+});
+
+describe("a book open in Bloom Player's frame", () => {
+    const frame = () => document.querySelector<HTMLIFrameElement>("iframe");
+    const list = () => container.querySelector<HTMLElement>("[data-item-key]")!.parentElement!;
+    const bookUrl = "file:///cache/open/moon/The%20Moon%20and%20the%20Cap.htm";
+    // Bloom Player's window. The test DOM loads no page into a frame.
+    let frameWindow: {
+        postMessage: ReturnType<typeof vi.fn>;
+        console: { error: (...values: unknown[]) => void };
+        addEventListener: ReturnType<typeof vi.fn>;
+    };
+    const postedToBloomPlayer = () =>
+        frameWindow.postMessage.mock.calls.map(([data]) => JSON.parse(data as string));
+    beforeEach(() => {
+        frameWindow = { postMessage: vi.fn(), console: { error: () => {} }, addEventListener: vi.fn() };
+        vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue(
+            frameWindow as unknown as Window
+        );
+    });
+
+    async function openMoon() {
+        openBook.mockResolvedValue({ url: bookUrl });
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+    }
+    /** What a window posts to the book list, as Bloom Player posts from its frame. */
+    function postToList(message: unknown, source: unknown = frameWindow) {
+        const event = new MessageEvent("message", { data: JSON.stringify(message) });
+        Object.defineProperty(event, "source", { value: source });
+        act(() => window.dispatchEvent(event));
+    }
+
+    test("opens over the list, which stays as it was underneath, out of reach of screen readers", async () => {
+        const rowBefore = row("book-1");
+        await openMoon();
+        const src = new URL(frame()!.getAttribute("src")!, "file:///www/index.html");
+        expect(src.pathname).toBe("/www/bloom-player/bloomplayer.htm");
+        expect(src.searchParams.get("url")).toBe(bookUrl);
+        expect(src.searchParams.get("backButtonIcon")).toBe("arrow");
+        expect(src.searchParams.get("showBackButton")).toBe("true");
+        expect(row("book-1")).toBe(rowBefore);
+        expect(list().getAttribute("aria-hidden")).toBe("true");
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
+    });
+
+    test.each<[string, () => void]>([
+        ["Bloom Player's Back", () => postToList({ messageType: "backButtonClicked" })],
+        ["Android's Back", () => send("backPressed", {})],
+        ["the backend, when another app sends a file,", () => send("closeBook", {})],
+    ])("%s closes it, tells the backend, and leaves the list as it was", async (_case, close) => {
+        const rowBefore = row("book-1");
+        await openMoon();
+        close();
+        expect(frame()).toBeNull();
+        expect(reading.bookClosed).toHaveBeenCalledOnce();
+        expect(row("book-1")).toBe(rowBefore);
+        expect(list().getAttribute("aria-hidden")).not.toBe("true");
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
+    });
+
+    test("a message that another window posts is ignored", async () => {
+        await openMoon();
+        postToList({ messageType: "backButtonClicked" }, window);
+        expect(frame()).not.toBeNull();
+    });
+
+    test("Bloom Player's page data, analytics events and reading progress go to the backend with the book, and its logError to the log", async () => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        await openMoon();
+        postToList({ messageType: "storePageData", key: "p2.answer", value: "B" });
+        postToList({ messageType: "sendAnalytics", event: "BookOrShelf opened", params: { title: "Moon" } });
+        postToList({ messageType: "updateBookProgressReport", event: "Pages Read", params: { pages: 2 } });
+        postToList({ messageType: "logError", message: "oops" });
+        postToList({ messageType: "hideNavBar" });
+        expect(reading.storePageData).toHaveBeenCalledWith({ bookId: "book-1", key: "p2.answer", value: "B" });
+        expect(reading.trackEvent).toHaveBeenCalledWith({ event: "BookOrShelf opened", params: { title: "Moon" } });
+        expect(reading.updateReadingReport).toHaveBeenCalledWith({ event: "Pages Read", params: { pages: 2 } });
+        expect(error).toHaveBeenCalledWith("[Bloom Player] oops");
+        expect(frame()).not.toBeNull();
+        error.mockRestore();
+    });
+
+    test("once Bloom Player has loaded, it gets back what the book's pages stored, and its console errors go to the log", async () => {
+        reading.getPageData.mockResolvedValue({ pageData: { "p2.answer": "B" } });
+        await openMoon();
+        await act(async () => frame()!.dispatchEvent(new Event("load")));
+        expect(reading.getPageData).toHaveBeenCalledWith({ bookId: "book-1" });
+        // A keyboard starts in the book.
+        expect(document.activeElement).toBe(frame());
+        expect(postedToBloomPlayer()).toEqual([
+            { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
+        ]);
+
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        frameWindow.console.error("Audio failed");
+        expect(error).toHaveBeenCalledWith("[Bloom Player]", "Audio failed");
+        const uncaught = frameWindow.addEventListener.mock.calls.find(([type]) => type === "error")![1];
+        uncaught({ error: { message: "x is undefined", stack: "TypeError: x is undefined\n at page.js" } });
+        expect(error).toHaveBeenLastCalledWith("[Bloom Player]", "Uncaught error:", "TypeError: x is undefined\n at page.js");
+        error.mockRestore();
+    });
+
+    test("Bloom Player gets back what the book's pages stored even when its window's console is out of reach", async () => {
+        reading.getPageData.mockResolvedValue({ pageData: { "p2.answer": "B" } });
+        Object.defineProperty(frameWindow, "console", {
+            get: () => {
+                throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
+            },
+        });
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        await openMoon();
+        await act(async () => frame()!.dispatchEvent(new Event("load")));
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
+        expect(postedToBloomPlayer()).toEqual([
+            { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
+        ]);
+    });
+
+    test("Bloom Player pauses when the app goes to the background, which hides the page, and resumes when it returns", async () => {
+        await openMoon();
+        let state: DocumentVisibilityState = "hidden";
+        vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        state = "visible";
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        expect(postedToBloomPlayer()).toEqual([
+            { messageType: "control", pause: true },
+            { messageType: "control", resume: true },
+        ]);
+    });
+
+    test("what arrives while it is open waits until it closes", async () => {
+        await openMoon();
+        takeArrivals.mockClear().mockResolvedValue([{ outcome: "added", item: spider }]);
+        await act(async () => send("arrivalsWaiting", {}));
+        expect(takeArrivals).toHaveBeenCalledOnce();
+        expect(showToast).not.toHaveBeenCalled();
+
+        await act(async () => send("backPressed", {}));
+        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+    });
+
+    test("what the list asked for before a book opened, and that comes back after, waits until the book closes", async () => {
+        let answer: (arrivals: unknown[]) => void = () => {};
+        takeArrivals.mockClear().mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        await act(async () => send("arrivalsWaiting", {}));
+        expect(takeArrivals).toHaveBeenCalledOnce();
+        await openMoon();
+        await act(async () => answer([{ outcome: "added", item: spider }]));
+        expect(showToast).not.toHaveBeenCalled();
+
+        await act(async () => send("backPressed", {}));
+        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+    });
+
+    test("a download that finishes while it is open is announced at once, with its sound, as the existing Bloom Reader does", async () => {
+        await openMoon();
+        play.mockClear();
+        await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
+        expect(play).toHaveBeenCalledOnce();
+        expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+        expect(frame()).not.toBeNull();
+    });
 });

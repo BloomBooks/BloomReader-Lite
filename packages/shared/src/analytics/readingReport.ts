@@ -1,8 +1,7 @@
-import { serialQueue } from "@shared/util/serialQueue";
 import type { KeyValueStorage } from "../reader/pageData";
-import { bloomPlayerAnalytics } from "./events";
+import { serialQueue } from "../util/serialQueue";
 
-/** Where the report that has not been sent yet is kept. AsyncStorage has this shape. */
+/** Where the report that has not been sent yet is kept. React Native's AsyncStorage has this shape. */
 export type ReportStorage = KeyValueStorage & { removeItem(key: string): Promise<void> };
 
 /** The storage key of the progress report that waits for its book to close, as the existing Bloom Reader names it. */
@@ -15,7 +14,8 @@ type Report = { event: string; params: Record<string, unknown> };
  * `updateBookProgressReport` event ("Pages Read") is kept, each in place of the one before, and sent once, when the
  * book closes, with `readDuration`: the whole seconds that the book has been open while the app was in front, as
  * text, because Bloom Player cannot time it in Android's WebView. The report is also saved, so that one whose book
- * never closed, because the app stopped, is sent when the app next starts.
+ * never closed, because the app stopped, is sent when the app next starts. A backend makes one with its own storage
+ * and analytics queue.
  */
 export function createReadingReport({
     storage,
@@ -61,15 +61,14 @@ export function createReadingReport({
             resumedAt = now();
         },
 
-        /** A message from Bloom Player, which may be one of its analytics messages. */
-        receive(data: unknown): void {
-            const message = bloomPlayerAnalytics(data);
-            if (!message) return;
-            if (message.kind === "send") {
-                track(message.event, message.params);
-                return;
-            }
-            report = { event: message.event, params: message.params };
+        /** Bloom Player's `sendAnalytics`: an event to send now. */
+        send(event: string, params: Record<string, unknown>): void {
+            track(event, params);
+        },
+
+        /** Bloom Player's `updateBookProgressReport`: the report to send when the book closes, in place of the last. */
+        updateProgress(event: string, params: Record<string, unknown>): void {
+            report = { event, params: { ...params } };
             save(timed(report));
         },
 

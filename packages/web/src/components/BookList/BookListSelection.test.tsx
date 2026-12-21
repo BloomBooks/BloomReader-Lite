@@ -19,15 +19,13 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection: async () => ({ books: [moon, spider], shelves: [] }),
-            getDownloads: async () => ({ titles: [], progress: 0 }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast: async () => {},
             openBook,
             setHandlesBack,
             deleteBook,
-            importReceivedFile: async () => ({ outcome: "none" }),
+            takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
-            takeArrivedBook: async () => ({ outcome: "none" }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

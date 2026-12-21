@@ -23,24 +23,11 @@ export const DownloadBar: FunctionComponent = () => {
     const [{ titles, progress }, setDownloads] =
         useState<Downloads>(noDownloads);
 
-    // An effect, because the downloads run in the backend, outside React. The bar asks for them when it appears,
-    // because the book list loads again after a book is read, perhaps while a download runs. An event that comes
-    // before the answer is newer than it, so the answer is then dropped.
-    useMountEffect(() => {
-        const client = backend();
-        let heardEvent = false;
-        client.methods
-            .getDownloads()
-            .then((downloads) => {
-                if (!heardEvent) setDownloads(downloads);
-            })
-            .catch(warn("Could not get the downloads."));
-        const show = ({ downloads }: { downloads: Downloads }) => {
-            heardEvent = true;
-            setDownloads(downloads);
-        };
-        return client.on("downloadsChanged", show);
-    });
+    // An effect, because the downloads run in the backend, outside React. The book list stays loaded for as long as
+    // the app runs, and downloads start only from it, so the bar hears of each from its start.
+    useMountEffect(() =>
+        backend().on("downloadsChanged", ({ downloads }) => setDownloads(downloads))
+    );
 
     if (titles.length === 0) return null;
     return (

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivedBook } =
+const { listeners, showToast, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivals } =
     vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
@@ -15,22 +15,20 @@ const { listeners, showToast, setHandlesBack, getOldBloomFolder, takeFirstRunOff
     getOldBloomFolder: vi.fn(),
     takeFirstRunOffer: vi.fn(),
     importLostBooks: vi.fn(async (_params: { pickFolder: boolean }): Promise<LostBooks> => ({ outcome: "cancelled" })),
-    takeArrivedBook: vi.fn(),
+    takeArrivals: vi.fn(),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection: async () => ({ books: [], shelves: [] }),
-            getDownloads: async () => ({ titles: [], progress: 0 }),
             showToast,
             setHandlesBack,
             getAppVersion: async () => ({ version: "1.0.0" }),
             sendReadingStats: async () => ({ allSent: true }),
-            importReceivedFile: async () => ({ outcome: "none" }),
             getOldBloomFolder,
             takeFirstRunOffer,
             importLostBooks,
-            takeArrivedBook,
+            takeArrivals,
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -81,7 +79,7 @@ beforeEach(() => {
     getOldBloomFolder.mockReset().mockResolvedValue({ exists: true, hasAccess: false });
     takeFirstRunOffer.mockReset().mockResolvedValue({ offer: false });
     importLostBooks.mockReset().mockResolvedValue({ outcome: "cancelled" });
-    takeArrivedBook.mockReset().mockResolvedValue({ outcome: "none" });
+    takeArrivals.mockReset().mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -168,16 +166,16 @@ describe("the first-run offer", () => {
 describe("books that arrive in the Bloom folder while the app was away", () => {
     test("a loaded list asks for the newest when told, and highlights it with its sound and message", async () => {
         await showBookList();
-        takeArrivedBook.mockResolvedValue({ outcome: "added", item: moon });
+        takeArrivals.mockResolvedValue([{ outcome: "added", item: moon }]);
         await act(async () =>
-            listeners.get("oldBloomFolderBooksAdded" satisfies BackendEventName)?.forEach((l) => l({}))
+            listeners.get("arrivalsWaiting" satisfies BackendEventName)?.forEach((l) => l({}))
         );
         expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
         expect(play).toHaveBeenCalledOnce();
     });
 
-    test("a list that loads after they arrived, such as on closing a book, asks for the newest as it starts", async () => {
-        takeArrivedBook.mockResolvedValue({ outcome: "added", item: moon });
+    test("a list that loads after they arrived asks for the newest as it starts", async () => {
+        takeArrivals.mockResolvedValue([{ outcome: "added", item: moon }]);
         await showBookList();
         expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
     });

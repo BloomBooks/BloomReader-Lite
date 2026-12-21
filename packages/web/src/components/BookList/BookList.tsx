@@ -15,6 +15,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
@@ -24,6 +25,7 @@ import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
+import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
 import { DownloadBar } from "./DownloadBar";
@@ -34,17 +36,17 @@ import { ShelfListItem } from "./ShelfListItem";
 import { itemKey, useArrivals } from "./useArrivals";
 import { useLongPress } from "./useLongPress";
 import { useShareSelection } from "./useShareSelection";
-import { useShelfPath } from "./useShelfPath";
 
-const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
-// Opens the unpacked book in Bloom Player, which replaces the book list.
-function onBookUnpacked(bookIndexUrl: string) {
+// The URL of Bloom Player showing the unpacked book.
+function bloomPlayerUrl(bookIndexUrl: string): string {
     // The query params that come after the "?" in a bloomPlayer URL
     const queryParams: Record<string, string> = {
         url: bookIndexUrl,
         centerVertically: "true",
         showBackButton: "true",
+        // In a frame, Bloom Player would otherwise show "more" (an ellipsis) in place of the back arrow.
+        backButtonIcon: "arrow",
         allowToggleAppBar: "true",
         initiallyShowAppBar: "false",
         hideFullScreenButton: "true",
@@ -59,10 +61,9 @@ function onBookUnpacked(bookIndexUrl: string) {
         .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
         .join("&");
 
-    const readUri = `${BLOOM_PLAYER_PATH}?${queryParamsString}`;
+    const readUri = `./${BLOOM_PLAYER_PAGE}?${queryParamsString}`;
     console.info("Read uri: " + readUri);
-
-    window.location.href = readUri;
+    return readUri;
 }
 
 const libraryUrl = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
@@ -81,6 +82,13 @@ export const BookList: FunctionComponent = () => {
         emptyBookCollection()
     );
 
+    // The book that Bloom Player shows over the list, while one is open.
+    const [reader, setReader] = useState<{ bookId: string; url: string }>();
+    const closeReader = useCallback(() => {
+        setReader(undefined);
+        backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
+    }, []);
+
     const openBook = async (book: Book) => {
         let url: string;
         try {
@@ -94,12 +102,14 @@ export const BookList: FunctionComponent = () => {
             return;
         }
 
-        onBookUnpacked(url);
+        setReader({ bookId: book.id, url: bloomPlayerUrl(url) });
     };
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
-    const { path: shelfPath, setPath: setShelfPath } = useShelfPath();
+    // The ids of the shelf shown and of the shelves that hold it, as the existing Bloom Reader stacks a ShelfActivity
+    // for each.
+    const [shelfPath, setShelfPath] = useState<string[]>([]);
     const openShelves = useMemo(() => {
         const shelves: Shelf[] = [];
         for (const id of shelfPath) {
@@ -143,7 +153,7 @@ export const BookList: FunctionComponent = () => {
     });
 
     const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
-        useArrivals(list);
+        useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
     // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
@@ -259,6 +269,10 @@ export const BookList: FunctionComponent = () => {
                 onClick={(e) => {
                     if (selecting && e.target === e.currentTarget) endSelection();
                 }}
+                // While a book covers the list, screen readers and Maestro must not reach the list underneath. Not
+                // `inert` or `visibility: hidden`: in Android's WebView either also keeps Bloom Player's frame out of the
+                // accessibility tree.
+                aria-hidden={reader !== undefined}
                 css={css`
                     min-height: 100vh;
                 `}
@@ -312,6 +326,7 @@ export const BookList: FunctionComponent = () => {
                 <DownloadBar />
             </div>
 
+            {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
             {offeringBloomFolder && (
                 // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this

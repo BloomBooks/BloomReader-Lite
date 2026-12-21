@@ -1,5 +1,5 @@
 import { serialQueue } from "@shared/util/serialQueue";
-import type { KeyValueStorage } from "../reader/pageData";
+import type { KeyValueStorage } from "@shared/reader/pageData";
 import type { AppBuild } from "./events";
 
 /** Where the queue is kept between runs of the app. AsyncStorage has this shape. */

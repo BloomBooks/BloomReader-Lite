@@ -1,4 +1,4 @@
-import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
+import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 import { version as webVersion } from "../../package.json";
@@ -93,7 +93,6 @@ const mockHandlers: Handlers = {
     },
 
     // The mock backend downloads nothing.
-    getDownloads: () => noDownloads,
     cancelDownloads: () => {},
 
     showToast: ({ message }) => console.info(`[toast] ${message}`),
@@ -111,8 +110,8 @@ const mockHandlers: Handlers = {
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },
-    // A browser sends the mock backend no files, and it has no file picker.
-    importReceivedFile: () => ({ outcome: "none" }),
+    // A browser sends the mock backend no files, and it has no file picker or Bloom folder.
+    takeArrivals: () => [],
     openFileFromDevice: () => {
         console.info("The mock backend opens no files.");
         return { outcome: "none" };
@@ -135,11 +134,16 @@ const mockHandlers: Handlers = {
     // A browser has no Bloom folder, and the mock backend no folder picker.
     getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
     takeFirstRunOffer: () => ({ offer: false }),
-    takeArrivedBook: () => ({ outcome: "none" }),
     importLostBooks: () => {
         console.info("The mock backend finds no lost books.");
         return { outcome: "cancelled" };
     },
+    // The mock backend keeps no page data and sends no analytics, so a book opens each time as new.
+    getPageData: () => ({ pageData: {} }),
+    storePageData: ({ key }) => console.info(`The mock backend does not keep page data: ${key}`),
+    trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
+    updateReadingReport: () => {},
+    bookClosed: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

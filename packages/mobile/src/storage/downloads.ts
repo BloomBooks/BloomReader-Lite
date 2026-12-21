@@ -132,7 +132,7 @@ export function createDownloadService(
         }
     }
 
-    return { start, cancelAll, getDownloads: downloads };
+    return { start, cancelAll };
 }
 
 export type DownloadService = ReturnType<typeof createDownloadService>;

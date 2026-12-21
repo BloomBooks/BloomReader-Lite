@@ -32,11 +32,6 @@ beforeEach(() => {
     });
 });
 
-const progress = (params: Record<string, unknown>) => ({
-    messageType: "updateBookProgressReport",
-    event: "Pages Read",
-    params,
-});
 const pending = () => {
     const json = stored.get(PENDING_REPORT_KEY);
     return json ? JSON.parse(json) : undefined;
@@ -44,16 +39,16 @@ const pending = () => {
 
 test("sends Bloom Player's sendAnalytics event at once, with its params as properties", () => {
     report.bookOpened();
-    report.receive({ messageType: "sendAnalytics", event: "BookOrShelf opened", params: { title: "Moon" } });
+    report.send("BookOrShelf opened", { title: "Moon" });
     expect(sent).toEqual([["BookOrShelf opened", { title: "Moon" }]]);
 });
 
 test("keeps the last progress report and sends it once, when the book closes, with the whole seconds read", async () => {
     report.bookOpened();
     time += 4_000;
-    report.receive(progress({ pages: 1 }));
+    report.updateProgress("Pages Read", { pages: 1 });
     time += 6_500;
-    report.receive(progress({ pages: 2 }));
+    report.updateProgress("Pages Read", { pages: 2 });
     expect(sent).toEqual([]);
 
     time += 2_000;
@@ -69,7 +64,7 @@ test("a closed book's saved report is forgotten only once the analytics queue ha
     let saveQueue = () => {};
     queueSaved = new Promise((resolve) => (saveQueue = resolve));
     report.bookOpened();
-    report.receive(progress({ pages: 1 }));
+    report.updateProgress("Pages Read", { pages: 1 });
     await vi.waitFor(() => expect(pending()).toBeDefined());
     report.bookClosed();
     expect(sent).toHaveLength(1);
@@ -83,7 +78,7 @@ test("a closed book's saved report is forgotten only once the analytics queue ha
 test("saves the report with its reading time, so that it survives the app stopping", async () => {
     report.bookOpened();
     time += 3_000;
-    report.receive(progress({ pages: 1 }));
+    report.updateProgress("Pages Read", { pages: 1 });
     await vi.waitFor(() =>
         expect(pending()).toEqual({ event: "Pages Read", params: { pages: 1, readDuration: "3" } })
     );
@@ -92,7 +87,7 @@ test("saves the report with its reading time, so that it survives the app stoppi
 test("time while the app is in the background is not reading time", async () => {
     report.bookOpened();
     time += 5_000;
-    report.receive(progress({ pages: 1 }));
+    report.updateProgress("Pages Read", { pages: 1 });
     time += 1_000;
     report.appStateChanged("background");
     // The saved report has the time read before the app went to the background.
@@ -117,7 +112,7 @@ test("the app's state changes nothing while no book is open", () => {
     time += 5_000;
     report.bookOpened();
     time += 1_000;
-    report.receive(progress({}));
+    report.updateProgress("Pages Read", {});
     report.bookClosed();
     expect(sent).toEqual([["Pages Read", { readDuration: "1" }]]);
 });
@@ -128,7 +123,7 @@ test("each book's reading time starts when it opens", () => {
     report.bookClosed();
     report.bookOpened();
     time += 2_000;
-    report.receive(progress({}));
+    report.updateProgress("Pages Read", {});
     report.bookClosed();
     expect(sent).toEqual([["Pages Read", { readDuration: "2" }]]);
 });

@@ -1,7 +1,6 @@
-import type { FileImport, LostBooks } from "bloom-reader-shared/dist/bridge/contract";
+import type { Arrival, FileImport, LostBooks } from "bloom-reader-shared/dist/bridge/contract";
 import { BookOrShelf, displayName, isShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
@@ -46,8 +45,11 @@ function scrollToTop(row: Element) {
  * the item that arrived last is highlighted until another arrives or a selection starts, and the list scrolls to it,
  * with a message.
  * @param list The rows that the list shows, so that it scrolls to an item once its row is there.
+ * @param reading Whether a book covers the list. What arrives meanwhile from another app or the `Bloom` folder waits
+ * until the book closes, as the existing Bloom Reader shows it when its book list returns. A download that finishes is
+ * announced at once, as the existing Bloom Reader's book list, alive under its reader, announces it.
  */
-export function useArrivals(list: BookOrShelf[]) {
+export function useArrivals(list: BookOrShelf[], reading: boolean) {
     const intl = useIntl();
     // The item that arrived last. A new object for each arrival, so that an item that arrives again renders, and
     // scrolls, again.
@@ -95,24 +97,31 @@ export function useArrivals(list: BookOrShelf[]) {
             .catch(warn("Could not open a file."));
     }, [showImport]);
 
-    const importReceivedFile = useCallback(() => {
+    // What arrived while a book is open, which shows when the book closes, as the existing Bloom Reader shows it when
+    // its book list returns.
+    const held = useRef<Arrival[]>([]);
+    const received = useEffectEvent((arrivals: Arrival[]) => {
+        if (reading) held.current.push(...arrivals);
+        else arrivals.forEach(showImport);
+    });
+    const takeArrivals = useEffectEvent(() => {
         backend()
-            .methods.importReceivedFile()
-            .then(showImport)
-            .catch(warn("Could not add a file."));
-    }, [showImport]);
-
-    // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
-    useMountEffect(importReceivedFile);
-
-    const takeArrivedBook = useCallback(() => {
-        backend()
-            .methods.takeArrivedBook()
-            .then(showImport)
-            .catch(warn("Could not check for books from the Bloom folder."));
-    }, [showImport]);
-    // Books may arrive in the Bloom folder while the list is not showing, so the list asks for the newest as it starts.
-    useMountEffect(takeArrivedBook);
+            .methods.takeArrivals()
+            .then((arrivals) => received(arrivals))
+            .catch(warn("Could not check for books that arrived."));
+    });
+    // An effect, because what arrives waits in the backend. The list asks as it starts, because a file that another app
+    // sent may have arrived before the list was ready to hear of it. Not useMountEffect: an Effect Event may be called
+    // only from React's own effects.
+    useEffect(() => takeArrivals(), []);
+    // An effect, because what arrived while a book was open shows once the book has closed, after React has rendered
+    // the list again.
+    useEffect(() => {
+        if (reading) return;
+        const arrivedWhileReading = held.current;
+        held.current = [];
+        arrivedWhileReading.forEach(showImport);
+    }, [reading, showImport]);
 
     // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
     // a file that could not be added says so.
@@ -136,11 +145,10 @@ export function useArrivals(list: BookOrShelf[]) {
                 else if (failed)
                     showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
             }),
-            client.on("fileReceived", importReceivedFile),
-            client.on("oldBloomFolderBooksAdded", takeArrivedBook),
+            client.on("arrivalsWaiting", () => takeArrivals()),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl, arrive, importReceivedFile, takeArrivedBook]);
+    }, [intl, arrive]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.

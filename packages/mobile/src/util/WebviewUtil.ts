@@ -1,14 +1,14 @@
 import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
-    // Pieces of the injected scripts. PostMessageWorkaround and PassConsoleLoggingToNative work only inside appScript,
-    // because they call its postToNative.
+    // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
+    // because they use its postToNative.
     private static JavaScriptInjections = {
-        PostMessageWorkaround: `
-window.postMessage = function(data) {
-    // ReactNativeWebView.postMessage throws when it is given anything but a string, and Bloom Library posts objects.
-    postToNative(typeof data === "string" ? data : JSON.stringify(data));
-};`,
+        // The page's bridge transport takes this function off the window as it starts, or when bridgeReady is called
+        // (see createWebViewPageTransport). window.postMessage stays the browser's own, so that what Bloom Player posts
+        // from its frame to the book list arrives there as a "message" event.
+        GivePageItsPost: `
+window.bloomReaderPostToNative = postToNative;`,
         PassConsoleLoggingToNative: `
         // An Error as text: its name, message and stack. JSON.stringify gives an Error as {}.
         const errorText = (error) => {
@@ -48,11 +48,12 @@ window.postMessage = function(data) {
     };
 
     /**
-     * The script that goes into each page of the app's WebView, which shows the book list and Bloom Player, before
-     * its content loads. The app's own pages (file://) get the bridge, which sends each message wrapped with the
-     * app's token as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's
-     * closure, so the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own
-     * window.postMessage and console, and never sees the token.
+     * The script that goes into each page of the app's WebView, which shows the book list, before its content loads.
+     * react-native-webview puts it only into the page's main frame, not into the frame in which the book list shows
+     * Bloom Player. The app's own pages (file://) get the bridge, which sends each message wrapped with the app's token
+     * as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's closure, so
+     * the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own console, and
+     * never sees the token.
      *
      * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
      * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
@@ -68,7 +69,7 @@ window.bloomReaderBridgeReady = true;
 if (window.location.protocol === "file:") {
 const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
-${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
+${WebviewUtil.JavaScriptInjections.GivePageItsPost}
 ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
 if (window.bloomReader && typeof window.bloomReader.bridgeReady === "function") {
     window.bloomReader.bridgeReady();
@@ -82,7 +83,7 @@ ${SCRIPT_LAST_LINE}`;
      * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
      * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
      * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
-     * window.postMessage. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
+     * posting to the book list. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
      * page where it has already run.
      */
     public static libraryScript(): string {
