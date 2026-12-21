@@ -44,7 +44,8 @@ export function createWebViewPageTransport(
     page.bloomReader = {
         receive: (message: string) => listeners.deliver(String(message)),
         bridgeReady: () => {
-            const messages = waiting ?? [];
+            if (!waiting) return;
+            const messages = waiting;
             waiting = undefined;
             messages.forEach((message) => page.postMessage(message));
         },

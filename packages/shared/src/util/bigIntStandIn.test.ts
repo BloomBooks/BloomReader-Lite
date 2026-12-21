@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { installBigIntStandIn } from "./bigIntStandIn";
 
 // Zod is loaded once per test file, so this file loads it only in the last test, and bigIntStandIn.zod.test.ts
