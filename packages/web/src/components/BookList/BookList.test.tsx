@@ -26,6 +26,7 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
             setSelecting: async () => {},
+            setShelfOpen: async () => {},
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -104,12 +105,12 @@ function collection(...books: Book[]): BookCollection {
 }
 
 const row = (bookId: string) =>
-    container.querySelector(`[data-book-id="${bookId}"] > div`)!;
+    container.querySelector(`[data-item-key="book:${bookId}"] > div`)!;
 const highlighted = (bookId: string) =>
     getComputedStyle(row(bookId)).backgroundColor === Color.newBookHighlight;
 
 test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and message", () => {
-    send("downloadDone", { book: spider, downloads: noDownloads });
+    send("downloadDone", { item: spider, downloads: noDownloads });
     expect(showToast).toHaveBeenCalledWith({
         message: "Spider added or updated",
     });
@@ -128,22 +129,22 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
 });
 
 test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", () => {
-    send("downloadDone", { book: spider, downloads: noDownloads });
+    send("downloadDone", { item: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
 
-    send("downloadDone", { book: moon, downloads: noDownloads });
+    send("downloadDone", { item: moon, downloads: noDownloads });
     expect(highlighted("book-1")).toBe(true);
     expect(highlighted("book-2")).toBe(false);
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
 test("the highlighted book, downloaded again after its collection came, is scrolled to again", () => {
-    send("downloadDone", { book: spider, downloads: noDownloads });
+    send("downloadDone", { item: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
     expect(scrollTo).toHaveBeenCalledOnce();
 
     send("collectionChanged", collection(moon, spider));
-    send("downloadDone", { book: spider, downloads: noDownloads });
+    send("downloadDone", { item: spider, downloads: noDownloads });
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
@@ -178,7 +179,7 @@ test("a book that cannot be opened says so in one message, and the book list sta
     openBook.mockRejectedValue(new Error("The book could not be unpacked."));
     const before = window.location.href;
     await act(async () =>
-        container.querySelector<HTMLElement>('[data-book-id="book-1"]')!.click()
+        container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click()
     );
     expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
     expect(showToast.mock.calls).toEqual([[{ message: "Unable to open book" }]]);

@@ -10,3 +10,7 @@ export function decodeIfEncoded(text: string): string {
         return text;
     }
 }
+
+export function isShelfFile(filePath: string): boolean {
+    return filePath.toLowerCase().endsWith(".bloomshelf");
+}

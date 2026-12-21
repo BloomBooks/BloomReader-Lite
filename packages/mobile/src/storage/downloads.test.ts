@@ -1,10 +1,13 @@
-import type { Book } from "@shared/models/BookOrShelf";
+import type { Book, Shelf } from "@shared/models/BookOrShelf";
 import type { DownloadProgress, DownloadTask } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
-vi.mock("../models/BookCollection", () => ({ importBookToCollection: () => {} }));
+vi.mock("../models/BookCollection", () => ({
+    importBookToCollection: () => {},
+    importShelfToCollection: () => {},
+}));
 vi.mock("../util/FileUtil", () => ({}));
 vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
 
@@ -26,6 +29,7 @@ type FakeDownload = {
 let running: FakeDownload[];
 let events: [string, unknown][];
 let addBook: ReturnType<typeof vi.fn<DownloadDevice["addBook"]>>;
+let addShelf: ReturnType<typeof vi.fn<DownloadDevice["addShelf"]>>;
 let service: ReturnType<typeof createDownloadService>;
 
 function book(bookPath: string): Book {
@@ -44,6 +48,7 @@ beforeEach(() => {
     running = [];
     events = [];
     addBook = vi.fn(async (bookPath: string) => book(bookPath));
+    addShelf = vi.fn(async (shelfPath: string) => shelf(shelfPath));
     const emit = ((event, params) => {
         events.push([event, params]);
     }) as EmitDownloadEvent;
@@ -69,8 +74,20 @@ beforeEach(() => {
                 running.push(download);
             }),
         addBook,
+        shelfPathFor: (fileName) => `file:///books/${fileName}.bloomshelf`,
+        addShelf,
     });
 });
+
+function shelf(shelfPath: string): Shelf {
+    return {
+        id: `id in ${shelfPath}`,
+        label: [{ en: "Animals" }],
+        name: "Animals",
+        color: "ffcc00",
+        tags: [],
+    };
+}
 
 /** Lets the service handle what a fake download did. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -97,7 +114,7 @@ test("a download reports its progress in whole percents, then puts the book in t
     expect(events.at(-1)).toEqual([
         "downloadDone",
         {
-            book: book("file:///books/Spider+Book.bloompub"),
+            item: book("file:///books/Spider+Book.bloompub"),
             downloads: { titles: [], progress: 0 },
         },
     ]);
@@ -167,4 +184,20 @@ test("Cancel leaves alone a book whose file has already arrived", async () => {
     await done;
     expect(running[0].cancelled).toBe(false);
     expect(events.at(-1)?.[0]).toBe("downloadDone");
+});
+
+test("a .bloomshelf download is saved as a shelf, put in the collection as a shelf, and sent in downloadDone", async () => {
+    const done = service.start("https://example.org/b/Animals.bloomshelf");
+    running[0].finish();
+    await done;
+    expect(running[0].bookPath).toBe("file:///books/Animals.bloomshelf");
+    expect(addShelf).toHaveBeenCalledWith("file:///books/Animals.bloomshelf");
+    expect(addBook).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual([
+        "downloadDone",
+        {
+            item: shelf("file:///books/Animals.bloomshelf"),
+            downloads: { titles: [], progress: 0 },
+        },
+    ]);
 });

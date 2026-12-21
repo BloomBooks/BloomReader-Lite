@@ -1,11 +1,14 @@
+import { z } from "zod";
 import type { BookCollection } from "../models/BookCollection";
 import {
     type Book,
+    type Shelf,
+    shelfSchema,
     isShelf,
     recursiveListForShelf,
     tagsOf,
 } from "../models/BookOrShelf";
-import { decodeIfEncoded } from "../util/FileUtil";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import { bookTitle } from "./bookMeta";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
@@ -36,11 +39,31 @@ export interface StoredShelf {
     color: string;
     // A shelf's file may have no tags.
     tags?: string[];
+    title?: string;
     filepath: string;
     modifiedAt: number;
 }
 
 export type StoredBookOrShelf = StoredBook | StoredShelf;
+
+/**
+ * The shelf that a .bloomshelf file's text describes, read as the existing Bloom Reader reads it. Throws when the
+ * text is not JSON or has no string `id`. A missing or unreadable colour is white, and a missing label is empty, so
+ * the shelf is named by its file; tags and a title that are not what they should be are read as none. So no file can
+ * put a shelf into the collection that the frontend's schema refuses.
+ */
+export function parseShelfFile(
+    text: string
+): Omit<StoredShelf, "filepath" | "modifiedAt"> {
+    const file = z.looseObject({ id: z.string() }).parse(JSON.parse(text));
+    return {
+        id: file.id,
+        label: shelfSchema.shape.label.safeParse(file.label).data ?? [],
+        color: typeof file.color === "string" ? file.color : "ffffff",
+        tags: tagsOf(file.tags),
+        title: typeof file.title === "string" ? file.title : undefined,
+    };
+}
 
 export interface StoredCollection {
     books: StoredBook[];
@@ -53,7 +76,7 @@ export function emptyStoredCollection(): StoredCollection {
 
 /**
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
- * each new shelf the place of a shelf with the same id.
+ * each new shelf the place of a shelf with the same id or from the same file, since that file now holds only the new shelf.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
@@ -68,7 +91,9 @@ export function mergeIntoCollection(
     );
     const shelves = newItems.shelves.reduce(
         (combinedShelves, newShelf) => [
-            ...combinedShelves.filter((s) => s.id !== newShelf.id),
+            ...combinedShelves.filter(
+                (s) => s.id !== newShelf.id && s.filepath !== newShelf.filepath
+            ),
             newShelf,
         ],
         collection.shelves
@@ -158,12 +183,22 @@ export function collectionForFrontend(
         books: collection.books.map((book) =>
             bookForFrontend(book, bookId(book))
         ),
-        shelves: collection.shelves.map((shelf) => ({
-            id: shelf.id,
-            label: shelf.label,
-            color: shelf.color,
-            tags: tagsOf(shelf.tags),
-        })),
+        shelves: collection.shelves.map(shelfForFrontend),
+    };
+}
+
+/** One shelf as the frontend sees it: no path, but the name of its file, which names a shelf whose label cannot. */
+export function shelfForFrontend(shelf: StoredShelf): Shelf {
+    return {
+        id: shelf.id,
+        label: shelf.label,
+        name: decodeIfEncoded(nameFromPath(shelf.filepath)).replace(
+            /\.bloomshelf$/i,
+            ""
+        ),
+        color: shelf.color,
+        tags: tagsOf(shelf.tags),
+        title: shelf.title,
     };
 }
 

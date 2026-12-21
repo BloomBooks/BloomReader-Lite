@@ -22,24 +22,33 @@ export function opensInDeviceBrowser(url: string): boolean {
 }
 
 /**
- * Decides what Android's built-in system Back button does on each screen. It is not about an on-screen button:
- * the app shows a back arrow of its own only on the library screen (LibraryBar), where the arrow does the same as
- * the system button, and the book list has none, as in Bloom Reader.
+ * Decides what Android's built-in system Back button does on each screen. It is not about an on-screen button: the
+ * library screen's back arrow (LibraryBar) does the same as the system button, and so does the shelf screen's, which
+ * the book list's page handles itself.
  * In the library, Back goes to the page before; on the library's first page, where the WebView cannot go back,
  * it shows the book list, as Bloom Reader does.
  * On the book list, while books are selected (`selecting`), Back clears the selection, as it closes the existing Bloom
  * Reader's action mode. While the navigation drawer is open (`drawerOpen`), Back closes it, as in the existing Bloom
- * Reader.
+ * Reader. Otherwise, while the book list shows a shelf (`shelfOpen`), Back goes to the shelf's parent, as it finishes
+ * the existing Bloom Reader's shelf screen.
  */
 export function backAction(
     screen: Screen,
     canGoBack: boolean,
     selecting: boolean,
-    drawerOpen: boolean
-): "leave-app" | "end-selection" | "close-drawer" | "show-book-list" | "back-in-library" {
+    drawerOpen: boolean,
+    shelfOpen: boolean
+):
+    | "leave-app"
+    | "end-selection"
+    | "close-drawer"
+    | "close-shelf"
+    | "show-book-list"
+    | "back-in-library" {
     if (screen === "book-list") {
         if (drawerOpen) return "close-drawer";
-        return selecting ? "end-selection" : "leave-app";
+        if (selecting) return "end-selection";
+        return shelfOpen ? "close-shelf" : "leave-app";
     }
     return screen === "library" && canGoBack ? "back-in-library" : "show-book-list";
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { bookCollectionSchema } from "../models/BookCollection";
-import { bookSchema } from "../models/BookOrShelf";
+import { bookSchema, shelfSchema } from "../models/BookOrShelf";
 
 /** The downloads from Bloom Library that are running. */
 const downloadsSchema = z.object({
@@ -99,6 +99,14 @@ export const contract = {
             result: z.void(),
         },
         /**
+         * Deletes the shelf from the device, with every book and shelf on it and on the shelves inside it, as the
+         * existing Bloom Reader does. The book list hears of the change through `collectionChanged`.
+         */
+        deleteShelf: {
+            params: z.object({ shelfId: z.string() }),
+            result: z.void(),
+        },
+        /**
          * Tells the backend whether the book list has books selected. While it has, Android's Back button ends the
          * selection (see `endSelection`) instead of leaving the app.
          */
@@ -111,6 +119,14 @@ export const contract = {
          * Android's Back button closes it (see `closeDrawer`) instead of leaving the app.
          */
         setDrawerOpen: {
+            params: z.object({ open: z.boolean() }),
+            result: z.void(),
+        },
+        /**
+         * Tells the backend whether the book list shows a shelf. While it does, Android's Back button goes to the
+         * shelf's parent (see `closeShelf`) instead of leaving the app.
+         */
+        setShelfOpen: {
             params: z.object({ open: z.boolean() }),
             result: z.void(),
         },
@@ -135,8 +151,14 @@ export const contract = {
     backendEvents: {
         collectionChanged: bookCollectionSchema,
         downloadProgress: z.object({ downloads: downloadsSchema }),
-        /** The book is in the collection, as a new book or in place of the copy that it had. */
-        downloadDone: z.object({ book: bookSchema, downloads: downloadsSchema }),
+        /**
+         * The book, or the shelf, is in the collection, as a new item or in place of the copy that it had. Bloom
+         * Library can deliver a .bloomshelf file as well as books.
+         */
+        downloadDone: z.object({
+            item: z.union([bookSchema, shelfSchema]),
+            downloads: downloadsSchema,
+        }),
         /** The download failed and left no file behind. */
         downloadFailed: z.object({ downloads: downloadsSchema }),
         /** The download was cancelled and left no file behind. */
@@ -148,6 +170,11 @@ export const contract = {
          * closes, or else the drawer.
          */
         closeDrawer: z.object({}),
+        /**
+         * Android's Back button was pressed while the book list showed a shelf, with no selection, drawer or dialog
+         * that Back closes first: the list shows the shelf's parent, the shelf it is in or the top level.
+         */
+        closeShelf: z.object({}),
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */
