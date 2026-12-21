@@ -12,7 +12,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Toolbar from "@mui/material/Toolbar";
-import I18n from "bloom-reader-lite-shared/dist/i18n/i18n";
+import I18n from "bloom-reader-shared/dist/i18n/i18n";
 import { useState } from "react";
 import { darkTheme } from "../../bloomMaterialUiTheme";
 

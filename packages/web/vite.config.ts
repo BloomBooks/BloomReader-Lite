@@ -71,8 +71,11 @@ export default defineConfig({
     server: {
         open: "/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1", // That is, ../mock-data/Books
     },
+    test: {
+        environment: "happy-dom",
+    },
     optimizeDeps: {
         // Pre-bundling would cache this package, so that rebuilding packages/shared had no effect on a running dev server.
-        exclude: ["bloom-reader-lite-shared"],
+        exclude: ["bloom-reader-shared"],
     },
 });

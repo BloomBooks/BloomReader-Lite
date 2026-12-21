@@ -31,7 +31,7 @@ The API is at `https://api-cloud.browserstack.com/app-automate/maestro/v2/`:
    `POST test-suite` with `file=@suite.zip`. Make the zip with `tar -a -c -f suite.zip flows`; Windows PowerShell's
    `Compress-Archive` writes backslashes into the paths, and the upload then fails.
 3. Start a run: `POST android/build` with a JSON body such as
-   `{"app": "bs://...", "testSuite": "bs://...", "devices": ["Samsung Galaxy M32-11.0"], "execute": ["first-launch.yaml"], "deviceLogs": "true", "project": "BloomReader-Lite"}`.
+   `{"app": "bs://...", "testSuite": "bs://...", "devices": ["Samsung Galaxy M32-11.0"], "execute": ["first-launch.yaml"], "deviceLogs": "true", "project": "BloomReader"}`.
    The paths in `execute` are relative to the parent folder, so they do not start with `flows/`. A flow that uses
    `repeat` with `runFlow` runs the same check several times in one session, which is how to catch a bug that comes
    and goes.
@@ -51,7 +51,7 @@ ad-hoc provisioning profile for `org.sil.bloom.reader.preview` that is stored on
 1. Push your branch, then start the workflow on it with the `alpha` profile:
    `gh workflow run build-local.yml --ref <branch> -f releaseChannel=alpha`. The iOS job takes about 20 minutes.
 2. When the "ios binaries" job has passed, download its artifact:
-   `gh run download <run id> -n BloomReaderLite-ios-alpha`. It holds one `.ipa`.
+   `gh run download <run id> -n BloomReader-ios-alpha`. It holds one `.ipa`.
 
 Never start an EAS cloud build for this (`eas build` without `--local`, or `build-cloud.yml`): those use the team's
 Expo build allowance. And never let EAS create, revoke or replace an Apple certificate or profile, which can break the

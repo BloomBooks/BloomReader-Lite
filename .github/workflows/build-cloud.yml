@@ -69,7 +69,7 @@ jobs:
             # Beta and release builds take the version in the committed lockfile.
             - name: "Take the newest bloom-player alpha"
               if: inputs.releaseChannel == 'alpha'
-              run: vp update bloom-player --filter bloom-reader-lite-web
+              run: vp update bloom-player --filter bloom-reader-web
               working-directory: ./
 
             - name: "Build and check for compile errors"

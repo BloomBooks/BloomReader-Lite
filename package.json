@@ -1,10 +1,10 @@
 {
-    "name": "bloom-reader-lite",
+    "name": "bloom-reader",
     "private": true,
     "license": "MIT",
     "scripts": {
         "build": "vp run -r build",
-        "dev": "vp run bloom-reader-lite-web#dev",
+        "dev": "vp run bloom-reader-web#dev",
         "lint": "vp lint",
         "test": "vp run -r test"
     },

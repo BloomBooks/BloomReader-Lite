@@ -1,5 +1,5 @@
 {
-    "name": "bloom-reader-lite-web",
+    "name": "bloom-reader-web",
     "version": "0.1.0",
     "license": "MIT",
     "scripts": {
@@ -10,6 +10,7 @@
         "watch": "vp build --watch --minify false",
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
+        "test": "vp test run",
         "postinstallComments": "// Runs automatically after 'vp install'",
         "postinstall": "node scripts/postinstall.mts"
     },
@@ -23,7 +24,7 @@
         "@mui/icons-material": "^9.6.0",
         "@mui/material": "^9.6.0",
         "bloom-player": "alpha",
-        "bloom-reader-lite-shared": "workspace:*",
+        "bloom-reader-shared": "workspace:*",
         "react": "19.3.0",
         "react-dom": "19.3.0"
     },
@@ -35,6 +36,7 @@
         "@vitejs/plugin-react": "^6.3.1",
         "es-check": "^9.9.1",
         "fflate": "^0.8.4",
+        "happy-dom": "^21.0.4",
         "terser": "^5.51.4",
         "typescript": "catalog:",
         "vite": "catalog:",
