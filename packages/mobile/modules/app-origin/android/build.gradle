@@ -17,6 +17,8 @@ android {
 dependencies {
   // The request and console hooks that the app's patch adds (patches/react-native-webview@14.0.1.patch).
   implementation project(':react-native-webview')
+  // The WebView clients extend React Native classes, and the app's WebView is found by React Native's nativeID tag.
+  implementation 'com.facebook.react:react-android'
   testImplementation 'junit:junit:4.13.2'
 }
 
