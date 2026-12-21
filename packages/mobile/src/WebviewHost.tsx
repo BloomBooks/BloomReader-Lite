@@ -195,6 +195,9 @@ export const WebviewHost: FunctionComponent = () => {
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
                 injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
+                // An old Android System WebView loses the script above (see WebviewUtil.beforeContentLoaded), so it
+                // goes in again once the page has loaded. In a page that already has it, it does nothing.
+                onLoadEnd={() => webviewRef.current?.injectJavaScript(BRIDGE_SCRIPT)}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}

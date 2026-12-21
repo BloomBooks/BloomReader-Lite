@@ -111,6 +111,9 @@ importers:
       '@types/react':
         specifier: ~19.3.0
         version: 19.3.3
+      acorn:
+        specifier: ^8.19.0
+        version: 8.19.0
       bloom-reader-web:
         specifier: workspace:*
         version: link:../web
