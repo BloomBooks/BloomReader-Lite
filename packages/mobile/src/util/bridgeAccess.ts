@@ -64,7 +64,8 @@ export function bridgeAccess(
 /**
  * The top page after the app's WebView reports a navigation to `url`. An old Android System WebView reports the
  * navigations of frames too, so while a book is open, Bloom Player's page loading in its frame leaves the top page
- * as it was; otherwise the book list would lose its access to the bridge.
+ * as it was; otherwise the book list would lose its access to the bridge. So while a book is open, a book's script that
+ * sends the top page to Bloom Player's page keeps full access, which it has through the same-origin frame anyway.
  */
 export function topPageAfterNavigation(
     topPageUrl: string,

@@ -83,8 +83,8 @@ export const ReaderFrame: FunctionComponent<{
 
     // Bloom Player listens once its page has loaded: it gets back what the book's pages stored the last time it was
     // open, and its console's errors go to the app's log, as the book list's own do.
-    // The page data goes first: reaching into the frame's console needs the frame to be this page's origin, which it
-    // is in the app's WebView, and the book's answers must come back even where it is not.
+    // Reaching into the frame's console needs the frame to be this page's origin, which it is in the app's WebView; the
+    // book's answers come back even where it is not.
     const loaded = () => {
         backend()
             .methods.getPageData({ bookId })
@@ -93,7 +93,11 @@ export const ReaderFrame: FunctionComponent<{
         // A keyboard starts in the book, not in the list that it covers.
         frameRef.current?.focus();
         const frameWindow = frameRef.current?.contentWindow;
-        if (frameWindow) passErrorsOn(frameWindow);
+        try {
+            if (frameWindow) passErrorsOn(frameWindow);
+        } catch (e) {
+            console.warn("Bloom Player's errors cannot be logged: its frame is not this page's origin.", e);
+        }
     };
 
     return (

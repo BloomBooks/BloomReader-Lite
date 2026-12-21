@@ -423,11 +423,11 @@ describe("a book open in Bloom Player's frame", () => {
                 throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
             },
         });
-        const reported = vi.fn((event: ErrorEvent) => event.preventDefault());
-        window.addEventListener("error", reported);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         await openMoon();
         await act(async () => frame()!.dispatchEvent(new Event("load")));
-        window.removeEventListener("error", reported);
+        expect(warn).toHaveBeenCalledOnce();
+        warn.mockRestore();
         expect(postedToBloomPlayer()).toEqual([
             { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
         ]);
@@ -470,15 +470,12 @@ describe("a book open in Bloom Player's frame", () => {
         expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
     });
 
-    test("a download that finishes while it is open is announced, with its sound, when it closes", async () => {
+    test("a download that finishes while it is open is announced at once, with its sound, as the existing Bloom Reader does", async () => {
         await openMoon();
         play.mockClear();
         await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
-        expect(play).not.toHaveBeenCalled();
-        expect(showToast).not.toHaveBeenCalled();
-
-        await act(async () => send("backPressed", {}));
         expect(play).toHaveBeenCalledOnce();
         expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
+        expect(frame()).not.toBeNull();
     });
 });

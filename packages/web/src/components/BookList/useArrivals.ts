@@ -45,8 +45,9 @@ function scrollToTop(row: Element) {
  * the item that arrived last is highlighted until another arrives or a selection starts, and the list scrolls to it,
  * with a message.
  * @param list The rows that the list shows, so that it scrolls to an item once its row is there.
- * @param reading Whether a book covers the list. What arrives meanwhile from Bloom Library, another app or the `Bloom` folder waits
- * until the book closes, as the existing Bloom Reader shows it when its book list returns.
+ * @param reading Whether a book covers the list. What arrives meanwhile from another app or the `Bloom` folder waits
+ * until the book closes, as the existing Bloom Reader shows it when its book list returns. A download that finishes is
+ * announced at once, as the existing Bloom Reader's book list, alive under its reader, announces it.
  */
 export function useArrivals(list: BookOrShelf[], reading: boolean) {
     const intl = useIntl();
@@ -140,14 +141,14 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         const client = backend();
         const unsubscribe = [
             client.on("downloadsChanged", ({ added, failed }) => {
-                if (added) received([{ outcome: "added", item: added }]);
+                if (added) arrive(added);
                 else if (failed)
                     showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
             }),
             client.on("arrivalsWaiting", () => takeArrivals()),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl]);
+    }, [intl, arrive]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.
