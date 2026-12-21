@@ -269,19 +269,12 @@ export const BookList: FunctionComponent = () => {
                 onClick={(e) => {
                     if (selecting && e.target === e.currentTarget) endSelection();
                 }}
-                // While a book covers the list, neither the keyboard nor screen readers and Maestro reach the list
-                // underneath, which keeps its layout and so its scroll position. Every element in it is hidden, because
-                // one that sets its own visibility, such as a talking book's icon, would otherwise show. Not `inert`:
-                // in Android's WebView that also keeps Bloom Player's frame out of the accessibility tree.
+                // While a book covers the list, screen readers and Maestro must not reach the list underneath. Not
+                // `inert` or `visibility: hidden`: in Android's WebView either also keeps Bloom Player's frame out of the
+                // accessibility tree.
+                aria-hidden={reader !== undefined}
                 css={css`
                     min-height: 100vh;
-                    ${reader &&
-                    css`
-                        &,
-                        & * {
-                            visibility: hidden !important;
-                        }
-                    `}
                 `}
             >
                 {selecting ? (

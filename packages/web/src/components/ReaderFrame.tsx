@@ -90,6 +90,8 @@ export const ReaderFrame: FunctionComponent<{
             .methods.getPageData({ bookId })
             .then(({ pageData }) => postTo(frameRef.current, { messageType: "restorePageData", pageData }))
             .catch(warn("Could not get the book's page data."));
+        // A keyboard starts in the book, not in the list that it covers.
+        frameRef.current?.focus();
         const frameWindow = frameRef.current?.contentWindow;
         if (frameWindow) passErrorsOn(frameWindow);
     };

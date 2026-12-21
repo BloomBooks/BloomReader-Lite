@@ -346,7 +346,7 @@ describe("a book open in Bloom Player's frame", () => {
         act(() => window.dispatchEvent(event));
     }
 
-    test("opens over the list, which stays as it was underneath, out of reach of the keyboard and screen readers", async () => {
+    test("opens over the list, which stays as it was underneath, out of reach of screen readers", async () => {
         const rowBefore = row("book-1");
         await openMoon();
         const src = new URL(frame()!.getAttribute("src")!, "file:///www/index.html");
@@ -355,19 +355,10 @@ describe("a book open in Bloom Player's frame", () => {
         expect(src.searchParams.get("backButtonIcon")).toBe("arrow");
         expect(src.searchParams.get("showBackButton")).toBe("true");
         expect(row("book-1")).toBe(rowBefore);
-        expect(getComputedStyle(list()).visibility).toBe("hidden");
+        expect(list().getAttribute("aria-hidden")).toBe("true");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
         // A drag in the book must not scroll the list underneath.
         expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
-    });
-
-    test("a talking book's icon hides with the list", async () => {
-        const talkingMoon = { ...moon, features: ["talkingBook"] } as Book;
-        send("collectionChanged", collection(talkingMoon));
-        const icon = () => container.querySelector<HTMLElement>('[data-testid="speaker-icon"]')!;
-        expect(getComputedStyle(icon()).visibility).toBe("visible");
-        await openMoon();
-        expect(getComputedStyle(icon()).visibility).toBe("hidden");
     });
 
     test.each<[string, () => void]>([
@@ -381,7 +372,7 @@ describe("a book open in Bloom Player's frame", () => {
         expect(frame()).toBeNull();
         expect(reading.bookClosed).toHaveBeenCalledOnce();
         expect(row("book-1")).toBe(rowBefore);
-        expect(getComputedStyle(list()).visibility).not.toBe("hidden");
+        expect(list().getAttribute("aria-hidden")).not.toBe("true");
         expect(getComputedStyle(document.documentElement).overflow).not.toBe("hidden");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
@@ -413,6 +404,8 @@ describe("a book open in Bloom Player's frame", () => {
         await openMoon();
         await act(async () => frame()!.dispatchEvent(new Event("load")));
         expect(reading.getPageData).toHaveBeenCalledWith({ bookId: "book-1" });
+        // A keyboard starts in the book.
+        expect(document.activeElement).toBe(frame());
         expect(postedToBloomPlayer()).toEqual([
             { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
         ]);
