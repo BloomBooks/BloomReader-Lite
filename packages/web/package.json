@@ -4,8 +4,9 @@
     "license": "MIT",
     "scripts": {
         "dev": "vp dev",
-        "buildComments": "// es-check fails the build when the app, or the Bloom Player it ships, uses syntax or an API that a browser in browserslist (below) lacks.",
-        "build": "tsc -b && vp build && es-check checkBrowser \"dist/**/*.js\" --module --checkFeatures",
+        "build": "tsc -b && vp build && vp run check-browser-support",
+        "checkBrowserSupportComments": "// Fails when a build uses syntax or an API that a browser it is for lacks. (1) The legacy build and Bloom Player must parse in Chrome 54, the oldest browser in browserslist below, which parses ES2016. (2) The legacy build must use no API that those browsers lack, other than the ones that its polyfills supply, and BigInt, for which src/bigIntStandIn.ts stands in. Bloom Player checks its own APIs. (3) The modern build must parse and run in the browsers that plugin-legacy builds it for (Chrome 105, Safari 16.4).",
+        "check-browser-support": "es-check es2016 \"dist/*-legacy-*.js\" \"dist/bloom-player/*.js\" && es-check checkBrowser \"dist/index-legacy-*.js\" --checkFeatures --ignorePolyfillable=core-js --allowList=BigInt && es-check checkBrowser \"dist/!(*-legacy-*).js\" --module --checkFeatures --browserslistQuery=\"chrome >= 105, safari >= 16.4\"",
         "watch": "vp build --watch --minify false",
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
@@ -13,15 +14,15 @@
         "postinstall": "node scripts/postinstall.mts"
     },
     "browserslist": [
-        "chrome >= 80",
-        "safari >= 15"
+        "chrome >= 54",
+        "ios_saf >= 12.2"
     ],
     "dependencies": {
         "@emotion/react": "^11.14.0",
         "@emotion/styled": "^11.14.1",
         "@mui/icons-material": "^9.6.0",
         "@mui/material": "^9.6.0",
-        "bloom-player": "^2.22.0",
+        "bloom-player": "alpha",
         "bloom-reader-lite-shared": "workspace:*",
         "react": "19.3.0",
         "react-dom": "19.3.0"
@@ -30,9 +31,11 @@
         "@types/node": "catalog:",
         "@types/react": "^19.3.3",
         "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-legacy": "^8.2.5",
         "@vitejs/plugin-react": "^6.3.1",
         "es-check": "^9.9.1",
         "fflate": "^0.8.4",
+        "terser": "^5.51.4",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vite-plus": "catalog:"
