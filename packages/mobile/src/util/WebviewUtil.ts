@@ -17,14 +17,13 @@ window.postMessage = function(data) {
             }
             postToNative(JSON.stringify({ kind: 'event', method: 'consoleLog', params: { logLevel, message, optionalParams } }));
         }
-        console = {
-            ...console,
+        console = Object.assign({}, console, {
             log: (msg, ...optionalParams) => customLogger('log', msg, ...optionalParams),
             debug: (msg, ...optionalParams) => customLogger('debug', msg, ...optionalParams),
             info: (msg, ...optionalParams) => customLogger('info', msg, ...optionalParams),
             warn: (msg, ...optionalParams) => customLogger('warn', msg, ...optionalParams),
             error: (msg, ...optionalParams) => customLogger('error', msg, ...optionalParams),
-        };`,
+        });`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
         // becomes a bridge request for showBookList, whose response the page never gets (see webViewDeliveryScript).
         // Any other message goes as it came, and the app drops it.
@@ -44,17 +43,29 @@ window.postMessage = function(data) {
      * A remote page such as Bloom Library gets only ParentProxy, so the app does not replace the page's own
      * window.postMessage and console, and its messages carry no token. Bloom Player must not see ParentProxy,
      * because it would then use it in place of window.postMessage.
+     *
+     * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
+     * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
+     * runs it again when each page has loaded. The script does nothing in a page where it has already run, and when it
+     * runs late in one of the app's pages, it tells the page's transport (createWebViewPageTransport), which has kept
+     * the page's messages until then. It is ES2016, which the oldest WebView that the app supports (Chrome 54) parses.
      * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
      */
     public static beforeContentLoaded(bridgeToken: string): string {
         return `
+if (!window.bloomReaderBridgeReady) {
+window.bloomReaderBridgeReady = true;
 if (window.location.protocol === "file:") {
 const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
 ${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
 ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
+if (window.bloomReader && typeof window.bloomReader.bridgeReady === "function") {
+    window.bloomReader.bridgeReady();
+}
 } else {
 ${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
+}
 }
 ${SCRIPT_LAST_LINE}`;
     }

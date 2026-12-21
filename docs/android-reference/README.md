@@ -81,7 +81,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | Serves the Andika fonts for requests under `/host/fonts/` | Not done |
 | Refuses requests for files outside the book and the player | The WebView may read any file |
 | `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
-| Checks that the WebView is new enough, and shows a screen with instructions when it is not | Not done |
+| Checks that the WebView is new enough (Chrome 54 or later), and shows a screen with instructions when it is not | Not done. The app runs in Chrome 54 and later, as the existing Bloom Reader does: `browserslist` in `packages/web/package.json` holds the versions, and the web build's `check-browser-support` step checks its output against them. |
 
 ### Bloom Library and downloads
 

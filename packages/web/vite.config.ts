@@ -1,3 +1,4 @@
+import legacy from "@vitejs/plugin-legacy";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
@@ -71,7 +72,17 @@ function androidStringsAsMessages(): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [react(), serveMockData(), androidStringsAsMessages()],
+    plugins: [
+        react(),
+        // The oldest browsers that the app supports are browserslist in package.json: Android System WebView Chrome 54,
+        // which the existing Bloom Reader accepts, and iOS 12.2, which Bloom Player supports. Chrome 54 cannot run a
+        // module script, so this plugin adds a second, nomodule build of the app for the browsers in that list, with
+        // the polyfills that its code uses. Only browsers with import.meta.resolve (Chrome 105, Safari 16.4) run the
+        // modern build; every older one, iOS 12.2 included, runs the legacy build.
+        legacy(),
+        serveMockData(),
+        androidStringsAsMessages(),
+    ],
     base: "./", // Generate relative path "./foo.css" instead of absolute path "/foo.css". The absolute path doesn't make sense in the Expo context
     build: {
         assetsDir: "./", // Simpler to generate a flat structure rather than one with subfolders.  But it's okay to delete this if needed. Downstream consumers (e.g. Expo's webBundleAssets) may just need more smarts added to them.

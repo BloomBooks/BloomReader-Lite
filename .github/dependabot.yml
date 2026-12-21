@@ -1,0 +1,14 @@
+# Dependabot's security updates are turned on in the repository's settings; this file only tells them what to skip.
+# bloom-player is the team's own package, and the alpha build always takes its newest alpha (see
+# .github/workflows/build-local.yml), so Dependabot leaves it alone. An open-pull-requests-limit of 0 keeps Dependabot
+# from opening version-update pull requests, which it did not open before this file existed either; security updates
+# are not limited by it.
+version: 2
+updates:
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 0
+      ignore:
+          - dependency-name: bloom-player

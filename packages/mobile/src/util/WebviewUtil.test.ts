@@ -1,13 +1,15 @@
+import { parse } from "acorn";
 import vm from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
+import { createWebViewPageTransport, webViewDeliveryScript } from "@shared/bridge/webView";
 import { WebviewUtil } from "./WebviewUtil";
 
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 /** A message as the app's own pages send it. */
 const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, message });
 
-/** A page's window, as far as the injected scripts use it. */
-function fakePage(protocol: string) {
+/** A page's window, as far as the injected scripts use it, before the bridge script has run in it. */
+function fakePageWithoutBridge(protocol: string) {
     const received: string[] = [];
     const ownPostMessage = (_data: unknown) => {};
     const window = {
@@ -26,10 +28,17 @@ function fakePage(protocol: string) {
             | undefined,
     };
     const ownConsole = { log: () => {} };
-    const context = { window, console: ownConsole };
+    const context = vm.createContext({ window, console: ownConsole });
+    const runBridgeScript = () => vm.runInContext(WebviewUtil.beforeContentLoaded(token), context);
+    return { window, context, received, ownPostMessage, ownConsole, runBridgeScript };
+}
+
+/** A page's window, as far as the injected scripts use it. */
+function fakePage(protocol: string) {
+    const page = fakePageWithoutBridge(protocol);
     // The WebView runs this before the page's content loads.
-    vm.runInNewContext(WebviewUtil.beforeContentLoaded(token), context);
-    return { window, context, received, ownPostMessage, ownConsole };
+    page.runBridgeScript();
+    return page;
 }
 
 describe("the script injected before a page loads", () => {
@@ -97,5 +106,46 @@ describe("the script injected before a page loads", () => {
         const page = fakePage("https:");
         expect(page.window.postMessage).toBe(page.ownPostMessage);
         expect(page.context.console).toBe(page.ownConsole);
+    });
+});
+
+describe("on a WebView that runs the bridge script only after the page has loaded", () => {
+    test("the page's messages wait for the script, then reach native in order", () => {
+        const page = fakePageWithoutBridge("file:");
+        const transport = createWebViewPageTransport(page.window);
+        transport.send("first");
+        transport.send("second");
+        expect(page.received).toEqual([]);
+
+        page.runBridgeScript();
+        expect(page.received).toEqual([wrapped("first"), wrapped("second")]);
+
+        transport.send("third");
+        expect(page.received).toEqual([wrapped("first"), wrapped("second"), wrapped("third")]);
+    });
+
+    test("running the script again in a page that has it changes nothing", () => {
+        const page = fakePage("file:");
+        const bridgedPostMessage = page.window.postMessage;
+        page.runBridgeScript();
+        expect(page.window.postMessage).toBe(bridgedPostMessage);
+        page.window.postMessage("hello");
+        expect(page.received).toEqual([wrapped("hello")]);
+    });
+
+    test("where the script ran first, the page's messages go at once", () => {
+        const page = fakePage("file:");
+        createWebViewPageTransport(page.window).send("hello");
+        expect(page.received).toEqual([wrapped("hello")]);
+    });
+});
+
+describe("the scripts that the app injects into the WebView", () => {
+    // Android System WebView Chrome 54, the oldest that the app supports, parses ES2016 and nothing newer.
+    test.each([
+        ["the bridge script", WebviewUtil.beforeContentLoaded(token)],
+        ["the delivery script", webViewDeliveryScript(JSON.stringify({ kind: "event" }))],
+    ])("%s parses as ES2016", (_name, script) => {
+        expect(() => parse(script, { ecmaVersion: 2016 })).not.toThrow();
     });
 });
