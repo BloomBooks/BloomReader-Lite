@@ -30,6 +30,7 @@ import {
 import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
+import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { playArrivalSound } from "../arrivalSound";
 import { MessageDialog } from "../MessageDialog";
 import { BloomReaderAppBar } from "./AppBar";
@@ -111,20 +112,6 @@ function stopBundle() {
     backend()
         .methods.cancelShareBundle()
         .catch((e) => console.warn("Could not cancel sharing.", e));
-}
-
-/** Tells the native host, so that Android's Back button ends the selection instead of leaving the app. */
-function reportSelecting(selecting: boolean) {
-    backend()
-        .methods.setSelecting({ selecting })
-        .catch((e) => console.warn("Could not report the selection.", e));
-}
-
-/** Tells the native host, so that Android's Back button goes to the shelf's parent instead of leaving the app. */
-function reportShelfOpen(open: boolean) {
-    backend()
-        .methods.setShelfOpen({ open })
-        .catch((e) => console.warn("Could not report the shelf.", e));
 }
 
 // TODO: This class needs to be renamed.
@@ -384,7 +371,6 @@ export const BookList: FunctionComponent = () => {
         setSelectedKeys([key]);
         setArrival(undefined);
     };
-    // It only sets state, so the Back listener below can keep the first copy.
     const endSelection = useCallback(() => {
         setSelectedKeys([]);
         setArrival(undefined);
@@ -444,34 +430,14 @@ export const BookList: FunctionComponent = () => {
         stopBundle();
     };
 
-    // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
-    // what the host was told by the book list's last page. While a bundle is written, the host is told that books are
-    // selected too, so that Back cancels it.
-    useEffect(
-        () => reportSelecting(selecting || sharingBundle || offeringBloomFolder),
-        [selecting, sharingBundle, offeringBloomFolder]
-    );
-
-    // An effect, because Back is pressed in the native host, outside React. It subscribes again when a dialog opens
-    // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
-    useEffect(
-        () =>
-            backend().on("endSelection", () => {
-                if (sharingBundle) cancelSharing();
-                else if (itemToDelete) setItemToDelete(undefined);
-                else if (offeringBloomFolder) setOfferingBloomFolder(false);
-                else endSelection();
-            }),
-        [itemToDelete, endSelection, sharingBundle, cancelSharing, offeringBloomFolder]
-    );
-
-    // An effect, because the native host is outside React. On mount it says whether the page that loaded shows a shelf.
-    const shelfOpen = currentShelf !== undefined;
-    useEffect(() => reportShelfOpen(shelfOpen), [shelfOpen]);
-
-    // An effect, because Back is pressed in the native host, outside React. The host sends closeShelf only when no
-    // selection or dialog is open.
-    useEffect(() => backend().on("closeShelf", closeShelf), [closeShelf]);
+    // Android's Back button closes the newest of these, as in the existing Bloom Reader: a dialog before the selection
+    // under it, and the selection before the shelf that it is on, whose parent Back then shows.
+    useMountEffect(reportHandlesBack);
+    useBackHandler(currentShelf !== undefined, closeShelf);
+    useBackHandler(selecting, endSelection);
+    useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
+    useBackHandler(sharingBundle, cancelSharing);
+    useBackHandler(offeringBloomFolder, () => setOfferingBloomFolder(false));
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);

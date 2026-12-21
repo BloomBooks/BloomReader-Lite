@@ -16,7 +16,6 @@ import {
     FunctionComponent,
     ReactNode,
     useCallback,
-    useEffect,
     useRef,
     useState,
 } from "react";
@@ -27,6 +26,7 @@ import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
+import { useBackHandler } from "../../api/useBackHandler";
 import { MessageDialog } from "../MessageDialog";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
@@ -43,13 +43,6 @@ function emailErrorLog(failedMessage: string) {
             console.warn("Could not email the error log.", e);
             showToast(failedMessage);
         });
-}
-
-/** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
-function reportShowing(showing: boolean) {
-    backend()
-        .methods.setDrawerOpen({ open: showing })
-        .catch((e) => console.warn("Could not report the drawer.", e));
 }
 
 /**
@@ -74,8 +67,7 @@ interface DrawerItem {
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
  * features this app does not have yet are disabled.
  *
- * It closes when the user taps outside it, swipes it away, presses Android's Back button (the backend sends
- * `closeDrawer`) or chooses an item. Back also closes the dialog that an item opened.
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
@@ -114,24 +106,9 @@ export const NavigationDrawer: FunctionComponent<{
         if (isFolderAlert(dialog)) dialog.pick();
     }, [closeDialog, dialog]);
 
-    // The drawer, or the dialog that one of its items opened.
-    const showing = open || dialog !== undefined;
-    // What the host was last told. The host starts out believing that nothing is showing, so the effect skips its
-    // first run.
-    const reported = useRef(false);
-    // An effect, because the native host is outside React.
-    useEffect(() => {
-        if (showing === reported.current) return;
-        reported.current = showing;
-        reportShowing(showing);
-    }, [showing]);
-
-    // An effect, because Back is pressed in the native host, outside React. Back closes the dialog first, and on the
+    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first, and on the
     // alert before the folder picker, opens the picker.
-    useEffect(() => {
-        if (!showing) return;
-        return backend().on("closeDrawer", () => (dialog ? dismissDialog() : onClose()));
-    }, [showing, dialog, dismissDialog, onClose]);
+    useBackHandler(open || dialog !== undefined, () => (dialog ? dismissDialog() : onClose()));
 
     // Searches the Bloom folder, or with `pickFolder` the folder that the user picks, for books to add.
     const importLostBooks = (pickFolder: boolean) =>

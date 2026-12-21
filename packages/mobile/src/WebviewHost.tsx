@@ -117,31 +117,19 @@ export const WebviewHost: FunctionComponent = () => {
     // Carries the bridge's messages to and from the book list's page.
     const [transport] = useState(createWebViewHostTransport);
 
-    // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
-    const [selecting, setSelecting] = useState(false);
-    // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
-    // shows neither.
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    // Whether the book list shows a shelf, as it last said. Each time the book list loads, it says which it shows.
-    const [shelfOpen, setShelfOpen] = useState(false);
+    // Whether the book list shows something that Back closes, as it last said. A page that loads shows nothing, and
+    // the book list says so as it loads.
+    const [pageHandlesBack, setPageHandlesBack] = useState(false);
 
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
-        const action = backAction(
-            screen,
-            library?.canGoBack ?? false,
-            selecting,
-            drawerOpen,
-            shelfOpen
-        );
+        const action = backAction(screen, library?.canGoBack ?? false, pageHandlesBack);
         if (action === "leave-app") return false;
-        if (action === "close-drawer") sendEvent(transport, "closeDrawer", {});
-        else if (action === "end-selection") sendEvent(transport, "endSelection", {});
-        else if (action === "close-shelf") sendEvent(transport, "closeShelf", {});
+        if (action === "back-in-page") sendEvent(transport, "backPressed", {});
         else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, selecting, drawerOpen, shelfOpen, transport, showBookList]);
+    }, [screen, library?.canGoBack, pageHandlesBack, transport, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -236,9 +224,7 @@ export const WebviewHost: FunctionComponent = () => {
             cancelDownloads: downloads.cancelAll,
             showToast: ({ message }) =>
                 ToastAndroid.show(message, ToastAndroid.SHORT),
-            setSelecting: ({ selecting }) => setSelecting(selecting),
-            setDrawerOpen: ({ open }) => setDrawerOpen(open),
-            setShelfOpen: ({ open }) => setShelfOpen(open),
+            setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
             bookOpened: (bookPath) => {
                 pageData.bookOpened(bookPath);
                 readingReport.bookOpened();
@@ -371,9 +357,9 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                 }}
-                // A page that loads shows no drawer, and so no screen that receives books over WiFi.
+                // A page that loads shows nothing that Back closes, and no screen that receives books over WiFi.
                 onLoadStart={() => {
-                    setDrawerOpen(false);
+                    setPageHandlesBack(false);
                     wifiReceiver.stop();
                 }}
                 onLoadEnd={(event) => {

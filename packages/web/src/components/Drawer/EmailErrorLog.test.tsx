@@ -12,8 +12,8 @@ const { emailErrorLog, showToast } = vi.hoisted(() => ({
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
-            setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "3.4.0" }),
+            setHandlesBack: async () => {},
             emailErrorLog,
             showToast,
         },

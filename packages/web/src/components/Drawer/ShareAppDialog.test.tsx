@@ -5,9 +5,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
 import { BloomReaderAppBar } from "../BookList/AppBar";
 
-const { listeners, setDrawerOpen, shareApp, shareText, showToast } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, shareApp, shareText, showToast } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
-    setDrawerOpen: vi.fn(async (_params: { open: boolean }) => {}),
+    setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     shareApp: vi.fn(async (_params: { dialogTitle: string }) => {}),
     shareText: vi.fn(async (_params: unknown) => {}),
     showToast: vi.fn(async (_params: { message: string }) => {}),
@@ -15,7 +15,7 @@ const { listeners, setDrawerOpen, shareApp, shareText, showToast } = vi.hoisted(
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
-            setDrawerOpen,
+            setHandlesBack,
             getAppVersion: async () => ({ version: "3.4.0" }),
             shareApp,
             shareText,
@@ -37,7 +37,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    [setDrawerOpen, shareApp, shareText, showToast].forEach((fn) => fn.mockClear());
+    [setHandlesBack, shareApp, shareText, showToast].forEach((fn) => fn.mockClear());
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -89,8 +89,8 @@ test("Share Bloom Reader app shows the dialog with Share, the store link and Can
     expect(dialog()!.textContent).toContain("Share this Bloom Reader app with a friend!");
     expect(button("Share the link to get Bloom Reader on Google Play")).toBeDefined();
     // So that Back closes the dialog.
-    expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: true });
-    await act(async () => listeners.get("closeDrawer")?.forEach((listener) => listener({})));
+    expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
+    await act(async () => listeners.get("backPressed")?.forEach((listener) => listener({})));
     await until(() => dialog() === null);
     expect(shareApp).not.toHaveBeenCalled();
     expect(shareText).not.toHaveBeenCalled();
