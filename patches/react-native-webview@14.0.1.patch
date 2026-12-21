@@ -25,6 +25,42 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..f59f48e0359dd134e40bf8d85c76a86b
      public void setNestedScrollEnabled(boolean nestedScrollEnabled) {
          this.nestedScrollEnabled = nestedScrollEnabled;
      }
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+index 209b85525f0ceadae168b7575de00eafe4dba1d0..79a0bb6113f05920e9612289608270b9b1a19987 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+@@ -248,6 +248,31 @@ public class RNCWebViewClient extends WebViewClient {
+         UIManagerHelper.getEventDispatcherForReactTag((ReactContext) webView.getContext(), reactTag).dispatchEvent(new TopLoadingErrorEvent(reactTag, eventData));
+     }
+ 
++    /**
++     * Answers a request that the WebView makes, or returns null to let the WebView make it as usual.
++     * An app sets one with setRequestInterceptor to serve pages of its own (for example from an app origin).
++     */
++    public interface RequestInterceptor {
++        @Nullable
++        WebResourceResponse intercept(WebView webView, WebResourceRequest request);
++    }
++
++    private static volatile @Nullable RequestInterceptor sRequestInterceptor = null;
++
++    public static void setRequestInterceptor(@Nullable RequestInterceptor interceptor) {
++        sRequestInterceptor = interceptor;
++    }
++
++    @Override
++    public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
++        RequestInterceptor interceptor = sRequestInterceptor;
++        if (interceptor != null) {
++            WebResourceResponse response = interceptor.intercept(webView, request);
++            if (response != null) return response;
++        }
++        return super.shouldInterceptRequest(webView, request);
++    }
++
+     @Override
+     public void onReceivedHttpError(
+             WebView webView,
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
 index f83033b3597a425da159555233bacce250ccfce0..76461bf15af816c4c66e8d8036582dc2ee0704a3 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt

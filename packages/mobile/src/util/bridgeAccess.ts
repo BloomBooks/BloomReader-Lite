@@ -37,7 +37,7 @@ export function bridgeAccess(
     if (!url) return "none";
     if (
         hasBridgeToken &&
-        (url === "null" || isUnderFolder(url, webRootFolder))
+        (url === "null" || isAppOrigin(url, webRootFolder) || isUnderFolder(url, webRootFolder))
     ) {
         return "full";
     }
@@ -53,13 +53,20 @@ export function mayHandle(access: BridgeAccess, method: unknown): boolean {
     return false;
 }
 
+/**
+ * SPIKE (BL-17544): Android's WebMessageListener gives the origin of the posting frame. When the app's pages come from
+ * an app origin (https://...), that origin is the folder's own.
+ */
+function isAppOrigin(url: string, folder: string): boolean {
+    const parsedFolder = parse(folder);
+    return !!parsedFolder && parsedFolder.protocol === "https:" && url === parsedFolder.origin;
+}
+
 function isUnderFolder(url: string, folder: string): boolean {
     const parsedUrl = parse(url);
     const parsedFolder = parse(folder.endsWith("/") ? folder : folder + "/");
     if (!parsedUrl || !parsedFolder) return false;
-    if (parsedUrl.protocol !== "file:" || parsedFolder.protocol !== "file:") {
-        return false;
-    }
+    if (parsedUrl.protocol !== parsedFolder.protocol) return false;
     // Parsing has removed "." and ".." segments, so a path that climbs out of the folder no longer starts with it.
     return (
         parsedUrl.host === parsedFolder.host &&

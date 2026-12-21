@@ -6,6 +6,7 @@ import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
+import { openBookFileUrl, thumbnailOriginUrl } from "../util/appOrigin";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
@@ -29,17 +30,18 @@ export function bridgeHandlers(
                 (book) => book.filepath === path
             )?.thumbPath;
             if (!thumbPath) throw new Error("The book has no thumbnail.");
-            return { url: await BookStorage.thumbnailUrl(thumbPath) };
+            return {
+                url:
+                    thumbnailOriginUrl(thumbPath) ??
+                    (await BookStorage.thumbnailUrl(thumbPath)),
+            };
         },
         openBook: async ({ bookId }) => {
             const unzippedBookFolder = await safeOpenBookForReading(
                 bookPathFor(bookId)
             );
             const htmFilename = findHtmFile(unzippedBookFolder);
-            // When it didn't have the file:// protocol, it generated "network error"
-            return {
-                url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
-            };
+            return { url: openBookFileUrl(unzippedBookFolder, htmFilename) };
         },
         showBookList,
     };

@@ -36,6 +36,8 @@ export function receiveMessage(
     const senderUrl = nativeEvent.url;
     const { message, hasBridgeToken } = unwrap(nativeEvent.data, bridgeToken);
     const access = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
+    // SPIKE (BL-17544): shows which sender URL Android gives for each frame.
+    console.log(`[receiveMessage] sender ${String(senderUrl)}, token ${hasBridgeToken}, access ${access}`);
     const drop = (messageType: string) =>
         console.warn(
             `[receiveMessage] Dropped a message (${messageType}) from ${String(senderUrl)}, which has ${access} access.`

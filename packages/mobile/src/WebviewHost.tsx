@@ -31,10 +31,11 @@ import { backAction, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
+import { APP_ORIGIN, WEB_ROOT_URL } from "./util/appOrigin";
 
 // Never log this: it holds the token.
 const BRIDGE_SCRIPT = WebviewUtil.beforeContentLoaded(BRIDGE_TOKEN);
-const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
+const WEB_BUNDLE_PATH = `${WEB_ROOT_URL}/index.html`;
 
 export const WebviewHost: FunctionComponent = () => {
     // Note: Right now this is a single webview that hosts the entire webapp.
@@ -198,8 +199,9 @@ export const WebviewHost: FunctionComponent = () => {
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
-                allowFileAccess={true} // Needed for Android to access the HTM/HTML file on the filesystem
-                allowFileAccessFromFileURLs={true} // Needed to load the HTML file. allowUniversalAccessFromFileURLs is fine too.
+                // SPIKE (BL-17544): with the app origin, Android's WebView reads no file at all.
+                allowFileAccess={!APP_ORIGIN}
+                allowFileAccessFromFileURLs={!APP_ORIGIN}
                 // allowingReadAccessToURL is an iOS only prop.
                 // At a high level, under many conditions, file:// requests other than the {source URI} won't work unless its path or a parent directory path
                 // is granted explicit access via allowingReadAccessToURL
@@ -228,7 +230,7 @@ export const WebviewHost: FunctionComponent = () => {
                 onMessage={(event) =>
                     receiveMessage(
                         event.nativeEvent,
-                        Locations.WebRootFolder,
+                        WEB_ROOT_URL,
                         BRIDGE_TOKEN,
                         {
                             bridge: transport.deliver,
@@ -244,7 +246,11 @@ export const WebviewHost: FunctionComponent = () => {
                     const url = new URL(urlStr);
 
                     // Goal: If a book has a normal hyperlink (not file:///), it should open in the OS's browser, not the webview.
-                    if (screen === "book" && url.protocol !== "file:") {
+                    if (
+                        screen === "book" &&
+                        url.protocol !== "file:" &&
+                        url.origin !== APP_ORIGIN
+                    ) {
                         Linking.openURL(event.url);
                         console.log(
                             "[WebviewHost] Opening URL in default browser instead of webview. URL: " +

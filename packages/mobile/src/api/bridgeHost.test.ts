@@ -9,6 +9,11 @@ const { thumbnails } = vi.hoisted(() => ({
 }));
 
 vi.mock("../BloomContext", () => ({ BloomContext: {} }));
+// SPIKE (BL-17544): the app-origin URLs need the native module; here the book and thumbnails keep their file URLs.
+vi.mock("../util/appOrigin", () => ({
+    openBookFileUrl: (folder: string, name: string) => `${folder}/${encodeURIComponent(name)}`,
+    thumbnailOriginUrl: () => undefined,
+}));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>

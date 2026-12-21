@@ -39,6 +39,15 @@ export function createWebViewPageTransport(
 }
 
 /**
+ * SPIKE (BL-17544): the origin from which the Android app serves its own pages (see the AppOrigin module).
+ * WebViewAssetLoader's default domain, which Google keeps for this use, so it never reaches a real server.
+ */
+export const ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net";
+
+/** A script expression: whether the page is one of the app's own (file://, or the Android app origin). */
+export const IS_APP_PAGE = `(window.location.protocol === "file:" || window.location.origin === ${JSON.stringify(ANDROID_APP_ORIGIN)})`;
+
+/**
  * The script with which the native host delivers one message to the page. It is a single call whose one argument is
  * the message as a JavaScript string literal, so nothing in the message, such as a book title, can end the call and
  * run as script. It does nothing unless the page is one of the app's own (file://), because the WebView may be showing
@@ -50,6 +59,6 @@ export function webViewDeliveryScript(message: string): string {
     const literal = JSON.stringify(String(message))
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
-    return `if (window.location.protocol === "file:") { window.bloomReader?.receive?.(${literal}); }
+    return `if (${IS_APP_PAGE}) { window.bloomReader?.receive?.(${literal}); }
 ${SCRIPT_LAST_LINE}`;
 }

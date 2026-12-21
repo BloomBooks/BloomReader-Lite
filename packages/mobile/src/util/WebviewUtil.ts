@@ -1,4 +1,4 @@
-import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
+import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
     // Pieces of beforeContentLoaded's script, which work only inside it (they call its postToNative).
@@ -48,7 +48,7 @@ window.postMessage = function(data) {
      */
     public static beforeContentLoaded(bridgeToken: string): string {
         return `
-if (window.location.protocol === "file:") {
+if (${IS_APP_PAGE}) {
 const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
 ${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
