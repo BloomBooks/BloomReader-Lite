@@ -41,6 +41,8 @@ vi.mock("../../api/backend", () => ({
             openFileFromDevice,
             setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "1.0.0" }),
+            startWifiReceive: async () => {},
+            stopWifiReceive: async () => {},
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -279,4 +281,31 @@ test("a picker that the user closes without a file does nothing", async () => {
     await clickDrawerItem("Open BloomPUB file");
     expect(openFileFromDevice).toHaveBeenCalledOnce();
     expect(showToast).not.toHaveBeenCalled();
+});
+
+test("the last book that arrived over WiFi is highlighted and announced when the WiFi screen closes, without a second sound", async () => {
+    await act(async () => container.querySelector<HTMLElement>("header button")!.click());
+    const wifiItem = () =>
+        [...document.querySelectorAll<HTMLElement>(".MuiListItemButton-root")].find(
+            (b) => b.textContent === "Receive books via WiFi"
+        );
+    for (let i = 0; i < 100 && !wifiItem(); i++)
+        await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    await act(async () => wifiItem()!.click());
+    send("wifiProgress", { step: "done", item: moon });
+    send("wifiProgress", { step: "done", item: spider });
+    send("collectionChanged", collection(moon, spider));
+    // The screen played the sound; the list does nothing until the screen closes.
+    play.mockClear();
+    expect(showToast).not.toHaveBeenCalled();
+    expect(highlighted("book-2")).toBe(false);
+
+    const ok = [...document.querySelectorAll<HTMLElement>(".MuiDialog-paper button")].find(
+        (b) => b.textContent === "OK"
+    )!;
+    await act(async () => ok.click());
+    expect(showToast.mock.calls).toEqual([[{ message: "Spider added or updated" }]]);
+    expect(highlighted("book-2")).toBe(true);
+    expect(highlighted("book-1")).toBe(false);
+    expect(play).not.toHaveBeenCalled();
 });

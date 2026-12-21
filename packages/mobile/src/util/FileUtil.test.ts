@@ -1,11 +1,28 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 const copies: { from: string; to: string }[] = [];
+// The folders that exist, and the ones created, for newCacheFolder.
+const folders = new Set<string>();
+const created: string[] = [];
+const deleted: string[] = [];
 
 vi.mock("expo-asset", () => ({ Asset: class {} }));
+vi.mock("../constants/Locations", () => ({ Locations: { CacheFolder: "file:///cache/" } }));
 vi.mock("expo-file-system", () => ({
-    Directory: class {},
-    Paths: {},
+    Directory: class {
+        constructor(public uri: string) {}
+        create() {
+            folders.add(this.uri);
+            created.push(this.uri);
+        }
+        delete() {
+            folders.delete(this.uri);
+            deleted.push(this.uri);
+        }
+    },
+    Paths: {
+        info: (path: string) => ({ exists: folders.has(path), isDirectory: true }),
+    },
     File: class {
         constructor(public uri: string) {}
         async copy(destination: { uri: string }) {
@@ -14,7 +31,7 @@ vi.mock("expo-file-system", () => ({
     },
 }));
 
-const { copyAssetAsync } = await import("./FileUtil");
+const { copyAssetAsync, newCacheFolder } = await import("./FileUtil");
 
 const to = "file:///data/cache/www/bloom-reader-against-dark.png";
 
@@ -68,4 +85,20 @@ test("copies an asset that is already in a file from that file", async () => {
     expect(copies).toEqual([
         { from: "file:///data/.expo-internal/abc.png", to },
     ]);
+});
+
+test("gives a new, empty cache folder for each call, numbered for each parent", () => {
+    // A folder left by an earlier run of the app, which still holds its files.
+    folders.add("file:///cache/wifi/1");
+    created.length = 0;
+    deleted.length = 0;
+
+    const first = newCacheFolder("wifi");
+    const second = newCacheFolder("wifi");
+    const other = newCacheFolder("import");
+
+    expect([first, second, other]).toEqual(["file:///cache/wifi/1", "file:///cache/wifi/2", "file:///cache/import/1"]);
+    // The leftover folder was deleted, so its files are gone, and each folder was made.
+    expect(deleted).toEqual(["file:///cache/wifi/1"]);
+    expect(created).toEqual([first, second, other]);
 });

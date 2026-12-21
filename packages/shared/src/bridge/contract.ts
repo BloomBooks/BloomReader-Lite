@@ -36,6 +36,40 @@ const fileImportSchema = z.discriminatedUnion("outcome", [
 ]);
 export type FileImport = z.output<typeof fileImportSchema>;
 
+/**
+ * One line of the progress text of "Receive books via WiFi", as the existing Bloom Reader appends them. The frontend
+ * puts each into words in the UI language.
+ *
+ * - `noWifi`: the phone is on no WiFi network and is not a hotspot, so it does not listen.
+ * - `looking`: the phone listens for Bloom Editor's advertisements on the WiFi network `network`, the name that Android
+ *   gives, or on the hotspot that the phone itself provides when `network` is null.
+ * - `editorTooOld`, `readerTooOld`: a Bloom Editor offers a book over a version of the protocol that is too old or
+ *   too new for this app. Each is reported once for each time the phone starts listening.
+ * - `alreadyHave`: the phone has the version of the book that is offered. Reported once for each title.
+ * - `requesting`: the phone asks the computer `sender` for the book, which is a new version of one that it has when
+ *   `newVersion` is true.
+ * - `downloading`: the book has started to arrive.
+ * - `done`: the book is in the collection, in place of any copy that it had.
+ * - `failed`: the book did not arrive whole, or it cannot be read, and the phone will ask for it again.
+ */
+const wifiProgressSchema = z.discriminatedUnion("step", [
+    z.object({ step: z.literal("noWifi") }),
+    z.object({ step: z.literal("looking"), network: z.string().nullable() }),
+    z.object({ step: z.literal("editorTooOld") }),
+    z.object({ step: z.literal("readerTooOld") }),
+    z.object({ step: z.literal("alreadyHave"), title: z.string() }),
+    z.object({
+        step: z.literal("requesting"),
+        title: z.string(),
+        sender: z.string(),
+        newVersion: z.boolean(),
+    }),
+    z.object({ step: z.literal("downloading") }),
+    z.object({ step: z.literal("done"), item: z.union([bookSchema, shelfSchema]) }),
+    z.object({ step: z.literal("failed") }),
+]);
+export type WifiProgress = z.output<typeof wifiProgressSchema>;
+
 /** A URL that `openExternally` may open: http, https or mailto. */
 const externalUrlSchema = z.string().refine((url) => {
     try {
@@ -188,6 +222,20 @@ export const contract = {
             result: fileImportSchema,
             timeoutMs: 60 * 60_000,
         },
+        /**
+         * Starts receiving books from Bloom Editor over WiFi, for the screen that the drawer's "Receive books via WiFi"
+         * opens. The backend reports each step with `wifiProgress`, adds each book that arrives to the collection, and
+         * stops listening while the app is in the background, starting again when it returns.
+         */
+        startWifiReceive: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /** Stops receiving books over WiFi, when the screen closes. */
+        stopWifiReceive: {
+            params: z.void(),
+            result: z.void(),
+        },
     },
     /**
      * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
@@ -222,6 +270,8 @@ export const contract = {
         closeShelf: z.object({}),
         /** Another app sent a file while the book list was loaded: the list asks for it with `importReceivedFile`. */
         fileReceived: z.object({}),
+        /** A step in receiving books over WiFi (see `startWifiReceive`). */
+        wifiProgress: wifiProgressSchema,
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */

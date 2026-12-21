@@ -28,7 +28,7 @@ import {
 } from "react";
 import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import bookArrivalSound from "../../assets/bookarrival.mp3";
+import { playArrivalSound } from "../arrivalSound";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -42,13 +42,6 @@ import { useShelfPath } from "./useShelfPath";
 /** A key for a row. A shelf's id comes from its file and a book's from the backend, so the two could be equal. */
 function itemKey(item: BookOrShelf): string {
     return `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
-}
-
-/** The sound that the existing Bloom Reader plays when a book arrives. */
-function playArrivalSound() {
-    new Audio(bookArrivalSound)
-        .play()
-        .catch((e) => console.warn("Could not play the arrival sound.", e));
 }
 
 function showToast(message: string) {
@@ -253,13 +246,11 @@ export const BookList: FunctionComponent = () => {
     const scrollToKey = useRef<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
 
-    // A book or shelf that arrived, from Bloom Library or from a file, is highlighted and scrolled to, with a sound and
-    // a message.
-    const arrive = useCallback(
+    // A book or shelf that arrived is highlighted and scrolled to, with a message.
+    const announce = useCallback(
         (item: BookOrShelf) => {
             setArrival({ key: itemKey(item) });
             scrollToKey.current = itemKey(item);
-            playArrivalSound();
             showToast(
                 intl.formatMessage(
                     { id: "app.bookList.bookAdded" },
@@ -268,6 +259,15 @@ export const BookList: FunctionComponent = () => {
             );
         },
         [intl]
+    );
+    // One that arrived from Bloom Library or from a file also plays the arrival sound. The screen that receives books
+    // over WiFi plays it itself, as each book arrives.
+    const arrive = useCallback(
+        (item: BookOrShelf) => {
+            playArrivalSound();
+            announce(item);
+        },
+        [announce]
     );
     // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books.
     const showImport = useCallback(
@@ -458,7 +458,10 @@ export const BookList: FunctionComponent = () => {
                 ) : currentShelf ? (
                     <ShelfAppBar shelf={currentShelf} onBack={closeShelf} />
                 ) : (
-                    <BloomReaderAppBar onOpenFile={openFileFromDevice} />
+                    <BloomReaderAppBar
+                        onOpenFile={openFileFromDevice}
+                        onWifiBookReceived={announce}
+                    />
                 )}
                 {booksJsx}
                 <div
