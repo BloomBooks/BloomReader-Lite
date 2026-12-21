@@ -23,7 +23,8 @@ function titlesOf(titles: unknown): Record<string, string> {
 // backend reads and writes the files and the stored lists.
 
 // A backend that stores StoredBook and StoredShelf as they are must give its stored format a version, and change it
-// when they change. packages/mobile stores no version yet.
+// when they change. The stored book list carries no format version. When its shape first changes, it gains a version
+// field: a list with no version reads as format 1 and is converted to the new shape.
 
 /** What a backend stores about a book. The frontend never sees `filepath` or `thumbPath`. */
 export interface StoredBook {
