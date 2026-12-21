@@ -1,8 +1,9 @@
 /**
  * Which messages the app accepts from the page that posted one.
  * - "full": the book list, which may send every message.
- * - "player": Bloom Player, which may send its own messages (such as backButtonClicked) and PLAYER_METHODS. A book's
- *   own script runs alongside Bloom Player and can post whatever Bloom Player can, so this is all it gets.
+ * - "player": Bloom Player, and any other of the app's `file://` pages that is not the book list, which may send Bloom
+ *   Player's own messages (such as backButtonClicked) and PLAYER_METHODS. A book's own script runs alongside Bloom
+ *   Player and can post whatever Bloom Player can, so this is all it gets.
  * - "library": Bloom Library, which may call only LIBRARY_METHODS.
  * - "none": anything else, whose messages the app drops.
  */
