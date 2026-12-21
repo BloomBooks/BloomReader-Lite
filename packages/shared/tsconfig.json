@@ -3,7 +3,7 @@
         "target": "ES2022",
         "module": "ESNext",
         "moduleResolution": "bundler",
-        "lib": ["DOM", "ES2020"], // The oldest browser that runs the web app is Chrome 80; see browserslist in packages/web/package.json.
+        "lib": ["DOM", "ESNext"], // Try to match the value in expo/tsconfig.base
         "strict": true,
         "declaration": true,
         "outDir": "dist",

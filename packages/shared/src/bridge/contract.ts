@@ -87,14 +87,14 @@ export type FrontendEventHandlers = {
 };
 
 /**
- * Whether a name from a message is in one part of the contract. It checks own properties only, because the name may be
- * one of Object's own, such as "constructor".
+ * Whether a name from a message is in one part of the contract. It uses Object.hasOwn, because the name may be one of
+ * Object's own, such as "constructor".
  */
 export function isNameIn<T extends object>(
     part: T,
     name: string
 ): name is keyof T & string {
-    return Object.prototype.hasOwnProperty.call(part, name);
+    return Object.hasOwn(part, name);
 }
 
 /** How long the client waits for a method's response, when the method says. */

@@ -63,6 +63,15 @@ jobs:
               run: vp install --frozen-lockfile
               working-directory: ./
 
+            # The alpha app takes the newest alpha of bloom-player, the team's own package, as BloomDesktop and Bloom Library
+            # do. packages/web depends on bloom-player's "alpha" dist-tag, and this moves the lockfile to the version that the
+            # tag names now. The web app is built from it here, and again in EAS's build, which installs from this lockfile.
+            # Beta and release builds take the version in the committed lockfile.
+            - name: "Take the newest bloom-player alpha"
+              if: inputs.releaseChannel == 'alpha'
+              run: vp update bloom-player --filter bloom-reader-lite-web
+              working-directory: ./
+
             - name: "Build and check for compile errors"
               run: vp run -r build
               working-directory: ./
