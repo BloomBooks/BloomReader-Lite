@@ -8,6 +8,7 @@
         "watch": "vp build --watch --minify false",
         "preview": "vp preview",
         "mock-data": "node scripts/mockData.mts",
+        "test": "vp test run",
         "postinstallComments": "// Runs automatically after 'vp install'",
         "postinstall": "node scripts/postinstall.mts"
     },
@@ -27,6 +28,7 @@
         "@types/react-dom": "^19.3.0",
         "@vitejs/plugin-react": "^6.3.1",
         "fflate": "^0.8.4",
+        "happy-dom": "^21.0.4",
         "typescript": "catalog:",
         "vite": "catalog:",
         "vite-plus": "catalog:"

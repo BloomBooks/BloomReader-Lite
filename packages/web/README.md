@@ -21,3 +21,7 @@ The current thought is to make the design more or less consistent with the look 
 ## Other Notes
 
 In implementing the functionality, it is helpful to look at bloompub-viewer-RN and BloomReader-RN, which often will have existing implementations that parallel what needs to go in here. The original BloomReader repo will sometimes be helpful too.
+
+## Tests
+
+`vp run test` runs the unit and component tests (`src/**/*.test.ts(x)`). They render into happy-dom, which `vite.config.ts` sets as their environment.
