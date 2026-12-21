@@ -1,8 +1,20 @@
 import type { StoredBook } from "@shared/books/storedCollection";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
+
+// The books folders, as a map from each file's URL to its modification time.
+const { folderFiles, deleteBooksAndShelves, importBookFile } = vi.hoisted(
+    () => ({
+        folderFiles: new Map<string, number>(),
+        deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
+        importBookFile: vi.fn(async (filepath: string) => {
+            if (filepath.includes("bad")) throw new Error("not a zip");
+            return { filepath, title: "The Moon and the Cap" };
+        }),
+    })
+);
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
     default: {
@@ -10,15 +22,19 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
         setItem: (key: string, value: string) => setItem(key, value),
     },
 }));
-vi.mock("expo-file-system", () => ({ File: class {} }));
+vi.mock("expo-file-system", () => ({
+    File: class {
+        constructor(private uri: string) {}
+        info() {
+            const modificationTime = folderFiles.get(this.uri);
+            return { exists: modificationTime !== undefined, modificationTime };
+        }
+    },
+}));
 vi.mock("../storage/BookStorage", () => ({
-    deleteBooksAndShelves: () => {},
-    importBookFile: async (filepath: string) => ({
-        filepath,
-        title: "The Moon and the Cap",
-    }),
-    getPublicDirFiles: async () => [],
-    privateStorageDirs: () => ["file:///Books"],
+    deleteBooksAndShelves,
+    importBookFile,
+    getBookFolderFiles: async () => [...folderFiles.keys()],
 }));
 vi.mock("../util/BRAnalytics", () => ({ addedBooks: () => {} }));
 vi.mock("../util/ErrorLog", () => ({
@@ -45,6 +61,9 @@ const sampleBook = {
 
 beforeEach(() => {
     stored.clear();
+    folderFiles.clear();
+    deleteBooksAndShelves.mockClear();
+    importBookFile.mockClear();
     setItem = async (key, value) => {
         stored.set(key, value);
     };
@@ -76,6 +95,7 @@ test("finishes importing a book only once the collection with the book is stored
 
 test("returns the books it read even when saving the collection fails", async () => {
     stored.set("bloomreader.books.books", JSON.stringify([sampleBook]));
+    folderFiles.set(sampleBook.filepath, 1);
     setItem = async () => {
         throw new Error("storage full");
     };
@@ -167,4 +187,113 @@ test("gives the collection as last changed, the same object until it changes aga
 
     await deleteBookOrShelf(sampleBook as StoredBook);
     expect(getCurrentCollection().books).toEqual([]);
+});
+
+describe("on start-up, the collection follows the books folder", () => {
+    const storedBook = (filepath: string, modifiedAt: number) => ({
+        filepath,
+        title: "Stored",
+        modifiedAt,
+    });
+    const storedPaths = () =>
+        JSON.parse(stored.get("bloomreader.books.books")!).map(
+            (b: StoredBook) => b.filepath
+        );
+
+    test("drops the books whose files are gone, in the app's own folder too", async () => {
+        stored.set(
+            "bloomreader.books.books",
+            JSON.stringify([
+                storedBook("file:///Books/gone.bloompub", 1),
+                storedBook("file:///Books/kept.bloompub", 1),
+            ])
+        );
+        folderFiles.set("file:///Books/kept.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(storedPaths()).toEqual(["file:///Books/kept.bloompub"]);
+        expect(importBookFile).not.toHaveBeenCalled();
+    });
+
+    test("adds the files that the list lacks, and reads again the ones that changed", async () => {
+        stored.set(
+            "bloomreader.books.books",
+            JSON.stringify([
+                storedBook("file:///Books/same.bloompub", 1),
+                storedBook("file:///Books/changed.bloompub", 1),
+            ])
+        );
+        folderFiles.set("file:///Books/same.bloompub", 1);
+        folderFiles.set("file:///Books/changed.bloompub", 2);
+        folderFiles.set("file:///Books/new.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(importBookFile.mock.calls.map(([path]) => path)).toEqual([
+            "file:///Books/changed.bloompub",
+            "file:///Books/new.bloompub",
+        ]);
+        expect(storedPaths()).toEqual([
+            "file:///Books/same.bloompub",
+            "file:///Books/changed.bloompub",
+            "file:///Books/new.bloompub",
+        ]);
+    });
+
+    test("keeps a book whose file the folder lists with another encoding of its name", async () => {
+        stored.set(
+            "bloomreader.books.books",
+            JSON.stringify([storedBook("file:///Books/A%20%26%20B.bloompub", 1)])
+        );
+        folderFiles.set("file:///Books/A%20&%20B.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(storedPaths()).toEqual(["file:///Books/A%20%26%20B.bloompub"]);
+    });
+
+    test("leaves out a file that cannot be read, and keeps the others", async () => {
+        folderFiles.set("file:///Books/bad.bloompub", 1);
+        folderFiles.set("file:///Books/good.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(storedPaths()).toEqual(["file:///Books/good.bloompub"]);
+    });
+
+    test("drops a listed book whose changed file cannot be read", async () => {
+        stored.set(
+            "bloomreader.books.books",
+            JSON.stringify([
+                storedBook("file:///Books/bad.bloompub", 1),
+                storedBook("file:///Books/good.bloompub", 1),
+            ])
+        );
+        folderFiles.set("file:///Books/bad.bloompub", 2);
+        folderFiles.set("file:///Books/good.bloompub", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(storedPaths()).toEqual(["file:///Books/good.bloompub"]);
+    });
+});
+
+test("deleting a book deletes its files and leaves the other books in the collection", async () => {
+    const otherBook = {
+        filepath: "file:///Books/Another_Book.bloompub",
+        title: "Another",
+    };
+    stored.set(
+        "bloomreader.books.books",
+        JSON.stringify([sampleBook, otherBook])
+    );
+
+    const remaining = await deleteBookOrShelf(sampleBook as StoredBook);
+
+    expect(deleteBooksAndShelves).toHaveBeenCalledExactlyOnceWith([sampleBook]);
+    expect(remaining.books).toEqual([otherBook]);
+    expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
+        otherBook,
+    ]);
 });

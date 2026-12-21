@@ -11,7 +11,6 @@ export class Color {
 
     // BloomReader-RN colors
     static darkRed = "#9C3F36";
-    static lightGray = "#DDD";
     static speakerIcon = "#4E4E4E80";
 
     // BloomDesktop colors

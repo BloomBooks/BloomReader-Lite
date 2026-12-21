@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+    asStoredPaths,
     emptyStoredCollection,
     isUpToDate,
     itemsToDelete,
@@ -28,7 +29,7 @@ interface StoredCollectionWithNewBook extends StoredCollection {
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
     return changeCollection(async () => {
         let collection = await getBookCollection();
-        collection = await syncPublicDirs(collection);
+        collection = await syncWithBookFolders(collection);
         await writeCollection(collection);
         return collection;
     });
@@ -96,35 +97,39 @@ function changeCollection<T>(change: () => Promise<T>): Promise<T> {
     return result;
 }
 
-async function syncPublicDirs(
+/**
+ * Makes the stored collection agree with the books folders, which are the truth: it drops the items whose files are
+ * gone, and reads the files that it lacks or that have changed.
+ */
+async function syncWithBookFolders(
     collection: StoredCollection
 ): Promise<StoredCollection> {
-    const files = await BookStorage.getPublicDirFiles();
-    collection = withoutMissingFiles(
-        collection,
-        files,
-        BookStorage.privateStorageDirs()
+    const files = asStoredPaths(
+        await BookStorage.getBookFolderFiles(),
+        collection
     );
-    collection = await addNewOrUpdatedFilesToCollection(collection, files);
-    return collection;
+    return collectionFromFolderFiles(collection, files);
 }
 
-async function addNewOrUpdatedFilesToCollection(
+// Returns the collection with only the items whose files are listed and readable, read again where changed.
+async function collectionFromFolderFiles(
     collection: StoredCollection,
     filePaths: string[]
 ): Promise<StoredCollection> {
     console.log(
-        "addNewOrUpdatedFilesToCollection: " + JSON.stringify(filePaths)
+        "collectionFromFolderFiles: " + JSON.stringify(filePaths)
     );
-    const booksAndShelves = (collection.books as StoredBookOrShelf[]).concat(
-        collection.shelves
+    // The app's own folder now holds every book, so each file is looked up in a map, not by a search of the list.
+    const itemsByPath = new Map<string, StoredBookOrShelf>(
+        [...collection.books, ...collection.shelves].map((item) => [
+            item.filepath,
+            item,
+        ])
     );
     const newItems = emptyStoredCollection();
-    for (let i = 0; i < filePaths.length; ++i) {
-        const filePath = filePaths[i];
-        const existing = booksAndShelves.find(
-            (item) => item.filepath === filePath
-        );
+    const unreadable = new Set<string>();
+    for (const filePath of filePaths) {
+        const existing = itemsByPath.get(filePath);
         const fileInfo = new File(filePath).info();
         if (
             isUpToDate(
@@ -133,12 +138,29 @@ async function addNewOrUpdatedFilesToCollection(
             )
         )
             continue;
-        if (isBookFile(filePath))
-            newItems.books.push(await BookStorage.importBookFile(filePath));
-        else if (isShelfFile(filePath))
-            newItems.shelves.push(await BookStorage.importShelfFile(filePath));
+        try {
+            if (isBookFile(filePath))
+                newItems.books.push(await BookStorage.importBookFile(filePath));
+            else if (isShelfFile(filePath))
+                newItems.shelves.push(
+                    await BookStorage.importShelfFile(filePath)
+                );
+        } catch (err) {
+            // One file that cannot be read must not keep the others out of the list. Like the existing Bloom
+            // Reader, the list leaves it out, even when an older copy of it was listed.
+            unreadable.add(filePath);
+            logError({
+                logMessage: `Could not read ${filePath}: ${castUnknownErrorToString(err)}`,
+            });
+        }
     }
-    return mergeIntoCollection(collection, newItems);
+    return mergeIntoCollection(
+        withoutMissingFiles(
+            collection,
+            filePaths.filter((path) => !unreadable.has(path))
+        ),
+        newItems
+    );
 }
 
 export async function getBookCollection(): Promise<StoredCollection> {

@@ -5,10 +5,12 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import type { StoredCollection } from "@shared/books/storedCollection";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
+    deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
 }));
 
+vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
@@ -101,6 +103,7 @@ function hostAndPage(
             getDownloads: vi.fn(),
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
+            setSelecting: vi.fn(),
         })
     );
     const client = createClient(createWebViewPageTransport(window), {
@@ -169,6 +172,25 @@ test("showBookList calls the host's showBookList", async () => {
     const { client, showBookList } = hostAndPage();
     await client.methods.showBookList();
     expect(showBookList).toHaveBeenCalledOnce();
+});
+
+test("deleteBook deletes the stored book that the id names", async () => {
+    deleteBookOrShelf.mockClear();
+    const { client } = hostAndPage();
+    await client.methods.deleteBook({ bookId: bookA });
+    expect(deleteBookOrShelf).toHaveBeenCalledExactlyOnceWith(
+        storedCollection.books[0]
+    );
+});
+
+test("deleteBook with an id that the page was never given gets an error and deletes nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    deleteBookOrShelf.mockClear();
+    const { client } = hostAndPage();
+    await expect(
+        client.methods.deleteBook({ bookId: "file:///books/a.bloompub" })
+    ).rejects.toMatchObject({ code: "handler-error" });
+    expect(deleteBookOrShelf).not.toHaveBeenCalled();
 });
 
 test("collectionChanged reaches the page", async () => {

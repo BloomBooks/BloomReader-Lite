@@ -23,6 +23,7 @@ vi.mock("../../api/backend", () => ({
             getDownloads,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
+            setSelecting: async () => {},
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

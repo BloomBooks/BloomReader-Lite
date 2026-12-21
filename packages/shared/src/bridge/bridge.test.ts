@@ -36,6 +36,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getDownloads: async () => ({ titles: [], progress: 0 }),
         cancelDownloads: async () => {},
         showToast: async () => {},
+        deleteBook: async () => {},
+        setSelecting: async () => {},
         ...overrides,
     };
 }
