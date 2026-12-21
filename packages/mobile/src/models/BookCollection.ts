@@ -20,7 +20,6 @@ import { isBookFile, isShelfFile } from "../util/FileUtil";
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
-export const COLLECTION_FORMAT_VERSION = "4";
 
 export function syncCollectionAndFetch(): Promise<BookCollection> {
     return changeCollection(async () => {
@@ -62,29 +61,6 @@ export function importBookToCollection(
 //   BRAnalytics.addedBooks("FileIntent", newItems.books.map(b => b.title));
 //   return newCollection;
 // }
-
-export async function updateBookListFormatIfNeeded(
-    oldFormatVersion: string | null
-): Promise<void> {
-    console.log("oldFormatVersion: " + oldFormatVersion);
-    if (oldFormatVersion === COLLECTION_FORMAT_VERSION) return;
-
-    // TODO: This can take some time, so let the user know what we're up to (I18n key "UpdatingBookCollectionFormat").
-
-    await changeCollection(async () => {
-        const oldBookList = (await readList(BOOK_LIST_KEY)) as Book[];
-        const newBookList: Book[] = [];
-        for (let i = 0; i < oldBookList.length; ++i) {
-            newBookList.push(
-                await BookStorage.importBookFile(oldBookList[i].filepath)
-            );
-        }
-        await writeCollection({
-            books: newBookList,
-            shelves: (await readList(SHELF_LIST_KEY)) as Shelf[],
-        });
-    });
-}
 
 export function deleteBookOrShelf(
     bookOrShelf: BookOrShelf
@@ -215,9 +191,6 @@ export async function getBookCollection(): Promise<BookCollection> {
 }
 
 async function writeCollection(collection: BookCollection): Promise<void> {
-    console.log(
-        "writeCollection called for collection: " + JSON.stringify(collection)
-    );
     try {
         await Promise.all([
             writeList(BOOK_LIST_KEY, collection.books),

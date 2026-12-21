@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
+import type { Screen } from "../util/Screen";
 import { receiveBloomPlayerMessage, receiveMessage, unwrap } from "./receiveMessage";
 
 const webRoot = "file:///var/mobile/Containers/Data/Application/A/Library/Caches/www";
@@ -25,11 +26,15 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function receive(data: string, url: string | undefined) {
+function receive(
+    data: string,
+    url: string | undefined,
+    screen: Screen = "book-list"
+) {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const receivers = { bridge: vi.fn(), bloomPlayer: vi.fn() };
-    receiveMessage({ data, url }, webRoot, token, receivers);
+    receiveMessage({ data, url }, webRoot, token, screen, receivers);
     const logged = [...warn.mock.calls, ...log.mock.calls].flat().join("\n");
     return { receivers, logged };
 }
@@ -89,6 +94,48 @@ test.each([
     const { receivers, logged } = receive(backButtonClicked, url);
     expect(receivers.bloomPlayer).not.toHaveBeenCalled();
     expect(logged).toContain("Dropped a message");
+});
+
+describe("while the WebView shows Bloom Player, where a book's script can post with the token", () => {
+    const consoleLog = JSON.stringify({
+        kind: "event",
+        method: "consoleLog",
+        params: { logLevel: "log", message: "hi" },
+    });
+    const showBookList = JSON.stringify({
+        kind: "request",
+        id: "2",
+        method: "showBookList",
+    });
+    const getBookCollection = JSON.stringify({
+        kind: "request",
+        id: "3",
+        method: "getBookCollection",
+    });
+
+    test.each([
+        ["consoleLog", consoleLog],
+        ["showBookList", showBookList],
+    ])("%s goes to the bridge", (_case, message) => {
+        const { receivers } = receive(wrapped(message), "null", "book");
+        expect(receivers.bridge).toHaveBeenCalledWith(message);
+    });
+
+    test.each([
+        ["getThumbnail", getThumbnail],
+        ["getBookCollection", getBookCollection],
+    ])("%s is dropped and logged", (_case, message) => {
+        const { receivers, logged } = receive(wrapped(message), "null", "book");
+        expect(receivers.bridge).not.toHaveBeenCalled();
+        expect(logged).toContain("Dropped a message");
+    });
+
+    test("Bloom Player's own message goes to the Bloom Player receiver", () => {
+        const { receivers } = receive(wrapped(backButtonClicked), "null", "book");
+        expect(receivers.bloomPlayer).toHaveBeenCalledWith({
+            messageType: "backButtonClicked",
+        });
+    });
 });
 
 test("an unreadable message inside the wrapper is logged without the token", () => {

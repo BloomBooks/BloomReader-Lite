@@ -1,27 +1,21 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { BookCollection } from "@shared/models/BookCollection";
-import { useContext, useMemo } from "react";
-import { BloomContext } from "../BloomContext";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 
-/** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
-export function useBridgeHandlers(showBookList: () => void): Handlers {
-    const { bookCollection } = useContext(BloomContext);
-    return useMemo(
-        () => bridgeHandlers(bookCollection, showBookList),
-        [bookCollection, showBookList]
-    );
-}
-
+/**
+ * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
+ * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
+ * models/BookCollection.ts), so an answer never holds a collection older than the last write.
+ */
 export function bridgeHandlers(
-    bookCollection: BookCollection,
+    getCollection: () => BookCollection,
     showBookList: () => void
 ): Handlers {
     return {
-        getBookCollection: () => bookCollection,
+        getBookCollection: () => getCollection(),
         getThumbnail: async ({ thumbPath }) => {
             const thumbnail = await BookStorage.getThumbnail(thumbPath);
             if (!thumbnail) throw new Error("The book has no thumbnail.");

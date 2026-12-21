@@ -10,13 +10,11 @@ import { Directory, File } from "expo-file-system";
 import { Platform } from "react-native";
 import { unzip } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
-import { castUnknownErrorToString, logError } from "../util/ErrorLog";
 import {
     ensureFolder,
     extension,
     listFileNames,
     nameifyPath,
-    readExternalBloomDir,
     safeUnlink,
 } from "../util/FileUtil";
 import { Path } from "../util/Path";
@@ -90,13 +88,6 @@ async function storageDirs() {
             "Skipping androidExternalStorageDirs, not implemented yet."
         );
         // dirs = dirs.concat(await androidExternalStorageDirs());
-    }
-    try {
-        const oldBloomDirPath = await readExternalBloomDir();
-        dirs.push(oldBloomDirPath);
-    } catch (err) {
-        // Permission refused
-        logError({ logMessage: castUnknownErrorToString(err) });
     }
     return dirs;
 }

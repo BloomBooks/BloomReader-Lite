@@ -3,7 +3,6 @@ import { currentLang } from "../i18n/i18n";
 import { nameFromPath } from "../util/FileUtil";
 import type { BookCollection } from "./BookCollection";
 
-// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
 export const bookSchema = z.object({
     filepath: z.string(), // Used as the unique identifier
     title: z.string(),
@@ -17,7 +16,6 @@ export const bookSchema = z.object({
 });
 export type Book = z.infer<typeof bookSchema>;
 
-// If you update this schema, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
 export const shelfSchema = z.object({
     id: z.string(), // Used as the unique identifier
     label: z.array(z.record(z.string(), z.string())),
@@ -35,7 +33,6 @@ export function isShelf(bookOrShelf: BookOrShelf): bookOrShelf is Shelf {
     return !!(<Shelf>bookOrShelf).id;
 }
 
-// If you update this interface, increment COLLECTION_FORMAT_VERSION in BookCollection.ts
 export enum BookFeatures {
     talkingBook = "talkingBook",
     blind = "blind",

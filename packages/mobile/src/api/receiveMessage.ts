@@ -1,5 +1,10 @@
 import type { BloomPlayerMessageTypes } from "@shared/toBackend/bloomPlayerMessages";
-import { bridgeAccess, mayHandle } from "../util/bridgeAccess";
+import {
+    bridgeAccess,
+    mayHandle,
+    mayHandleBloomPlayerMessage,
+} from "../util/bridgeAccess";
+import type { Screen } from "../util/Screen";
 
 /** Where receiveMessage sends a message that may be handled. */
 export type MessageReceivers = {
@@ -17,6 +22,7 @@ export type MessageReceivers = {
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
+ * @param screen What the WebView shows. The app's own pages may send every message only on the book list.
  * @param receivers Bridge messages go to the bridge's server, which checks them against the contract. Other messages
  * are Bloom Player's, which only the app's own pages may send.
  */
@@ -24,6 +30,7 @@ export function receiveMessage(
     nativeEvent: { data?: string; url?: string | null } | undefined,
     webRootFolder: string,
     bridgeToken: string,
+    screen: Screen,
     receivers: MessageReceivers
 ): void {
     if (!nativeEvent?.data) {
@@ -35,7 +42,12 @@ export function receiveMessage(
 
     const senderUrl = nativeEvent.url;
     const { message, hasBridgeToken } = unwrap(nativeEvent.data, bridgeToken);
-    const access = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
+    const access = bridgeAccess(
+        senderUrl,
+        hasBridgeToken,
+        webRootFolder,
+        screen
+    );
     const drop = (messageType: string) =>
         console.warn(
             `[receiveMessage] Dropped a message (${messageType}) from ${String(senderUrl)}, which has ${access} access.`
@@ -67,7 +79,7 @@ export function receiveMessage(
         return;
     }
 
-    if (access !== "full") {
+    if (!mayHandleBloomPlayerMessage(access)) {
         drop(String(fieldOf(data, "messageType")));
         return;
     }
