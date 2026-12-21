@@ -12,6 +12,9 @@ import { bookCollectionSchema } from "../models/BookCollection";
  *
  * A method with no params has `params: z.void()`, and one with no result has `result: z.void()`. A method may give
  * `timeoutMs`, for how long the client waits for its response instead of createClient's timeout.
+ *
+ * The frontend never sends or gets a file path. It names a book by the `id` that the backend gave it in the
+ * collection, and the backend finds the book's file from that id.
  */
 export const contract = {
     methods: {
@@ -20,10 +23,13 @@ export const contract = {
             params: z.void(),
             result: bookCollectionSchema,
         },
-        /** A book's thumbnail, as base64. A book without one gets an error. */
+        /**
+         * The URL of a book's thumbnail, for an img element's src. It may be a data: URL, because a WebView on iOS may
+         * read no file outside the folder of the page. A book without a thumbnail (see `hasThumbnail`) gets an error.
+         */
         getThumbnail: {
-            params: z.object({ thumbPath: z.string() }),
-            result: z.object({ data: z.string(), format: z.string() }),
+            params: z.object({ bookId: z.string() }),
+            result: z.object({ url: z.string() }),
         },
         /**
          * Unpacks a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
@@ -31,7 +37,7 @@ export const contract = {
          * Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
          */
         openBook: {
-            params: z.object({ bookPath: z.string() }),
+            params: z.object({ bookId: z.string() }),
             result: z.object({ url: z.string() }),
             timeoutMs: 5 * 60_000,
         },
