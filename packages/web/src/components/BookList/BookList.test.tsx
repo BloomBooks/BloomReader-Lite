@@ -45,6 +45,8 @@ vi.mock("../../api/backend", () => ({
             showToast,
             takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
             setHandlesBack,
             ...reading,
             openFileFromDevice,

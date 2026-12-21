@@ -15,6 +15,8 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     installer(): string | null;
     /** Whether the folder "Bloom" at the root of the phone's shared storage exists. */
     oldBloomFolderExists(): boolean;
+    /** Whether a file in the "Bloom" folder can be seen without permission to read the folder. */
+    oldBloomFolderFileExists(name: string): boolean;
     /** The name that the app owning a content:// URI gives its file, or null when it gives none. */
     displayName(uri: string): string | null;
     /** Whether the device's location service is on. */

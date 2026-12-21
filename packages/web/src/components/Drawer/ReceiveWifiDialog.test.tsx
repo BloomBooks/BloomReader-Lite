@@ -21,6 +21,7 @@ vi.mock("../../api/backend", () => ({
             setHandlesBack,
             getAppVersion: async () => ({ version: "3.4.0" }),
             sendReadingStats: async () => ({ allSent: true }),
+            getStatsId: async () => ({ statsId: null }),
             startWifiReceive,
             stopWifiReceive,
         },

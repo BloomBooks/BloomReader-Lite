@@ -91,6 +91,13 @@ const wifiProgressSchema = z.discriminatedUnion("step", [
 ]);
 export type WifiProgress = z.output<typeof wifiProgressSchema>;
 
+/** The analytics' project and device (see `getStatsId`). Both have text, without space at either end. */
+const statsIdSchema = z.object({
+    project: z.string().trim().min(1),
+    device: z.string().trim().min(1),
+});
+export type StatsId = z.output<typeof statsIdSchema>;
+
 /** A URL that `openExternally` may open: http, https or mailto. */
 const externalUrlSchema = z.string().refine((url) => {
     try {
@@ -367,6 +374,35 @@ export const contract = {
                 dialogTitle: z.string(),
             }),
             result: z.void(),
+        },
+
+        // ---- Analytics: the Stats ID and the location (BL-17544) ----
+
+        /**
+         * The project and device that analytics events name, the existing Bloom Reader's "Stats ID", for the drawer's
+         * line "Stats ID: <device> (<project>)" and its dialog, or null when there is none. Until one is stored, the
+         * backend looks for `deviceId.json` in the `Bloom` folder each time, and stores the one it finds, with a toast.
+         */
+        getStatsId: {
+            params: z.void(),
+            result: z.object({ statsId: statsIdSchema.nullable() }),
+        },
+        /**
+         * Stores the Stats ID that the user typed in its dialog, shows the existing Bloom Reader's toast "Device
+         * Metadata Loaded", and names it in this and every later analytics event. It cannot be cleared.
+         */
+        setStatsId: {
+            params: statsIdSchema,
+            result: z.void(),
+        },
+        /**
+         * Whether the book list asks, as it starts, for the `Bloom` folder so that the backend can read `deviceId.json`:
+         * true when the app may not read the folder and the file is there, as the existing Bloom Reader asks at each
+         * start. A backend without such a folder says false.
+         */
+        takeStatsFolderRequest: {
+            params: z.void(),
+            result: z.object({ ask: z.boolean() }),
         },
     },
     backendEvents: {

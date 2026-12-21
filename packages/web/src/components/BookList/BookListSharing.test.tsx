@@ -31,6 +31,8 @@ vi.mock("../../api/backend", () => ({
             setHandlesBack,
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
             shareBook,
             shareBundle,
             cancelShareBundle,

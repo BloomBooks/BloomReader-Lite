@@ -91,6 +91,13 @@ class BloomReaderAndroidModule : Module() {
       File(Environment.getExternalStorageDirectory(), "Bloom").isDirectory
     }
 
+    // Whether a file in the folder "Bloom" can be seen without permission to read the folder, as the existing Bloom
+    // Reader looks for deviceId.json there at each start (MainActivity.requestPermissionToReadDeviceIdJsonIfNeeded).
+    Function("oldBloomFolderFileExists") { name: String ->
+      @Suppress("DEPRECATION")
+      File(File(Environment.getExternalStorageDirectory(), "Bloom"), name).exists()
+    }
+
     // The name of a file that another app shares through a content:// URI, such as "The Moon.bloompub": the
     // DISPLAY_NAME that the app owning the URI gives, or null when it gives none or refuses to be asked. The URI itself
     // seldom holds the name, and the existing Bloom Reader chooses what to do with a file by the end of its name.

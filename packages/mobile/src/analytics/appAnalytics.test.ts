@@ -26,6 +26,25 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     },
 }));
 vi.mock("../util/appVersion", () => ({ appVersion: () => "0.2.0" }));
+// The Stats ID kept with the other stored values, without a Bloom folder.
+vi.mock("./statsIdDevice", async () => {
+    const { identify } = await import("./analytics");
+    return {
+        statsIdDevice: () => ({
+            storage: {
+                getItem: async (key: string) => stored.get(key) ?? null,
+                setItem: async (key: string, value: string) => {
+                    stored.set(key, value);
+                },
+            },
+            canReadBloomFolder: () => false,
+            deviceIdFileVisible: () => false,
+            readDeviceIdFile: async () => undefined,
+            showToast: () => {},
+            identify: ({ project, device }: { project: string; device: string }) => identify(project, device),
+        }),
+    };
+});
 // A device without location permission, so that events that carry the location say it was denied.
 vi.mock("./locationDevice", () => ({
     locationDevice: () => ({
@@ -128,4 +147,29 @@ test("Bloom Player's events carry the location, as in the existing Bloom Reader"
         title: "Moon",
         locationSource: "denied",
     });
+});
+
+test("with a stored Stats ID, each start first identifies the device, and the start's events name it", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    stored.set("bloomreader.analytics.statsId", JSON.stringify({ project: "Ghana", device: "tab-7" }));
+    const messages: { type: string; event?: string; userId?: string; groupId?: string }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.map(({ type, event, userId, groupId }) => [type, event ?? groupId, userId])).toEqual([
+        ["identify", undefined, "Ghana-tab-7"],
+        ["group", "Ghana", "Ghana-tab-7"],
+        ["track", "Application Installed", "Ghana-tab-7"],
+        ["track", "Application Opened", "Ghana-tab-7"],
+        ["track", "Install Attributed", "Ghana-tab-7"],
+    ]);
 });

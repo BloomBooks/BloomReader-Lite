@@ -25,6 +25,7 @@ import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
+import { StatsFolderRequest } from "./StatsFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -338,6 +339,7 @@ export const BookList: FunctionComponent = () => {
                     onCancel={() => setOfferingBloomFolder(false)}
                 />
             )}
+            <StatsFolderRequest onLostBooks={showLostBooks} />
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

@@ -10,15 +10,22 @@ import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 import { formatVersionText } from "./versionText";
 
-const { listeners, setHandlesBack, getAppVersion, openExternally } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, getAppVersion, openExternally, getStatsId } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
+    getStatsId: async () => ({ statsId: null }),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     getAppVersion: vi.fn(async () => ({ version: "3.4.0" })),
     openExternally: vi.fn(async (_params: { url: string }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { setHandlesBack, getAppVersion, openExternally, sendReadingStats: async () => ({ allSent: true }) },
+        methods: {
+            setHandlesBack,
+            getAppVersion,
+            openExternally,
+            sendReadingStats: async () => ({ allSent: true }),
+            getStatsId,
+        },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
             listeners.set(event, set.add(listener));

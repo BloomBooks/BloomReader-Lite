@@ -34,7 +34,8 @@ export function writeKeyFor(releaseChannel: string | undefined, isDevelopmentBui
 }
 
 /**
- * The body of a request to Segment's batch API: one "track" message for each event.
+ * The body of a request to Segment's batch API: one message for each event, a "track" message for most, and the
+ * "identify" and "group" calls of the Stats ID, each with the Stats ID's user when there was one.
  * @param contextFor The context of an event made by the given build of the app.
  */
 export function segmentBatch(
@@ -45,12 +46,15 @@ export function segmentBatch(
 ) {
     return {
         batch: events.map((e) => ({
-            type: "track",
+            ...(e.type === "identify"
+                ? { type: "identify", traits: {} }
+                : e.type === "group"
+                  ? { type: "group", groupId: e.groupId, traits: {} }
+                  : { type: "track", event: e.event, properties: e.properties }),
             messageId: e.messageId,
-            event: e.event,
-            properties: e.properties,
             timestamp: e.timestamp,
             anonymousId,
+            ...(e.userId ? { userId: e.userId } : {}),
             context: contextFor(e.build),
             integrations: {},
         })),

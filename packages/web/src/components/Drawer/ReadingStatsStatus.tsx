@@ -1,4 +1,4 @@
-import ListItem from "@mui/material/ListItem";
+import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { FunctionComponent, useState } from "react";
@@ -13,9 +13,10 @@ const RETRY_MS = 5000;
  * The navigation drawer's last line, as in the existing Bloom Reader: "Attempting to send reading stats..." while the
  * app sends the analytics events that wait, then "✓ All reading stats sent." once the analytics service has taken them
  * all. While the service cannot be reached it tries again every few seconds, for as long as the drawer is open. The
- * drawer shows it only while open, so each opening of the drawer tries again.
+ * drawer shows it only while open, so each opening of the drawer tries again. A tap on it calls `onClick` and leaves the
+ * drawer open, as a tap on the existing Bloom Reader's line does (see StatsLines).
  */
-export const ReadingStatsStatus: FunctionComponent = () => {
+export const ReadingStatsStatus: FunctionComponent<{ onClick?: () => void }> = ({ onClick }) => {
     const intl = useIntl();
     const [status, setStatus] = useState<"attempting" | "sent" | "failed">("attempting");
 
@@ -49,11 +50,11 @@ export const ReadingStatsStatus: FunctionComponent = () => {
               ? `✓ ${intl.formatMessage({ id: "all_reading_stats_sent" })}`
               : intl.formatMessage({ id: "app.drawer.readingStatsFailed" });
     return (
-        <ListItem>
+        <ListItemButton onClick={onClick}>
             <ListItemText
                 primary={text}
                 sx={{ color: status === "attempting" ? Color.deemphasizeText : Color.bloomRed }}
             />
-        </ListItem>
+        </ListItemButton>
     );
 };

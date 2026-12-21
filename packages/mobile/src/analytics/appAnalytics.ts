@@ -19,6 +19,8 @@ import { createReadingReport } from "@shared/analytics/readingReport";
 import { createLocationAnalytics, LocationAnalytics } from "./location";
 import { locationDevice } from "./locationDevice";
 import { postBatch, segmentBatch, writeKeyFor } from "./segment";
+import { createStatsId } from "./statsId";
+import { statsIdDevice } from "./statsIdDevice";
 
 const QUEUE_KEY = "bloomreader.analytics.queue";
 const ANONYMOUS_ID_KEY = "bloomreader.analytics.anonymousId";
@@ -31,13 +33,16 @@ const LAST_RUN_KEY = "bloomreader.analytics.lastRun";
  */
 export const readingReport = createReadingReport({ storage: AsyncStorage, track: trackWithLocation });
 
+/** The project and device that analytics events name, the existing Bloom Reader's "Stats ID". */
+export const statsId = createStatsId(statsIdDevice());
+
 /** The location in analytics events, and the requests for it; set as analytics starts on Android. */
 let location: LocationAnalytics | undefined;
 
 /**
- * Starts sending the existing Bloom Reader's analytics events, as it starts: the lifecycle events that Segment's
- * library sends for it, "Install Attributed" on the first start, and the reading report that a book left unsent when
- * the app last stopped. Events wait in a queue in AsyncStorage while the phone is offline. Only on Android, as the
+ * Starts sending the existing Bloom Reader's analytics events, as it starts: the Stats ID's identify and group calls,
+ * the lifecycle events that Segment's library sends for it, "Install Attributed" on the first start, and the reading
+ * report that a book left unsent when the app last stopped. Events wait in a queue in AsyncStorage while the phone is offline. Only on Android, as the
  * existing Bloom Reader is an Android app; elsewhere `track` does nothing.
  */
 export function startAnalytics(): void {
@@ -64,8 +69,14 @@ export function startAnalytics(): void {
         })
     );
 
-    reportStart(current).catch((e) => console.warn("Could not report the app's start.", e));
-    readingReport.sendPending();
+    // The Stats ID first, so that the start's events name it, as Segment's library names the user that it kept.
+    statsId
+        .setUp()
+        .catch((e) => console.warn("Could not set up the Stats ID.", e))
+        .then(() => {
+            reportStart(current).catch((e) => console.warn("Could not report the app's start.", e));
+            readingReport.sendPending();
+        });
 
     let state: string = AppState.currentState ?? "unknown";
     AppState.addEventListener("change", (next) => {

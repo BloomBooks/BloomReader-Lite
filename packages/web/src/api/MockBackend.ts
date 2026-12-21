@@ -144,6 +144,11 @@ const mockHandlers: Handlers = {
     trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
     updateReadingReport: () => {},
     bookClosed: () => {},
+    // The mock backend sends no analytics, so it keeps no Stats ID, and a browser has no Bloom folder.
+    getStatsId: () => ({ statsId: null }),
+    setStatsId: ({ project, device }) =>
+        console.info(`The mock backend keeps no Stats ID: ${device} (${project})`),
+    takeStatsFolderRequest: () => ({ ask: false }),
 };
 
 function mockBookFolder(bookId: string): URL {
