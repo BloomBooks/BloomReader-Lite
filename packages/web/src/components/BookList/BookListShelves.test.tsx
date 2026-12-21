@@ -185,6 +185,20 @@ describe("opening a shelf", () => {
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
+    test("the navigation drawer is in the page only at the top level with nothing selected, so a swipe from the edge cannot open it on a shelf or during a selection", () => {
+        // SwipeableDrawer's strip along the edge, which a swipe opens the drawer from.
+        const swipeArea = () => document.querySelector('[class*="SwipeArea"]');
+        expect(swipeArea()).not.toBeNull();
+
+        tap(shelfRow("animals"));
+        expect(swipeArea()).toBeNull();
+
+        act(() => button("Navigate up")!.click());
+        expect(swipeArea()).not.toBeNull();
+        longPress(shelfRow("animals"));
+        expect(swipeArea()).toBeNull();
+    });
+
     test("the app bar's up arrow goes to the parent", () => {
         tap(shelfRow("animals"));
         act(() => button("Navigate up")!.click());

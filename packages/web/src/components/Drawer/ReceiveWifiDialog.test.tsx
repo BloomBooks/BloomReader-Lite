@@ -5,7 +5,7 @@ import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
 const { listeners, setHandlesBack, startWifiReceive, stopWifiReceive, playArrivalSound } =
     vi.hoisted(() => ({
@@ -65,7 +65,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={onWifiBookReceived} onLostBooks={() => {}} />
+                <AppBarWithDrawer onWifiBookReceived={onWifiBookReceived} />
             </IntlProvider>
         )
     );

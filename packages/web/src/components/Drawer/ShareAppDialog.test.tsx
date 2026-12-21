@@ -3,7 +3,7 @@ import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
 const { listeners, setHandlesBack, shareApp, shareText, showToast } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
@@ -44,7 +44,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
+                <AppBarWithDrawer />
             </IntlProvider>
         )
     );

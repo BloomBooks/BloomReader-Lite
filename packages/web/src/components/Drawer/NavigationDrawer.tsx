@@ -16,6 +16,7 @@ import {
     FunctionComponent,
     ReactNode,
     useCallback,
+    useEffect,
     useRef,
     useState,
 } from "react";
@@ -27,6 +28,7 @@ import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
 import { useBackHandler } from "../../api/useBackHandler";
+import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
@@ -67,12 +69,11 @@ interface DrawerItem {
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
  * features this app does not have yet are disabled.
  *
- * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also closes the dialog that an item opened.
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
+ * closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
-    /** The app's version, once the backend has said it. */
-    appVersion?: string;
     onOpen: () => void;
     onClose: () => void;
     /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
@@ -81,8 +82,20 @@ export const NavigationDrawer: FunctionComponent<{
     onWifiBookReceived: (item: BookOrShelf) => void;
     /** A search for lost books, from "Find lost books" or "Receive books via USB", ended. */
     onLostBooks: (result: LostBooks) => void;
-}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
+}> = ({ open, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
     const intl = useIntl();
+    // The app's version, once the backend has said it. If the backend cannot say it, the header shows "Bloom Reader".
+    const [appVersion, setAppVersion] = useState<string>();
+    const askedForVersion = useRef(false);
+    // An effect, because the version is in the backend, outside React. The drawer asks for it the first time it opens.
+    useEffect(() => {
+        if (!open || askedForVersion.current) return;
+        askedForVersion.current = true;
+        backend()
+            .methods.getAppVersion()
+            .then((result) => setAppVersion(result.version))
+            .catch(warn("Could not get the app's version."));
+    }, [open]);
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
@@ -118,8 +131,8 @@ export const NavigationDrawer: FunctionComponent<{
                 onLostBooks(result);
                 return result;
             });
-    const warnSearchFailed = (e: unknown) => console.warn("Could not search for lost books.", e);
-    const warnCheckFailed = (e: unknown) => console.warn("Could not check the Bloom folder.", e);
+    const warnSearchFailed = warn("Could not search for lost books.");
+    const warnCheckFailed = warn("Could not check the Bloom folder.");
 
     // As in the existing Bloom Reader's GetFromBloomFolder: with access to the Bloom folder, the app is ready; without,
     // a folder that does not exist yet cannot be chosen; otherwise an alert says to choose it in the folder picker.

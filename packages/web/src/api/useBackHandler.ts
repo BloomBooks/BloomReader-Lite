@@ -1,3 +1,4 @@
+import { warn } from "./warn";
 import { useEffect, useEffectEvent } from "react";
 import { backend } from "./backend";
 
@@ -9,7 +10,7 @@ let stopListening: (() => void) | undefined;
 function report(handles: boolean) {
     backend()
         .methods.setHandlesBack({ handles })
-        .catch((e) => console.warn("Could not report what Back closes.", e));
+        .catch(warn("Could not report what Back closes."));
 }
 
 /**

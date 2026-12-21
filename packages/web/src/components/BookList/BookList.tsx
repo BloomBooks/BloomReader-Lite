@@ -11,27 +11,18 @@ import {
     Book,
     BookOrShelf,
     Shelf,
-    displayName,
     isShelf,
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
-import type { FileImport, LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import { shareSelection } from "bloom-reader-shared/dist/books/sharing";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import {
-    FunctionComponent,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-} from "react";
-import { FormattedMessage, IntlShape, useIntl } from "react-intl";
+import { FunctionComponent, useCallback, useMemo, useState } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
-import { playArrivalSound } from "../arrivalSound";
+import { warn } from "../../api/warn";
+import { NavigationDrawer } from "../Drawer/NavigationDrawer";
 import { MessageDialog } from "../MessageDialog";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
@@ -41,40 +32,10 @@ import { SelectionAppBar } from "./SelectionAppBar";
 import { ShareBooksDialog } from "./ShareBooksDialog";
 import { ShelfAppBar } from "./ShelfAppBar";
 import { ShelfListItem } from "./ShelfListItem";
+import { itemKey, useArrivals } from "./useArrivals";
 import { useLongPress } from "./useLongPress";
+import { useShareSelection } from "./useShareSelection";
 import { useShelfPath } from "./useShelfPath";
-
-/** A key for a row. A shelf's id comes from its file and a book's from the backend, so the two could be equal. */
-function itemKey(item: BookOrShelf): string {
-    return `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
-}
-
-/** The one message that says why a file that another app sent, or that the user picked, was not added. */
-function importFailureMessage(
-    intl: IntlShape,
-    { fileName, problem }: Extract<FileImport, { outcome: "failed" }>
-): string {
-    switch (problem) {
-        case "notBloomFile":
-            return intl.formatMessage({ id: "app.openFile.notBloomFile" });
-        case "unreadableBook":
-            return intl.formatMessage({ id: "failed_book_import2" }, { 1: fileName });
-        case "unreadableBundle":
-            return intl.formatMessage({ id: "bundle_import_error" }, { 1: fileName });
-        case "noSpace":
-            return intl.formatMessage({ id: "bundle_import_out_of_space" });
-    }
-}
-
-/** Scrolls the page so that the row is at the top, just below the app bar, which stays at the top of the screen. */
-function scrollToTop(row: Element) {
-    const appBarHeight =
-        document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-    window.scrollTo({
-        top: window.scrollY + row.getBoundingClientRect().top - appBarHeight,
-        behavior: "smooth",
-    });
-}
 
 const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
@@ -94,8 +55,6 @@ function onBookUnpacked(bookIndexUrl: string) {
         // that the app forwards from bloom-player carries in its context.
         host: "bloomreader",
     };
-    // Additional params that might possibly be useful, or might not
-    // &useOriginalPageSize=true&lang=en
 
     const queryParamsString = Object.entries(queryParams)
         .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
@@ -107,12 +66,7 @@ function onBookUnpacked(bookIndexUrl: string) {
     window.location.href = readUri;
 }
 
-/** Stops the bundle that the backend is writing to share, if any. */
-function stopBundle() {
-    backend()
-        .methods.cancelShareBundle()
-        .catch((e) => console.warn("Could not cancel sharing.", e));
-}
+const libraryUrl = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
 
 // TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
@@ -123,62 +77,15 @@ export const BookList: FunctionComponent = () => {
     const selecting = selectedKeys.length > 0;
     // The book or shelf that the "Delete from device?" dialog asks about, while it is open.
     const [itemToDelete, setItemToDelete] = useState<BookOrShelf>();
-    // Whether a bundle is being written to share, while the dialog with Cancel shows.
-    const [sharingBundle, setSharingBundle] = useState(false);
-    // The request for that bundle: a new object for each, so that one that ends after Cancel neither closes the dialog
-    // of a later one nor stops its bundle. A ref, because only the request's own callbacks read it.
-    const bundleRequest = useRef<object | undefined>(undefined);
-    const setBundleRequest = (request: object | undefined) => {
-        bundleRequest.current = request;
-        setSharingBundle(request !== undefined);
-    };
+    // Whether the navigation drawer is open. It is in the page only at the top level, with nothing selected, as in the
+    // existing Bloom Reader.
+    const [drawerOpen, setDrawerOpen] = useState(false);
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
     );
 
-    // // TODO: This is way too small in Landscape mode. not sure why.
-    // const headerImageHeight =
-    //     useHeaderHeight() - Constants.statusBarHeight - Spacing.Small;
-
-    // const bloomContext = React.useContext(BloomContext);
-
-    // React.useEffect(() => {
-    //     const syncCollectionAsync = async () => {
-    //         if (route.params.shelf === undefined) {
-    //             // This is the root BookList
-    //             // // Sync collection with actual contents of public book folders
-    //             // const updatedCollection = await syncCollectionAndFetch();
-    //             // bloomContext.setBookCollection(updatedCollection);
-    //             // // Having a file shared with us results in a new instance of our app,
-    //             // // so we can check for imports in componentDidMount()
-    //             // await checkForBooksToImport();
-
-    //             await initRootCollection();
-    //             // BRAnalytics.screenView("Main");
-    //         } else {
-    //             // BRAnalytics.screenView("Shelf", displayName(shelf));
-    //         }
-    //         setFullyLoaded(true);
-    //     };
-    //     syncCollectionAsync();
-    // }, [route.params.shelf]);
-
-    // const checkForBooksToImport = async () => {
-    //     const updatedCollection =
-    //         await ImportBookModule.checkForBooksToImport();
-    //     if (updatedCollection) {
-    //         bloomContext.setBookCollection(updatedCollection);
-    //         if (updatedCollection.newBook) openBook(updatedCollection.newBook);
-    //     }
-    // };
-
-
     const openBook = async (book: Book) => {
-        // navigation.navigate("BookReader", {
-        //     bookUrl: book.filepath,
-        // });
-
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({
@@ -233,88 +140,15 @@ export const BookList: FunctionComponent = () => {
         backend()
             .methods.getBookCollection()
             .then(setBookCollection)
-            .catch((e) => console.warn("Could not get the books.", e));
+            .catch(warn("Could not get the books."));
 
         // Also subscribe to notifications whenever the book collection changes
         return backend().on("collectionChanged", setBookCollection);
     });
 
-    // The item that arrived last, which stays highlighted until another arrives, as in the existing Bloom Reader.
-    // A new object for each arrival, so that an item that arrives again renders, and scrolls, again.
-    const [arrival, setArrival] = useState<{ key: string }>();
-    const highlightedKey = arrival?.key;
-    // The item to scroll to once its row is in the list. A ref, because the list scrolls to it once and shows nothing of it.
-    const scrollToKey = useRef<string | undefined>(undefined);
-    const listRef = useRef<HTMLDivElement>(null);
-
-    // A book or shelf that arrived is highlighted and scrolled to, with a message.
-    const announce = useCallback(
-        (item: BookOrShelf) => {
-            setArrival({ key: itemKey(item) });
-            scrollToKey.current = itemKey(item);
-            showToast(
-                intl.formatMessage(
-                    { id: "app.bookList.bookAdded" },
-                    { title: displayName(item) }
-                )
-            );
-        },
-        [intl]
-    );
-    // One that arrived from Bloom Library or from a file also plays the arrival sound. The screen that receives books
-    // over WiFi plays it itself, as each book arrives.
-    const arrive = useCallback(
-        (item: BookOrShelf) => {
-            playArrivalSound();
-            announce(item);
-        },
-        [announce]
-    );
-    // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books.
-    const showImport = useCallback(
-        (result: FileImport) => {
-            if (result.outcome === "added") arrive(result.item);
-            else if (result.outcome === "failed")
-                showToast(importFailureMessage(intl, result));
-        },
-        [arrive, intl]
-    );
-    const openFileFromDevice = useCallback(() => {
-        backend()
-            .methods.openFileFromDevice()
-            .then(showImport)
-            .catch((e) => console.warn("Could not open a file.", e));
-    }, [showImport]);
-
-    const importReceivedFile = useCallback(() => {
-        backend()
-            .methods.importReceivedFile()
-            .then(showImport)
-            .catch((e) => console.warn("Could not add a file.", e));
-    }, [showImport]);
-
-    // A file that another app sent may have arrived before the list loaded, so the list asks for one as it starts.
-    useMountEffect(importReceivedFile);
-
-    const takeArrivedBook = useCallback(() => {
-        backend()
-            .methods.takeArrivedBook()
-            .then(showImport)
-            .catch((e) => console.warn("Could not check for books from the Bloom folder.", e));
-    }, [showImport]);
-    // Books may arrive in the Bloom folder while the list is not showing, so the list asks for the newest as it starts.
-    useMountEffect(takeArrivedBook);
-
-    // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
-    // a file that could not be added says so.
-    const showLostBooks = useCallback(
-        (result: LostBooks) => {
-            if (result.outcome !== "searched") return;
-            result.failed.forEach((failure) => showToast(importFailureMessage(intl, failure)));
-            if (result.newest) arrive(result.newest);
-        },
-        [arrive, intl]
-    );
+    const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
+        useArrivals(list);
+    const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
     // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
     // app's first run, when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`).
@@ -324,56 +158,26 @@ export const BookList: FunctionComponent = () => {
         backend()
             .methods.takeFirstRunOffer()
             .then(({ offer }) => setOfferingBloomFolder(offer))
-            .catch((e) => console.warn("Could not check for the Bloom folder.", e));
+            .catch(warn("Could not check for the Bloom folder."));
     });
     const acceptBloomFolderOffer = () => {
         setOfferingBloomFolder(false);
         backend()
             .methods.importLostBooks({ pickFolder: true })
             .then(showLostBooks)
-            .catch((e) => console.warn("Could not search for lost books.", e));
+            .catch(warn("Could not search for lost books."));
     };
-
-    // An effect, because the downloads and the files that other apps send arrive in the backend, outside React. It
-    // subscribes again when the UI language changes, because the messages that it shows are in that language.
-    // DownloadBar shows how the downloads go.
-    useEffect(() => {
-        const client = backend();
-        const unsubscribe = [
-            client.on("downloadsChanged", ({ added, failed }) => {
-                if (added) arrive(added);
-                else if (failed)
-                    showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
-            }),
-            client.on("fileReceived", importReceivedFile),
-            client.on("oldBloomFolderBooksAdded", takeArrivedBook),
-        ];
-        return () => unsubscribe.forEach((stop) => stop());
-    }, [intl, arrive, importReceivedFile, takeArrivedBook]);
-
-    // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
-    // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.
-    useEffect(() => {
-        const key = scrollToKey.current;
-        if (!key) return;
-        const row = [
-            ...(listRef.current?.querySelectorAll("[data-item-key]") ?? []),
-        ].find((element) => element.getAttribute("data-item-key") === key);
-        if (!row) return;
-        scrollToKey.current = undefined;
-        scrollToTop(row);
-    }, [arrival, list]);
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
     const startSelection = (key: string) => {
         setSelectedKeys([key]);
-        setArrival(undefined);
+        endHighlight();
     };
     const endSelection = useCallback(() => {
         setSelectedKeys([]);
-        setArrival(undefined);
-    }, []);
+        endHighlight();
+    }, [endHighlight]);
     const toggleSelected = (key: string) => {
         if (!selectedKeys.includes(key)) setSelectedKeys([...selectedKeys, key]);
         else if (selectedKeys.length > 1)
@@ -391,51 +195,13 @@ export const BookList: FunctionComponent = () => {
     const selectedItems = selectedKeys.flatMap((key) => list.filter((item) => itemKey(item) === key));
     const selectedItem = selectedItems.length === 1 ? selectedItems[0] : undefined;
 
-    // Share ends the selection, as in the existing Bloom Reader. One book is shared as its file, and anything else as
-    // a bundle, with a dialog while it is written.
-    const share = () => {
-        endSelection();
-        const toShare = shareSelection(selectedItems, bookCollection);
-        if (toShare.kind === "book") {
-            backend()
-                .methods.shareBook({
-                    bookId: toShare.book.id,
-                    dialogTitle: intl.formatMessage({ id: "shareBook" }, { 1: toShare.book.title }),
-                })
-                .catch((e) => console.warn("Could not share the book.", e));
-            return;
-        }
-        const request = {};
-        setBundleRequest(request);
-        backend()
-            .methods.shareBundle({
-                bookIds: toShare.bookIds,
-                shelfIds: toShare.shelfIds,
-                dialogTitle: intl.formatMessage({ id: "share_books_via" }),
-            })
-            .catch((e) => {
-                console.warn("Could not share the books.", e);
-                if (bundleRequest.current !== request) return;
-                showToast(intl.formatMessage({ id: "failed_to_share_books" }));
-                // A request that timed out leaves the backend writing, so it is stopped, lest the share sheet show later.
-                stopBundle();
-            })
-            .finally(() => {
-                if (bundleRequest.current === request) setBundleRequest(undefined);
-            });
-    };
-    const cancelSharing = () => {
-        setBundleRequest(undefined);
-        stopBundle();
-    };
-
     // Android's Back button closes the newest of these, as in the existing Bloom Reader: a dialog before the selection
-    // under it, and the selection before the shelf that it is on, whose parent Back then shows.
+    // under it, and the selection before the shelf that it is on, whose parent Back then shows. The drawer and the
+    // bundle being shared register themselves.
     useMountEffect(reportHandlesBack);
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(sharingBundle, cancelSharing);
     useBackHandler(offeringBloomFolder, () => setOfferingBloomFolder(false));
 
     const deleteItem = (item: BookOrShelf) => {
@@ -445,7 +211,7 @@ export const BookList: FunctionComponent = () => {
         const deleted = isShelf(item)
             ? backend().methods.deleteShelf({ shelfId: item.id })
             : backend().methods.deleteBook({ bookId: item.id });
-        deleted.catch((e) => console.warn("Could not delete it.", e));
+        deleted.catch(warn("Could not delete it."));
     };
 
     const longPressHandlers = useLongPress();
@@ -489,11 +255,6 @@ export const BookList: FunctionComponent = () => {
         );
     });
 
-    // const host = "https://bloomlibrary.org";
-    const host = "https://alpha.bloomlibrary.org";
-    // const host = "https://dev-alpha.bloomlibrary.org";
-    const libraryUrl = host + "/app-hosted-v1/langs";
-
     return (
         <>
             <div
@@ -509,7 +270,11 @@ export const BookList: FunctionComponent = () => {
                 {selecting ? (
                     <SelectionAppBar
                         onClose={endSelection}
-                        onShare={share}
+                        // Share ends the selection, as in the existing Bloom Reader.
+                        onShare={() => {
+                            endSelection();
+                            share(selectedItems);
+                        }}
                         // As in the existing Bloom Reader, Delete is offered only while one item is selected.
                         onDelete={
                             selectedItem
@@ -520,11 +285,17 @@ export const BookList: FunctionComponent = () => {
                 ) : currentShelf ? (
                     <ShelfAppBar shelf={currentShelf} onBack={closeShelf} />
                 ) : (
-                    <BloomReaderAppBar
-                        onOpenFile={openFileFromDevice}
-                        onWifiBookReceived={announce}
-                        onLostBooks={showLostBooks}
-                    />
+                    <>
+                        <BloomReaderAppBar onMenu={() => setDrawerOpen(true)} />
+                        <NavigationDrawer
+                            open={drawerOpen}
+                            onOpen={() => setDrawerOpen(true)}
+                            onClose={() => setDrawerOpen(false)}
+                            onOpenFile={openFileFromDevice}
+                            onWifiBookReceived={announce}
+                            onLostBooks={showLostBooks}
+                        />
+                    </>
                 )}
                 {booksJsx}
                 <div

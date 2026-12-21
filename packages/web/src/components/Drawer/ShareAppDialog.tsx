@@ -1,4 +1,5 @@
 /** @jsxImportSource @emotion/react **/
+import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
@@ -44,7 +45,7 @@ export function ShareAppDialog(props: { onClose: () => void }) {
                 subject: appName,
                 dialogTitle: intl.formatMessage({ id: "share_link_via" }),
             })
-            .catch((e) => console.warn("Could not share the link.", e));
+            .catch(warn("Could not share the link."));
     };
 
     const textCss = css`

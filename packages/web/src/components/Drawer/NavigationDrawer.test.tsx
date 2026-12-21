@@ -7,7 +7,7 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 import { formatVersionText } from "./versionText";
 
 const { listeners, setHandlesBack, getAppVersion, openExternally } = vi.hoisted(() => ({
@@ -47,7 +47,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
+                <AppBarWithDrawer onOpenFile={onOpenFile} />
             </IntlProvider>
         )
     );
@@ -134,7 +134,7 @@ describe("opening and closing", () => {
             await act(async () =>
                 root.render(
                     <IntlProvider locale="en" messages={englishMessages}>
-                        <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
+                        <AppBarWithDrawer onOpenFile={onOpenFile} />
                     </IntlProvider>
                 )
             );

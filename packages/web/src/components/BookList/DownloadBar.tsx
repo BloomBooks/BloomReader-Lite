@@ -1,4 +1,5 @@
 /** @jsxImportSource @emotion/react **/
+import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -33,7 +34,7 @@ export const DownloadBar: FunctionComponent = () => {
             .then((downloads) => {
                 if (!heardEvent) setDownloads(downloads);
             })
-            .catch((e) => console.warn("Could not get the downloads.", e));
+            .catch(warn("Could not get the downloads."));
         const show = ({ downloads }: { downloads: Downloads }) => {
             heardEvent = true;
             setDownloads(downloads);

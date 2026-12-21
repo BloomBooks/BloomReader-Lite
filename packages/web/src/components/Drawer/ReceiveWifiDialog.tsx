@@ -1,4 +1,5 @@
 /** @jsxImportSource @emotion/react **/
+import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import LaptopIcon from "@mui/icons-material/Laptop";
@@ -41,12 +42,12 @@ export const ReceiveWifiDialog: FunctionComponent<{
         });
         client.methods
             .startWifiReceive()
-            .catch((e) => console.warn("Could not start receiving books over WiFi.", e));
+            .catch(warn("Could not start receiving books over WiFi."));
         return () => {
             unsubscribe();
             client.methods
                 .stopWifiReceive()
-                .catch((e) => console.warn("Could not stop receiving books over WiFi.", e));
+                .catch(warn("Could not stop receiving books over WiFi."));
         };
     });
 
