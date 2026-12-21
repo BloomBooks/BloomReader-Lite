@@ -32,23 +32,18 @@ import {
     getCurrentCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
-import { backAction, opensInDeviceBrowser } from "./util/Screen";
+import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
+import { createSentFiles } from "./host/sentFiles";
 
 // Never log this: it holds the token.
 const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
 const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 const nextKey = (key: number) => key + 1;
-
-// Another app sends a file as a content:// URI, or on old versions of Android as a file:// one. Other URLs that open the
-// app, such as a development build's, are not files.
-function isSentFile(url: string): boolean {
-    return url.startsWith("content:") || url.startsWith("file:");
-}
 
 export const WebviewHost: FunctionComponent = () => {
     // The app's WebView shows the book list, which shows Bloom Player in a frame over itself, so that the book list
@@ -159,22 +154,18 @@ export const WebviewHost: FunctionComponent = () => {
     // app, and each one sent while it runs. Each is added as it arrives, and the book list shows what became of it. As
     // in the existing Bloom Reader, a file sent while the app runs brings the book list to the front.
     useMountEffect(() => {
-        const addSentFile = (url: string) =>
-            fileOpener
-                .importFile(url)
-                .then(arrivals.fileSent)
-                .catch((e) => console.warn("Could not add a file that another app sent.", e));
-        Linking.getInitialURL()
-            .then((url) => {
-                if (url && isSentFile(url)) addSentFile(url);
-            })
-            .catch((e) => console.warn("Could not read the file that started the app.", e));
-        const subscription = Linking.addEventListener("url", ({ url }) => {
-            if (!isSentFile(url)) return;
-            showBookList();
-            sendEvent(transport, "closeBook", {});
-            addSentFile(url);
+        const sentFiles = createSentFiles({
+            importFile: fileOpener.importFile,
+            fileSent: arrivals.fileSent,
+            showBookList: () => {
+                showBookList();
+                sendEvent(transport, "closeBook", {});
+            },
         });
+        Linking.getInitialURL()
+            .then(sentFiles.appStarted)
+            .catch((e) => console.warn("Could not read the file that started the app.", e));
+        const subscription = Linking.addEventListener("url", ({ url }) => sentFiles.received(url));
         return () => subscription.remove();
     });
 
@@ -268,33 +259,17 @@ export const WebviewHost: FunctionComponent = () => {
                 }}
                 onMessage={onMessageFrom("app")}
                 {...replaceWhenProcessEnds("app", appWebViewEnded)}
-                onShouldStartLoadWithRequest={(
-                    event: ShouldStartLoadRequest
-                ) => {
-                    const url = new URL(event.url);
-                    if (url.protocol === "file:") return true;
-
-                    // Goal: If a book has a normal hyperlink (not file:///), it should open in the OS's browser, not the webview.
-                    // Android reports a navigation in Bloom Player's frame as one of the top page.
-                    if (reader.open) {
-                        Linking.openURL(event.url);
-                        console.log(
-                            "[WebviewHost] Opening URL in default browser instead of webview. URL: " +
-                                url
+                onShouldStartLoadWithRequest={(event: ShouldStartLoadRequest) => {
+                    const action = appNavigation(event.url, reader.open);
+                    if (action === "device-browser") {
+                        console.log(`[WebviewHost] Opening ${event.url} in the device's browser.`);
+                        Linking.openURL(event.url).catch((e) =>
+                            console.warn(`Could not open ${event.url}.`, e)
                         );
-                        return false;
+                    } else if (action === "library") {
+                        setLibrary({ url: event.url, title: "Bloom Reader", canGoBack: false });
                     }
-                    // The book list's "Get more books" goes to Bloom Library, which opens in its own WebView.
-                    if (url.protocol === "https:" || url.protocol === "http:") {
-                        setLibrary({
-                            url: event.url,
-                            title: "Bloom Reader",
-                            canGoBack: false,
-                        });
-                        return false;
-                    }
-                    console.log("Loading url: " + url);
-                    return true;
+                    return action === "load";
                 }}
                 //
                 // BloomReader-RN used these, but not sure if they're needed or not

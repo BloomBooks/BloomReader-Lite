@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { backAction, opensInDeviceBrowser } from "./Screen";
+import { appNavigation, backAction, opensInDeviceBrowser } from "./Screen";
 
 test.each([
     ["book-list", false, "leave-app"],
@@ -34,4 +34,17 @@ test.each([
     ["not a url", false],
 ])("a link to %s opens in the device's browser: %s", (url, external) => {
     expect(opensInDeviceBrowser(url)).toBe(external);
+});
+
+test.each([
+    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", false, "load"],
+    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", true, "load"],
+    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "library"],
+    // A link in the book that is open.
+    ["https://example.org/more", true, "device-browser"],
+    ["http://example.org/more", true, "device-browser"],
+    ["mailto:someone@example.org", true, "device-browser"],
+    ["about:blank", false, "load"],
+] as const)("the app's WebView goes to %s, while a book is open is %s, by %s", (url, readerOpen, action) => {
+    expect(appNavigation(url, readerOpen)).toBe(action);
 });

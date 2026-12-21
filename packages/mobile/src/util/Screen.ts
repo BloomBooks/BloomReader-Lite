@@ -5,6 +5,20 @@
 export type Screen = "book-list" | "library";
 
 /**
+ * What the app's WebView does with a page that it is about to load: a `file://` page loads, as the book list and Bloom
+ * Player do; while a book is open, any other page opens in the device's browser, as a link in a book does in the
+ * existing Bloom Reader; otherwise a web page is Bloom Library, which the book list's "Get more books" goes to, and
+ * opens in a WebView of its own. Android reports a navigation in Bloom Player's frame as one of the top page, so only
+ * whether a book is open tells the two apart.
+ */
+export function appNavigation(url: string, readerOpen: boolean): "load" | "device-browser" | "library" {
+    const { protocol } = new URL(url);
+    if (protocol === "file:") return "load";
+    if (readerOpen) return "device-browser";
+    return protocol === "https:" || protocol === "http:" ? "library" : "load";
+}
+
+/**
  * Whether a link in Bloom Library opens in the device's browser instead of in the app: one whose query has
  * `external=true`, as in the existing Bloom Reader.
  */
