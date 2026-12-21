@@ -1,19 +1,14 @@
 import { serialQueue } from "@shared/util/serialQueue";
 import { FileSource, packBundle } from "@shared/books/bundle";
 import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
-import { requireOptionalNativeModule } from "expo";
 import { File, FileMode } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Share } from "react-native";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
+import { bundleDeviceName, deviceDetails } from "../util/deviceDetails";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
-
-// modules/app-sharing, which only Android has.
-const native = requireOptionalNativeModule<{
-    apkPath(): string;
-    deviceName(): string;
-}>("AppSharing");
 
 /** What sharing needs from the device. Tests give it a fake. Paths are file:// URLs. */
 export type ShareDevice = {
@@ -45,10 +40,10 @@ const device: ShareDevice = {
         await Share.share({ message: text, title: subject }, { dialogTitle, subject });
     },
     apkUrl: () => {
-        if (!native) throw new Error("Only Android can share the app's APK.");
-        return `file://${native.apkPath()}`;
+        if (!bloomReaderAndroid) throw new Error("Only Android can share the app's APK.");
+        return `file://${bloomReaderAndroid.apkPath()}`;
     },
-    deviceName: () => native?.deviceName() ?? "my",
+    deviceName: () => bundleDeviceName(deviceDetails()),
     ensureFolder,
     copy: (from, to) => new File(from).copy(new File(to), { overwrite: true }),
     size: (path) => new File(path).size,

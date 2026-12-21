@@ -10,9 +10,9 @@ import type { FileImport, LostBooks } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { decodeIfEncoded } from "@shared/util/FileUtil";
-import { requireOptionalNativeModule } from "expo";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 
@@ -50,9 +50,6 @@ const STARTED_KEY = "lostBooks.started";
 /** The keys (see foundKey) of the book and shelf files that searches found, as a JSON array. */
 const FOUND_KEY = "lostBooks.found";
 
-// modules/old-bloom-folder, which only Android has.
-const native = requireOptionalNativeModule<{ exists(): boolean }>("OldBloomFolder");
-
 function isPickerCancelled(error: unknown): boolean {
     return (
         (error as { code?: unknown })?.code === "ERR_PICKER_CANCELLED" ||
@@ -61,7 +58,7 @@ function isPickerCancelled(error: unknown): boolean {
 }
 
 export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>): LostBooksDevice => ({
-    oldBloomFolderExists: () => native?.exists() ?? false,
+    oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
     // Without the user's permission, Android answers that the folder is not there.
     canReadOldBloomFolder: () => {
         try {

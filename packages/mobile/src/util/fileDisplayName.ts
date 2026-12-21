@@ -1,10 +1,5 @@
 import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
-import { requireOptionalNativeModule } from "expo";
-
-// modules/file-display-name, which only Android has.
-const native = requireOptionalNativeModule<{
-    displayName(uri: string): string | null;
-}>("FileDisplayName");
+import { bloomReaderAndroid } from "./bloomReaderAndroid";
 
 /**
  * The name of the file at a URI that another app sent or that the file picker gave: for a content:// URI, the name that
@@ -12,7 +7,7 @@ const native = requireOptionalNativeModule<{
  * segment of the URI's path.
  */
 export function fileDisplayName(uri: string): string {
-    const given = uri.startsWith("content:") ? native?.displayName(uri) : null;
+    const given = uri.startsWith("content:") ? bloomReaderAndroid?.displayName(uri) : null;
     if (given) return given;
     let path = uri;
     try {
