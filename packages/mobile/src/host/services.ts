@@ -2,12 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "@shared/books/arrivals";
 import { sendEvent } from "@shared/bridge/server";
 import { createPageDataStore } from "@shared/reader/pageData";
+import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { Locations } from "../constants/Locations";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "../storage/wifiReceive";
+import { writeToErrorLog } from "../util/ErrorLog";
 
 /**
  * The native host's services, one of each for the app's life, as `sharing` is. Each is made by a `create…(device)`
@@ -49,6 +51,12 @@ export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiti
 
 /** What the activities in each book keep for their pages, such as a quiz's answers. */
 export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder);
+
+/** Logs the console errors of the book's frames, and has the book list show those of its activities. */
+export const consoleErrors = createConsoleErrorReporter({
+    log: writeToErrorLog,
+    activityError: (params) => sendEvent(transport, "activityError", params),
+});
 
 /**
  * Whether a book is open in Bloom Player's frame, from openBook until bookClosed. WebviewHost opens a link that leaves

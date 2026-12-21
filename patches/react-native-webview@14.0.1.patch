@@ -1,3 +1,32 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+index 1b5c4c9f83159f15f710851e52558944b592d113..5e569b3905ce9f1fb7452a2e3777b2e08260b6e9 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+@@ -111,8 +111,24 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+         return true;
+     }
+ 
++    /** Hears what every frame of a WebView logs to its console, including frames of other origins. */
++    public interface ConsoleListener {
++        void onConsoleMessage(WebView webView, ConsoleMessage message);
++    }
++
++    private static volatile @androidx.annotation.Nullable ConsoleListener sConsoleListener = null;
++
++    /** Sets the listener to every WebView's console, or removes it with null. */
++    public static void setConsoleListener(@androidx.annotation.Nullable ConsoleListener listener) {
++        sConsoleListener = listener;
++    }
++
+     @Override
+     public boolean onConsoleMessage(ConsoleMessage message) {
++        ConsoleListener listener = sConsoleListener;
++        if (listener != null && mWebView != null) {
++            listener.onConsoleMessage(mWebView, message);
++        }
+         if (ReactBuildConfig.DEBUG) {
+             return super.onConsoleMessage(message);
+         }
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 index 80c68034b193a47bedb56ca527352de9548e8ac6..f59f48e0359dd134e40bf8d85c76a86b3832f3db 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java

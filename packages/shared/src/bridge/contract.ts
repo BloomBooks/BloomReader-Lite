@@ -396,6 +396,15 @@ export const contract = {
         closeBook: z.object({}),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
+
+        // Serving the book (worker A).
+        /**
+         * One of the open book's activities, which run in frames of Bloom Player, logged an error to its console. As the
+         * existing Bloom Reader does, the book list shows the message "There might be a problem with an activity on this
+         * page or the next: <message> at line <line> in <source>", in English. `source` is the address of the script
+         * from `activities/` onward, as it is encoded in its URL.
+         */
+        activityError: z.object({ message: z.string(), line: z.number(), source: z.string() }),
     },
     frontendEvents: {
         /**

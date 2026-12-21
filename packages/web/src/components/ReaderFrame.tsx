@@ -6,6 +6,7 @@ import {
 } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { FunctionComponent, useEffect, useEffectEvent, useRef } from "react";
 import { backend } from "../api/backend";
+import { showToast } from "../api/showToast";
 import { useBackHandler } from "../api/useBackHandler";
 import { warn } from "../api/warn";
 
@@ -76,10 +77,17 @@ export const ReaderFrame: FunctionComponent<{
             );
         document.addEventListener("visibilitychange", visibilityChanged);
         const stopClosing = backend().on("closeBook", () => close());
+        // As in the existing Bloom Reader, whose message is in English only.
+        const stopActivityErrors = backend().on("activityError", ({ message, line, source }) =>
+            showToast(
+                `There might be a problem with an activity on this page or the next: ${message} at line ${line} in ${source}`
+            )
+        );
         return () => {
             window.removeEventListener("message", receive);
             document.removeEventListener("visibilitychange", visibilityChanged);
             stopClosing();
+            stopActivityErrors();
         };
     }, [bookId]);
 

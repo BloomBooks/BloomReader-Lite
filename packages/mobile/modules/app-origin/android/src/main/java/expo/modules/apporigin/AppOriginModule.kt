@@ -3,10 +3,12 @@ package expo.modules.apporigin
 import android.content.Context
 import android.net.Uri
 import android.view.View
+import android.webkit.ConsoleMessage
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import com.reactnativecommunity.webview.RNCWebChromeClient
 import com.reactnativecommunity.webview.RNCWebViewClient
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -18,23 +20,35 @@ import java.io.InputStream
 
 /**
  * Serves the app's pages, the thumbnails and the open book from origins that the app owns (see AppOrigin, which holds
- * the rules), through the request hook that the app's patch adds to react-native-webview, and refuses the app's
- * WebView every other request.
+ * the rules), through the request hook that the app's patch adds to react-native-webview. It also passes on each
+ * console error of the app's WebView, from any frame, as the event `onConsoleError`, because react-native-webview
+ * reaches only a page's main frame, and a book's activities run in frames of their own.
  */
 class AppOriginModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("AppOrigin")
+
+    Events("onConsoleError")
 
     // Starts serving the origins from the three folders, given as file:// URLs, and gives the origin of the app's pages.
     Function("install") { webRoot: String, thumbs: String, book: String ->
       val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
       val folders = AppOrigin.Folders(fileOf(webRoot), fileOf(thumbs), fileOf(book))
       RNCWebViewClient.setRequestInterceptor { webView, request -> respond(context, webView, request, folders) }
+      RNCWebChromeClient.setConsoleListener { webView, message ->
+        if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR && isAppWebView(webView)) {
+          sendEvent(
+            "onConsoleError",
+            mapOf("message" to message.message(), "line" to message.lineNumber(), "source" to message.sourceId())
+          )
+        }
+      }
       AppOrigin.ORIGIN
     }
 
     OnDestroy {
       RNCWebViewClient.setRequestInterceptor(null)
+      RNCWebChromeClient.setConsoleListener(null)
     }
   }
 

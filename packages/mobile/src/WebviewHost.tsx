@@ -19,6 +19,7 @@ import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
 import {
     arrivals,
+    consoleErrors,
     downloads,
     fileOpener,
     lostBooks,
@@ -37,7 +38,7 @@ import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 import { APP_WEBVIEW_ID } from "./util/appOrigin";
-import { pages } from "./util/appOriginModule";
+import { onConsoleError, pages } from "./util/appOriginModule";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
 import { createSentFiles } from "./host/sentFiles";
 
@@ -171,6 +172,10 @@ export const WebviewHost: FunctionComponent = () => {
         return () => subscription.remove();
     });
 
+    // An effect, because the WebView's console is outside React: modules/app-origin reports the errors of every frame,
+    // which react-native-webview's own script cannot reach in a book's activities.
+    useMountEffect(() => onConsoleError(consoleErrors));
+
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -220,7 +225,7 @@ export const WebviewHost: FunctionComponent = () => {
                 key={appWebViewKey}
                 ref={attachWebView}
                 // How modules/app-origin knows this WebView, whose requests outside the app's pages and the open book it
-                // refuses.
+                // refuses, and whose console errors it reports.
                 nativeID={APP_WEBVIEW_ID}
                 // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
                 // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
