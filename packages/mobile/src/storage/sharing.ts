@@ -1,18 +1,14 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import { FileSource, packBundle } from "@shared/books/bundle";
 import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
-import { requireOptionalNativeModule } from "expo";
 import { File, FileMode } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Share } from "react-native";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
+import { bundleDeviceName } from "../util/deviceDetails";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
-
-// modules/app-sharing, which only Android has.
-const native = requireOptionalNativeModule<{
-    apkPath(): string;
-    deviceName(): string;
-}>("AppSharing");
 
 /** What sharing needs from the device. Tests give it a fake. Paths are file:// URLs. */
 export type ShareDevice = {
@@ -44,10 +40,10 @@ const device: ShareDevice = {
         await Share.share({ message: text, title: subject }, { dialogTitle, subject });
     },
     apkUrl: () => {
-        if (!native) throw new Error("Only Android can share the app's APK.");
-        return `file://${native.apkPath()}`;
+        if (!bloomReaderAndroid) throw new Error("Only Android can share the app's APK.");
+        return `file://${bloomReaderAndroid.apkPath()}`;
     },
-    deviceName: () => native?.deviceName() ?? "my",
+    deviceName: bundleDeviceName,
     ensureFolder,
     copy: (from, to) => new File(from).copy(new File(to), { overwrite: true }),
     size: (path) => new File(path).size,
@@ -81,7 +77,7 @@ export function createSharing(d: ShareDevice = device) {
     // The last bundle started. Cancel sets its flag, which a bundle that has already ended no longer reads.
     let lastRun = { cancelled: false };
     // The work of the last bundle started, which the next waits for, because both write the same file.
-    let lastBundle: Promise<unknown> = Promise.resolve();
+    const bundlesInTurn = serialQueue();
 
     // The path of a file in the folder of shared files, which it makes if it is missing.
     function shareFilePath(name: string): string {
@@ -110,9 +106,7 @@ export function createSharing(d: ShareDevice = device) {
             lastRun.cancelled = true;
             const run = { cancelled: false };
             lastRun = run;
-            const result = lastBundle.then(() => writeAndShareBundle(run, paths, dialogTitle));
-            lastBundle = result.catch(() => {});
-            return result;
+            return bundlesInTurn(() => writeAndShareBundle(run, paths, dialogTitle));
         },
 
         /** Stops the bundle being written, if any. */

@@ -65,12 +65,6 @@ export function logError(message: string): void {
     writeToErrorLog(message);
 }
 
-export function castUnknownErrorToString(err: unknown): string {
-    if (err === null) return "null";
-    else if (err === undefined) return "undefined";
-    else return err.toString();
-}
-
 /** An error, or anything thrown, as text for the log: an Error's name, message and stack. */
 export function errorWithStack(error: unknown): string {
     if (error instanceof Error) {
@@ -79,5 +73,5 @@ export function errorWithStack(error: unknown): string {
         // V8 and Hermes start the stack with the heading; other engines give only the calls.
         return error.stack.startsWith(heading) ? error.stack : `${heading}\n${error.stack}`;
     }
-    return castUnknownErrorToString(error);
+    return String(error);
 }

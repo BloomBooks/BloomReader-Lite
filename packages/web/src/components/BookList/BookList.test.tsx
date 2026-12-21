@@ -35,14 +35,13 @@ vi.mock("../../api/backend", () => ({
             openBook,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
-            setSelecting: async () => {},
-            setShelfOpen: async () => {},
             importReceivedFile,
             takeFirstRunOffer: async () => ({ offer: false }),
             takeArrivedBook: async () => ({ outcome: "none" }),
+            setHandlesBack: async () => {},
             openFileFromDevice,
-            setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "1.0.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             startWifiReceive: async () => {},
             stopWifiReceive: async () => {},
         },
@@ -130,7 +129,7 @@ const highlighted = (bookId: string) =>
     getComputedStyle(row(bookId)).backgroundColor === Color.newBookHighlight;
 
 test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and message", () => {
-    send("downloadDone", { item: spider, downloads: noDownloads });
+    send("downloadsChanged", { added: spider, downloads: noDownloads });
     expect(showToast).toHaveBeenCalledWith({
         message: "Spider added or updated",
     });
@@ -149,27 +148,27 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
 });
 
 test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", () => {
-    send("downloadDone", { item: spider, downloads: noDownloads });
+    send("downloadsChanged", { added: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
 
-    send("downloadDone", { item: moon, downloads: noDownloads });
+    send("downloadsChanged", { added: moon, downloads: noDownloads });
     expect(highlighted("book-1")).toBe(true);
     expect(highlighted("book-2")).toBe(false);
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
 test("the highlighted book, downloaded again after its collection came, is scrolled to again", () => {
-    send("downloadDone", { item: spider, downloads: noDownloads });
+    send("downloadsChanged", { added: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
     expect(scrollTo).toHaveBeenCalledOnce();
 
     send("collectionChanged", collection(moon, spider));
-    send("downloadDone", { item: spider, downloads: noDownloads });
+    send("downloadsChanged", { added: spider, downloads: noDownloads });
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
 test("a download that fails says so", () => {
-    send("downloadFailed", { downloads: noDownloads });
+    send("downloadsChanged", { downloads: noDownloads, failed: true });
     expect(showToast).toHaveBeenCalledWith({
         message: "A problem occurred while downloading that book.",
     });
@@ -177,12 +176,12 @@ test("a download that fails says so", () => {
 });
 
 test("the progress bar shows while a download runs, and goes when it is cancelled", () => {
-    send("downloadProgress", {
+    send("downloadsChanged", {
         downloads: { titles: ["Spider"], progress: 0.3 },
     });
     expect(container.textContent).toContain("Downloading Spider");
 
-    send("downloadCancelled", { downloads: noDownloads });
+    send("downloadsChanged", { downloads: noDownloads });
     expect(container.textContent).not.toContain("Downloading");
     expect(showToast).not.toHaveBeenCalled();
 });

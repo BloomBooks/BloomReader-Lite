@@ -27,6 +27,10 @@ Before you write a `useEffect`, read `.claude/skills/react-useeffect`. If you th
 
 When the effect should run only on mount (and optionally clean up on unmount), use the `useMountEffect` helper in `packages/shared/src/util/useMountEffect.ts` rather than a bare `useEffect(..., [])`. The mobile app imports it from `@shared/util/useMountEffect`, and the web app from `bloom-reader-shared/dist/util/useMountEffect`. It states the "run on mount" intent, and it holds oxlint's one `react/exhaustive-deps` suppression, so no other code needs one.
 
+## Backend logic takes a device
+
+New backend logic takes the storage, files and native calls that it uses as a `device` argument, as `createFileOpener` in `packages/mobile/src/storage/openFiles.ts` and `createSharing` in `storage/sharing.ts` do. Its tests then give it a fake device, and the desktop and web backends can reuse the logic by giving it their own device in place of Expo's.
+
 ## Plan
 
 `PLAN.md` lists the work left before shipping to iOS, Android, web and desktop.

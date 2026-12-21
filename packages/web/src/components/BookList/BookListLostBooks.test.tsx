@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, setSelecting, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivedBook } =
+const { listeners, showToast, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivedBook } =
     vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
-    setSelecting: vi.fn(async (_params: { selecting: boolean }) => {}),
+    setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showToast: vi.fn(async (_params: { message: string }) => {}),
     getOldBloomFolder: vi.fn(),
     takeFirstRunOffer: vi.fn(),
@@ -23,10 +23,9 @@ vi.mock("../../api/backend", () => ({
             getBookCollection: async () => ({ books: [], shelves: [] }),
             getDownloads: async () => ({ titles: [], progress: 0 }),
             showToast,
-            setSelecting,
-            setShelfOpen: async () => {},
-            setDrawerOpen: async () => {},
+            setHandlesBack,
             getAppVersion: async () => ({ version: "1.0.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             importReceivedFile: async () => ({ outcome: "none" }),
             getOldBloomFolder,
             takeFirstRunOffer,
@@ -73,7 +72,7 @@ async function showBookList() {
 beforeEach(() => {
     listeners.clear();
     showToast.mockClear();
-    setSelecting.mockClear();
+    setHandlesBack.mockClear();
     play.mockClear();
     vi.stubGlobal("Audio", vi.fn(function () {
         return { play };
@@ -145,10 +144,10 @@ describe("the first-run offer", () => {
         takeFirstRunOffer.mockResolvedValue({ offer: true });
         await showBookList();
         // The host routes Back to the book list only while the list says that something is showing.
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: true });
-        await act(async () => listeners.get("endSelection")?.forEach((listener) => listener(undefined)));
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
+        await act(async () => listeners.get("backPressed")?.forEach((listener) => listener(undefined)));
         await until(() => dialog() === null);
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
         expect(importLostBooks).not.toHaveBeenCalled();
     });
 
@@ -192,7 +191,7 @@ test.each([
     await chooseInDrawer(item);
     await until(() => dialog()?.textContent?.includes(text) === true);
 
-    await act(async () => listeners.get("closeDrawer")?.forEach((listener) => listener(undefined)));
+    await act(async () => listeners.get("backPressed")?.forEach((listener) => listener(undefined)));
 
     expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
 });

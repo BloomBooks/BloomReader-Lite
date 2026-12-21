@@ -5,59 +5,37 @@ import {
 } from "@shared/books/downloadNames";
 import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
-import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
+import type { BookMeta } from "@shared/books/bookMeta";
+import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import type { DownloadTask } from "expo-file-system";
 import { track } from "../analytics/analytics";
 import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
-import { addBookFile, addShelfFile } from "./addToCollection";
+import { addFile } from "./addToCollection";
 import { downloadBookFile } from "./downloadBook";
 
-type DownloadEvent =
-    | "downloadProgress"
-    | "downloadDone"
-    | "downloadFailed"
-    | "downloadCancelled";
-
-/** Sends a download event of the bridge contract to the frontend. Each carries the downloads still running. */
-export type EmitDownloadEvent = <E extends DownloadEvent>(
-    event: E,
-    params: BackendEventParams<E> & { downloads: Downloads }
-) => void;
+/** Sends the contract's `downloadsChanged` event to the frontend. */
+export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged">) => void;
 
 /** What the download service needs from the device. Tests give it a fake. */
 export type DownloadDevice = {
-    /** The path of the book file for a name from downloadFileName. */
-    bookPathFor: (fileName: string) => string;
+    /** The path in the books folder of the file for a name from downloadFileName, with the extension given. */
+    pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
     /** Downloads the file to the path given, as downloadBookFile does. */
     download: typeof downloadBookFile;
-    /**
-     * Puts the downloaded book into the collection, and gives the book as the frontend sees it.
-     * @param sourcePage The Bloom Library page that asked for the download, for the analytics event.
-     */
-    addBook: (bookPath: string, sourcePage?: string) => Promise<Book>;
-    /** The path of the shelf file for a name from downloadFileName. */
-    shelfPathFor: (fileName: string) => string;
-    /** Puts the downloaded shelf into the collection, and gives the shelf as the frontend sees it. */
-    addShelf: (shelfPath: string) => Promise<Shelf>;
+    /** Puts the downloaded book or shelf into the collection, as addFile does. */
+    add: (path: string) => Promise<{ item: BookOrShelf; meta?: BookMeta }>;
 };
 
 const device: DownloadDevice = {
-    bookPathFor: (fileName) => {
+    pathFor: (fileName, extension) => {
         ensureFolder(Locations.BooksFolder);
-        return Path.join(Locations.BooksFolder, `${fileName}.bloompub`);
+        return Path.join(Locations.BooksFolder, `${fileName}${extension}`);
     },
     download: downloadBookFile,
-    // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
-    addBook: (bookPath, sourcePage) =>
-        addBookFile(bookPath, (meta) => track(...downloadBook(meta, sourcePage ?? ""))),
-    shelfPathFor: (fileName) => {
-        ensureFolder(Locations.BooksFolder);
-        return Path.join(Locations.BooksFolder, `${fileName}.bloomshelf`);
-    },
-    addShelf: addShelfFile,
+    add: addFile,
 };
 
 type Running = {
@@ -70,13 +48,12 @@ type Running = {
 /**
  * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
  * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at once, as in the existing
- * Bloom Reader, and cancelling stops them all. Each download sends `downloadProgress` as bytes arrive, then
- * `downloadDone`, `downloadFailed` or `downloadCancelled`. A download that does not finish leaves no file behind
- * (see downloadBookFile).
+ * Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it starts, as bytes arrive
+ * and as it ends. A download that does not finish leaves no file behind (see downloadBookFile).
  */
 export function createDownloadService(
-    emit: EmitDownloadEvent,
-    { bookPathFor, download, addBook, shelfPathFor, addShelf }: DownloadDevice = device
+    emit: EmitDownloadsChanged,
+    { pathFor, download, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
 
@@ -98,22 +75,17 @@ export function createDownloadService(
         const fileName = downloadFileName(url);
         if (!fileName) {
             console.warn(`[downloads] ${url} names no file.`);
-            emit("downloadFailed", { downloads: downloads() });
+            emit({ downloads: downloads(), failed: true });
             return;
         }
-        // A book is told the page that asked for it, when that page is known.
-        const [pathFor, add]: [(name: string) => string, (path: string) => Promise<BookOrShelf>] =
-            isShelfDownload(url)
-                ? [shelfPathFor, addShelf]
-                : [bookPathFor, sourcePage ? (path) => addBook(path, sourcePage) : addBook];
-        const filePath = pathFor(fileName);
+        const filePath = pathFor(fileName, isShelfDownload(url) ? ".bloomshelf" : ".bloompub");
         const entry: Running = {
             title: titleFromFileName(fileName),
             progress: 0,
             cancelled: false,
         };
         running.add(entry);
-        emit("downloadProgress", { downloads: downloads() });
+        emit({ downloads: downloads() });
 
         let item: BookOrShelf | undefined;
         try {
@@ -128,23 +100,28 @@ export function createDownloadService(
                     // The bar shows whole percents, so a smaller step is not worth a message.
                     if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
                     entry.progress = progress;
-                    emit("downloadProgress", { downloads: downloads() });
+                    emit({ downloads: downloads() });
                 },
                 (task) => {
                     entry.task = task;
                     if (entry.cancelled) task.cancel();
                 }
             ).finally(() => running.delete(entry));
-            if (finished) item = await add(filePath);
+            if (finished) {
+                const added = await add(filePath);
+                // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
+                if (added.meta) track(...downloadBook(added.meta, sourcePage ?? ""));
+                item = added.item;
+            }
         } catch (e) {
             if (!entry.cancelled) {
                 console.warn(`[downloads] ${url} failed: ${describeError(e)}`);
             }
         }
 
-        if (item) emit("downloadDone", { item, downloads: downloads() });
-        else if (entry.cancelled) emit("downloadCancelled", { downloads: downloads() });
-        else emit("downloadFailed", { downloads: downloads() });
+        if (item) emit({ downloads: downloads(), added: item });
+        else if (entry.cancelled) emit({ downloads: downloads() });
+        else emit({ downloads: downloads(), failed: true });
     }
 
     /** Stops every download that is running. */

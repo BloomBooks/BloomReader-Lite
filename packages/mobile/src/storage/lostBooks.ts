@@ -1,21 +1,31 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     booksAndShelves,
     booksToImport,
     FoundFile,
     foundKey,
-    OLD_BLOOM_FOLDER_DOCUMENT,
-    OLD_BLOOM_FOLDER_TREE,
 } from "@shared/books/lostBooks";
 import type { FileImport, LostBooks } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { decodeIfEncoded } from "@shared/util/FileUtil";
-import { requireOptionalNativeModule } from "expo";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+
+/**
+ * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
+ * which Bloom Editor copies books into over USB, as Android's Storage Access Framework names it: the tree that the
+ * folder picker grants, and the document that the picker opens at, as the existing Bloom Reader's SAFUtilities names
+ * them.
+ */
+export const OLD_BLOOM_FOLDER_TREE =
+    "content://com.android.externalstorage.documents/tree/primary%3ABloom";
+export const OLD_BLOOM_FOLDER_DOCUMENT =
+    "content://com.android.externalstorage.documents/document/primary%3ABloom";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
 export type LostBooksDevice = {
@@ -40,9 +50,6 @@ const STARTED_KEY = "lostBooks.started";
 /** The keys (see foundKey) of the book and shelf files that searches found, as a JSON array. */
 const FOUND_KEY = "lostBooks.found";
 
-// modules/old-bloom-folder, which only Android has.
-const native = requireOptionalNativeModule<{ exists(): boolean }>("OldBloomFolder");
-
 function isPickerCancelled(error: unknown): boolean {
     return (
         (error as { code?: unknown })?.code === "ERR_PICKER_CANCELLED" ||
@@ -51,7 +58,7 @@ function isPickerCancelled(error: unknown): boolean {
 }
 
 export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>): LostBooksDevice => ({
-    oldBloomFolderExists: () => native?.exists() ?? false,
+    oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
     // Without the user's permission, Android answers that the folder is not there.
     canReadOldBloomFolder: () => {
         try {
@@ -102,14 +109,9 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
  * requires. Searches run one at a time.
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
-    let queue: Promise<unknown> = Promise.resolve();
+    const oneAtATime = serialQueue();
     // The newest book that importArrived added and that the book list has not taken yet.
     let arrived: BookOrShelf | undefined;
-    function oneAtATime<T>(search: () => Promise<T>): Promise<T> {
-        const result = queue.then(search);
-        queue = result.catch(() => {});
-        return result;
-    }
 
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {

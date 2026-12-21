@@ -9,11 +9,6 @@ import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 /** How long the line waits before it tries again to send the reading stats, while the device is offline. */
 const RETRY_MS = 5000;
 
-// An async function, so that a backend that lacks the method gives a rejection rather than an exception.
-async function sendReadingStats() {
-    return backend().methods.sendReadingStats();
-}
-
 /**
  * The navigation drawer's last line, as in the existing Bloom Reader: "Attempting to send reading stats..." while the
  * app sends the analytics events that wait, then "✓ All reading stats sent." once the analytics service has taken them
@@ -29,7 +24,7 @@ export const ReadingStatsStatus: FunctionComponent = () => {
         let stopped = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const attempt = () =>
-            sendReadingStats().then(
+            backend().methods.sendReadingStats().then(
                 ({ allSent }) => {
                     if (stopped) return;
                     if (allSent) setStatus("sent");

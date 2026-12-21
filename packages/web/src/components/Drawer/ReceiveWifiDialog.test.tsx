@@ -5,12 +5,12 @@ import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
-const { listeners, setDrawerOpen, startWifiReceive, stopWifiReceive, playArrivalSound } =
+const { listeners, setHandlesBack, startWifiReceive, stopWifiReceive, playArrivalSound } =
     vi.hoisted(() => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
-        setDrawerOpen: vi.fn(async (_params: { open: boolean }) => {}),
+        setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
         startWifiReceive: vi.fn(async () => {}),
         stopWifiReceive: vi.fn(async () => {}),
         playArrivalSound: vi.fn(),
@@ -18,8 +18,9 @@ const { listeners, setDrawerOpen, startWifiReceive, stopWifiReceive, playArrival
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
-            setDrawerOpen,
+            setHandlesBack,
             getAppVersion: async () => ({ version: "3.4.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             startWifiReceive,
             stopWifiReceive,
         },
@@ -54,7 +55,7 @@ function book(title: string): Book {
 
 beforeEach(async () => {
     listeners.clear();
-    setDrawerOpen.mockClear();
+    setHandlesBack.mockClear();
     startWifiReceive.mockClear();
     stopWifiReceive.mockClear();
     playArrivalSound.mockClear();
@@ -65,7 +66,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={onWifiBookReceived} onLostBooks={() => {}} />
+                <AppBarWithDrawer onWifiBookReceived={onWifiBookReceived} />
             </IntlProvider>
         )
     );
@@ -121,7 +122,7 @@ test("Receive books via WiFi closes the drawer, shows the screen and starts rece
     expect(startWifiReceive).toHaveBeenCalledOnce();
     expect(stopWifiReceive).not.toHaveBeenCalled();
     // Android's Back button closes the screen while it shows.
-    expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: true });
+    expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
 });
 
 test("shows each step that the backend reports, in order", async () => {
@@ -157,7 +158,7 @@ test("OK closes the screen, stops receiving, and gives the last book that arrive
     await pressOk();
     expect(stopWifiReceive).toHaveBeenCalledOnce();
     expect(onWifiBookReceived.mock.calls).toEqual([[book("Spider")]]);
-    expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+    expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
 });
 
 test("closing the screen after no book arrived gives nothing", async () => {
@@ -171,7 +172,7 @@ test("closing the screen after no book arrived gives nothing", async () => {
 test("Android's Back button closes the screen, and gives the last book that arrived", async () => {
     await openScreen();
     progress({ step: "done", item: book("The Moon") });
-    send("closeDrawer", {});
+    send("backPressed", {});
     await until(() => screen() === null);
     expect(drawerOpen()).toBe(false);
     expect(stopWifiReceive).toHaveBeenCalledOnce();

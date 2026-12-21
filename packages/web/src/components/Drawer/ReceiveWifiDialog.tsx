@@ -1,19 +1,19 @@
 /** @jsxImportSource @emotion/react **/
+import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import LaptopIcon from "@mui/icons-material/Laptop";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
-import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import type { WifiProgress } from "bloom-reader-shared/dist/bridge/contract";
 import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useEffect, useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { playArrivalSound } from "../arrivalSound";
+import { DialogEndButton } from "../DialogColumn";
 import { TransferPicture } from "../TransferPicture";
 import { wifiProgressText } from "./wifiProgressText";
 
@@ -41,12 +41,12 @@ export const ReceiveWifiDialog: FunctionComponent<{
         });
         client.methods
             .startWifiReceive()
-            .catch((e) => console.warn("Could not start receiving books over WiFi.", e));
+            .catch(warn("Could not start receiving books over WiFi."));
         return () => {
             unsubscribe();
             client.methods
                 .stopWifiReceive()
-                .catch((e) => console.warn("Could not stop receiving books over WiFi.", e));
+                .catch(warn("Could not stop receiving books over WiFi."));
         };
     });
 
@@ -118,15 +118,7 @@ export const ReceiveWifiDialog: FunctionComponent<{
                 >
                     {steps.map((step) => wifiProgressText(intl, step)).join("")}
                 </div>
-                <Button
-                    onClick={onClose}
-                    css={css`
-                        align-self: flex-end;
-                        color: ${Color.bloomRed};
-                    `}
-                >
-                    {intl.formatMessage({ id: "ok" })}
-                </Button>
+                <DialogEndButton onClick={onClose}>{intl.formatMessage({ id: "ok" })}</DialogEndButton>
             </div>
         </Dialog>
     );

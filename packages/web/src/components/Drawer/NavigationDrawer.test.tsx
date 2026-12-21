@@ -7,18 +7,18 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 import { formatVersionText } from "./versionText";
 
-const { listeners, setDrawerOpen, getAppVersion, openExternally } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, getAppVersion, openExternally } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
-    setDrawerOpen: vi.fn(async (_params: { open: boolean }) => {}),
+    setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     getAppVersion: vi.fn(async () => ({ version: "3.4.0" })),
     openExternally: vi.fn(async (_params: { url: string }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { setDrawerOpen, getAppVersion, openExternally },
+        methods: { setHandlesBack, getAppVersion, openExternally, sendReadingStats: async () => ({ allSent: true }) },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
             listeners.set(event, set.add(listener));
@@ -37,7 +37,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    setDrawerOpen.mockClear();
+    setHandlesBack.mockClear();
     getAppVersion.mockClear();
     openExternally.mockClear();
     onOpenFile.mockClear();
@@ -47,7 +47,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
+                <AppBarWithDrawer onOpenFile={onOpenFile} />
             </IntlProvider>
         )
     );
@@ -91,7 +91,7 @@ describe("opening and closing", () => {
     test("the menu button opens the drawer and tells the backend", async () => {
         expect(drawerOpen()).toBe(false);
         await openDrawer();
-        expect(setDrawerOpen.mock.calls).toEqual([[{ open: true }]]);
+        expect(setHandlesBack.mock.calls).toEqual([[{ handles: true }]]);
     });
 
     test("a tap outside the drawer closes it", async () => {
@@ -100,23 +100,23 @@ describe("opening and closing", () => {
             document.querySelector<HTMLElement>(".MuiBackdrop-root")!.click()
         );
         await until(() => !drawerOpen());
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("Android's Back button closes the drawer", async () => {
         await openDrawer();
         await act(async () =>
-            listeners.get("closeDrawer")?.forEach((listener) => listener({}))
+            listeners.get("backPressed")?.forEach((listener) => listener({}))
         );
         await until(() => !drawerOpen());
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("the app's version is asked for once, when the drawer first opens", async () => {
         expect(getAppVersion).not.toHaveBeenCalled();
         await openDrawer();
         await act(async () =>
-            listeners.get("closeDrawer")?.forEach((listener) => listener({}))
+            listeners.get("backPressed")?.forEach((listener) => listener({}))
         );
         await until(() => !drawerOpen());
         await openDrawer();
@@ -134,7 +134,7 @@ describe("opening and closing", () => {
             await act(async () =>
                 root.render(
                     <IntlProvider locale="en" messages={englishMessages}>
-                        <BloomReaderAppBar onOpenFile={onOpenFile} onWifiBookReceived={() => {}} onLostBooks={() => {}} />
+                        <AppBarWithDrawer onOpenFile={onOpenFile} />
                     </IntlProvider>
                 )
             );
@@ -148,9 +148,9 @@ describe("opening and closing", () => {
     });
 
     test("only an open drawer listens for Back", async () => {
-        expect(listeners.get("closeDrawer")?.size ?? 0).toBe(0);
+        expect(listeners.get("backPressed")?.size ?? 0).toBe(0);
         await openDrawer();
-        expect(listeners.get("closeDrawer")?.size).toBe(1);
+        expect(listeners.get("backPressed")?.size).toBe(1);
     });
 });
 
@@ -170,7 +170,7 @@ describe("items", () => {
         await until(() => dialog()?.textContent?.includes(text) ?? false);
         expect(dialog()!.querySelector("h2")!.textContent).toBe(label);
         // So that Back closes the dialog.
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: true });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
 
         await act(async () =>
             [...dialog()!.querySelectorAll("button")]
@@ -178,7 +178,7 @@ describe("items", () => {
                 .click()
         );
         await until(() => dialog() === null);
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("Android's Back button closes the dialog that an item opened", async () => {
@@ -186,12 +186,12 @@ describe("items", () => {
         await act(async () => item("About Bloom")!.click());
         await until(() => !drawerOpen() && dialog() !== null);
         await act(async () =>
-            listeners.get("closeDrawer")?.forEach((listener) => listener({}))
+            listeners.get("backPressed")?.forEach((listener) => listener({}))
         );
         await until(() => dialog() === null);
         // The drawer stays closed: Back closed only the dialog.
         expect(drawerOpen()).toBe(false);
-        expect(setDrawerOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test.each(["Open BloomPUB file", "Open BloomBundle file"])(

@@ -1,9 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { requireOptionalNativeModule } from "expo";
 import Constants from "expo-constants";
 import { uuid as expoUuid } from "expo-modules-core";
 import { AppState, Dimensions, Platform } from "react-native";
 import { appVersion } from "../util/appVersion";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
+import { deviceDetails } from "../util/deviceDetails";
 import { createAnalyticsClient, setAnalyticsClient, track } from "./analytics";
 import { createEventQueue } from "./eventQueue";
 import {
@@ -16,13 +17,6 @@ import {
 } from "./events";
 import { createReadingReport } from "./readingReport";
 import { postBatch, segmentBatch, writeKeyFor } from "./segment";
-
-// modules/install-info, which only Android has.
-const installInfo = requireOptionalNativeModule<{
-    packageName(): string;
-    versionCode(): string;
-    installer(): string | null;
-}>("InstallInfo");
 
 const QUEUE_KEY = "bloomreader.analytics.queue";
 const ANONYMOUS_ID_KEY = "bloomreader.analytics.anonymousId";
@@ -40,7 +34,7 @@ export const readingReport = createReadingReport({ storage: AsyncStorage, track 
  */
 export function startAnalytics(): void {
     if (Platform.OS !== "android") return;
-    const current: AppBuild = { version: appVersion(), build: installInfo?.versionCode() ?? "" };
+    const current: AppBuild = { version: appVersion(), build: bloomReaderAndroid?.versionCode() ?? "" };
     const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
     const writeKey = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
     const anonymousId = loadAnonymousId();
@@ -78,7 +72,7 @@ async function reportStart(current: AppBuild): Promise<void> {
     const lifecycle = lifecycleEvent(previous, current);
     if (lifecycle) send(lifecycle);
     send(applicationLaunched(current));
-    if (!previous) send(installAttributed(installInfo?.installer()));
+    if (!previous) send(installAttributed(bloomReaderAndroid?.installer()));
     await AsyncStorage.setItem(LAST_RUN_KEY, JSON.stringify(current));
 }
 
@@ -106,15 +100,15 @@ const uuid = (): string => expoUuid.v4();
  * network or carrier.
  */
 function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
-    const constants = Platform.constants as { Manufacturer?: string; Model?: string; Release?: string };
+    const device = deviceDetails();
     const screen = Dimensions.get("screen");
     const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
     const name = Constants.expoConfig?.name ?? "";
-    const namespace = installInfo?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
+    const namespace = bloomReaderAndroid?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
     return ({ version, build }) => ({
         app: { name, version, build, namespace },
-        os: { name: "Android", version: constants.Release ?? String(Platform.Version) },
-        device: { manufacturer: constants.Manufacturer, model: constants.Model, type: "android" },
+        os: { name: device.osName, version: device.osVersion },
+        device: { manufacturer: device.manufacturer, model: device.model, type: "android" },
         screen: {
             width: Math.round(screen.width * screen.scale),
             height: Math.round(screen.height * screen.scale),

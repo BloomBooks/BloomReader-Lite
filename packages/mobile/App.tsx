@@ -31,9 +31,6 @@ export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);
     // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
     const [startupFailed, setStartupFailed] = useState(false);
-    const [drawerLockMode, setDrawerLockMode] = useState<
-        "unlocked" | "locked-closed"
-    >("unlocked");
     const webviewRef = useRef<WebView<object>>(null);
 
     // Besides height and width, the object also contains scale and fontsize,
@@ -107,10 +104,6 @@ export default function App() {
         <BloomContext.Provider
             value={{
                 bookCollection,
-                drawerLockMode,
-                setDrawerLockMode: (
-                    lockMode: "unlocked" | "locked-closed"
-                ) => setDrawerLockMode(lockMode),
                 activeWebviewRef: webviewRef,
             }}
         >

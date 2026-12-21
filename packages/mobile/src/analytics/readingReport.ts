@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import type { KeyValueStorage } from "../reader/pageData";
 import { bloomPlayerAnalytics } from "./events";
 
@@ -39,13 +40,9 @@ export function createReadingReport({
         return r;
     };
     // Each write waits for the one before, so that a report that was sent is never saved again after it is cleared.
-    let writes: Promise<void> = Promise.resolve();
-    const write = (change: () => Promise<void>) => {
-        writes = writes
-            .then(change)
-            .catch((e) => console.warn("Could not save the reading report.", e));
-        return writes;
-    };
+    const writesInTurn = serialQueue();
+    const write = (change: () => Promise<void>) =>
+        writesInTurn(change).catch((e) => console.warn("Could not save the reading report.", e));
     const save = (r: Report) => write(() => storage.setItem(PENDING_REPORT_KEY, JSON.stringify(r)));
     // A sent report is forgotten only once the analytics queue has saved it (`queued`), so that the app stopping in
     // between loses no report.

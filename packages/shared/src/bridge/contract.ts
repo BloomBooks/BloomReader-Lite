@@ -151,7 +151,7 @@ export const contract = {
             params: z.void(),
             result: downloadsSchema,
         },
-        /** Stops every download from Bloom Library that is running. Each sends `downloadCancelled`. */
+        /** Stops every download from Bloom Library that is running. Each sends `downloadsChanged` as it stops. */
         cancelDownloads: {
             params: z.void(),
             result: z.void(),
@@ -181,28 +181,11 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the book list has books selected, or shows a dialog of its own. While it does,
-         * Android's Back button sends `endSelection`, which closes the dialog or else ends the selection, instead of
-         * leaving the app.
+         * Tells the backend whether the book list shows something that Android's Back button closes: a dialog, the
+         * navigation drawer, a selection or a shelf. While it does, Back sends `backPressed` instead of leaving the app.
          */
-        setSelecting: {
-            params: z.object({ selecting: z.boolean() }),
-            result: z.void(),
-        },
-        /**
-         * Tells the backend whether the navigation drawer, or a dialog that the drawer opened, is showing. While one is,
-         * Android's Back button closes it (see `closeDrawer`) instead of leaving the app.
-         */
-        setDrawerOpen: {
-            params: z.object({ open: z.boolean() }),
-            result: z.void(),
-        },
-        /**
-         * Tells the backend whether the book list shows a shelf. While it does, Android's Back button goes to the
-         * shelf's parent (see `closeShelf`) instead of leaving the app.
-         */
-        setShelfOpen: {
-            params: z.object({ open: z.boolean() }),
+        setHandlesBack: {
+            params: z.object({ handles: z.boolean() }),
             result: z.void(),
         },
         /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
@@ -362,40 +345,24 @@ export const contract = {
             result: z.void(),
         },
     },
-    /**
-     * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
-     * bar shows. A backend sends `downloadProgress` as bytes arrive and then one of the other three for each download.
-     */
     backendEvents: {
         collectionChanged: bookCollectionSchema,
-        downloadProgress: z.object({ downloads: downloadsSchema }),
         /**
-         * The book, or the shelf, is in the collection, as a new item or in place of the copy that it had. Bloom
-         * Library can deliver a .bloomshelf file as well as books.
+         * The downloads from Bloom Library changed: one started, made progress or ended. `downloads` is the downloads
+         * still running, which is all that the progress bar shows. A download that ended by putting its book, or its
+         * shelf, in the collection (as a new item or in place of the copy that it had) gives it as `added`. One that
+         * failed, and left no file behind, has `failed`. One that was cancelled, and left no file behind, has neither.
          */
-        downloadDone: z.object({
-            item: z.union([bookSchema, shelfSchema]),
+        downloadsChanged: z.object({
             downloads: downloadsSchema,
+            added: z.union([bookSchema, shelfSchema]).optional(),
+            failed: z.literal(true).optional(),
         }),
-        /** The download failed and left no file behind. */
-        downloadFailed: z.object({ downloads: downloadsSchema }),
-        /** The download was cancelled and left no file behind. */
-        downloadCancelled: z.object({ downloads: downloadsSchema }),
         /**
-         * Android's Back button was pressed while the book list had books selected or showed a dialog of its own: the
-         * list closes the dialog, or else clears the selection.
+         * Android's Back button was pressed while the book list said that it handles Back (see `setHandlesBack`): the
+         * list closes the newest of its dialogs, drawer, selection and shelf.
          */
-        endSelection: z.object({}),
-        /**
-         * Android's Back button was pressed while the navigation drawer or one of its dialogs was showing: the dialog
-         * closes, or else the drawer.
-         */
-        closeDrawer: z.object({}),
-        /**
-         * Android's Back button was pressed while the book list showed a shelf, with no selection, drawer or dialog
-         * that Back closes first: the list shows the shelf's parent, the shelf it is in or the top level.
-         */
-        closeShelf: z.object({}),
+        backPressed: z.object({}),
         /** Another app sent a file while the book list was loaded: the list asks for it with `importReceivedFile`. */
         fileReceived: z.object({}),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */

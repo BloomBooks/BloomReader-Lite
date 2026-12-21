@@ -1,19 +1,10 @@
 import type { MailComposerOptions } from "expo-mail-composer";
-import { Platform } from "react-native";
 import { appVersion } from "./appVersion";
+import { type DeviceDetails, deviceDetails } from "./deviceDetails";
 
 /** Where the error log goes: the Bloom team's address for problem reports. */
 const ERROR_LOG_RECIPIENT = "issues@bloomlibrary.org";
 const ERROR_LOG_SUBJECT = "Bloom Reader Error Log";
-
-/** What the email says about the app and the phone. */
-interface DeviceDetails {
-    appVersion: string;
-    /** Android's version, such as "14". */
-    osVersion: string;
-    manufacturer: string;
-    model: string;
-}
 
 /**
  * The email that sends the error log: to the Bloom team, with the app's version and the phone's details in its body,
@@ -21,8 +12,8 @@ interface DeviceDetails {
  */
 function errorLogEmail(details: DeviceDetails, logUri: string | undefined): MailComposerOptions {
     const body = [
-        `Bloom Reader version: ${details.appVersion}`,
-        `Android version: ${details.osVersion}`,
+        `Bloom Reader version: ${appVersion()}`,
+        `${details.osName} version: ${details.osVersion}`,
         `Device: ${details.manufacturer} ${details.model}`.trim(),
         "",
         logUri ? "The error log is attached." : "The error log is empty.",
@@ -32,17 +23,6 @@ function errorLogEmail(details: DeviceDetails, logUri: string | undefined): Mail
         subject: ERROR_LOG_SUBJECT,
         body,
         attachments: logUri ? [logUri] : [],
-    };
-}
-
-/** This app and phone, as Android describes them. */
-function deviceDetails(): DeviceDetails {
-    const constants = Platform.constants as { Manufacturer?: string; Model?: string; Release?: string };
-    return {
-        appVersion: appVersion(),
-        osVersion: constants.Release ?? String(Platform.Version),
-        manufacturer: constants.Manufacturer ?? "",
-        model: constants.Model ?? "",
     };
 }
 

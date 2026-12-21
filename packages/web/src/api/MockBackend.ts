@@ -104,9 +104,7 @@ const mockHandlers: Handlers = {
     deleteShelf: ({ shelfId }) =>
         console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
-    setSelecting: () => {},
-    setDrawerOpen: () => {},
-    setShelfOpen: () => {},
+    setHandlesBack: () => {},
 
     // The web app's own version, since a browser has no app to ask.
     getAppVersion: () => ({ version: webVersion }),

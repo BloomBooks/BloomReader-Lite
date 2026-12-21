@@ -10,10 +10,10 @@ import { LONG_PRESS_MS } from "./useLongPress";
 
 type BundleParams = { bookIds: string[]; shelfIds: string[]; dialogTitle: string };
 
-const { listeners, setSelecting, shareBook, shareBundle, cancelShareBundle, showToast } = vi.hoisted(
+const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, showToast } = vi.hoisted(
     () => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
-        setSelecting: vi.fn(async (_params: { selecting: boolean }) => {}),
+        setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
         shareBook: vi.fn(async (_params: { bookId: string; dialogTitle: string }) => {}),
         shareBundle: vi.fn(
             (_params: BundleParams): Promise<{ cancelled: boolean }> => new Promise(() => {})
@@ -29,8 +29,7 @@ vi.mock("../../api/backend", () => ({
             getDownloads: async () => ({ titles: [], progress: 0 }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast,
-            setSelecting,
-            setShelfOpen: async () => {},
+            setHandlesBack,
             importReceivedFile: async () => ({ outcome: "none" }),
             takeFirstRunOffer: async () => ({ offer: false }),
             takeArrivedBook: async () => ({ outcome: "none" }),
@@ -67,7 +66,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    [setSelecting, shareBook, shareBundle, cancelShareBundle, showToast].forEach((fn) => fn.mockClear());
+    [setHandlesBack, shareBook, shareBundle, cancelShareBundle, showToast].forEach((fn) => fn.mockClear());
     vi.stubGlobal("scrollTo", vi.fn());
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -158,12 +157,12 @@ describe("sharing", () => {
         expect(button("Share")).toBeNull();
         expect(textButton("Cancel")).toBeDefined();
         // So that Back cancels it.
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: true });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
 
         act(() => finish({ cancelled: false }));
         await settle();
         expect(textButton("Cancel")).toBeUndefined();
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
         expect(showToast).not.toHaveBeenCalled();
     });
 
@@ -195,7 +194,7 @@ describe("sharing", () => {
     test("Android's Back button stops the bundle and closes the dialog", () => {
         longPress(row("shelf:animals"));
         click(button("Share")!);
-        send("endSelection", {});
+        send("backPressed", {});
 
         expect(cancelShareBundle).toHaveBeenCalledOnce();
         expect(textButton("Cancel")).toBeUndefined();

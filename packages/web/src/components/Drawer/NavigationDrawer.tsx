@@ -27,6 +27,8 @@ import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
+import { useBackHandler } from "../../api/useBackHandler";
+import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
@@ -45,21 +47,18 @@ function emailErrorLog(failedMessage: string) {
         });
 }
 
-/** Tells the native host, so that Android's Back button closes the drawer or its dialog instead of leaving the app. */
-function reportShowing(showing: boolean) {
-    backend()
-        .methods.setDrawerOpen({ open: showing })
-        .catch((e) => console.warn("Could not report the drawer.", e));
-}
-
 /**
- * The alert before the folder picker, for "Receive books via USB" or "Find lost books". As in the existing Bloom Reader,
- * the picker opens however the alert is dismissed: OK, a touch outside it, or Back.
+ * The dialog that an item opened: an About or Release Notes text; the alert before the folder picker, for "Receive
+ * books via USB" or "Find lost books", which as in the existing Bloom Reader opens the picker however it is dismissed
+ * (OK, a touch outside it, or Back); the screen that receives books over WiFi; the dialog that shares the app; or the
+ * one that says that books may come over USB.
  */
-interface FolderAlert {
-    message: string;
-    pick: () => void;
-}
+type DrawerDialog =
+    | { kind: "text"; title: string; text: string }
+    | { kind: "folderAlert"; message: string; pick: () => void }
+    | { kind: "wifi" }
+    | { kind: "shareApp" }
+    | { kind: "usbReady" };
 
 interface DrawerItem {
     label: string;
@@ -74,13 +73,11 @@ interface DrawerItem {
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
  * features this app does not have yet are disabled.
  *
- * It closes when the user taps outside it, swipes it away, presses Android's Back button (the backend sends
- * `closeDrawer`) or chooses an item. Back also closes the dialog that an item opened.
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
+ * closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
-    /** The app's version, once the backend has said it. */
-    appVersion?: string;
     onOpen: () => void;
     onClose: () => void;
     /** Shows the system's file picker, for "Open BloomPUB file" and "Open BloomBundle file". */
@@ -89,16 +86,24 @@ export const NavigationDrawer: FunctionComponent<{
     onWifiBookReceived: (item: BookOrShelf) => void;
     /** A search for lost books, from "Find lost books" or "Receive books via USB", ended. */
     onLostBooks: (result: LostBooks) => void;
-}> = ({ open, appVersion, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
+}> = ({ open, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
     const intl = useIntl();
+    // The app's version, once the backend has said it. If the backend cannot say it, the header shows "Bloom Reader".
+    const [appVersion, setAppVersion] = useState<string>();
+    const askedForVersion = useRef(false);
+    // An effect, because the version is in the backend, outside React. The drawer asks for it the first time it opens.
+    useEffect(() => {
+        if (!open || askedForVersion.current) return;
+        askedForVersion.current = true;
+        backend()
+            .methods.getAppVersion()
+            .then((result) => setAppVersion(result.version))
+            .catch(warn("Could not get the app's version."));
+    }, [open]);
     const versionText =
         appVersion &&
         formatVersionText(appVersion, new Date(__BUILD_DATE__), intl.locale);
-    // The About dialog, "wifi" for the screen that receives books over WiFi, "shareApp" for the dialog that shares the
-    // app, "usbReady" for the one that says that books may come over USB, or the alert before the folder picker, that
-    // an item opened.
-    const [dialog, setDialog] = useState<DrawerItem | FolderAlert | "wifi" | "shareApp" | "usbReady">();
-    const isFolderAlert = (d: typeof dialog): d is FolderAlert => typeof d === "object" && "pick" in d;
+    const [dialog, setDialog] = useState<DrawerDialog>();
     // The last book to arrive over WiFi since the screen opened.
     const lastWifiBook = useRef<BookOrShelf | undefined>(undefined);
     // As in the existing Bloom Reader, the last book that arrived is announced when the screen closes.
@@ -111,27 +116,12 @@ export const NavigationDrawer: FunctionComponent<{
     // Closes the dialog, and the alert before the folder picker opens the picker, however it is dismissed.
     const dismissDialog = useCallback(() => {
         closeDialog();
-        if (isFolderAlert(dialog)) dialog.pick();
+        if (dialog?.kind === "folderAlert") dialog.pick();
     }, [closeDialog, dialog]);
 
-    // The drawer, or the dialog that one of its items opened.
-    const showing = open || dialog !== undefined;
-    // What the host was last told. The host starts out believing that nothing is showing, so the effect skips its
-    // first run.
-    const reported = useRef(false);
-    // An effect, because the native host is outside React.
-    useEffect(() => {
-        if (showing === reported.current) return;
-        reported.current = showing;
-        reportShowing(showing);
-    }, [showing]);
-
-    // An effect, because Back is pressed in the native host, outside React. Back closes the dialog first, and on the
+    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first, and on the
     // alert before the folder picker, opens the picker.
-    useEffect(() => {
-        if (!showing) return;
-        return backend().on("closeDrawer", () => (dialog ? dismissDialog() : onClose()));
-    }, [showing, dialog, dismissDialog, onClose]);
+    useBackHandler(open || dialog !== undefined, () => (dialog ? dismissDialog() : onClose()));
 
     // Searches the Bloom folder, or with `pickFolder` the folder that the user picks, for books to add.
     const importLostBooks = (pickFolder: boolean) =>
@@ -141,8 +131,8 @@ export const NavigationDrawer: FunctionComponent<{
                 onLostBooks(result);
                 return result;
             });
-    const warnSearchFailed = (e: unknown) => console.warn("Could not search for lost books.", e);
-    const warnCheckFailed = (e: unknown) => console.warn("Could not check the Bloom folder.", e);
+    const warnSearchFailed = warn("Could not search for lost books.");
+    const warnCheckFailed = warn("Could not check the Bloom folder.");
 
     // As in the existing Bloom Reader's GetFromBloomFolder: with access to the Bloom folder, the app is ready; without,
     // a folder that does not exist yet cannot be chosen; otherwise an alert says to choose it in the folder picker.
@@ -150,10 +140,11 @@ export const NavigationDrawer: FunctionComponent<{
         backend()
             .methods.getOldBloomFolder()
             .then(({ exists, hasAccess }) => {
-                if (hasAccess) setDialog("usbReady");
+                if (hasAccess) setDialog({ kind: "usbReady" });
                 else if (!exists) showToast(intl.formatMessage({ id: "please_send_book" }));
                 else
                     setDialog({
+                        kind: "folderAlert",
                         message: intl.formatMessage({ id: "request_bloom_permission_usb" }),
                         pick: receiveFromPickedFolder,
                     });
@@ -163,7 +154,7 @@ export const NavigationDrawer: FunctionComponent<{
     const receiveFromPickedFolder = () =>
         importLostBooks(true)
             .then((result) => {
-                if (result.outcome === "searched") setDialog("usbReady");
+                if (result.outcome === "searched") setDialog({ kind: "usbReady" });
             })
             .catch(warnSearchFailed);
 
@@ -184,6 +175,7 @@ export const NavigationDrawer: FunctionComponent<{
                 if (hasAccess) findLostBooksIn(false);
                 else
                     setDialog({
+                        kind: "folderAlert",
                         message: intl.formatMessage({ id: "request_bloom_permission_lost" }),
                         pick: () => findLostBooksIn(true),
                     });
@@ -194,7 +186,7 @@ export const NavigationDrawer: FunctionComponent<{
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
             icon: <WifiIcon />,
-            action: () => setDialog("wifi"),
+            action: () => setDialog({ kind: "wifi" }),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
@@ -204,7 +196,7 @@ export const NavigationDrawer: FunctionComponent<{
         {
             label: intl.formatMessage({ id: "share_app" }),
             icon: <ShareIcon />,
-            action: () => setDialog("shareApp"),
+            action: () => setDialog({ kind: "shareApp" }),
         },
         // Both show the same picker, of every kind of file, as in the existing Bloom Reader.
         {
@@ -253,7 +245,7 @@ export const NavigationDrawer: FunctionComponent<{
                 onClick={() => {
                     onClose();
                     if (item.action) item.action();
-                    else setDialog(item);
+                    else if (item.text) setDialog({ kind: "text", title: item.label, text: item.text });
                 }}
             >
                 {item.icon && (
@@ -294,30 +286,30 @@ export const NavigationDrawer: FunctionComponent<{
                     <ReadingStatsStatus />
                 </List>
             </SwipeableDrawer>
-            {dialog === "wifi" ? (
+            {dialog?.kind === "wifi" ? (
                 <ReceiveWifiDialog
                     onBookReceived={(item) => {
                         lastWifiBook.current = item;
                     }}
                     onClose={closeDialog}
                 />
-            ) : dialog === "shareApp" ? (
+            ) : dialog?.kind === "shareApp" ? (
                 <ShareAppDialog onClose={closeDialog} />
-            ) : dialog === "usbReady" ? (
+            ) : dialog?.kind === "usbReady" ? (
                 <MessageDialog
                     title={intl.formatMessage({ id: "receive_books_over_usb" })}
                     message={intl.formatMessage({ id: "ready_to_receive_usb" })}
                     onOk={closeDialog}
                 />
-            ) : isFolderAlert(dialog) ? (
+            ) : dialog?.kind === "folderAlert" ? (
                 <MessageDialog
                     title={intl.formatMessage({ id: "select_bloom_directory" })}
                     message={dialog.message}
                     onOk={dismissDialog}
                 />
             ) : (
-                dialog?.text && (
-                    <AboutDialog title={dialog.label} text={dialog.text} onClose={closeDialog} />
+                dialog?.kind === "text" && (
+                    <AboutDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />
                 )
             )}
         </>
