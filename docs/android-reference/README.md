@@ -113,8 +113,8 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | The existing Bloom Reader | This app |
 |---|---|
 | Segment analytics with location, a device and project id, and queuing while offline | `BRAnalytics.ts` is a stub |
-| 86 strings, translated through Crowdin, in 15 languages besides English | English strings hard-coded in `packages/shared/src/i18n/i18n.ts` |
-| UI language follows the device | Always `en` |
+| 86 strings, translated through Crowdin, in 15 languages besides English | The same strings in the same 15 languages, read from the existing Bloom Reader's Crowdin file and converted to react-intl messages (`packages/web/src/l10n`). The few strings that only this app has are English only. |
+| UI language follows the device | Follows the device. Book titles and shelf labels are still chosen in English. |
 | Alpha and production flavors with separate application ids; published to Google Play | EAS channels exist. Nothing has been published. |
 
 ## Decisions needed
@@ -131,4 +131,5 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 ## Deliberate differences
 
 - On iOS and Android, Bloom Library shows in the same WebView as the book list and Bloom Player, whereas the existing Bloom Reader gives it a screen and a WebView of its own. The app gates the WebView's messages by the page that posted them and a per-launch secret instead (see "Bloom Library and downloads" above). The site may move to a WebView of its own when the download progress bar and shelves are built, because those need the book list to stay loaded behind the library.
+- Any Pashto device language (`ps`, `ps-AF`, `ps-PK`) shows the Pashto (`pbu`) strings, where the existing Bloom Reader shows them only for `ps-AF` (its `values-ps-rAF` copy) and English for the rest. A Pashto reader is better served by Pashto than by English.
 - The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes.
