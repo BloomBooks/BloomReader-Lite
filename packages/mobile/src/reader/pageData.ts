@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import type { ToBloomPlayerMessage } from "@shared/toBackend/bloomPlayerMessages";
 
 type PageData = Record<string, unknown>;
@@ -28,7 +29,7 @@ export function createPageDataStore(storage: KeyValueStorage, booksFolder: strin
     // The book opened last. Its data is read once when it opens, and each value is added to that copy.
     let openBook: { path: string; data: Promise<PageData> } | undefined;
     // Each write waits for the one before, so that the last value of a key is the one saved.
-    let writes: Promise<void> = Promise.resolve();
+    const writesInTurn = serialQueue();
 
     const read = async (bookPath: string): Promise<PageData> => {
         try {
@@ -45,7 +46,7 @@ export function createPageDataStore(storage: KeyValueStorage, booksFolder: strin
         /** The book that Bloom Player shows next. */
         bookOpened(bookPath: string): void {
             // After the writes still running, which may be this book's own.
-            openBook = { path: bookPath, data: writes.then(() => read(bookPath)) };
+            openBook = { path: bookPath, data: writesInTurn(() => read(bookPath)) };
         },
 
         /** The message that gives Bloom Player the open book's page data, or undefined when no book is open. */
@@ -57,15 +58,13 @@ export function createPageDataStore(storage: KeyValueStorage, booksFolder: strin
         /** Keeps one value for the open book. */
         store(key: string, value: unknown): Promise<void> {
             const book = openBook;
-            if (!book) return writes;
-            writes = writes
-                .then(async () => {
-                    const data = await book.data;
-                    data[key] = value;
-                    await storage.setItem(storageKey(book.path), JSON.stringify(data));
-                })
-                .catch((e) => console.warn("Could not save the book's page data.", e));
-            return writes;
+            // With no book open, it waits for the writes before, as a write would.
+            if (!book) return writesInTurn(async () => {});
+            return writesInTurn(async () => {
+                const data = await book.data;
+                data[key] = value;
+                await storage.setItem(storageKey(book.path), JSON.stringify(data));
+            }).catch((e) => console.warn("Could not save the book's page data.", e));
         },
     };
 }

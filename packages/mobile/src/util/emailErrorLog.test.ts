@@ -2,10 +2,12 @@ import { expect, test, vi } from "vite-plus/test";
 
 vi.mock("react-native", () => ({
     Platform: {
+        OS: "android",
         Version: 34,
         constants: { Manufacturer: "Google", Model: "Pixel 7", Release: "14" },
     },
 }));
+vi.mock("./bloomReaderAndroid", () => ({ bloomReaderAndroid: null }));
 vi.mock("./appVersion", () => ({ appVersion: () => "3.4.0" }));
 
 import { emailErrorLog } from "./emailErrorLog";

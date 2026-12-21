@@ -36,10 +36,6 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 - Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, the bridge's contract (`packages/shared/src/bridge`), and the rules for the books (`packages/shared/src/books`), which the Electron backend calls with its own file reading and writing.
 - Web: write a browser backend for the bridge's contract (`packages/shared/src/bridge`): store books, unzip them, serve them to Bloom Player. It runs in the frontend's page, joined to it by `createInProcessTransportPair`, as the mock backend is. Decide where it is hosted.
 
-### Features that only Android needs
-
-- Reading the old Bloom folder.
-
 ### Features that are stubbed or missing on every target
 
 - Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.

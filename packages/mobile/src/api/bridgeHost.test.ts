@@ -129,13 +129,15 @@ function hostAndPage(
             getDownloads: vi.fn(),
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
-            setSelecting: vi.fn(),
-            setDrawerOpen: vi.fn(),
-            setShelfOpen: vi.fn(),
+            setHandlesBack: vi.fn(),
             importReceivedFile: vi.fn(),
             openFileFromDevice: vi.fn(),
             startWifiReceive: vi.fn(),
             stopWifiReceive: vi.fn(),
+            getOldBloomFolder: vi.fn(),
+            takeFirstRunOffer: vi.fn(),
+            importLostBooks: vi.fn(),
+            takeArrivedBook: vi.fn(),
             bookOpened,
         })
     );

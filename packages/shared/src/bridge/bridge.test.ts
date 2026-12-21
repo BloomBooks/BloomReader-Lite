@@ -38,9 +38,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         showToast: async () => {},
         deleteBook: async () => {},
         deleteShelf: async () => {},
-        setSelecting: async () => {},
-        setDrawerOpen: async () => {},
-        setShelfOpen: async () => {},
+        setHandlesBack: async () => {},
         getAppVersion: async () => ({ version: "1.0.0" }),
         openExternally: async () => {},
         importReceivedFile: async () => ({ outcome: "none" }),
@@ -54,6 +52,10 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         shareText: async () => {},
         emailErrorLog: async () => {},
         sendReadingStats: async () => ({ allSent: true }),
+        getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+        takeFirstRunOffer: async () => ({ offer: false }),
+        importLostBooks: async () => ({ outcome: "cancelled" }),
+        takeArrivedBook: async () => ({ outcome: "none" }),
         ...overrides,
     };
 }

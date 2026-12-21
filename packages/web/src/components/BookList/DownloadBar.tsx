@@ -1,4 +1,5 @@
 /** @jsxImportSource @emotion/react **/
+import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
@@ -33,18 +34,12 @@ export const DownloadBar: FunctionComponent = () => {
             .then((downloads) => {
                 if (!heardEvent) setDownloads(downloads);
             })
-            .catch((e) => console.warn("Could not get the downloads.", e));
+            .catch(warn("Could not get the downloads."));
         const show = ({ downloads }: { downloads: Downloads }) => {
             heardEvent = true;
             setDownloads(downloads);
         };
-        const unsubscribe = [
-            client.on("downloadProgress", show),
-            client.on("downloadDone", show),
-            client.on("downloadFailed", show),
-            client.on("downloadCancelled", show),
-        ];
-        return () => unsubscribe.forEach((stop) => stop());
+        return client.on("downloadsChanged", show);
     });
 
     if (titles.length === 0) return null;
@@ -74,9 +69,7 @@ export const DownloadBar: FunctionComponent = () => {
                     onClick={() =>
                         backend()
                             .methods.cancelDownloads()
-                            .catch((e) =>
-                                console.warn("Could not cancel the downloads.", e)
-                            )
+                            .catch(warn("Could not cancel the downloads."))
                     }
                 >
                     <FormattedMessage id="cancel" />

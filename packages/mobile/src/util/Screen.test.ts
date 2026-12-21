@@ -25,52 +25,20 @@ test.each([
 ] as const)(
     "Back on the %s screen, when the WebView can go back is %s, does %s",
     (screen, canGoBack, action) => {
-        expect(backAction(screen, canGoBack, false, false, false)).toBe(action);
+        expect(backAction(screen, canGoBack, false)).toBe(action);
     }
 );
 
 test.each([
-    ["book-list", true, "end-selection"],
+    ["book-list", true, "back-in-page"],
     ["book-list", false, "leave-app"],
-    // Only the book list selects books.
+    // Only the book list has a dialog, drawer, selection or shelf that Back closes.
     ["book", true, "show-book-list"],
     ["library", true, "show-book-list"],
 ] as const)(
-    "Back on the %s screen, when books are selected is %s, does %s",
-    (screen, selecting, action) => {
-        expect(backAction(screen, false, selecting, false, false)).toBe(action);
-    }
-);
-
-test.each([
-    ["book-list", false, "close-drawer"],
-    ["book-list", true, "close-drawer"],
-    // Only the book list has the drawer.
-    ["book", false, "show-book-list"],
-    ["library", false, "show-book-list"],
-] as const)(
-    "Back on the %s screen with the drawer open, when books are selected is %s, does %s",
-    (screen, selecting, action) => {
-        expect(backAction(screen, false, selecting, true, false)).toBe(action);
-    }
-);
-
-test.each([
-    // The drawer, then the selection, close before the shelf does.
-    [false, false, "close-shelf"],
-    [true, false, "end-selection"],
-    [false, true, "close-drawer"],
-] as const)(
-    "Back on the book list showing a shelf, when books are selected is %s and the drawer is open is %s, does %s",
-    (selecting, drawerOpen, action) => {
-        expect(backAction("book-list", false, selecting, drawerOpen, true)).toBe(action);
-    }
-);
-
-test.each(["book", "library"] as const)(
-    "Back on the %s screen shows the book list, though the book list shows a shelf",
-    (screen) => {
-        expect(backAction(screen, false, false, false, true)).toBe("show-book-list");
+    "Back on the %s screen, when the book list said that it handles Back is %s, does %s",
+    (screen, pageHandlesBack, action) => {
+        expect(backAction(screen, false, pageHandlesBack)).toBe(action);
     }
 );
 

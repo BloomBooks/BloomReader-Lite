@@ -3,11 +3,10 @@ import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
-import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import Dialog from "@mui/material/Dialog";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useIntl } from "react-intl";
+import { DialogColumn } from "../DialogColumn";
 import { TransferPicture } from "../TransferPicture";
 
 /**
@@ -18,42 +17,24 @@ import { TransferPicture } from "../TransferPicture";
 export function ShareBooksDialog(props: { onCancel: () => void }) {
     const intl = useIntl();
     return (
-        <Dialog open onClose={props.onCancel}>
-            <div
+        <DialogColumn onClose={props.onCancel} closeLabel={intl.formatMessage({ id: "cancel" })}>
+            <TransferPicture
+                label={intl.formatMessage({ id: "app.share.booksPicture" })}
                 css={css`
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    padding: 4px;
+                    padding: 10px 40px 20px;
                 `}
             >
-                <TransferPicture
-                    label={intl.formatMessage({ id: "app.share.booksPicture" })}
-                    css={css`
-                        padding: 10px 40px 20px;
-                    `}
-                >
-                    <PhoneAndroidIcon />
-                    <MenuBookIcon />
-                    <ArrowForwardIcon />
-                    <PhoneAndroidIcon />
-                </TransferPicture>
-                <CircularProgress
-                    css={css`
-                        margin-bottom: 70px;
-                        color: ${Color.primaryDark};
-                    `}
-                />
-                <Button
-                    onClick={props.onCancel}
-                    css={css`
-                        align-self: flex-end;
-                        color: ${Color.bloomRed};
-                    `}
-                >
-                    {intl.formatMessage({ id: "cancel" })}
-                </Button>
-            </div>
-        </Dialog>
+                <PhoneAndroidIcon />
+                <MenuBookIcon />
+                <ArrowForwardIcon />
+                <PhoneAndroidIcon />
+            </TransferPicture>
+            <CircularProgress
+                css={css`
+                    margin-bottom: 70px;
+                    color: ${Color.primaryDark};
+                `}
+            />
+        </DialogColumn>
     );
 }

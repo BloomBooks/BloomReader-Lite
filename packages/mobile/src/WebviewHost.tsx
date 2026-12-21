@@ -43,6 +43,7 @@ import {
     syncCollectionAndFetch,
 } from "./models/BookCollection";
 import { createDownloadService } from "./storage/downloads";
+import { createLostBooksFinder, lostBooksDevice } from "./storage/lostBooks";
 import { createFileOpener } from "./storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "./storage/wifiReceive";
 import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
@@ -116,31 +117,19 @@ export const WebviewHost: FunctionComponent = () => {
     // Carries the bridge's messages to and from the book list's page.
     const [transport] = useState(createWebViewHostTransport);
 
-    // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
-    const [selecting, setSelecting] = useState(false);
-    // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
-    // shows neither.
-    const [drawerOpen, setDrawerOpen] = useState(false);
-    // Whether the book list shows a shelf, as it last said. Each time the book list loads, it says which it shows.
-    const [shelfOpen, setShelfOpen] = useState(false);
+    // Whether the book list shows something that Back closes, as it last said. A page that loads shows nothing, and
+    // the book list says so as it loads.
+    const [pageHandlesBack, setPageHandlesBack] = useState(false);
 
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
-        const action = backAction(
-            screen,
-            library?.canGoBack ?? false,
-            selecting,
-            drawerOpen,
-            shelfOpen
-        );
+        const action = backAction(screen, library?.canGoBack ?? false, pageHandlesBack);
         if (action === "leave-app") return false;
-        if (action === "close-drawer") sendEvent(transport, "closeDrawer", {});
-        else if (action === "end-selection") sendEvent(transport, "endSelection", {});
-        else if (action === "close-shelf") sendEvent(transport, "closeShelf", {});
+        if (action === "back-in-page") sendEvent(transport, "backPressed", {});
         else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, selecting, drawerOpen, shelfOpen, transport, showBookList]);
+    }, [screen, library?.canGoBack, pageHandlesBack, transport, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -164,17 +153,38 @@ export const WebviewHost: FunctionComponent = () => {
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
     const [downloads] = useState(() =>
-        createDownloadService((event, params) => {
-            sendEvent(transport, event, params);
+        createDownloadService((params) => {
+            sendEvent(transport, "downloadsChanged", params);
             setDownloading(params.downloads.titles.length > 0);
         })
     );
     const [fileOpener] = useState(() => createFileOpener());
     const [wifiReceiver] = useState(() =>
-        createWifiReceiver(wifiDevice(fileOpener.importFromWifi), (progress) =>
+        createWifiReceiver(wifiDevice(fileOpener.importFile), (progress) =>
             sendEvent(transport, "wifiProgress", progress)
         )
     );
+    const [lostBooks] = useState(() =>
+        createLostBooksFinder(lostBooksDevice(fileOpener.importFile))
+    );
+    // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
+    // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
+    // and each time it comes back to the front, and the book list highlights the newest. A book list that is loaded
+    // asks for it now; one that loads asks as it starts.
+    useEffect(() => {
+        const importArrived = () =>
+            lostBooks
+                .importArrived()
+                .then((added) => {
+                    if (added) sendEvent(transport, "oldBloomFolderBooksAdded", {});
+                })
+                .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
+        importArrived();
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active") importArrived();
+        });
+        return () => subscription.remove();
+    }, [lostBooks, transport]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
     useEffect(() => {
@@ -214,19 +224,21 @@ export const WebviewHost: FunctionComponent = () => {
             cancelDownloads: downloads.cancelAll,
             showToast: ({ message }) =>
                 ToastAndroid.show(message, ToastAndroid.SHORT),
-            setSelecting: ({ selecting }) => setSelecting(selecting),
-            setDrawerOpen: ({ open }) => setDrawerOpen(open),
-            setShelfOpen: ({ open }) => setShelfOpen(open),
+            setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
             bookOpened: (bookPath) => {
                 pageData.bookOpened(bookPath);
                 readingReport.bookOpened();
             },
             importReceivedFile: fileOpener.importReceived,
+            takeArrivedBook: lostBooks.takeArrivedBook,
             openFileFromDevice: fileOpener.pickAndImport,
             startWifiReceive: wifiReceiver.start,
             stopWifiReceive: wifiReceiver.stop,
+            getOldBloomFolder: lostBooks.getOldBloomFolder,
+            takeFirstRunOffer: lostBooks.takeFirstRunOffer,
+            importLostBooks: lostBooks.importLostBooks,
         }),
-        [showBookList, downloads, pageData, fileOpener, wifiReceiver]
+        [showBookList, downloads, pageData, fileOpener, wifiReceiver, lostBooks]
     );
     const handlers = useMemo(
         () => bridgeHandlers(getCurrentCollection, hostHandlers),
@@ -345,9 +357,9 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                 }}
-                // A page that loads shows no drawer, and so no screen that receives books over WiFi.
+                // A page that loads shows nothing that Back closes, and no screen that receives books over WiFi.
                 onLoadStart={() => {
-                    setDrawerOpen(false);
+                    setPageHandlesBack(false);
                     wifiReceiver.stop();
                 }}
                 onLoadEnd={(event) => {

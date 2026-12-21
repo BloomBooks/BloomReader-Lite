@@ -3,7 +3,7 @@ import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";
-import { BloomReaderAppBar } from "../BookList/AppBar";
+import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
 const { emailErrorLog, showToast } = vi.hoisted(() => ({
     emailErrorLog: vi.fn(async () => {}),
@@ -12,8 +12,9 @@ const { emailErrorLog, showToast } = vi.hoisted(() => ({
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
-            setDrawerOpen: async () => {},
             getAppVersion: async () => ({ version: "3.4.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
+            setHandlesBack: async () => {},
             emailErrorLog,
             showToast,
         },
@@ -35,7 +36,7 @@ beforeEach(async () => {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar onOpenFile={() => {}} onWifiBookReceived={() => {}} />
+                <AppBarWithDrawer />
             </IntlProvider>
         )
     );

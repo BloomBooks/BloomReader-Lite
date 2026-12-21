@@ -9,11 +9,11 @@ import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
-const { listeners, getBookCollection, setShelfOpen, deleteShelf, deleteBook, openBook } =
+const { listeners, getBookCollection, setHandlesBack, deleteShelf, deleteBook, openBook } =
     vi.hoisted(() => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
         getBookCollection: vi.fn(),
-        setShelfOpen: vi.fn(async (_params: { open: boolean }) => {}),
+        setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
         deleteShelf: vi.fn(async (_params: { shelfId: string }) => {}),
         deleteBook: vi.fn(async (_params: { bookId: string }) => {}),
         openBook: vi.fn(() => new Promise(() => {})),
@@ -26,11 +26,12 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast: async () => {},
             openBook,
-            setSelecting: async () => {},
-            setShelfOpen,
+            setHandlesBack,
             deleteShelf,
             deleteBook,
             importReceivedFile: async () => ({ outcome: "none" }),
+            takeFirstRunOffer: async () => ({ offer: false }),
+            takeArrivedBook: async () => ({ outcome: "none" }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -91,7 +92,7 @@ beforeEach(async () => {
     sessionStorage.clear();
     listeners.clear();
     getBookCollection.mockResolvedValue(collection);
-    setShelfOpen.mockClear();
+    setHandlesBack.mockClear();
     deleteShelf.mockClear();
     deleteBook.mockClear();
     openBook.mockClear();
@@ -150,7 +151,7 @@ describe("the top level", () => {
     });
 
     test("tells the backend that no shelf is open", () => {
-        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 });
 
@@ -164,7 +165,7 @@ describe("opening a shelf", () => {
         expect(getComputedStyle(appBar()!).color).toBe("black");
         expect(button("Open navigation drawer")).toBeNull();
         expect(rowNames()).toEqual(["Birds", "Elephant"]);
-        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: true });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
     });
 
     test("opens a shelf inside it, and Back goes to its parent shelf, then to the top level", () => {
@@ -174,14 +175,28 @@ describe("opening a shelf", () => {
         expect(getComputedStyle(appBar()!).color).toBe("white");
         expect(rowNames()).toEqual(["Owl"]);
 
-        send("closeShelf", {});
+        send("backPressed", {});
         expect(appBar()!.textContent).toContain("Animals");
         expect(rowNames()).toEqual(["Birds", "Elephant"]);
 
-        send("closeShelf", {});
+        send("backPressed", {});
         expect(appBar()).toBeNull();
         expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
-        expect(setShelfOpen).toHaveBeenLastCalledWith({ open: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
+    });
+
+    test("the navigation drawer is in the page only at the top level with nothing selected, so a swipe from the edge cannot open it on a shelf or during a selection", () => {
+        // SwipeableDrawer's strip along the edge, which a swipe opens the drawer from.
+        const swipeArea = () => document.querySelector('[class*="SwipeArea"]');
+        expect(swipeArea()).not.toBeNull();
+
+        tap(shelfRow("animals"));
+        expect(swipeArea()).toBeNull();
+
+        act(() => button("Navigate up")!.click());
+        expect(swipeArea()).not.toBeNull();
+        longPress(shelfRow("animals"));
+        expect(swipeArea()).toBeNull();
     });
 
     test("the app bar's up arrow goes to the parent", () => {
@@ -212,7 +227,7 @@ describe("opening a shelf", () => {
         await showBookList();
 
         expect(appBar()!.textContent).toContain("Birds");
-        send("closeShelf", {});
+        send("backPressed", {});
         expect(appBar()!.textContent).toContain("Animals");
     });
 });
@@ -243,7 +258,7 @@ describe("deleting a shelf", () => {
     test("Back while the shelf is selected ends the selection, not the shelf", () => {
         tap(shelfRow("animals"));
         longPress(shelfRow("birds"));
-        send("endSelection", {});
+        send("backPressed", {});
         expect(button("Delete")).toBeNull();
         expect(appBar()!.textContent).toContain("Animals");
     });
@@ -271,8 +286,8 @@ test("a shelf is named in the device's language, though the UI shows another, an
 });
 
 test("a shelf that is downloaded is highlighted", () => {
-    send("downloadDone", {
-        item: shelf("animals", "Animals", "ffcc00"),
+    send("downloadsChanged", {
+        added: shelf("animals", "Animals", "ffcc00"),
         downloads: { titles: [], progress: 0 },
     });
     const row = shelfRow("animals").firstElementChild!;
@@ -280,8 +295,8 @@ test("a shelf that is downloaded is highlighted", () => {
 });
 
 test("a book downloaded onto a shelf scrolls into view when that shelf is opened", () => {
-    send("downloadDone", {
-        item: book("book-elephant", "Elephant", ["bookshelf:animals"]),
+    send("downloadsChanged", {
+        added: book("book-elephant", "Elephant", ["bookshelf:animals"]),
         downloads: { titles: [], progress: 0 },
     });
     const scrollTo = window.scrollTo as ReturnType<typeof vi.fn>;

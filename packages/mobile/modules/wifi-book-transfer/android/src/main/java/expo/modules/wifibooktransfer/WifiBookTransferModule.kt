@@ -5,9 +5,7 @@ import android.net.NetworkInfo
 import android.net.Uri
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
-import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.Log
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -99,15 +97,6 @@ class WifiBookTransferModule : Module() {
           ?.hostAddress ?: ""
       } catch (e: IOException) {
         ""
-      }
-    }
-
-    // The phone's name, which Bloom Editor shows: the name that the user gave it, else its model.
-    Function("deviceName") {
-      try {
-        Settings.Global.getString(context.contentResolver, "device_name") ?: Build.MODEL
-      } catch (e: Exception) {
-        Build.MODEL
       }
     }
 

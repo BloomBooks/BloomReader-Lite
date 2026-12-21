@@ -17,24 +17,40 @@ export const noDownloads: Downloads = { titles: [], progress: 0 };
  * in place of any copy that it had; a bundle whose books and shelves now are; a file that could not be added, which
  * left nothing behind; or no file at all.
  */
+const failedImportSchema = z.object({
+    outcome: z.literal("failed"),
+    /** The file's name, as the app that sent it gives it. */
+    fileName: z.string(),
+    /**
+     * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
+     * - `unreadableBook`: a book or shelf that cannot be read.
+     * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
+     * - `noSpace`: the device has no room for the bundle's books.
+     */
+    problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
+});
 const fileImportSchema = z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
     z.object({ outcome: z.literal("bundleAdded") }),
-    z.object({
-        outcome: z.literal("failed"),
-        /** The file's name, as the app that sent it gives it. */
-        fileName: z.string(),
-        /**
-         * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
-         * - `unreadableBook`: a book or shelf that cannot be read.
-         * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
-         * - `noSpace`: the device has no room for the bundle's books.
-         */
-        problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
-    }),
+    failedImportSchema,
     z.object({ outcome: z.literal("none") }),
 ]);
 export type FileImport = z.output<typeof fileImportSchema>;
+
+/**
+ * What became of a search for lost books (see `importLostBooks`): the user picked no folder, or the search ended. Then
+ * `newest` is the book or shelf added that changed last, the one that the book list highlights, when any was added, and
+ * `failed` holds a file that could not be added for each such file.
+ */
+const lostBooksSchema = z.discriminatedUnion("outcome", [
+    z.object({ outcome: z.literal("cancelled") }),
+    z.object({
+        outcome: z.literal("searched"),
+        newest: z.union([bookSchema, shelfSchema]).optional(),
+        failed: z.array(failedImportSchema),
+    }),
+]);
+export type LostBooks = z.output<typeof lostBooksSchema>;
 
 /**
  * One line of the progress text of "Receive books via WiFi", as the existing Bloom Reader appends them. The frontend
@@ -135,7 +151,7 @@ export const contract = {
             params: z.void(),
             result: downloadsSchema,
         },
-        /** Stops every download from Bloom Library that is running. Each sends `downloadCancelled`. */
+        /** Stops every download from Bloom Library that is running. Each sends `downloadsChanged` as it stops. */
         cancelDownloads: {
             params: z.void(),
             result: z.void(),
@@ -165,28 +181,11 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the book list has books selected, or shows a dialog of its own. While it does,
-         * Android's Back button sends `endSelection`, which closes the dialog or else ends the selection, instead of
-         * leaving the app.
+         * Tells the backend whether the book list shows something that Android's Back button closes: a dialog, the
+         * navigation drawer, a selection or a shelf. While it does, Back sends `backPressed` instead of leaving the app.
          */
-        setSelecting: {
-            params: z.object({ selecting: z.boolean() }),
-            result: z.void(),
-        },
-        /**
-         * Tells the backend whether the navigation drawer, or a dialog that the drawer opened, is showing. While one is,
-         * Android's Back button closes it (see `closeDrawer`) instead of leaving the app.
-         */
-        setDrawerOpen: {
-            params: z.object({ open: z.boolean() }),
-            result: z.void(),
-        },
-        /**
-         * Tells the backend whether the book list shows a shelf. While it does, Android's Back button goes to the
-         * shelf's parent (see `closeShelf`) instead of leaving the app.
-         */
-        setShelfOpen: {
-            params: z.object({ open: z.boolean() }),
+        setHandlesBack: {
+            params: z.object({ handles: z.boolean() }),
             result: z.void(),
         },
         /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
@@ -296,6 +295,46 @@ export const contract = {
             result: z.void(),
             timeoutMs: 60 * 60_000,
         },
+        /**
+         * Whether the folder `Bloom` at the root of the phone's shared storage exists, which the existing Bloom Reader
+         * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it, because the
+         * user chose it in the folder picker. A backend without such a folder says that it does not exist.
+         */
+        getOldBloomFolder: {
+            params: z.void(),
+            result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
+        },
+        /**
+         * Whether the book list offers, as it starts, to import the books in the `Bloom` folder: true once, on the
+         * app's first run, when that folder exists and the app may not read it yet.
+         */
+        takeFirstRunOffer: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+        },
+        /**
+         * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at
+         * least as new, and leaves the files where they are. With `pickFolder`, it first shows the system's folder
+         * picker, open at the `Bloom` folder, and searches the folder that the user picks, which may be on an SD card
+         * or a USB drive; the app may read the `Bloom` folder from then on when the user picks it. Without, it
+         * searches the `Bloom` folder, which the app must already be allowed to read. It waits for as long as the user
+         * may take to pick, and for many books to be added.
+         */
+        importLostBooks: {
+            params: z.object({ pickFolder: z.boolean() }),
+            result: lostBooksSchema,
+            timeoutMs: 60 * 60_000,
+        },
+        /**
+         * The newest of the books that were added as the app started or came back to the front, because they had
+         * arrived in the `Bloom` folder, such as from Bloom Editor over USB (see `oldBloomFolderBooksAdded`), if the
+         * book list has not taken it yet. It is given once. The book list asks when it loads, because the books may
+         * arrive while it is not showing.
+         */
+        takeArrivedBook: {
+            params: z.void(),
+            result: fileImportSchema,
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
@@ -306,44 +345,33 @@ export const contract = {
             result: z.void(),
         },
     },
-    /**
-     * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
-     * bar shows. A backend sends `downloadProgress` as bytes arrive and then one of the other three for each download.
-     */
     backendEvents: {
         collectionChanged: bookCollectionSchema,
-        downloadProgress: z.object({ downloads: downloadsSchema }),
         /**
-         * The book, or the shelf, is in the collection, as a new item or in place of the copy that it had. Bloom
-         * Library can deliver a .bloomshelf file as well as books.
+         * The downloads from Bloom Library changed: one started, made progress or ended. `downloads` is the downloads
+         * still running, which is all that the progress bar shows. A download that ended by putting its book, or its
+         * shelf, in the collection (as a new item or in place of the copy that it had) gives it as `added`. One that
+         * failed, and left no file behind, has `failed`. One that was cancelled, and left no file behind, has neither.
          */
-        downloadDone: z.object({
-            item: z.union([bookSchema, shelfSchema]),
+        downloadsChanged: z.object({
             downloads: downloadsSchema,
+            added: z.union([bookSchema, shelfSchema]).optional(),
+            failed: z.literal(true).optional(),
         }),
-        /** The download failed and left no file behind. */
-        downloadFailed: z.object({ downloads: downloadsSchema }),
-        /** The download was cancelled and left no file behind. */
-        downloadCancelled: z.object({ downloads: downloadsSchema }),
         /**
-         * Android's Back button was pressed while the book list had books selected or showed a dialog of its own: the
-         * list closes the dialog, or else clears the selection.
+         * Android's Back button was pressed while the book list said that it handles Back (see `setHandlesBack`): the
+         * list closes the newest of its dialogs, drawer, selection and shelf.
          */
-        endSelection: z.object({}),
-        /**
-         * Android's Back button was pressed while the navigation drawer or one of its dialogs was showing: the dialog
-         * closes, or else the drawer.
-         */
-        closeDrawer: z.object({}),
-        /**
-         * Android's Back button was pressed while the book list showed a shelf, with no selection, drawer or dialog
-         * that Back closes first: the list shows the shelf's parent, the shelf it is in or the top level.
-         */
-        closeShelf: z.object({}),
+        backPressed: z.object({}),
         /** Another app sent a file while the book list was loaded: the list asks for it with `importReceivedFile`. */
         fileReceived: z.object({}),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
+        /**
+         * As the app started or came back to the front, it added the books that had arrived in the `Bloom` folder,
+         * such as from Bloom Editor over USB: a loaded book list asks for the newest with `takeArrivedBook`.
+         */
+        oldBloomFolderBooksAdded: z.object({}),
     },
     frontendEvents: {
         /**

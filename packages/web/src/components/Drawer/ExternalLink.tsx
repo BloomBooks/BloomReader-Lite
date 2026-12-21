@@ -1,6 +1,7 @@
 import Link from "@mui/material/Link";
 import { FunctionComponent, ReactNode } from "react";
 import { backend } from "../../api/backend";
+import { warn } from "../../api/warn";
 
 /**
  * A link that opens outside the app, in the device's browser or email app, as links in the existing Bloom Reader's
@@ -16,7 +17,7 @@ export const ExternalLink: FunctionComponent<{
             e.preventDefault();
             backend()
                 .methods.openExternally({ url })
-                .catch((error) => console.warn(`Could not open ${url}.`, error));
+                .catch(warn(`Could not open ${url}.`));
         }}
     >
         {children}

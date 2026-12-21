@@ -104,9 +104,7 @@ const mockHandlers: Handlers = {
     deleteShelf: ({ shelfId }) =>
         console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
-    setSelecting: () => {},
-    setDrawerOpen: () => {},
-    setShelfOpen: () => {},
+    setHandlesBack: () => {},
 
     // The web app's own version, since a browser has no app to ask.
     getAppVersion: () => ({ version: webVersion }),
@@ -134,6 +132,14 @@ const mockHandlers: Handlers = {
     emailErrorLog: () => console.info("The mock backend has no error log to email."),
     // The mock backend sends no analytics, so none wait.
     sendReadingStats: () => ({ allSent: true }),
+    // A browser has no Bloom folder, and the mock backend no folder picker.
+    getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
+    takeFirstRunOffer: () => ({ offer: false }),
+    takeArrivedBook: () => ({ outcome: "none" }),
+    importLostBooks: () => {
+        console.info("The mock backend finds no lost books.");
+        return { outcome: "cancelled" };
+    },
 };
 
 function mockBookFolder(bookId: string): URL {

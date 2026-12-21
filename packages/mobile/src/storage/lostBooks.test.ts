@@ -1,0 +1,244 @@
+import { foundKey } from "@shared/books/lostBooks";
+import type { FileImport } from "@shared/bridge/contract";
+import type { Book } from "@shared/models/BookOrShelf";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
+vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("expo-file-system", () => ({ Directory: class {}, File: class {} }));
+vi.mock("../util/ErrorLog", () => ({
+    logError: vi.fn(),
+    errorWithStack: (e: unknown) => String(e),
+}));
+vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: (uri: string) => uri }));
+vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///books" } }));
+
+const { createLostBooksFinder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./lostBooks");
+type LostBooksDevice = import("./lostBooks").LostBooksDevice;
+
+const PICKED = "content://docs/tree/sdcard%3ABooks";
+
+/** A fake device: folders by URI, each with its files (name and time) and subfolders. */
+function fakeDevice() {
+    const folders = new Map<string, { files: [string, number][]; folders: string[] }>();
+    const stored = new Map<string, string>();
+    const state = {
+        exists: true,
+        canRead: false,
+        picked: PICKED as string | undefined,
+        local: new Map<string, number>(),
+        unreadable: new Set<string>(),
+    };
+    const importFile = vi.fn(async (uri: string): Promise<FileImport> => {
+        const name = uri.slice(uri.lastIndexOf("/") + 1);
+        if (state.unreadable.has(name)) return { outcome: "failed", fileName: name, problem: "unreadableBook" };
+        // The copy in the books folder is newer than the file found.
+        state.local.set(name, 10_000);
+        return { outcome: "added", item: { id: name, title: name } as Book };
+    });
+    const pickFolder = vi.fn(async (_initialUri: string) => {
+        if (state.picked) state.canRead ||= state.picked === OLD_BLOOM_FOLDER_TREE;
+        return state.picked;
+    });
+    const device: LostBooksDevice = {
+        oldBloomFolderExists: () => state.exists,
+        canReadOldBloomFolder: () => state.canRead,
+        pickFolder,
+        list: (uri) => {
+            const folder = folders.get(uri);
+            if (!folder) throw new Error(`No folder ${uri}`);
+            return {
+                folders: folder.folders,
+                files: folder.files.map(([name, modified]) => ({ uri: `${uri}/${name}`, name, modified })),
+            };
+        },
+        localFiles: () => new Map(state.local),
+        importFile,
+        getItem: async (key) => stored.get(key) ?? null,
+        setItem: async (key, value) => {
+            stored.set(key, value);
+        },
+    };
+    return { device, folders, stored, state, importFile, pickFolder };
+}
+
+let fake: ReturnType<typeof fakeDevice>;
+let finder: ReturnType<typeof createLostBooksFinder>;
+const imported = () => fake.importFile.mock.calls.map(([uri]) => uri.slice(uri.lastIndexOf("/") + 1));
+
+beforeEach(() => {
+    fake = fakeDevice();
+    finder = createLostBooksFinder(fake.device);
+});
+
+describe("finding books in a folder", () => {
+    test("adds the books and shelves in the picked folder and its subfolders, and nothing else", async () => {
+        fake.folders.set(PICKED, {
+            files: [
+                ["A.bloompub", 100],
+                ["notes.txt", 100],
+                ["Shelf.bloomshelf", 300],
+            ],
+            folders: [`${PICKED}/sub`],
+        });
+        fake.folders.set(`${PICKED}/sub`, { files: [["B.bloomd", 200]], folders: [] });
+
+        const result = await finder.importLostBooks({ pickFolder: true });
+
+        expect(fake.pickFolder).toHaveBeenCalledWith(OLD_BLOOM_FOLDER_DOCUMENT);
+        expect(imported()).toEqual(["A.bloompub", "B.bloomd", "Shelf.bloomshelf"]);
+        // The newest file is the one that the book list highlights.
+        expect(result).toEqual({
+            outcome: "searched",
+            newest: { id: "Shelf.bloomshelf", title: "Shelf.bloomshelf" },
+            failed: [],
+        });
+    });
+
+    test("a folder that cannot be read is skipped, and the others are searched", async () => {
+        fake.folders.set(PICKED, { files: [["A.bloompub", 100]], folders: [`${PICKED}/locked`] });
+        await finder.importLostBooks({ pickFolder: true });
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
+    test("a book that cannot be added is reported, and the rest are added", async () => {
+        fake.folders.set(PICKED, { files: [["Bad.bloompub", 100], ["Good.bloompub", 200]], folders: [] });
+        fake.state.unreadable.add("Bad.bloompub");
+        const result = await finder.importLostBooks({ pickFolder: true });
+        expect(result).toEqual({
+            outcome: "searched",
+            newest: { id: "Good.bloompub", title: "Good.bloompub" },
+            failed: [{ outcome: "failed", fileName: "Bad.bloompub", problem: "unreadableBook" }],
+        });
+    });
+
+    test("picking no folder adds nothing", async () => {
+        fake.state.picked = undefined;
+        expect(await finder.importLostBooks({ pickFolder: true })).toEqual({ outcome: "cancelled" });
+        expect(fake.importFile).not.toHaveBeenCalled();
+    });
+
+    test("without the picker, it searches the Bloom folder", async () => {
+        fake.state.canRead = true;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        await finder.importLostBooks({ pickFolder: false });
+        expect(fake.pickFolder).not.toHaveBeenCalled();
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
+    test("without the picker or access to the Bloom folder, it fails", async () => {
+        await expect(finder.importLostBooks({ pickFolder: false })).rejects.toThrow();
+    });
+});
+
+describe("skipping duplicates", () => {
+    beforeEach(() => {
+        fake.state.canRead = true;
+    });
+
+    test("a book that the books folder has at least as new is not added", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, {
+            files: [["Same.bloompub", 100], ["Older.bloompub", 100]],
+            folders: [],
+        });
+        fake.state.local.set("Same.bloompub", 100);
+        fake.state.local.set("Older.bloompub", 50);
+        await finder.importLostBooks({ pickFolder: false });
+        expect(imported()).toEqual(["Older.bloompub"]);
+    });
+
+    test("a second search finds nothing new, and says so", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        await finder.importLostBooks({ pickFolder: false });
+        expect(await finder.importLostBooks({ pickFolder: false })).toEqual({
+            outcome: "searched",
+            newest: undefined,
+            failed: [],
+        });
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
+    test("a deleted book stays deleted when the app comes to the front, but Find lost books adds it again", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        expect(await finder.importArrived()).toBe(true);
+        fake.state.local.delete("A.bloompub");
+
+        expect(await finder.importArrived()).toBe(false);
+        await finder.importLostBooks({ pickFolder: false });
+        expect(imported()).toEqual(["A.bloompub", "A.bloompub"]);
+    });
+
+    test("a book that the collection already had stays deleted when the app comes to the front", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        // The user opened the book from elsewhere before the app could read the Bloom folder.
+        fake.state.local.set("A.bloompub", 100);
+        expect(await finder.importArrived()).toBe(false);
+        fake.state.local.delete("A.bloompub");
+
+        expect(await finder.importArrived()).toBe(false);
+        expect(fake.importFile).not.toHaveBeenCalled();
+        await finder.importLostBooks({ pickFolder: false });
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
+    test("a book that changed in the Bloom folder is added again when the app comes to the front", async () => {
+        fake.stored.set("lostBooks.found", JSON.stringify([foundKey({ uri: `${OLD_BLOOM_FOLDER_TREE}/A.bloompub`, name: "A.bloompub", modified: 100 })]));
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 200]], folders: [] });
+        await finder.importArrived();
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+
+    test("coming to the front does nothing when the app may not read the Bloom folder", async () => {
+        fake.state.canRead = false;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        expect(await finder.importArrived()).toBe(false);
+        expect(fake.importFile).not.toHaveBeenCalled();
+    });
+
+    test("the newest book that arrived is given to the book list once, whenever the list asks", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Old.bloompub", 100], ["New.bloompub", 200]], folders: [] });
+        expect(await finder.takeArrivedBook()).toEqual({ outcome: "none" });
+        await finder.importArrived();
+
+        expect(await finder.takeArrivedBook()).toEqual({
+            outcome: "added",
+            item: { id: "New.bloompub", title: "New.bloompub" },
+        });
+        expect(await finder.takeArrivedBook()).toEqual({ outcome: "none" });
+    });
+
+    test("searches that overlap run one after the other, so a book is added once", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
+        await Promise.all([finder.importArrived(), finder.importLostBooks({ pickFolder: false })]);
+        expect(imported()).toEqual(["A.bloompub"]);
+    });
+});
+
+describe("what is offered on first run", () => {
+    test("the first run offers the Bloom folder when it exists and the app may not read it", async () => {
+        expect(await finder.takeFirstRunOffer()).toEqual({ offer: true });
+    });
+
+    test("a later run offers nothing", async () => {
+        await finder.takeFirstRunOffer();
+        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+    });
+
+    test("the first run offers nothing when there is no Bloom folder", async () => {
+        fake.state.exists = false;
+        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+    });
+
+    test("the first run offers nothing when the app may read the Bloom folder already", async () => {
+        fake.state.canRead = true;
+        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+    });
+
+    test("getOldBloomFolder says whether the folder exists and whether the app may read it", async () => {
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: false });
+        fake.state.picked = OLD_BLOOM_FOLDER_TREE;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [], folders: [] });
+        await finder.importLostBooks({ pickFolder: true });
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true });
+    });
+});

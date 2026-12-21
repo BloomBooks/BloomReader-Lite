@@ -25,13 +25,15 @@ export type HostHandlers = Pick<
     | "getDownloads"
     | "cancelDownloads"
     | "showToast"
-    | "setSelecting"
-    | "setDrawerOpen"
-    | "setShelfOpen"
+    | "setHandlesBack"
     | "importReceivedFile"
     | "openFileFromDevice"
     | "startWifiReceive"
     | "stopWifiReceive"
+    | "getOldBloomFolder"
+    | "takeFirstRunOffer"
+    | "importLostBooks"
+    | "takeArrivedBook"
 > & { bookOpened(bookPath: string): void };
 
 /**
