@@ -40,9 +40,10 @@ export const ReaderFrame: FunctionComponent<{
         window.addEventListener("message", receive);
         const client = backend();
         const unsubscribe = [
-            client.on("toBloomPlayer", ({ message }) =>
-                frameRef.current?.contentWindow?.postMessage(message, "*")
-            ),
+            client.on("toBloomPlayer", ({ message }) => {
+                console.log(`[ReaderFrame] To Bloom Player: ${message.slice(0, 80)}`);
+                frameRef.current?.contentWindow?.postMessage(message, "*");
+            }),
             client.on("closeBook", onClose),
         ];
         return () => {

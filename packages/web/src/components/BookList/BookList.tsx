@@ -85,6 +85,8 @@ function bloomPlayerUrl(bookIndexUrl: string): string {
         url: bookIndexUrl,
         centerVertically: "true",
         showBackButton: "true",
+        // SPIKE (player frame): in a frame, Bloom Player would otherwise show "more" (an ellipsis) in place of the arrow.
+        backButtonIcon: "arrow",
         allowToggleAppBar: "true",
         initiallyShowAppBar: "false",
         hideFullScreenButton: "true",
