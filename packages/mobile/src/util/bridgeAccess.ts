@@ -15,6 +15,9 @@ export type BridgeAccess = "full" | "player" | "library" | "none";
  */
 const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
 
+/** The book list's page in the web root folder. */
+const BOOK_LIST_PAGE = "index.html";
+
 /**
  * The bridge methods and events that the app accepts while it shows Bloom Player: the bridge script's consoleLog
  * (WebviewUtil.ts), and showBookList.
@@ -54,14 +57,14 @@ export function bridgeAccess(
     topPageUrl: string
 ): BridgeAccess {
     if (!url) return "none";
-    if (
-        hasBridgeToken &&
-        (url === "null" || isUnderFolder(url, webRootFolder))
-    ) {
-        return isBookList(topPageUrl, webRootFolder) &&
-            (url === "null" || isBookList(url, webRootFolder))
-            ? "full"
-            : "player";
+    // The origin that a current Android WebView gives for every one of the app's pages (see above).
+    const isNullOrigin = url === "null";
+    const senderPath = isNullOrigin ? undefined : pathInFolder(url, webRootFolder);
+    if (hasBridgeToken && (isNullOrigin || senderPath !== undefined)) {
+        const onBookList =
+            pathInFolder(topPageUrl, webRootFolder) === BOOK_LIST_PAGE &&
+            (isNullOrigin || senderPath === BOOK_LIST_PAGE);
+        return onBookList ? "full" : "player";
     }
     return isBloomLibrary(url) ? "library" : "none";
 }
@@ -80,36 +83,25 @@ export function mayHandleBloomPlayerMessage(access: BridgeAccess): boolean {
     return access === "full" || access === "player";
 }
 
-/** Whether the URL is the book list's page, `index.html` in the web root folder, whatever its query. */
-function isBookList(url: string, webRootFolder: string): boolean {
+/**
+ * The path of a `file://` URL inside the folder, such as "index.html" or "bloom-player/bloomplayer.htm", or undefined
+ * when the URL is not a `file://` URL in that folder. Parsing removes "." and ".." segments, so a path that climbs out
+ * of the folder is not in it.
+ */
+function pathInFolder(url: string, folder: string): string | undefined {
     const parsedUrl = parse(url);
-    const parsedFolder = parse(withSlash(webRootFolder));
-    return (
-        !!parsedUrl &&
-        !!parsedFolder &&
-        parsedUrl.protocol === "file:" &&
-        parsedFolder.protocol === "file:" &&
-        parsedUrl.host === parsedFolder.host &&
-        parsedUrl.pathname === parsedFolder.pathname + "index.html"
-    );
-}
-
-function withSlash(folder: string): string {
-    return folder.endsWith("/") ? folder : folder + "/";
-}
-
-function isUnderFolder(url: string, folder: string): boolean {
-    const parsedUrl = parse(url);
-    const parsedFolder = parse(withSlash(folder));
-    if (!parsedUrl || !parsedFolder) return false;
-    if (parsedUrl.protocol !== "file:" || parsedFolder.protocol !== "file:") {
-        return false;
+    const parsedFolder = parse(folder.endsWith("/") ? folder : folder + "/");
+    if (
+        !parsedUrl ||
+        !parsedFolder ||
+        parsedUrl.protocol !== "file:" ||
+        parsedFolder.protocol !== "file:" ||
+        parsedUrl.host !== parsedFolder.host ||
+        !parsedUrl.pathname.startsWith(parsedFolder.pathname)
+    ) {
+        return undefined;
     }
-    // Parsing has removed "." and ".." segments, so a path that climbs out of the folder no longer starts with it.
-    return (
-        parsedUrl.host === parsedFolder.host &&
-        parsedUrl.pathname.startsWith(parsedFolder.pathname)
-    );
+    return parsedUrl.pathname.slice(parsedFolder.pathname.length);
 }
 
 function isBloomLibrary(url: string): boolean {
