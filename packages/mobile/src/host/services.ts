@@ -11,27 +11,16 @@ import { createWifiReceiver, wifiDevice } from "../storage/wifiReceive";
 
 /**
  * The native host's services, one of each for the app's life, as `sharing` is. Each is made by a `create…(device)`
- * factory, so that a desktop or browser backend can make the same service with a device of its own. None needs React;
- * WebviewHost, which does, uses `watchDownloading`.
+ * factory, so that a desktop or browser backend can make the same service with a device of its own. None needs React.
  */
 
 /** Carries the bridge's messages to and from the book list's page. WebviewHost gives it the WebView. */
 export const transport = createWebViewHostTransport();
 
-const downloadWatchers = new Set<(downloading: boolean) => void>();
-
-/** Calls `watcher` with whether any download runs, each time the downloads change. Returns a function that stops it. */
-export function watchDownloading(watcher: (downloading: boolean) => void): () => void {
-    downloadWatchers.add(watcher);
-    return () => downloadWatchers.delete(watcher);
-}
-
 /** The downloads from Bloom Library. */
-export const downloads = createDownloadService((params) => {
-    sendEvent(transport, "downloadsChanged", params);
-    const downloading = params.downloads.titles.length > 0;
-    downloadWatchers.forEach((watcher) => watcher(downloading));
-});
+export const downloads = createDownloadService((params) =>
+    sendEvent(transport, "downloadsChanged", params)
+);
 
 /** Adds the files that other apps send and that the user picks. */
 export const fileOpener = createFileOpener();

@@ -37,6 +37,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         deleteBook: async () => {},
         deleteShelf: async () => {},
         setHandlesBack: async () => {},
+        setDownloadStripShown: async () => {},
         getAppVersion: async () => ({ version: "1.0.0" }),
         openExternally: async () => {},
         takeArrivals: async () => [],

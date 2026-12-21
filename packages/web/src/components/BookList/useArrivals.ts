@@ -50,7 +50,7 @@ function scrollToTop(row: Element) {
  * The books and shelves that arrive in the book list: from Bloom Library, from a file that another app sent or that the
  * user picked, from the `Bloom` folder, from a search for lost books, and over WiFi. As in the existing Bloom Reader,
  * the item that arrived last is highlighted until another arrives or a selection starts, and the list scrolls to it,
- * with a message.
+ * with a message; a download's message shows in the download strip (see DownloadBar).
  * @param list The rows that the list shows, so that it scrolls to an item once its row is there.
  * @param reading Whether a book covers the list. What arrives meanwhile from another app or the `Bloom` folder waits
  * until the book closes, as the existing Bloom Reader shows it when its book list returns. A download that finishes is
@@ -65,11 +65,16 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
     const scrollToKey = useRef<string | undefined>(undefined);
     const listRef = useRef<HTMLDivElement>(null);
 
-    // A book or shelf that arrived is highlighted and scrolled to, with a message.
+    // A book or shelf that arrived is highlighted and scrolled to.
+    const highlight = useCallback((item: BookOrShelf) => {
+        setArrival({ key: itemKey(item) });
+        scrollToKey.current = itemKey(item);
+    }, []);
+    // Most also show a message. A download's message shows in the download strip (see DownloadBar), which shows below
+    // Bloom Library too.
     const announce = useCallback(
         (item: BookOrShelf) => {
-            setArrival({ key: itemKey(item) });
-            scrollToKey.current = itemKey(item);
+            highlight(item);
             showMessage(
                 intl.formatMessage(
                     { id: "app.bookList.bookAdded" },
@@ -77,7 +82,7 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
                 )
             );
         },
-        [intl]
+        [intl, highlight]
     );
     // One that arrived from Bloom Library or from a file also plays the arrival sound. The screen that receives books
     // over WiFi plays it itself, as each book arrives.
@@ -140,21 +145,20 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         [arrive, intl]
     );
 
-    // An effect, because the downloads and the files that other apps send arrive in the backend, outside React. It
-    // subscribes again when the UI language changes, because the messages that it shows are in that language.
-    // DownloadBar shows how the downloads go.
+    // An effect, because the downloads and the files that other apps send arrive in the backend, outside React.
+    // DownloadBar shows how the downloads go, and their messages.
     useEffect(() => {
         const client = backend();
         const unsubscribe = [
-            client.on("downloadsChanged", ({ added, failed }) => {
-                if (added) arrive(added);
-                else if (failed)
-                    showMessage(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
+            client.on("downloadsChanged", ({ added }) => {
+                if (!added) return;
+                playArrivalSound();
+                highlight(added);
             }),
             client.on("arrivalsWaiting", () => takeArrivals()),
         ];
         return () => unsubscribe.forEach((stop) => stop());
-    }, [intl, arrive]);
+    }, [highlight]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.

@@ -323,7 +323,9 @@ export const BookList: FunctionComponent = () => {
                         <FormattedMessage id="get_more_books" />
                     </Button>
                 </div>
-                <DownloadBar />
+                <DownloadBar
+                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                />
             </div>
 
             {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}

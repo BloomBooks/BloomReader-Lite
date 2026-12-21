@@ -23,6 +23,7 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection: async () => ({ books: [], shelves: [] }),
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             getAppVersion: async () => ({ version: "1.0.0" }),
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,
@@ -37,7 +38,11 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
-vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
+vi.mock("../../api/userMessages", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    showMessage,
+    showProblem,
+}));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

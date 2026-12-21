@@ -360,6 +360,17 @@ export const contract = {
             }),
             result: z.void(),
         },
+
+        // Messages to the user (BL-17544).
+        /**
+         * Tells the backend whether the book list's download strip shows: the progress of the downloads from Bloom
+         * Library, the bar that says that they are complete, or a download's message. While it does, Bloom Library
+         * stops short of the bottom of the screen, so that the strip shows below it.
+         */
+        setDownloadStripShown: {
+            params: z.object({ shown: z.boolean() }),
+            result: z.void(),
+        },
     },
     backendEvents: {
         collectionChanged: bookCollectionSchema,

@@ -29,6 +29,7 @@ vi.mock("../../api/backend", () => ({
             getBookCollection: async () => ({ books: [moon, elephant, owl], shelves: [animals, birds] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
             shareBook,
@@ -42,7 +43,11 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
-vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
+vi.mock("../../api/userMessages", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    showMessage,
+    showProblem,
+}));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

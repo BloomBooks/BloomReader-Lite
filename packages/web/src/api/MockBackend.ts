@@ -102,6 +102,8 @@ const mockHandlers: Handlers = {
         console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
     setHandlesBack: () => {},
+    // A browser shows the book list alone, so the strip needs no room.
+    setDownloadStripShown: () => {},
 
     // The web app's own version, since a browser has no app to ask.
     getAppVersion: () => ({ version: webVersion }),

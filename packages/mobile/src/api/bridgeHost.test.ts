@@ -144,6 +144,7 @@ function hostAndPage(
         bridgeHandlers(getCollection, {
             showBookList,
             setHandlesBack: vi.fn(),
+            setDownloadStripShown: vi.fn(),
         })
     );
     const client = createClient(createWebViewPageTransport(window), {

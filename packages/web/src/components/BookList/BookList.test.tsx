@@ -11,12 +11,14 @@ import { BookList } from "./BookList";
 
 const {
     listeners,
-    showMessage, showProblem,
+    showMessage,
+    showProblem,
     getBookCollection,
     openBook,
     takeArrivals,
     openFileFromDevice,
     setHandlesBack,
+    showBookListRequest,
     reading,
 } = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
@@ -28,6 +30,7 @@ const {
     takeArrivals: vi.fn(),
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
+    showBookListRequest: vi.fn(async () => {}),
     // What the reader tells the backend.
     reading: {
         getPageData: vi.fn(),
@@ -46,6 +49,8 @@ vi.mock("../../api/backend", () => ({
             takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
             setHandlesBack,
+            setDownloadStripShown: async () => {},
+            showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,
             getAppVersion: async () => ({ version: "1.0.0" }),
@@ -60,7 +65,11 @@ vi.mock("../../api/backend", () => ({
         },
     }),
 }));
-vi.mock("../../api/userMessages", () => ({ showMessage, showProblem }));
+vi.mock("../../api/userMessages", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    showMessage,
+    showProblem,
+}));
 
 // Tells React that act() wraps each update here, as in a test renderer.
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -89,6 +98,7 @@ const noDownloads = { titles: [], progress: 0 };
 beforeEach(async () => {
     listeners.clear();
     showMessage.mockClear();
+    showBookListRequest.mockClear();
     showProblem.mockClear();
     play.mockClear();
     vi.stubGlobal(
@@ -141,9 +151,12 @@ const row = (bookId: string) =>
 const highlighted = (bookId: string) =>
     getComputedStyle(row(bookId)).backgroundColor === Color.newBookHighlight;
 
-test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and message", () => {
+const downloadStrip = () => container.querySelector('[role="status"]')?.textContent;
+
+test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and its message in the download strip", () => {
     send("downloadsChanged", { added: spider, downloads: noDownloads });
-    expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
+    expect(downloadStrip()).toContain("Spider added or updated");
+    expect(showMessage).not.toHaveBeenCalled();
     expect(play).toHaveBeenCalledOnce();
     // The collection that holds the book has not come yet.
     expect(scrollTo).not.toHaveBeenCalled();
@@ -178,9 +191,10 @@ test("the highlighted book, downloaded again after its collection came, is scrol
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
-test("a download that fails says so", () => {
+test("a download that fails says so in the download strip", () => {
     send("downloadsChanged", { downloads: noDownloads, failed: true });
-    expect(showMessage).toHaveBeenCalledWith("A problem occurred while downloading that book.");
+    expect(downloadStrip()).toContain("A problem occurred while downloading that book.");
+    expect(showMessage).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
 });
 
@@ -480,7 +494,22 @@ describe("a book open in Bloom Player's frame", () => {
         play.mockClear();
         await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
         expect(play).toHaveBeenCalledOnce();
-        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
+        expect(downloadStrip()).toContain("Spider added or updated");
         expect(frame()).not.toBeNull();
     });
+});
+
+test("READ NOW in the download strip leaves Bloom Library and opens the book that was downloaded", async () => {
+    openBook.mockResolvedValue({ url: "file:///books/Spider/Spider.htm" });
+    send("downloadsChanged", { downloads: { titles: ["Spider"], progress: 0.5 } });
+    send("downloadsChanged", { added: spider, downloads: noDownloads });
+    send("collectionChanged", collection(moon, spider));
+    const readNow = [...container.querySelectorAll<HTMLElement>('[role="status"] button')].find(
+        (b) => b.textContent === "Read Now"
+    )!;
+    await act(async () => readNow.click());
+    expect(showBookListRequest).toHaveBeenCalledOnce();
+    expect(openBook).toHaveBeenCalledWith({ bookId: "book-2" });
+    expect(document.querySelector("iframe")).not.toBeNull();
+    expect(downloadStrip()).toBeUndefined();
 });

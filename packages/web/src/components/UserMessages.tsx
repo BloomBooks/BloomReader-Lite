@@ -28,6 +28,8 @@ export const UserMessages: FunctionComponent = () => {
                     open
                     message={snackbar.text}
                     autoHideDuration={SNACKBAR_MS}
+                    // Above the download strip, while it shows (see DownloadBar).
+                    sx={{ marginBottom: "var(--download-strip-height, 0px)" }}
                     // A touch elsewhere does not take it away, as it does not take away an Android toast.
                     onClose={(_event, reason) => {
                         if (reason !== "clickaway") dismissUserMessage(snackbar);
