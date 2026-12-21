@@ -1,13 +1,12 @@
 import type { BookCollection } from "../models/BookCollection";
 import {
     type Book,
-    getParentShelfId,
     isShelf,
     recursiveListForShelf,
-    ShelfLike,
     tagsOf,
 } from "../models/BookOrShelf";
-import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
+import { decodeIfEncoded } from "../util/FileUtil";
+import { bookTitle } from "./bookMeta";
 
 // The collection as a backend stores it, and the rules that change it. Each function takes data and gives data; the
 // backend reads and writes the files and the stored lists.
@@ -148,49 +147,17 @@ export function isUpToDate(
 }
 
 /**
- * The collection may come from more than one folder, and two of them may hold a file with the same name. Of two books
- * that the frontend would show in the same place (on the same shelf, or at the top level) whose files have the same
- * name, keeps only the newer, in the place of the first.
- */
-export function removeDuplicateBooks(
-    books: StoredBook[],
-    shelves: ShelfLike[]
-): StoredBook[] {
-    const shelfIds = new Set(shelves.map((shelf) => shelf.id));
-    const indexByKey = new Map<string, number>();
-    const kept: StoredBook[] = [];
-    for (const book of books) {
-        // As in goesOnShelf, a book whose shelf the collection lacks is shown at the top level.
-        const parentShelfId = getParentShelfId(book.tags);
-        const shownOn =
-            parentShelfId !== null && shelfIds.has(parentShelfId)
-                ? parentShelfId
-                : null;
-        const key = JSON.stringify([shownOn, nameFromPath(book.filepath)]);
-        const index = indexByKey.get(key);
-        if (index === undefined) {
-            indexByKey.set(key, kept.length);
-            kept.push(book);
-        } else if (book.modifiedAt > kept[index].modifiedAt) {
-            kept[index] = book;
-        }
-    }
-    return kept;
-}
-
-/**
- * The collection as the frontend sees it: no paths, each book named by the id that `bookId` gives it, and no
- * duplicate books.
+ * The collection as the frontend sees it: no paths, and each book named by the id that `bookId` gives it. Two books
+ * with the same title both appear, as in the existing Bloom Reader.
  */
 export function collectionForFrontend(
     collection: StoredCollection,
     bookId: (book: StoredBook) => string
 ): BookCollection {
     return {
-        books: removeDuplicateBooks(
-            collection.books,
-            collection.shelves
-        ).map((book) => bookForFrontend(book, bookId(book))),
+        books: collection.books.map((book) =>
+            bookForFrontend(book, bookId(book))
+        ),
         shelves: collection.shelves.map((shelf) => ({
             id: shelf.id,
             label: shelf.label,
@@ -200,11 +167,14 @@ export function collectionForFrontend(
     };
 }
 
-/** One book as the frontend sees it, named by `id`. */
+/**
+ * One book as the frontend sees it, named by `id`. A book stored before its title rule named an untitled book by its
+ * file still has an empty title, so the rule applies here too.
+ */
 export function bookForFrontend(book: StoredBook, id: string): Book {
     return {
         id,
-        title: book.title,
+        title: bookTitle(book.title, book.filepath),
         allTitles: book.allTitles,
         features: book.features,
         hasThumbnail: !!book.thumbPath,

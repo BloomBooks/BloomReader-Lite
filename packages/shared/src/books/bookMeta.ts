@@ -1,4 +1,5 @@
 import { BookFeatures } from "../models/BookOrShelf";
+import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import type { StoredBook } from "./storedCollection";
 
 /** What the collection takes from a book's meta.json. */
@@ -51,6 +52,20 @@ export function hasAudioSentences(html: string): boolean {
     return html.includes("audio-sentence");
 }
 
+/**
+ * A book's title: the `title` of its meta.json, or when that is empty, as in the existing Bloom Reader, the name of its
+ * file, decoded and without its extension.
+ */
+export function bookTitle(title: string | undefined, filepath: string): string {
+    return (
+        title ||
+        decodeIfEncoded(nameFromPath(filepath)).replace(
+            /\.(bloompub|bloomd)$/i,
+            ""
+        )
+    );
+}
+
 /** What a backend stores about a book, from its meta.json and what the backend found in its files. */
 export function storedBook({
     filepath,
@@ -67,7 +82,7 @@ export function storedBook({
 }): StoredBook {
     return {
         filepath,
-        title: meta.title,
+        title: bookTitle(meta.title, filepath),
         allTitles: meta.allTitles,
         tags: meta.tags,
         features,

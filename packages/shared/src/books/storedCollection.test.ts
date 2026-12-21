@@ -8,7 +8,6 @@ import {
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
-    removeDuplicateBooks,
     withoutItems,
     withoutMissingFiles,
 } from "./storedCollection";
@@ -159,54 +158,37 @@ describe("isUpToDate", () => {
     });
 });
 
-describe("removeDuplicateBooks", () => {
-    test("keeps the newer of two books whose files have the same name, in the place of the first", () => {
-        const books = [
-            book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
-            book("file:///Books/Sun.bloompub"),
-            book("file:///Bloom/Moon.bloompub", { modifiedAt: 2 }),
-        ];
-        expect(removeDuplicateBooks(books, []).map((b) => b.filepath)).toEqual([
-            "file:///Bloom/Moon.bloompub",
-            "file:///Books/Sun.bloompub",
-        ]);
-    });
-
-    test("keeps the first of two books of the same age", () => {
-        const books = [
-            book("file:///Books/Moon.bloompub", { title: "first" }),
-            book("file:///Bloom/Moon.bloompub", { title: "second" }),
-        ];
-        expect(removeDuplicateBooks(books, []).map((b) => b.title)).toEqual([
-            "first",
-        ]);
-    });
-
-    test("keeps both of two books with the same file name on different shelves", () => {
-        const books = [
-            book("file:///Books/Moon.bloompub", { tags: ["bookshelf:a"] }),
-            book("file:///Bloom/Moon.bloompub", { tags: ["bookshelf:b"] }),
-        ];
-        expect(
-            removeDuplicateBooks(books, [shelf("a"), shelf("b")])
-        ).toHaveLength(2);
-    });
-
-    test("treats a book on a shelf that the collection lacks as one at the top level", () => {
-        const books = [
-            book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
-            book("file:///Bloom/Moon.bloompub", {
-                modifiedAt: 2,
-                tags: ["bookshelf:missing"],
-            }),
-        ];
-        expect(removeDuplicateBooks(books, []).map((b) => b.filepath)).toEqual([
-            "file:///Bloom/Moon.bloompub",
-        ]);
-    });
-});
-
 describe("collectionForFrontend", () => {
+    test("keeps two books with the same title, or with the same file name in different folders", () => {
+        const collection = {
+            books: [
+                book("file:///Books/Moon.bloompub", { title: "Moon" }),
+                book("file:///Books/Moon 2.bloompub", { title: "Moon" }),
+                book("file:///Bloom/Moon.bloompub", { title: "Moon" }),
+            ],
+            shelves: [],
+        };
+        expect(
+            collectionForFrontend(collection, (b) => b.filepath).books.map(
+                (b) => b.id
+            )
+        ).toEqual([
+            "file:///Books/Moon.bloompub",
+            "file:///Books/Moon 2.bloompub",
+            "file:///Bloom/Moon.bloompub",
+        ]);
+    });
+
+    test("names a book stored with an empty title by its file", () => {
+        const collection = {
+            books: [book("file:///Books/The%20Moon.bloompub", { title: "" })],
+            shelves: [],
+        };
+        expect(
+            collectionForFrontend(collection, (b) => b.filepath).books[0].title
+        ).toBe("The Moon");
+    });
+
     test("gives no paths, names each book by its id, and says whether it has a thumbnail", () => {
         const collection = {
             books: [
@@ -274,20 +256,5 @@ describe("collectionForFrontend", () => {
             ["bookshelf:a"],
         ]);
         expect(result.shelves[0].tags).toEqual([]);
-    });
-
-    test("leaves out duplicate books", () => {
-        const collection = {
-            books: [
-                book("file:///Books/Moon.bloompub", { modifiedAt: 1 }),
-                book("file:///Bloom/Moon.bloompub", { modifiedAt: 2 }),
-            ],
-            shelves: [],
-        };
-        expect(
-            collectionForFrontend(collection, (b) => b.filepath).books.map(
-                (b) => b.id
-            )
-        ).toEqual(["file:///Bloom/Moon.bloompub"]);
     });
 });

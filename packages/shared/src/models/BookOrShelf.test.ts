@@ -32,12 +32,9 @@ test("isShelf tells a shelf from a book, though both have an id", () => {
 });
 
 describe("displayName", () => {
-    test("of a book is its title in the user's language, or its title", () => {
-        expect(displayName(book("b", { allTitles: { en: "English" } }))).toBe(
-            "English"
-        );
+    test("of a book is its title, whatever titles allTitles holds", () => {
         expect(
-            displayName(book("b", { title: "Title", allTitles: { fr: "Titre" } }))
+            displayName(book("b", { title: "Title", allTitles: { en: "English" } }))
         ).toBe("Title");
     });
 
@@ -88,7 +85,7 @@ test("sortedListForShelf sorts shelves and books together by the name the user s
     const collection: BookCollection = {
         books: [
             book("b1", { title: "Cat" }),
-            book("b2", { title: "zz", allTitles: { en: "Apple" } }),
+            book("b2", { title: "Apple" }),
         ],
         shelves: [shelf("s", { label: [{ en: "Bird" }] })],
     };
@@ -96,5 +93,21 @@ test("sortedListForShelf sorts shelves and books together by the name the user s
         "b2",
         "s",
         "b1",
+    ]);
+});
+
+test("sortedListForShelf puts Book 2 before Book 10, and keeps the given order of books with the same title", () => {
+    const collection: BookCollection = {
+        books: [
+            book("first", { title: "Book 10" }),
+            book("second", { title: "book 2" }),
+            book("third", { title: "Book 10" }),
+        ],
+        shelves: [],
+    };
+    expect(sortedListForShelf(undefined, collection).map((i) => i.id)).toEqual([
+        "second",
+        "first",
+        "third",
     ]);
 });
