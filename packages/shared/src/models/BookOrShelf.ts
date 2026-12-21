@@ -44,7 +44,6 @@ export function isShelf<B extends object, S extends { label: unknown }>(
     return "label" in bookOrShelf;
 }
 
-// If you update this enum, increment COLLECTION_FORMAT_VERSION in packages/mobile/src/models/BookCollection.ts
 export enum BookFeatures {
     talkingBook = "talkingBook",
     blind = "blind",

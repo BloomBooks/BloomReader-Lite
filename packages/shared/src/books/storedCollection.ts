@@ -12,7 +12,7 @@ import { nameFromPath } from "../util/FileUtil";
 // backend reads and writes the files and the stored lists.
 
 // A backend that stores StoredBook and StoredShelf as they are must give its stored format a version, and change it
-// when they change (as packages/mobile does with COLLECTION_FORMAT_VERSION).
+// when they change. packages/mobile stores no version yet.
 
 /** What a backend stores about a book. The frontend never sees `filepath` or `thumbPath`. */
 export interface StoredBook {

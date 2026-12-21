@@ -1,7 +1,6 @@
 import { htmlFileOfBook } from "@shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
-import SingletonPromise from "./SingletonPromise";
 
 /**
  * Deletes a directory or file
@@ -24,36 +23,6 @@ export function safeUnlink(path: string): void {
             )}`,
         });
     }
-}
-
-// PermissionsAndroid module can't handle overlapping requests
-// and that would be annoying for the user, so we use a SingletonPromise
-// to give the same answer to all requests
-const singletonPromise = new SingletonPromise<string>(requestStoragePermission);
-
-export async function readExternalBloomDir(): Promise<string> {
-    return singletonPromise.getPromise();
-}
-
-// Using the external storage (including the traditional Bloom folder)
-// requires user permission at runtime.
-// This method checks for permission (requesting it if necessary) and
-// if permission is granted, returns the path to the folder
-// otherwise it throws "External Storage Permission Refused"
-async function requestStoragePermission(): Promise<string> {
-    throw "External Storage Permission Not Implemented";
-
-    // TODO: Look into me
-    // const permissions = [
-    //   PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
-    //   PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE
-    // ];
-    // const result = await PermissionsAndroid.requestMultiple(permissions);
-    // if (result[permissions[0]] == PermissionsAndroid.RESULTS.GRANTED) {
-    //   return externalBloomDirPath;
-    // } else {
-    //   throw "External Storage Permission Refused";
-    // }
 }
 
 export function isBookFile(filePath: string): boolean {

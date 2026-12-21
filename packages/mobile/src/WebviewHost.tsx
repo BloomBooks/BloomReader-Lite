@@ -2,7 +2,13 @@ import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
-import { FunctionComponent, useCallback, useEffect, useState } from "react";
+import {
+    FunctionComponent,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import { BackHandler, StyleSheet } from "react-native";
 // import { Snackbar } from "react-native-paper";
 import { WebView } from "react-native-webview";
@@ -13,7 +19,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { bridgeEventHandlers, useBridgeHandlers } from "./api/api";
+import { bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
 import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage";
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
@@ -21,6 +27,7 @@ import { createWebViewHostTransport } from "./api/webViewHostTransport";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
 import {
+    getCurrentCollection,
     importBookToCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
@@ -49,6 +56,10 @@ export const WebviewHost: FunctionComponent = () => {
     const [pageTitle, setPageTitle] = useState("");
     const [canGoBack, setCanGoBack] = useState(false);
     const screen = screenAt(activeUrl);
+    // The page that the WebView shows, for deciding which messages to accept. A ref, set as each navigation starts,
+    // because a page may post before React renders with the new activeUrl, and its message must not be judged by the
+    // page before.
+    const topPageUrl = useRef(activeUrl);
 
     const [downloadStarted, setDownloadStarted] = React.useState(false);
     const [downloadProgress, setDownloadProgress] = React.useState(0);
@@ -106,7 +117,6 @@ export const WebviewHost: FunctionComponent = () => {
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
     const [transport] = useState(createWebViewHostTransport);
-    const handlers = useBridgeHandlers(showBookList);
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -116,12 +126,17 @@ export const WebviewHost: FunctionComponent = () => {
         [transport, webviewRef]
     );
 
-    // The server subscribes to the transport, which is a system outside React, and its handlers read the current
-    // collection, so it is made again when they change and stopped when the component goes.
-    useEffect(() => {
-        const server = createServer(transport, handlers, bridgeEventHandlers);
+    // An effect, because the server subscribes to the transport, which is a system outside React. It is made once and
+    // stopped when the component goes: its handlers read the collection when each request arrives, and showBookList
+    // never changes.
+    useMountEffect(() => {
+        const server = createServer(
+            transport,
+            bridgeHandlers(getCurrentCollection, showBookList),
+            bridgeEventHandlers
+        );
         return server.close;
-    }, [transport, handlers]);
+    });
 
     useEffect(() => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
@@ -216,6 +231,7 @@ export const WebviewHost: FunctionComponent = () => {
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
+                    topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                     setCanGoBack(event.canGoBack);
                     // Until a page has a title, Android gives its address.
@@ -230,6 +246,7 @@ export const WebviewHost: FunctionComponent = () => {
                         event.nativeEvent,
                         Locations.WebRootFolder,
                         BRIDGE_TOKEN,
+                        topPageUrl.current,
                         {
                             bridge: transport.deliver,
                             bloomPlayer: (data) =>

@@ -2,13 +2,13 @@ import vm from "node:vm";
 import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
+import type { StoredCollection } from "@shared/books/storedCollection";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const { thumbnails } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
 }));
 
-vi.mock("../BloomContext", () => ({ BloomContext: {} }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
@@ -79,7 +79,10 @@ afterEach(() => {
  * The native host and a page in a fake WebView, joined as in the app: the page posts through window.postMessage, and
  * the host injects scripts that run in the page.
  */
-function hostAndPage(showBookList = vi.fn()) {
+function hostAndPage(
+    showBookList = vi.fn(),
+    getCollection = (): StoredCollection => storedCollection
+) {
     const window = {
         location: { protocol: "file:" },
         postMessage: (message: string) => hostTransport.deliver(message),
@@ -91,7 +94,7 @@ function hostAndPage(showBookList = vi.fn()) {
     };
     const hostTransport = createWebViewHostTransport();
     hostTransport.setWebView(webView);
-    createServer(hostTransport, bridgeHandlers(storedCollection, showBookList));
+    createServer(hostTransport, bridgeHandlers(getCollection, showBookList));
     const client = createClient(createWebViewPageTransport(window), {
         timeoutMs: 1000,
     });
@@ -100,6 +103,19 @@ function hostAndPage(showBookList = vi.fn()) {
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
+    await expect(client.methods.getBookCollection()).resolves.toEqual(
+        collection
+    );
+});
+
+test("each request gets the collection as it is when the request arrives", async () => {
+    let current: StoredCollection = { books: [], shelves: [] };
+    const { client } = hostAndPage(vi.fn(), () => current);
+    await expect(client.methods.getBookCollection()).resolves.toEqual({
+        books: [],
+        shelves: [],
+    });
+    current = storedCollection;
     await expect(client.methods.getBookCollection()).resolves.toEqual(
         collection
     );
