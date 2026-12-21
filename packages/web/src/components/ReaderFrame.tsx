@@ -65,6 +65,12 @@ export const ReaderFrame: FunctionComponent<{
                         .setBookOrientation({ canRotate: message.canRotate, landscape: message.landscape })
                         .catch(warn("Could not set the book's orientation."));
                     break;
+                case "showNavBar":
+                case "hideNavBar":
+                    methods
+                        .setNavBarShowing({ showing: message.messageType === "showNavBar" })
+                        .catch(warn("Could not show or hide the navigation bar."));
+                    break;
             }
         };
         window.addEventListener("message", receive);

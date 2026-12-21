@@ -19,4 +19,6 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     displayName(uri: string): string | null;
     /** Asks for the screen's orientation, as the existing Bloom Reader's reader screen does (see readerScreen.ts). */
     requestOrientation(orientation: Orientation): Promise<void>;
+    /** Shows or hides the status bar and the navigation bar, as the existing Bloom Reader's reader screen does. */
+    setSystemBars(statusBar: boolean, navigationBar: boolean): Promise<void>;
 }>("BloomReaderAndroid");

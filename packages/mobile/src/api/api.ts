@@ -75,6 +75,7 @@ export function bridgeHandlers(
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,
         setBookOrientation: (properties) => readerScreen.bookProperties(properties),
+        setNavBarShowing: ({ showing }) => readerScreen.navBar(showing),
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),

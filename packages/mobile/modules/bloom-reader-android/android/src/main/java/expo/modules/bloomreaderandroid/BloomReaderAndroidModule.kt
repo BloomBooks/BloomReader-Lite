@@ -7,6 +7,9 @@ import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -111,5 +114,34 @@ class BloomReaderAndroidModule : Module() {
         else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
       }
     }.runOnQueue(Queues.MAIN)
+
+    // Shows or hides the status bar and the navigation bar, as the existing Bloom Reader's ReaderActivity does with
+    // SYSTEM_UI_FLAG_IMMERSIVE_STICKY: a hidden bar shows for a moment when the user swipes from its edge. Before
+    // Android 11 it uses the same flags, and keeps the decor view's other flags, which edge-to-edge layout sets.
+    AsyncFunction("setSystemBars") { statusBar: Boolean, navigationBar: Boolean ->
+      val window = appContext.throwingActivity.window
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val controller = window.insetsController ?: return@AsyncFunction
+        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val show = (if (statusBar) WindowInsets.Type.statusBars() else 0) or
+          (if (navigationBar) WindowInsets.Type.navigationBars() else 0)
+        val hide = (WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()) and show.inv()
+        if (show != 0) controller.show(show)
+        if (hide != 0) controller.hide(hide)
+      } else {
+        setSystemUiFlags(window.decorView, statusBar, navigationBar)
+      }
+    }.runOnQueue(Queues.MAIN)
+  }
+
+  // The existing Bloom Reader's flags, before Android 11. The decor view's other flags stay as they are.
+  @Suppress("DEPRECATION")
+  private fun setSystemUiFlags(decorView: View, statusBar: Boolean, navigationBar: Boolean) {
+    var flags = 0
+    if (!statusBar) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
+    if (!navigationBar) flags = flags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    if (flags != 0) flags = flags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    val ours = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    decorView.systemUiVisibility = (decorView.systemUiVisibility and ours.inv()) or flags
   }
 }

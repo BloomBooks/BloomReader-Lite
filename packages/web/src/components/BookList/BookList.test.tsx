@@ -35,6 +35,7 @@ const {
         updateReadingReport: vi.fn(async (_params: unknown) => {}),
         bookClosed: vi.fn(async () => {}),
         setBookOrientation: vi.fn(async (_params: unknown) => {}),
+        setNavBarShowing: vi.fn(async (_params: unknown) => {}),
     },
 }));
 vi.mock("../../api/backend", () => ({
@@ -401,6 +402,13 @@ describe("a book open in Bloom Player's frame", () => {
         await openMoon();
         postToList({ messageType: "reportBookProperties", params: { canRotate: false, landscape: true } });
         expect(reading.setBookOrientation).toHaveBeenCalledWith({ canRotate: false, landscape: true });
+    });
+
+    test("Bloom Player's showNavBar and hideNavBar go to the backend, which shows or hides the navigation bar", async () => {
+        await openMoon();
+        postToList({ messageType: "showNavBar" });
+        postToList({ messageType: "hideNavBar" });
+        expect(reading.setNavBarShowing.mock.calls).toEqual([[{ showing: true }], [{ showing: false }]]);
     });
 
     test("once Bloom Player has loaded, it gets back what the book's pages stored, and its console errors go to the log", async () => {

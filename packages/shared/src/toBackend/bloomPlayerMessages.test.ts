@@ -51,6 +51,10 @@ describe("readBloomPlayerMessage", () => {
         ).toEqual({ messageType: "reportBookProperties", canRotate: false, landscape: true });
     });
 
+    test.each(["showNavBar", "hideNavBar"])("reads %s", (messageType) => {
+        expect(readBloomPlayerMessage(JSON.stringify({ messageType }))).toEqual({ messageType });
+    });
+
     test.each([
         [{ messageType: "reportBookProperties" }],
         [{ messageType: "reportBookProperties", params: null }],
@@ -68,7 +72,7 @@ describe("readBloomPlayerMessage", () => {
     });
 
     test.each([
-        [{ messageType: "hideNavBar" }],
+        [{ messageType: "playbackComplete", params: {} }],
         [{ messageType: "storePageData", value: 1 }],
         ["not JSON"],
         ["7"],

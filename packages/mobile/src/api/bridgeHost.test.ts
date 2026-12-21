@@ -29,7 +29,7 @@ const { services, readingReport } = vi.hoisted(() => ({
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
-        readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), bookClosed: vi.fn() },
+        readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
         pageData: {
             get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
             store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
@@ -222,6 +222,8 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.bookOpened).toHaveBeenCalledOnce();
     await client.methods.setBookOrientation({ canRotate: false, landscape: true });
     expect(services.readerScreen.bookProperties).toHaveBeenCalledWith({ canRotate: false, landscape: true });
+    await client.methods.setNavBarShowing({ showing: true });
+    expect(services.readerScreen.navBar).toHaveBeenCalledWith(true);
     await client.methods.bookClosed();
     expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
     appPageEnded();

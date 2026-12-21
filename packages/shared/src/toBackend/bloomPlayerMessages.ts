@@ -8,7 +8,8 @@ export type BloomPlayerMessage =
     | LogErrorMessage
     | BackButtonClickedMessage
     | StorePageDataMessage
-    | ReportBookPropertiesMessage;
+    | ReportBookPropertiesMessage
+    | NavBarMessage;
 
 /**
  * An analytics event to send now, such as "BookOrShelf opened" or a quiz's result. `params` are the event's
@@ -59,6 +60,12 @@ export type ReportBookPropertiesMessage = {
     landscape: boolean;
 };
 
+/**
+ * Bloom Player showed its app bar (`showNavBar`), with which the device's navigation bar shows, or hid it
+ * (`hideNavBar`), with which the navigation bar hides.
+ */
+export type NavBarMessage = { messageType: "showNavBar" } | { messageType: "hideNavBar" };
+
 /** Bloom Player's page, in the folder that holds the book list. */
 export const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
 
@@ -70,7 +77,7 @@ export type ToBloomPlayerMessage =
 
 /**
  * Reads what Bloom Player posted: its JSON text, or an object. Gives undefined for a message that the app does not
- * handle (such as `hideNavBar`) and for anything that is not a message. As in the existing Bloom Reader, an
+ * handle (such as `playbackComplete`) and for anything that is not a message. As in the existing Bloom Reader, an
  * analytics message without a text `event` or an object `params`, and a `reportBookProperties` without the booleans
  * `params.canRotate` and `params.landscape`, are logged and dropped. The params are a copy, which the app may change.
  */
@@ -88,6 +95,8 @@ export function readBloomPlayerMessage(posted: unknown): BloomPlayerMessage | un
     const { messageType } = fields;
     switch (messageType) {
         case "backButtonClicked":
+        case "showNavBar":
+        case "hideNavBar":
             return { messageType };
         case "reportBookProperties": {
             const params = typeof fields.params === "object" && fields.params !== null ? fields.params : {};

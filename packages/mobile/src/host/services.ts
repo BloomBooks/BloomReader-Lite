@@ -57,5 +57,5 @@ export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder)
  */
 export const reader = { open: false };
 
-/** How the screen behaves while a book is open: its orientation. */
+/** How the screen behaves while a book is open: its orientation and system bars. */
 export const readerScreen = createReaderScreen();

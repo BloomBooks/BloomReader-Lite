@@ -146,6 +146,8 @@ const mockHandlers: Handlers = {
     bookClosed: () => {},
     // A computer's browser does not rotate.
     setBookOrientation: () => {},
+    // Nor has it system bars.
+    setNavBarShowing: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

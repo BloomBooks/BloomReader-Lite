@@ -370,6 +370,17 @@ export const contract = {
             params: z.object({ canRotate: z.boolean(), landscape: z.boolean() }),
             result: z.void(),
         },
+        // Reader and storage (BL-17544): the system bars while a book is open.
+        /**
+         * Shows or hides the device's navigation bar while a book is open, for Bloom Player's `showNavBar` and
+         * `hideNavBar`, as the existing Bloom Reader does. The status bar stays hidden while a book is open, and both
+         * bars show again when it closes (see `bookClosed`). The choice carries over to the next book that opens while
+         * the app runs. A backend without system bars ignores it.
+         */
+        setNavBarShowing: {
+            params: z.object({ showing: z.boolean() }),
+            result: z.void(),
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
