@@ -52,6 +52,8 @@ allowBuilds:
     electron-winstaller: false
     # Installed only on macOS. The package includes the compiled file that its script would build.
     fsevents: false
+    # Its script only prints a request for donations. @vitejs/plugin-legacy takes its polyfills from it.
+    core-js: false
 
 # On Android, react-native-webview saves a download to the public Downloads folder and never tells the app. The patch
 # makes it send onFileDownload instead when the app handles that event, as it does on iOS, so that the app can download
