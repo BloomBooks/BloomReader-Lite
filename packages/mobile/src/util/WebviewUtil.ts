@@ -43,8 +43,7 @@ window.postMessage = function(data) {
      * its content loads. The app's own pages (file://) get the bridge, which sends each message wrapped with the
      * app's token as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's
      * closure, so the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own
-     * window.postMessage and console, and never sees the token. Bloom Player must not see ParentProxy, because it
-     * would then use it in place of window.postMessage.
+     * window.postMessage and console, and never sees the token.
      * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
      */
     public static appScript(bridgeToken: string): string {
@@ -61,7 +60,8 @@ ${SCRIPT_LAST_LINE}`;
     /**
      * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
      * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
-     * console alone.
+     * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
+     * window.postMessage.
      */
     public static libraryScript(): string {
         return `

@@ -8,13 +8,14 @@ export type BridgeAccess = "full" | "library" | "none";
 
 /**
  * The bridge methods that Bloom Library calls when it is shown in the app. Its `go_home` message becomes a call to
- * showBookList in the bridge script (WebviewUtil.ts).
+ * showBookList in the script of Bloom Library's WebView (WebviewUtil.libraryScript).
  */
 const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
 
 /**
  * Works out the access of the frame that posted a message. This is an allow-list: whatever it does not recognize,
- * including an empty or missing url, gets "none".
+ * including an empty or missing url, gets "none". receiveMessage then allows only "full" from the app's WebView and
+ * only "library" from Bloom Library's.
  *
  * Full access needs the token that only the bridge script in the app's `file://` pages holds (see bridgeToken.ts),
  * and a sender URL that fits those pages. `url` is the `nativeEvent.url` that react-native-webview gives with the
