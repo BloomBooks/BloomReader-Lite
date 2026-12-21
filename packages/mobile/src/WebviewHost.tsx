@@ -42,6 +42,7 @@ import { replaceWhenProcessEnds } from "./util/webViewProcess";
 const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
 const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
+const nextKey = (key: number) => key + 1;
 
 export const WebviewHost: FunctionComponent = () => {
     // The app's WebView shows the book list and Bloom Player. Bloom Library has a WebView of its own, which covers the
@@ -60,11 +61,8 @@ export const WebviewHost: FunctionComponent = () => {
     }>();
     const [downloading, setDownloading] = useState(false);
     // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
-    const [appWebViewKey, replaceAppWebView] = useReducer((key: number) => key + 1, 0);
-    const [libraryWebViewKey, replaceLibraryWebView] = useReducer(
-        (key: number) => key + 1,
-        0
-    );
+    const [appWebViewKey, replaceAppWebView] = useReducer(nextKey, 0);
+    const [libraryWebViewKey, replaceLibraryWebView] = useReducer(nextKey, 0);
     const appScreen = screenAt(activeUrl);
     const screen = library ? "library" : appScreen;
     const coveredByLibrary = library !== undefined && !downloading;
