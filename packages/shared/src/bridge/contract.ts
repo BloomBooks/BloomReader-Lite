@@ -387,7 +387,7 @@ export const contract = {
          * list closes the newest of its book, dialogs, drawer, selection and shelf.
          */
         backPressed: z.object({}),
-        /** A file arrived (see `takeArrivals`): the book list asks for it, once no book is open. */
+        /** A file arrived (see `takeArrivals`): the book list takes it, and shows it once no book is open. */
         arrivalsWaiting: z.object({}),
         /**
          * Another app sent a file. As in the existing Bloom Reader, the book list comes to the front to show it, so it

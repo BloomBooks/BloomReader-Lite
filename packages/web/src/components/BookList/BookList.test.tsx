@@ -450,11 +450,10 @@ describe("a book open in Bloom Player's frame", () => {
         await openMoon();
         takeArrivals.mockClear().mockResolvedValue([{ outcome: "added", item: spider }]);
         await act(async () => send("arrivalsWaiting", {}));
-        expect(takeArrivals).not.toHaveBeenCalled();
+        expect(takeArrivals).toHaveBeenCalledOnce();
         expect(showToast).not.toHaveBeenCalled();
 
         await act(async () => send("backPressed", {}));
-        expect(takeArrivals).toHaveBeenCalledOnce();
         expect(showToast).toHaveBeenCalledWith({ message: "Spider added or updated" });
     });
 
