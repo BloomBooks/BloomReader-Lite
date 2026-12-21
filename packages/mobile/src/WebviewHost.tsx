@@ -139,6 +139,10 @@ export const WebviewHost: FunctionComponent = () => {
         });
         return () => subscription.remove();
     });
+    // An effect, because the arrivals wait outside React: a book found in the Bloom folder while Bloom Library covers
+    // the book list is announced once the list shows (see holdBloomFolderBook).
+    const libraryOpen = library !== undefined;
+    useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
     useMountEffect(() => {

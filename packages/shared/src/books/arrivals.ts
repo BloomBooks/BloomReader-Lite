@@ -8,6 +8,7 @@ import type { BookOrShelf } from "../models/BookOrShelf";
  */
 export function createArrivals(announce: () => void) {
     let waiting: { arrival: Arrival; fromBloomFolder: boolean }[] = [];
+    let holdingBloomFolder = false;
     return {
         /** What became of a file that another app sent. */
         fileSent(arrival: Arrival): void {
@@ -22,14 +23,24 @@ export function createArrivals(announce: () => void) {
         bloomFolderBookAdded(item: BookOrShelf): void {
             waiting = waiting.filter((w) => !w.fromBloomFolder);
             waiting.push({ arrival: { outcome: "added", item }, fromBloomFolder: true });
-            announce();
+            if (!holdingBloomFolder) announce();
         },
 
-        /** What arrived since the last call, oldest first. */
+        /**
+         * Whether the book from the `Bloom` folder waits, unannounced, because Bloom Library covers the book list. As
+         * in the existing Bloom Reader, whose book list hears of the books in the `Bloom` folder only when it comes back
+         * to the front, it is announced once the book list shows again.
+         */
+        holdBloomFolderBook(hold: boolean): void {
+            holdingBloomFolder = hold;
+            if (!hold && waiting.some((w) => w.fromBloomFolder)) announce();
+        },
+
+        /** What arrived since the last call, oldest first, without the book from the `Bloom` folder while it is held. */
         take(): Arrival[] {
-            const taken = waiting.map((w) => w.arrival);
-            waiting = [];
-            return taken;
+            const taken = waiting.filter((w) => !holdingBloomFolder || !w.fromBloomFolder);
+            waiting = waiting.filter((w) => !taken.includes(w));
+            return taken.map((w) => w.arrival);
         },
     };
 }
