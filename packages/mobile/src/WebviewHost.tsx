@@ -106,20 +106,25 @@ export const WebviewHost: FunctionComponent = () => {
 
     // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
     const [selecting, setSelecting] = useState(false);
+    // Whether the book list's navigation drawer or one of its dialogs is showing, as it last said. A page that loads
+    // shows neither.
+    const [drawerOpen, setDrawerOpen] = useState(false);
 
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
         const action = backAction(
             screen,
             library?.canGoBack ?? false,
-            selecting
+            selecting,
+            drawerOpen
         );
         if (action === "leave-app") return false;
-        if (action === "end-selection") sendEvent(transport, "endSelection", {});
+        if (action === "close-drawer") sendEvent(transport, "closeDrawer", {});
+        else if (action === "end-selection") sendEvent(transport, "endSelection", {});
         else if (action === "show-book-list") showBookList();
         else libraryRef.current?.goBack();
         return true;
-    }, [screen, library?.canGoBack, selecting, transport, showBookList]);
+    }, [screen, library?.canGoBack, selecting, drawerOpen, transport, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -158,6 +163,7 @@ export const WebviewHost: FunctionComponent = () => {
             showToast: ({ message }) =>
                 ToastAndroid.show(message, ToastAndroid.SHORT),
             setSelecting: ({ selecting }) => setSelecting(selecting),
+            setDrawerOpen: ({ open }) => setDrawerOpen(open),
             bookOpened: pageData.bookOpened,
         }),
         [showBookList, downloads, pageData]
@@ -271,6 +277,7 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                 }}
+                onLoadStart={() => setDrawerOpen(false)}
                 onLoadEnd={(event) => {
                     // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
                     // again once the page has loaded. In a page that already has it, it does nothing.

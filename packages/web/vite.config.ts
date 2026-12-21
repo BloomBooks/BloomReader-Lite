@@ -1,6 +1,7 @@
 import legacy from "@vitejs/plugin-legacy";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
+import { findPackageJSON } from "node:module";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite-plus";
 import { androidStringsToIcu } from "./scripts/androidStringsToIcu.mts";
@@ -70,6 +71,13 @@ function androidStringsAsMessages(): Plugin {
     };
 }
 
+/** The version of the Bloom Player that scripts/postinstall.mts copies into ./public. */
+function bloomPlayerVersion(): string {
+    const packageJson = findPackageJSON("bloom-player", import.meta.url);
+    if (!packageJson) throw new Error("bloom-player is not installed");
+    return JSON.parse(fs.readFileSync(packageJson, "utf8")).version;
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
@@ -83,6 +91,12 @@ export default defineConfig({
         serveMockData(),
         androidStringsAsMessages(),
     ],
+    define: {
+        // The drawer's header shows them, as the existing Bloom Reader shows its build date and Bloom Player's version.
+        // This bundle is built into each build of the app, so its build date stands for the app's.
+        __BUILD_DATE__: JSON.stringify(new Date().toISOString()),
+        __BLOOM_PLAYER_VERSION__: JSON.stringify(bloomPlayerVersion()),
+    },
     base: "./", // Generate relative path "./foo.css" instead of absolute path "/foo.css". The absolute path doesn't make sense in the Expo context
     build: {
         assetsDir: "./", // Simpler to generate a flat structure rather than one with subfolders.  But it's okay to delete this if needed. Downstream consumers (e.g. Expo's webBundleAssets) may just need more smarts added to them.
