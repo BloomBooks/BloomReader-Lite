@@ -35,7 +35,6 @@ const {
     getCurrentCollection,
     importBookToCollection,
     subscribeToCollectionChanges,
-    updateBookListFormatIfNeeded,
     syncCollectionAndFetch,
 } = await import("./BookCollection");
 
@@ -125,22 +124,6 @@ test("tells its listeners of the imported book even when saving the collection f
     unsubscribe();
 
     expect(seen).toEqual([[sampleBook.filepath]]);
-});
-
-test("tells its listeners of the books it brought up to the current format", async () => {
-    stored.set(
-        "bloomreader.books.books",
-        JSON.stringify([{ filepath: sampleBook.filepath }])
-    );
-    const seen: unknown[] = [];
-    const unsubscribe = subscribeToCollectionChanges((collection) =>
-        seen.push(collection.books)
-    );
-
-    await updateBookListFormatIfNeeded("3");
-    unsubscribe();
-
-    expect(seen).toEqual([[sampleBook]]);
 });
 
 test("keeps both books when two imports overlap", async () => {

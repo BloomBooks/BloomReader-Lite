@@ -2,7 +2,6 @@
 /* oxlint-disable no-unused-vars */
 // import Analytics from "@segment/analytics-react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { readExternalBloomDir } from "./FileUtil";
 // import RNFS from "react-native-fs";
 import { logError } from "./ErrorLog";
 //import { NativeModules } from "react-native";
