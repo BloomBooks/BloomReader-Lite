@@ -3,7 +3,7 @@ import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
 import { FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
+import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -25,7 +25,6 @@ import {
     lostBooks,
     reader,
     transport,
-    watchDownloading,
     wifiReceiver,
 } from "./host/services";
 import {
@@ -51,8 +50,8 @@ const nextKey = (key: number) => key + 1;
 export const WebviewHost: FunctionComponent = () => {
     // The app's WebView shows the book list, which shows Bloom Player in a frame over itself, so that the book list
     // stays loaded underneath with its scroll position and its shelf. Bloom Library has a WebView of its own, which
-    // covers the book list, so that the book list stays loaded underneath with its download progress bar and the book
-    // it highlights. While a download runs, the library's WebView stops short of the bottom, where the bar shows.
+    // covers the book list, so that the book list stays loaded underneath with its download strip and the book it
+    // highlights. While the strip shows, the library's WebView stops short of the bottom, where the strip shows.
     const bloomContext = React.useContext(BloomContext);
     const webviewRef = bloomContext.activeWebviewRef;
     const libraryRef = useRef<WebView<object>>(null);
@@ -70,12 +69,13 @@ export const WebviewHost: FunctionComponent = () => {
     // The page that Bloom Library's WebView shows, which a download names in its analytics event, as the existing
     // Bloom Reader takes it from its WebView when a download starts. A ref, because only the download reads it.
     const libraryPage = useRef("");
-    const [downloading, setDownloading] = useState(false);
+    // Whether the book list's download strip shows, as it last said; Bloom Library leaves room below it for the strip.
+    const [downloadStripShown, setDownloadStripShown] = useState(false);
     // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
     const [appWebViewKey, replaceAppWebView] = useReducer(nextKey, 0);
     const [libraryWebViewKey, replaceLibraryWebView] = useReducer(nextKey, 0);
     const screen = library ? "library" : "book-list";
-    const coveredByLibrary = library !== undefined && !downloading;
+    const coveredByLibrary = library !== undefined && !downloadStripShown;
 
     if (!webviewRef) {
         throw new Error(
@@ -125,8 +125,6 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    // An effect, because the downloads run outside React. Bloom Library's WebView leaves room for the download bar.
-    useMountEffect(() => watchDownloading(setDownloading));
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
     // and each time it comes back to the front, and the book list highlights the newest.
@@ -144,6 +142,10 @@ export const WebviewHost: FunctionComponent = () => {
         });
         return () => subscription.remove();
     });
+    // An effect, because the arrivals wait outside React: a book found in the Bloom folder while Bloom Library covers
+    // the book list is announced once the list shows (see holdBloomFolderBook).
+    const libraryOpen = library !== undefined;
+    useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
     useMountEffect(() => {
@@ -190,8 +192,8 @@ export const WebviewHost: FunctionComponent = () => {
     useMountEffect(() => {
         const handlers = bridgeHandlers(getCurrentCollection, {
             showBookList,
-            showToast: ({ message }) => ToastAndroid.show(message, ToastAndroid.SHORT),
             setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
+            setDownloadStripShown: ({ shown }) => setDownloadStripShown(shown),
         });
         return createServer(transport, handlers, bridgeEventHandlers).close;
     });
@@ -230,8 +232,8 @@ export const WebviewHost: FunctionComponent = () => {
                 // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
                 // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
                 // Android counts a transparent view as not visible to the user; marking the WebView unimportant for
-                // accessibility does not keep its page out of the tree that Maestro reads. While a download runs, its bar
-                // shows below Bloom Library in this WebView, so the WebView stays visible then.
+                // accessibility does not keep its page out of the tree that Maestro reads. While the download strip shows,
+                // it shows below Bloom Library in this WebView, so the WebView stays visible then.
                 style={[styles.webViewStyles, coveredByLibrary && styles.hidden]}
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
@@ -297,7 +299,7 @@ export const WebviewHost: FunctionComponent = () => {
                 <View
                     style={[
                         styles.library,
-                        { bottom: downloading ? DOWNLOAD_BAR_HEIGHT : 0 },
+                        { bottom: downloadStripShown ? DOWNLOAD_BAR_HEIGHT : 0 },
                     ]}
                 >
                     <LibraryBar

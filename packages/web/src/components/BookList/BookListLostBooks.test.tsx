@@ -4,14 +4,16 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/appVersion.testFixture";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showToast, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivals } =
+const { listeners, showMessage, showProblem, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivals } =
     vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
-    showToast: vi.fn(async (_params: { message: string }) => {}),
+    showMessage: vi.fn((_text: string) => {}),
+    showProblem: vi.fn((_text: string, _title?: string) => {}),
     getOldBloomFolder: vi.fn(),
     takeFirstRunOffer: vi.fn(),
     importLostBooks: vi.fn(async (_params: { pickFolder: boolean }): Promise<LostBooks> => ({ outcome: "cancelled" })),
@@ -21,9 +23,9 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection: async () => ({ books: [], shelves: [] }),
-            showToast,
             setHandlesBack,
-            getAppVersion: async () => ({ version: "1.0.0" }),
+            setDownloadStripShown: async () => {},
+            getAppVersion: async () => androidAppVersion("1.0.0"),
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,
             takeFirstRunOffer,
@@ -36,6 +38,11 @@ vi.mock("../../api/backend", () => ({
             return () => set.delete(listener);
         },
     }),
+}));
+vi.mock("../../api/userMessages", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    showMessage,
+    showProblem,
 }));
 
 // Tells React that act() wraps each update here, as in a test renderer.
@@ -69,7 +76,8 @@ async function showBookList() {
 
 beforeEach(() => {
     listeners.clear();
-    showToast.mockClear();
+    showMessage.mockClear();
+    showProblem.mockClear();
     setHandlesBack.mockClear();
     play.mockClear();
     vi.stubGlobal("Audio", vi.fn(function () {
@@ -91,7 +99,7 @@ afterEach(() => {
 const dialog = () => document.querySelector<HTMLElement>(".MuiDialog-paper");
 const button = (label: string) =>
     [...document.querySelectorAll<HTMLElement>(".MuiDialog-paper button")].find((b) => b.textContent === label)!;
-const toasts = () => showToast.mock.calls.map(([{ message }]) => message);
+const toasts = () => showMessage.mock.calls.map(([text]) => text);
 
 /** Waits for MUI's transitions, which take real time, until the condition holds. */
 async function until(condition: () => boolean) {
@@ -220,7 +228,7 @@ describe("Find lost books", () => {
         expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
     });
 
-    test("a book that could not be added says so, and No lost books found does not show", async () => {
+    test("a book that could not be added says so in a dialog, and No lost books found does not show", async () => {
         getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true });
         importLostBooks.mockResolvedValue({
             outcome: "searched",
@@ -228,8 +236,10 @@ describe("Find lost books", () => {
         });
         await showBookList();
         await chooseInDrawer("Find lost books");
-        expect(toasts()).toHaveLength(1);
-        expect(toasts()[0]).toContain("Bad.bloompub");
+        expect(toasts()).toEqual([]);
+        expect(showProblem.mock.calls).toEqual([
+            ['Bloom Reader was not able to read the book Bad.bloompub.', "Failed to import book."],
+        ]);
     });
 
     test("a picker closed without a folder says nothing", async () => {
@@ -257,7 +267,10 @@ describe("Receive books via USB", () => {
         await showBookList();
         await chooseInDrawer("Receive books via USB");
 
-        expect(toasts()).toEqual(["Please send a book from Bloom Editor and then choose this command again"]);
+        expect(toasts()).toEqual([]);
+        expect(showProblem.mock.calls).toEqual([
+            ["Please send a book from Bloom Editor and then choose this command again"],
+        ]);
         expect(dialog()).toBeNull();
     });
 

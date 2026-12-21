@@ -95,8 +95,6 @@ const mockHandlers: Handlers = {
     // The mock backend downloads nothing.
     cancelDownloads: () => {},
 
-    showToast: ({ message }) => console.info(`[toast] ${message}`),
-
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>
         console.info(`The mock backend does not delete "${bookId}".`),
@@ -104,9 +102,16 @@ const mockHandlers: Handlers = {
         console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
     setHandlesBack: () => {},
+    // A browser shows the book list alone, so the strip needs no room.
+    setDownloadStripShown: () => {},
 
-    // The web app's own version, since a browser has no app to ask.
-    getAppVersion: () => ({ version: webVersion }),
+    // The web app's own version, since a browser has no app to ask. The mock backend stands in for the Android app,
+    // so it has every feature that the drawer offers, each of which it only logs, and the Android app's store page.
+    getAppVersion: () => ({
+        version: webVersion,
+        features: ["receiveOverWifi", "receiveOverUsb", "shareApp", "findLostBooks", "readingStats"],
+        storeUrl: "https://play.google.com/store/apps/details?id=org.sil.bloom.reader",
+    }),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },

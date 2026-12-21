@@ -20,7 +20,7 @@ import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage } from "../../api/userMessages";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
@@ -98,7 +98,7 @@ export const BookList: FunctionComponent = () => {
         } catch (e) {
             // The book list stays, with one message.
             console.warn("Could not open the book.", e);
-            showToast(intl.formatMessage({ id: "failed_to_open_book" }));
+            showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
         }
 
@@ -323,7 +323,9 @@ export const BookList: FunctionComponent = () => {
                         <FormattedMessage id="get_more_books" />
                     </Button>
                 </div>
-                <DownloadBar />
+                <DownloadBar
+                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                />
             </div>
 
             {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}

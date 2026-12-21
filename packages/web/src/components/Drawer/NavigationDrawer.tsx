@@ -9,7 +9,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
+import type { AppFeature, LostBooks, MethodResult } from "bloom-reader-shared/dist/bridge/contract";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import {
@@ -26,7 +26,7 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
@@ -43,7 +43,7 @@ function emailErrorLog(failedMessage: string) {
         .methods.emailErrorLog()
         .catch((e) => {
             console.warn("Could not email the error log.", e);
-            showToast(failedMessage);
+            showMessage(failedMessage);
         });
 }
 
@@ -62,6 +62,8 @@ type DrawerDialog =
 
 interface DrawerItem {
     label: string;
+    /** The feature that the item needs, which it is left out without (see the contract's `getAppVersion`). */
+    feature?: AppFeature;
     icon?: ReactNode;
     /** The About or Release Notes text that the item shows. */
     text?: string;
@@ -71,7 +73,8 @@ interface DrawerItem {
 
 /**
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
- * features this app does not have yet are disabled.
+ * features this app does not have yet are disabled. The items whose features the backend lacks are left out, as is the
+ * line about the reading stats; until the backend has said which it has, they are left out too.
  *
  * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
  * closes the dialog that an item opened.
@@ -88,8 +91,11 @@ export const NavigationDrawer: FunctionComponent<{
     onLostBooks: (result: LostBooks) => void;
 }> = ({ open, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
     const intl = useIntl();
-    // The app's version, once the backend has said it. If the backend cannot say it, the header shows "Bloom Reader".
-    const [appVersion, setAppVersion] = useState<string>();
+    // The app's version, its features and its store page, once the backend has said them. If the backend cannot say
+    // them, the header shows "Bloom Reader".
+    const [appInfo, setAppInfo] = useState<MethodResult<"getAppVersion">>();
+    const appVersion = appInfo?.version;
+    const has = (feature: AppFeature) => appInfo?.features.includes(feature) ?? false;
     const askedForVersion = useRef(false);
     // An effect, because the version is in the backend, outside React. The drawer asks for it the first time it opens.
     useEffect(() => {
@@ -97,7 +103,7 @@ export const NavigationDrawer: FunctionComponent<{
         askedForVersion.current = true;
         backend()
             .methods.getAppVersion()
-            .then((result) => setAppVersion(result.version))
+            .then(setAppInfo)
             .catch(warn("Could not get the app's version."));
     }, [open]);
     const versionText =
@@ -141,7 +147,7 @@ export const NavigationDrawer: FunctionComponent<{
             .methods.getOldBloomFolder()
             .then(({ exists, hasAccess }) => {
                 if (hasAccess) setDialog({ kind: "usbReady" });
-                else if (!exists) showToast(intl.formatMessage({ id: "please_send_book" }));
+                else if (!exists) showProblem(intl.formatMessage({ id: "please_send_book" }));
                 else
                     setDialog({
                         kind: "folderAlert",
@@ -165,7 +171,7 @@ export const NavigationDrawer: FunctionComponent<{
         importLostBooks(pickFolder)
             .then((result) => {
                 if (result.outcome === "searched" && !result.newest && result.failed.length === 0)
-                    showToast(intl.formatMessage({ id: "no_lost_books_found" }));
+                    showMessage(intl.formatMessage({ id: "no_lost_books_found" }));
             })
             .catch(warnSearchFailed);
     const findLostBooks = () =>
@@ -185,16 +191,19 @@ export const NavigationDrawer: FunctionComponent<{
     const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
+            feature: "receiveOverWifi",
             icon: <WifiIcon />,
             action: () => setDialog({ kind: "wifi" }),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
+            feature: "receiveOverUsb",
             icon: <UsbIcon />,
             action: receiveOverUsb,
         },
         {
             label: intl.formatMessage({ id: "share_app" }),
+            feature: "shareApp",
             icon: <ShareIcon />,
             action: () => setDialog({ kind: "shareApp" }),
         },
@@ -211,6 +220,7 @@ export const NavigationDrawer: FunctionComponent<{
         },
         {
             label: intl.formatMessage({ id: "find_lost_books" }),
+            feature: "findLostBooks",
             icon: <LibraryBooksIcon />,
             action: findLostBooks,
         },
@@ -238,7 +248,9 @@ export const NavigationDrawer: FunctionComponent<{
     ];
 
     const itemsJsx = (items: DrawerItem[]) =>
-        items.map((item) => (
+        items
+            .filter((item) => !item.feature || has(item.feature))
+            .map((item) => (
             <ListItemButton
                 key={item.label}
                 disabled={!item.text && !item.action}
@@ -282,9 +294,11 @@ export const NavigationDrawer: FunctionComponent<{
                 <Divider />
                 <List>{itemsJsx(about)}</List>
                 <Divider />
-                <List>
-                    <ReadingStatsStatus />
-                </List>
+                {has("readingStats") && (
+                    <List>
+                        <ReadingStatsStatus />
+                    </List>
+                )}
             </SwipeableDrawer>
             {dialog?.kind === "wifi" ? (
                 <ReceiveWifiDialog
@@ -294,7 +308,7 @@ export const NavigationDrawer: FunctionComponent<{
                     onClose={closeDialog}
                 />
             ) : dialog?.kind === "shareApp" ? (
-                <ShareAppDialog onClose={closeDialog} />
+                <ShareAppDialog storeUrl={appInfo?.storeUrl} onClose={closeDialog} />
             ) : dialog?.kind === "usbReady" ? (
                 <MessageDialog
                     title={intl.formatMessage({ id: "receive_books_over_usb" })}

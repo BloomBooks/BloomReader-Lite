@@ -17,6 +17,8 @@ import { deleteBookOrShelf } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { sharing } from "../storage/sharing";
+import { Platform } from "react-native";
+import { appCapabilities } from "../util/appCapabilities";
 import { appVersion } from "../util/appVersion";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
@@ -26,7 +28,7 @@ import { pages } from "../util/appOriginModule";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
-type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
+type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
 
 /** Sends the open book's reading report, and marks no book open. */
 function closeBook() {
@@ -74,7 +76,7 @@ export function bridgeHandlers(
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,
         getBookCollection: () => frontendCollection(getCollection()),
-        getAppVersion: () => ({ version: appVersion() }),
+        getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
         // As in the existing Bloom Reader, a link that no app can open does nothing.
         openExternally: async ({ url }) => {

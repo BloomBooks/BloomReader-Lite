@@ -23,9 +23,9 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast: async () => {},
             openBook,
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             deleteShelf,
             deleteBook,
             takeArrivals: async () => [],

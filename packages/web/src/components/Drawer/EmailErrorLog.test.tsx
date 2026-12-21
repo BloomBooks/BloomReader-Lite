@@ -2,24 +2,30 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/appVersion.testFixture";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
-const { emailErrorLog, showToast } = vi.hoisted(() => ({
+const { emailErrorLog, showMessage, showProblem } = vi.hoisted(() => ({
     emailErrorLog: vi.fn(async () => {}),
-    showToast: vi.fn(async (_params: { message: string }) => {}),
+    showMessage: vi.fn((_text: string) => {}),
+    showProblem: vi.fn((_text: string, _title?: string) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
-            getAppVersion: async () => ({ version: "3.4.0" }),
+            getAppVersion: async () => androidAppVersion("3.4.0"),
             sendReadingStats: async () => ({ allSent: true }),
             setHandlesBack: async () => {},
             emailErrorLog,
-            showToast,
         },
         on: () => () => {},
     }),
+}));
+vi.mock("../../api/userMessages", async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    showMessage,
+    showProblem,
 }));
 
 // Tells React that act() wraps each update here, as in a test renderer.
@@ -29,7 +35,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(async () => {
-    [emailErrorLog, showToast].forEach((fn) => fn.mockClear());
+    [emailErrorLog, showMessage, showProblem].forEach((fn) => fn.mockClear());
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -71,13 +77,13 @@ test("Email error log asks the backend to email the log, and closes the drawer",
     await chooseEmailErrorLog();
     await until(() => document.querySelector(".MuiDrawer-paper") === null);
     expect(emailErrorLog).toHaveBeenCalledOnce();
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showMessage).not.toHaveBeenCalled();
 });
 
 test("Email error log says so when the log cannot be emailed", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     emailErrorLog.mockRejectedValueOnce(new Error("no email app"));
     await chooseEmailErrorLog();
-    await until(() => showToast.mock.calls.length > 0);
-    expect(showToast.mock.calls).toEqual([[{ message: "Could not email the error log." }]]);
+    await until(() => showMessage.mock.calls.length > 0);
+    expect(showMessage.mock.calls).toEqual([["Could not email the error log."]]);
 });

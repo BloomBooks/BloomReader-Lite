@@ -39,7 +39,6 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 ### Features that are stubbed or missing on every target
 
 - Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.
-- The "Book download is complete" bar with Read Now, or "Book downloads are complete" with View books, which the existing Bloom Reader shows when a download from Bloom Library finishes.
 - Drawer: it does not close, and its menu items do nothing.
 - Opening a `.bloompub` file sent to the app.
 - Book list styling to match Bloom Reader, and a talking-book icon in place of the text "Talking Book".

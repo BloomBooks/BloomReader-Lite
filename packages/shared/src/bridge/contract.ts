@@ -100,6 +100,24 @@ const externalUrlSchema = z.string().refine((url) => {
     }
 }, "Only http, https and mailto links open outside the app.");
 
+// Messages to the user (BL-17544).
+/**
+ * The features that a backend may lack, each of which the navigation drawer offers only when its backend has it:
+ * - `receiveOverWifi`: "Receive books via WiFi" (`startWifiReceive`).
+ * - `receiveOverUsb`: "Receive books via USB", into the `Bloom` folder (`getOldBloomFolder`, `importLostBooks`).
+ * - `shareApp`: "Share Bloom Reader app", which sends the app's installer (`shareApp`) and its store page.
+ * - `findLostBooks`: "Find lost books" (`importLostBooks`).
+ * - `readingStats`: the line "Attempting to send reading stats..." (`sendReadingStats`).
+ */
+export const appFeatureSchema = z.enum([
+    "receiveOverWifi",
+    "receiveOverUsb",
+    "shareApp",
+    "findLostBooks",
+    "readingStats",
+]);
+export type AppFeature = z.output<typeof appFeatureSchema>;
+
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
  * mock backend, and later the desktop and browser backends) say to each other. The types of both sides come from these
@@ -154,14 +172,6 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Shows a short message on top of whatever is on the screen, as an Android toast does, so that it is seen even
-         * when Bloom Library covers the book list. The frontend gives the text, already in the UI language.
-         */
-        showToast: {
-            params: z.object({ message: z.string() }),
-            result: z.void(),
-        },
-        /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
          * change through `collectionChanged`.
          */
@@ -186,10 +196,18 @@ export const contract = {
             params: z.object({ handles: z.boolean() }),
             result: z.void(),
         },
-        /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
+        /**
+         * The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog; the features
+         * that the backend has (see `appFeatureSchema`); and the address of the app's page in its store, which "Share
+         * Bloom Reader app" sends, when it has one.
+         */
         getAppVersion: {
             params: z.void(),
-            result: z.object({ version: z.string() }),
+            result: z.object({
+                version: z.string(),
+                features: z.array(appFeatureSchema),
+                storeUrl: z.string().optional(),
+            }),
         },
         /**
          * Opens a link outside the app: a web address in the device's browser, a mailto: address in its email app.
@@ -366,6 +384,17 @@ export const contract = {
                 subject: z.string(),
                 dialogTitle: z.string(),
             }),
+            result: z.void(),
+        },
+
+        // Messages to the user (BL-17544).
+        /**
+         * Tells the backend whether the book list's download strip shows: the progress of the downloads from Bloom
+         * Library, the bar that says that they are complete, or a download's message. While it does, Bloom Library
+         * stops short of the bottom of the screen, so that the strip shows below it.
+         */
+        setDownloadStripShown: {
+            params: z.object({ shown: z.boolean() }),
             result: z.void(),
         },
     },

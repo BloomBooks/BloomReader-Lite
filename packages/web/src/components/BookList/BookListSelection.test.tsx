@@ -20,9 +20,9 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection: async () => ({ books: [moon, spider], shelves: [] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast: async () => {},
             openBook,
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             deleteBook,
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),

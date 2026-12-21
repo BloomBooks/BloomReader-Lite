@@ -8,12 +8,12 @@ import { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 
 /**
- * An alert with a title, a message and OK, as the existing Bloom Reader's AlertDialogs, and Cancel when `onCancel` is
+ * An alert with a message and OK, and a title when `title` is given,, as the existing Bloom Reader's AlertDialogs, and Cancel when `onCancel` is
  * given. Closing it in any other way, such as by touching outside it, cancels it when it has Cancel, and otherwise
  * counts as OK, as the existing Bloom Reader's "Select Bloom directory" opens the folder picker however it is closed.
  */
 export const MessageDialog: FunctionComponent<{
-    title: string;
+    title?: string;
     message: string;
     onOk: () => void;
     onCancel?: () => void;
@@ -21,7 +21,7 @@ export const MessageDialog: FunctionComponent<{
     const intl = useIntl();
     return (
         <Dialog open onClose={onCancel ?? onOk}>
-            <DialogTitle>{title}</DialogTitle>
+            {title && <DialogTitle>{title}</DialogTitle>}
             <DialogContent>
                 <DialogContentText>{message}</DialogContentText>
             </DialogContent>
