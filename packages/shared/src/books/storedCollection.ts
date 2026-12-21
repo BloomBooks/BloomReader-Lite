@@ -27,7 +27,8 @@ function titlesOf(titles: unknown): Record<string, string> {
 
 /** What a backend stores about a book. The frontend never sees `filepath` or `thumbPath`. */
 export interface StoredBook {
-    filepath: string; // Used as the unique identifier
+    /** The book's file, as a percent-encoded file:// URL. It identifies the book. */
+    filepath: string;
     title: string;
     allTitles: Record<string, string>;
     // A book's meta.json may have no tags.
@@ -48,6 +49,7 @@ export interface StoredShelf {
     // A shelf's file may have no tags.
     tags?: string[];
     title?: string;
+    /** The shelf's .bloomshelf file, as a percent-encoded file:// URL. */
     filepath: string;
     modifiedAt: number;
 }
