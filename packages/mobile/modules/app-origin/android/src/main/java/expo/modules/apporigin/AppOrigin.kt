@@ -3,7 +3,7 @@ package expo.modules.apporigin
 import java.io.File
 
 /**
- * What the app's origins serve. This file uses nothing from
+ * What the app's origins serve, and which requests of the app's WebView it refuses. This file uses nothing from
  * Android, so that its unit tests run on the JVM; AppOriginModule turns its answers into WebView responses.
  *
  * - `https://appassets.androidplatform.net/www/`: the web bundle and Bloom Player (the cache's `www` folder, which the
@@ -14,13 +14,18 @@ import java.io.File
  *   its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
- * server. Any other path on either host is refused. Requests to other hosts are left to the WebView.
+ * server. Any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
+ * page's images or a `file://` URL, is refused as the existing Bloom Reader refuses the reader's requests for files
+ * outside the book and Bloom Player; Bloom Library's WebView may make any request.
  */
 object AppOrigin {
   const val HOST = "appassets.androidplatform.net"
   const val ORIGIN = "https://$HOST"
   const val BOOK_HOST = "book.$HOST"
   const val BOOK_ORIGIN = "https://$BOOK_HOST"
+
+  /** The `nativeID` of the WebView that shows the book list and Bloom Player (WebviewHost.tsx). */
+  const val APP_WEBVIEW_ID = "bloom-reader-app"
 
   const val FONTS_PATH = "/www/bloom-player/host/fonts/"
 
@@ -36,6 +41,9 @@ object AppOrigin {
     "Andika Bold Italic" to "Andika-BoldItalic.ttf",
   )
 
+  /** Schemes that a page uses without a request to any server or file, which the WebView handles itself. */
+  private val LOCAL_SCHEMES = setOf("data", "blob", "about")
+
   /** The folders that the origins serve. */
   data class Folders(val webRoot: File, val thumbs: File, val book: File)
 
@@ -46,7 +54,7 @@ object AppOrigin {
     /** An Andika font, by its file in the module's assets. */
     data class Font(val fileName: String) : Route
 
-    /** Answered with 403. */
+    /** Answered with 403, as the existing Bloom Reader answers a request for a file not in the book. */
     data object Refused : Route
 
     /** Left to the WebView. */
@@ -56,8 +64,9 @@ object AppOrigin {
   /**
    * Where a request is answered from.
    * @param path The URL's path, decoded, as android.net.Uri's getPath gives it.
+   * @param inAppWebView Whether the request comes from the WebView that shows the book list and Bloom Player.
    */
-  fun route(scheme: String?, host: String?, path: String?, folders: Folders): Route {
+  fun route(scheme: String?, host: String?, path: String?, inAppWebView: Boolean, folders: Folders): Route {
     val p = path ?: ""
     if (scheme == "https" && host == BOOK_HOST) {
       return Route.FromFolder(folders.book, p.removePrefix("/"), forBookOrigin = true)
@@ -71,7 +80,8 @@ object AppOrigin {
       if (p.startsWith("/thumbs/")) return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
       return Route.Refused
     }
-    return Route.PassThrough
+    if (!inAppWebView || scheme in LOCAL_SCHEMES) return Route.PassThrough
+    return Route.Refused
   }
 
   /**

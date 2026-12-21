@@ -36,6 +36,7 @@ import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
+import { APP_WEBVIEW_ID } from "./util/appOrigin";
 import { pages } from "./util/appOriginModule";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
 import { createSentFiles } from "./host/sentFiles";
@@ -218,6 +219,9 @@ export const WebviewHost: FunctionComponent = () => {
             <WebView<object>
                 key={appWebViewKey}
                 ref={attachWebView}
+                // How modules/app-origin knows this WebView, whose requests outside the app's pages and the open book it
+                // refuses.
+                nativeID={APP_WEBVIEW_ID}
                 // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
                 // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
                 // Android counts a transparent view as not visible to the user; marking the WebView unimportant for

@@ -15,10 +15,10 @@ class AppOriginTest {
 
   private val folders = AppOrigin.Folders(File("/cache/www"), File("/files/thumbs"), File("/cache/currentbook"))
 
-  private fun route(url: String): Route {
+  private fun route(url: String, inAppWebView: Boolean = true): Route {
     val match = Regex("""^([a-z]+):(?://([^/]*))?([^?#]*)""").find(url)!!
     val (scheme, host, path) = match.destructured
-    return AppOrigin.route(scheme, host.ifEmpty { null }, path.ifEmpty { null }, folders)
+    return AppOrigin.route(scheme, host.ifEmpty { null }, path.ifEmpty { null }, inAppWebView, folders)
   }
 
   @Test
@@ -71,13 +71,31 @@ class AppOriginTest {
   fun anyOtherPathOfTheAppOriginIsRefused() {
     assertEquals(Route.Refused, route("https://appassets.androidplatform.net/"))
     assertEquals(Route.Refused, route("https://appassets.androidplatform.net/data/shared_prefs/x.xml"))
+    // In any WebView, because the hosts are the app's own.
+    assertEquals(Route.Refused, route("https://appassets.androidplatform.net/other", inAppWebView = false))
   }
 
   @Test
-  fun requestsToOtherHostsAreLeftToTheWebView() {
-    assertEquals(Route.PassThrough, route("https://alpha.bloomlibrary.org/app-hosted-v1/langs"))
-    assertEquals(Route.PassThrough, route("https://otherbook.appassets.androidplatform.net/x"))
+  fun theAppWebViewMayMakeNoOtherRequest() {
+    assertEquals(Route.Refused, route("https://example.org/tracker.png"))
+    assertEquals(Route.Refused, route("http://example.org/script.js"))
+    assertEquals(Route.Refused, route("file:///data/user/0/org.sil.bloom.reader.preview/shared_prefs/x.xml"))
+    assertEquals(Route.Refused, route("file:///android_asset/x"))
+    assertEquals(Route.Refused, route("content://com.android.externalstorage.documents/document/x"))
+    assertEquals(Route.Refused, route("https://otherbook.appassets.androidplatform.net/x"))
+  }
+
+  @Test
+  fun pagesMayStillUseDataAndBlobUrls() {
     assertEquals(Route.PassThrough, route("data:image/png;base64,AAAA"))
+    assertEquals(Route.PassThrough, route("blob:https://appassets.androidplatform.net/1234"))
+    assertEquals(Route.PassThrough, route("about:blank"))
+  }
+
+  @Test
+  fun bloomLibrarysWebViewMayMakeAnyOtherRequest() {
+    assertEquals(Route.PassThrough, route("https://alpha.bloomlibrary.org/app-hosted-v1/langs", inAppWebView = false))
+    assertEquals(Route.PassThrough, route("https://example.org/x.png", inAppWebView = false))
   }
 
   @Test

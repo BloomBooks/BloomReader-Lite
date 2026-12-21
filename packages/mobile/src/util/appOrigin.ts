@@ -1,5 +1,8 @@
 import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
 
+/** The `nativeID` of the WebView that shows the book list and Bloom Player, by which modules/app-origin knows it. */
+export const APP_WEBVIEW_ID = "bloom-reader-app";
+
 /** Where the app's WebView finds the app's pages, the open book and the thumbnails. */
 export type AppPages = {
     /** Whether they come from the app's origins, and the WebView then needs no file access. */

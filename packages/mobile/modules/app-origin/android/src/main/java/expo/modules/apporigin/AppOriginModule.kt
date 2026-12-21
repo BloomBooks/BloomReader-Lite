@@ -2,9 +2,11 @@ package expo.modules.apporigin
 
 import android.content.Context
 import android.net.Uri
+import android.view.View
 import android.webkit.MimeTypeMap
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebView
 import com.reactnativecommunity.webview.RNCWebViewClient
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -16,7 +18,8 @@ import java.io.InputStream
 
 /**
  * Serves the app's pages, the thumbnails and the open book from origins that the app owns (see AppOrigin, which holds
- * the rules), through the request hook that the app's patch adds to react-native-webview.
+ * the rules), through the request hook that the app's patch adds to react-native-webview, and refuses the app's
+ * WebView every other request.
  */
 class AppOriginModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -26,7 +29,7 @@ class AppOriginModule : Module() {
     Function("install") { webRoot: String, thumbs: String, book: String ->
       val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
       val folders = AppOrigin.Folders(fileOf(webRoot), fileOf(thumbs), fileOf(book))
-      RNCWebViewClient.setRequestInterceptor { _, request -> respond(context, request, folders) }
+      RNCWebViewClient.setRequestInterceptor { webView, request -> respond(context, webView, request, folders) }
       AppOrigin.ORIGIN
     }
 
@@ -37,13 +40,18 @@ class AppOriginModule : Module() {
 
   private fun fileOf(url: String): File = File(Uri.parse(url).path ?: throw IllegalArgumentException("Not a file URL: $url"))
 
+  // WebviewHost gives the app's WebView this nativeID, which React Native keeps as a tag on the view that holds it.
+  private fun isAppWebView(webView: WebView): Boolean =
+    (webView.parent as? View)?.getTag(com.facebook.react.R.id.view_tag_native_id) == AppOrigin.APP_WEBVIEW_ID
+
   private fun respond(
     context: Context,
+    webView: WebView,
     request: WebResourceRequest,
     folders: AppOrigin.Folders
   ): WebResourceResponse? {
     val url = request.url
-    return when (val route = AppOrigin.route(url.scheme, url.host, url.path, folders)) {
+    return when (val route = AppOrigin.route(url.scheme, url.host, url.path, isAppWebView(webView), folders)) {
       AppOrigin.Route.PassThrough -> null
       AppOrigin.Route.Refused -> refused()
       is AppOrigin.Route.Font ->
@@ -85,6 +93,7 @@ class AppOriginModule : Module() {
     }
   }
 
+  // As the existing Bloom Reader answers a request for a file outside the book and Bloom Player.
   private fun refused() = WebResourceResponse("text", "utf-8", 403, "request for file not part of book", emptyMap(), empty())
 
   private fun empty(): InputStream = ByteArrayInputStream(ByteArray(0))
