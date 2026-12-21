@@ -9,6 +9,7 @@ import {
     lostBooks,
     pageData,
     reader,
+    readerScreen,
     wifiReceiver,
 } from "../host/services";
 import * as Linking from "expo-linking";
@@ -27,9 +28,10 @@ import { bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
 
-/** Sends the open book's reading report, and marks no book open. */
+/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
 function closeBook() {
     readingReport.bookClosed();
+    readerScreen.bookClosed();
     reader.open = false;
 }
 
@@ -72,6 +74,7 @@ export function bridgeHandlers(
         trackEvent: ({ event, params }) => readingReport.send(event, params),
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,
+        setBookOrientation: (properties) => readerScreen.bookProperties(properties),
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
@@ -129,6 +132,7 @@ export function bridgeHandlers(
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
             readingReport.bookOpened();
+            readerScreen.bookOpened();
             reader.open = true;
             // When it didn't have the file:// protocol, it generated "network error"
             return {

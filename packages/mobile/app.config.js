@@ -17,7 +17,9 @@ export default {
     version: "0.1.0",
     platforms: ["android", "ios"], // packages/web is a separate app, not Expo's web build of this one
     owner: "bloombooks",
-    orientation: "portrait",
+    // As in the existing Bloom Reader, the screen follows the device on Android, and the reader locks it for a book that
+    // cannot rotate (src/reader/readerScreen.ts). iOS has no such lock yet, so it stays portrait (see infoPlist below).
+    orientation: "default",
     icon: "./assets/BloomIcon.png",
     userInterfaceStyle: "light",
     assetBundlePatterns: ["**/*"],
@@ -29,6 +31,8 @@ export default {
             // Without these, WKWebView reports "en" as navigator.language whatever the device's language, so the web UI,
             // bloom-player and Bloom Library would all show English.
             CFBundleLocalizations: getIosLocalizations(),
+            // What Expo writes for orientation "portrait". Setting it here makes Expo leave it as it is.
+            UISupportedInterfaceOrientations: ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"],
         },
     },
     android: {

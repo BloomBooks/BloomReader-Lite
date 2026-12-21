@@ -359,6 +359,17 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        // Reader and storage (BL-17544): the open book's orientation.
+        /**
+         * Locks the screen's orientation for the open book, for Bloom Player's `reportBookProperties`, as the existing
+         * Bloom Reader does: a book that cannot rotate stays in its own orientation, landscape or portrait, turning only
+         * between that orientation and its reverse; one that can rotate follows the device. The lock ends when the book
+         * closes (see `bookClosed`). A backend whose screen does not rotate ignores it.
+         */
+        setBookOrientation: {
+            params: z.object({ canRotate: z.boolean(), landscape: z.boolean() }),
+            result: z.void(),
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({

@@ -4,6 +4,7 @@ import { sendEvent } from "@shared/bridge/server";
 import { createPageDataStore } from "@shared/reader/pageData";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { Locations } from "../constants/Locations";
+import { createReaderScreen } from "../reader/readerScreen";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
@@ -55,3 +56,6 @@ export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder)
  * the page in the device's browser while one is.
  */
 export const reader = { open: false };
+
+/** How the screen behaves while a book is open: its orientation. */
+export const readerScreen = createReaderScreen();

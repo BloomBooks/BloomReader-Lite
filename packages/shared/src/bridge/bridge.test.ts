@@ -59,6 +59,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         trackEvent: async () => {},
         updateReadingReport: async () => {},
         bookClosed: async () => {},
+        // Reader and storage (BL-17544)
+        setBookOrientation: async () => {},
         ...overrides,
     };
 }

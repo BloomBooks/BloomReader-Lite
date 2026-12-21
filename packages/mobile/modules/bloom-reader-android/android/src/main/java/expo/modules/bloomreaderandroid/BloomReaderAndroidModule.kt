@@ -1,12 +1,14 @@
 package expo.modules.bloomreaderandroid
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -98,5 +100,16 @@ class BloomReaderAndroidModule : Module() {
       }
       name
     }
+
+    // Asks Android for the screen's orientation, as the existing Bloom Reader's ReaderActivity does when Bloom Player
+    // reports the book's properties: "portrait" and "landscape" turn only between that orientation and its reverse,
+    // and "any" follows the device, as the existing Bloom Reader's main screen does.
+    AsyncFunction("requestOrientation") { orientation: String ->
+      appContext.throwingActivity.requestedOrientation = when (orientation) {
+        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+    }.runOnQueue(Queues.MAIN)
   }
 }

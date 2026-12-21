@@ -144,6 +144,8 @@ const mockHandlers: Handlers = {
     trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
     updateReadingReport: () => {},
     bookClosed: () => {},
+    // A computer's browser does not rotate.
+    setBookOrientation: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

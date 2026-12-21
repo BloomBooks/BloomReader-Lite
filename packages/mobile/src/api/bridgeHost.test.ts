@@ -29,6 +29,7 @@ const { services, readingReport } = vi.hoisted(() => ({
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
+        readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), bookClosed: vi.fn() },
         pageData: {
             get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
             store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
@@ -213,6 +214,18 @@ test("when the app's page process ends with a book open, the book's reading repo
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
+});
+
+test("the reader's screen hears of the book opening, of its properties and of its closing, also when the page process ends", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    expect(services.readerScreen.bookOpened).toHaveBeenCalledOnce();
+    await client.methods.setBookOrientation({ canRotate: false, landscape: true });
+    expect(services.readerScreen.bookProperties).toHaveBeenCalledWith({ canRotate: false, landscape: true });
+    await client.methods.bookClosed();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
+    appPageEnded();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
 });
 
 test("Bloom Player's analytics events and reading progress reach the reading report", async () => {

@@ -60,6 +60,11 @@ export const ReaderFrame: FunctionComponent<{
                 case "logError":
                     console.error(`[Bloom Player] ${message.message}`);
                     break;
+                case "reportBookProperties":
+                    methods
+                        .setBookOrientation({ canRotate: message.canRotate, landscape: message.landscape })
+                        .catch(warn("Could not set the book's orientation."));
+                    break;
             }
         };
         window.addEventListener("message", receive);

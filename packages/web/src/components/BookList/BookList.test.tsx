@@ -34,6 +34,7 @@ const {
         trackEvent: vi.fn(async (_params: unknown) => {}),
         updateReadingReport: vi.fn(async (_params: unknown) => {}),
         bookClosed: vi.fn(async () => {}),
+        setBookOrientation: vi.fn(async (_params: unknown) => {}),
     },
 }));
 vi.mock("../../api/backend", () => ({
@@ -394,6 +395,12 @@ describe("a book open in Bloom Player's frame", () => {
         expect(error).toHaveBeenCalledWith("[Bloom Player] oops");
         expect(frame()).not.toBeNull();
         error.mockRestore();
+    });
+
+    test("the book's properties that Bloom Player reports go to the backend, which locks the book's orientation", async () => {
+        await openMoon();
+        postToList({ messageType: "reportBookProperties", params: { canRotate: false, landscape: true } });
+        expect(reading.setBookOrientation).toHaveBeenCalledWith({ canRotate: false, landscape: true });
     });
 
     test("once Bloom Player has loaded, it gets back what the book's pages stored, and its console errors go to the log", async () => {

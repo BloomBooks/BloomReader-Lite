@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import type { Orientation } from "../reader/readerScreen";
 
 /** modules/bloom-reader-android: what the app needs from Android that Expo's own modules do not give. Null elsewhere. */
 export const bloomReaderAndroid = requireOptionalNativeModule<{
@@ -16,4 +17,6 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     oldBloomFolderExists(): boolean;
     /** The name that the app owning a content:// URI gives its file, or null when it gives none. */
     displayName(uri: string): string | null;
+    /** Asks for the screen's orientation, as the existing Bloom Reader's reader screen does (see readerScreen.ts). */
+    requestOrientation(orientation: Orientation): Promise<void>;
 }>("BloomReaderAndroid");

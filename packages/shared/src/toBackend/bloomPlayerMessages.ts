@@ -7,7 +7,8 @@ export type BloomPlayerMessage =
     | UpdateBookProgressReportMessage
     | LogErrorMessage
     | BackButtonClickedMessage
-    | StorePageDataMessage;
+    | StorePageDataMessage
+    | ReportBookPropertiesMessage;
 
 /**
  * An analytics event to send now, such as "BookOrShelf opened" or a quiz's result. `params` are the event's
@@ -48,6 +49,16 @@ export type StorePageDataMessage = {
     value: unknown;
 };
 
+/**
+ * What Bloom Player found about the book as its first page loaded: whether the book may turn with the device
+ * (`canRotate`), and whether its pages are landscape. Bloom Player sends them in `params`.
+ */
+export type ReportBookPropertiesMessage = {
+    messageType: "reportBookProperties";
+    canRotate: boolean;
+    landscape: boolean;
+};
+
 /** Bloom Player's page, in the folder that holds the book list. */
 export const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
 
@@ -59,9 +70,9 @@ export type ToBloomPlayerMessage =
 
 /**
  * Reads what Bloom Player posted: its JSON text, or an object. Gives undefined for a message that the app does not
- * handle (such as `hideNavBar`) and for anything that is not a message. As in the existing Bloom Reader, an analytics
- * message without a text `event` or an object `params` is logged and dropped. The params are a copy, which the app may
- * change.
+ * handle (such as `hideNavBar`) and for anything that is not a message. As in the existing Bloom Reader, an
+ * analytics message without a text `event` or an object `params`, and a `reportBookProperties` without the booleans
+ * `params.canRotate` and `params.landscape`, are logged and dropped. The params are a copy, which the app may change.
  */
 export function readBloomPlayerMessage(posted: unknown): BloomPlayerMessage | undefined {
     let data = posted;
@@ -78,6 +89,15 @@ export function readBloomPlayerMessage(posted: unknown): BloomPlayerMessage | un
     switch (messageType) {
         case "backButtonClicked":
             return { messageType };
+        case "reportBookProperties": {
+            const params = typeof fields.params === "object" && fields.params !== null ? fields.params : {};
+            const { canRotate, landscape } = params as Record<string, unknown>;
+            if (typeof canRotate !== "boolean" || typeof landscape !== "boolean") {
+                console.warn("reportBookProperties message missing params");
+                return undefined;
+            }
+            return { messageType, canRotate, landscape };
+        }
         case "logError":
             return { messageType, message: String(fields.message) };
         case "storePageData":
