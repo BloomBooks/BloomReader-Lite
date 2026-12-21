@@ -17,6 +17,7 @@ vi.mock("../../api/backend", () => ({
         methods: {
             setHandlesBack,
             getAppVersion: async () => ({ version: "3.4.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             shareApp,
             shareText,
             showToast,

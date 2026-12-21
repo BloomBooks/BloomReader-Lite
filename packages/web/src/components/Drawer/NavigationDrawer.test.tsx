@@ -18,7 +18,7 @@ const { listeners, setHandlesBack, getAppVersion, openExternally } = vi.hoisted(
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { setHandlesBack, getAppVersion, openExternally },
+        methods: { setHandlesBack, getAppVersion, openExternally, sendReadingStats: async () => ({ allSent: true }) },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
             listeners.set(event, set.add(listener));

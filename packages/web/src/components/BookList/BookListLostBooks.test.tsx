@@ -25,6 +25,7 @@ vi.mock("../../api/backend", () => ({
             showToast,
             setHandlesBack,
             getAppVersion: async () => ({ version: "1.0.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             importReceivedFile: async () => ({ outcome: "none" }),
             getOldBloomFolder,
             takeFirstRunOffer,

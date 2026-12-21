@@ -13,6 +13,7 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getAppVersion: async () => ({ version: "3.4.0" }),
+            sendReadingStats: async () => ({ allSent: true }),
             setHandlesBack: async () => {},
             emailErrorLog,
             showToast,
