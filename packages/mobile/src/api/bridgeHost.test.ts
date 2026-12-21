@@ -133,6 +133,8 @@ function hostAndPage(
             setSelecting: vi.fn(),
             setDrawerOpen: vi.fn(),
             setShelfOpen: vi.fn(),
+            setReading: vi.fn(),
+            bloomPlayerMessage: vi.fn(),
             importReceivedFile: vi.fn(),
             openFileFromDevice: vi.fn(),
             startWifiReceive: vi.fn(),

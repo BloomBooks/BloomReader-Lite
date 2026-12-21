@@ -107,6 +107,8 @@ const mockHandlers: Handlers = {
     setSelecting: () => {},
     setDrawerOpen: () => {},
     setShelfOpen: () => {},
+    setReading: () => {},
+    bloomPlayerMessage: () => {},
 
     // The web app's own version, since a browser has no app to ask.
     getAppVersion: () => ({ version: webVersion }),

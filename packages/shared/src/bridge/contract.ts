@@ -2,6 +2,22 @@ import { z } from "zod";
 import { bookCollectionSchema } from "../models/BookCollection";
 import { bookSchema, shelfSchema } from "../models/BookOrShelf";
 
+/** SPIKE (player frame): the messages of Bloom Player's that the host handles (see bloomPlayerMessages.ts). */
+const bloomPlayerMessageSchema = z.discriminatedUnion("messageType", [
+    z.object({ messageType: z.literal("storePageData"), key: z.string(), value: z.unknown() }),
+    z.object({
+        messageType: z.literal("sendAnalytics"),
+        event: z.string(),
+        params: z.record(z.string(), z.unknown()),
+    }),
+    z.object({
+        messageType: z.literal("updateBookProgressReport"),
+        event: z.string(),
+        params: z.record(z.string(), z.unknown()),
+    }),
+    z.object({ messageType: z.literal("logError"), message: z.string() }),
+]);
+
 /** The downloads from Bloom Library that are running. */
 const downloadsSchema = z.object({
     /** The title of each, from its file name, as the existing Bloom Reader shows it. */
@@ -205,6 +221,20 @@ export const contract = {
             params: z.object({ open: z.boolean() }),
             result: z.void(),
         },
+        /**
+         * SPIKE (player frame): the book list opened a book in Bloom Player's frame (`reading` true, once the frame
+         * has loaded) or closed it. While a book is open, Android's Back closes it (see `closeBook`), and Bloom Player
+         * gets `toBloomPlayer` messages.
+         */
+        setReading: {
+            params: z.object({ reading: z.boolean() }),
+            result: z.void(),
+        },
+        /** SPIKE (player frame): a message that Bloom Player posted to the book list, which passes it on. */
+        bloomPlayerMessage: {
+            params: bloomPlayerMessageSchema,
+            result: z.void(),
+        },
         /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
         getAppVersion: {
             params: z.void(),
@@ -405,6 +435,10 @@ export const contract = {
          * such as from Bloom Editor over USB: a loaded book list asks for the newest with `takeArrivedBook`.
          */
         oldBloomFolderBooksAdded: z.object({}),
+        /** SPIKE (player frame): Android's Back button was pressed while a book was open: the book list closes it. */
+        closeBook: z.object({}),
+        /** SPIKE (player frame): a message for Bloom Player, as JSON, which the book list posts into its frame. */
+        toBloomPlayer: z.object({ message: z.string() }),
     },
     frontendEvents: {
         /**

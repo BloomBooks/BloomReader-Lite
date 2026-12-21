@@ -65,7 +65,10 @@ export const WebviewHost: FunctionComponent = () => {
     // Bloom Reader takes it from its WebView when a download starts. A ref, because only the download reads it.
     const libraryPage = useRef("");
     const [downloading, setDownloading] = useState(false);
-    const appScreen = screenAt(activeUrl);
+    // SPIKE (player frame): the WebView always shows the book list; a book opens in a frame over it, and the book list
+    // says so with setReading.
+    const [reading, setReading] = useState(false);
+    const appScreen = reading ? "book" : "book-list";
     const screen = library ? "library" : appScreen;
     const coveredByLibrary = library !== undefined && !downloading;
 
@@ -75,22 +78,18 @@ export const WebviewHost: FunctionComponent = () => {
         );
     }
 
-    // The WebView loads its source again only when the URL changes, so each visit to the book list needs a URL of its own.
-    // A script in the page cannot do this, because a page from the web may not go to a file.
-    const [visit, setVisit] = useState(1);
+    // Carries the bridge's messages to and from the book list's page.
+    const [transport] = useState(createWebViewHostTransport);
+
+    // SPIKE (player frame): the book list never loads again, so showing it closes Bloom Library and any open book.
     const showBookList = useCallback(() => {
         setLibrary(undefined);
-        // Under Bloom Library the book list is still loaded, and loading it again would lose its highlight.
-        if (appScreen !== "book-list") setVisit((v) => v + 1);
-    }, [appScreen]);
+        sendEvent(transport, "closeBook", {});
+    }, [transport]);
 
     const uri = createUrlSafely(WEB_BUNDLE_PATH, {
         booksUrlRoot: Locations.BooksFolder,
-        visit: visit.toString(),
     });
-
-    // Carries the bridge's messages to and from the book list's page.
-    const [transport] = useState(createWebViewHostTransport);
 
     // Whether the book list has books selected, as it last said. Each time the book list loads, it says that it has none.
     const [selecting, setSelecting] = useState(false);
@@ -204,9 +203,29 @@ export const WebviewHost: FunctionComponent = () => {
     }, [fileOpener, showBookList, transport]);
     // What the activities in each book keep for their pages, such as a quiz's answers.
     const [pageData] = useState(() => createPageDataStore(AsyncStorage, Locations.BooksFolder));
+    // SPIKE (player frame): the book list posts the message into Bloom Player's frame.
+    const sendToBloomPlayer = useCallback(
+        (message: ToBloomPlayerMessage | undefined) => {
+            if (message)
+                sendEvent(transport, "toBloomPlayer", { message: JSON.stringify(message) });
+        },
+        [transport]
+    );
     const hostHandlers: HostHandlers = useMemo(
         () => ({
             showBookList,
+            // SPIKE (player frame): the book list's frame opened a book or closed it. Bloom Player gets back what the
+            // book's pages stored the last time it was open.
+            setReading: ({ reading }) => {
+                setReading(reading);
+                if (reading) pageData.restoreMessage().then(sendToBloomPlayer);
+            },
+            // SPIKE (player frame): what Bloom Player posted, which the book list passed on.
+            bloomPlayerMessage: (message) => {
+                console.log(`[spike] Bloom Player relayed ${message.messageType}`);
+                receiveBloomPlayerMessage(message, { showBookList, storePageData: pageData.store });
+                readingReport.receive(message);
+            },
             getDownloads: downloads.getDownloads,
             cancelDownloads: downloads.cancelAll,
             showToast: ({ message }) =>
@@ -227,18 +246,9 @@ export const WebviewHost: FunctionComponent = () => {
             takeFirstRunOffer: lostBooks.takeFirstRunOffer,
             importLostBooks: lostBooks.importLostBooks,
         }),
-        [showBookList, downloads, pageData, fileOpener, wifiReceiver, lostBooks]
+        [showBookList, downloads, pageData, fileOpener, wifiReceiver, lostBooks, sendToBloomPlayer]
     );
     const handlers = useBridgeHandlers(hostHandlers);
-    const sendToBloomPlayer = useCallback(
-        (message: ToBloomPlayerMessage | undefined) => {
-            if (message)
-                webviewRef.current?.injectJavaScript(
-                    bloomPlayerDeliveryScript(message)
-                );
-        },
-        [webviewRef]
-    );
 
     // An effect, because the app's state is a system outside React. While a book is open, Bloom Player pauses when the
     // app goes to the background and resumes when it returns, as in the existing Bloom Reader.
@@ -287,6 +297,8 @@ export const WebviewHost: FunctionComponent = () => {
         receiveMessage(event.nativeEvent, Locations.WebRootFolder, BRIDGE_TOKEN, {
             bridge: transport.deliver,
             bloomPlayer: (data) => {
+                // SPIKE (player frame): Bloom Player's messages should now come through the book list's relay instead.
+                console.warn("[spike] A Bloom Player message reached the host directly.", data);
                 receiveBloomPlayerMessage(data, {
                     showBookList,
                     storePageData: pageData.store,
@@ -336,11 +348,6 @@ export const WebviewHost: FunctionComponent = () => {
                 onLoadStart={() => {
                     setDrawerOpen(false);
                     wifiReceiver.stop();
-                }}
-                // Bloom Player gets back what the book's pages stored the last time it was open.
-                onLoadEnd={(event) => {
-                    if (screenAt(event.nativeEvent.url) === "book")
-                        pageData.restoreMessage().then(sendToBloomPlayer);
                 }}
                 onMessage={onMessage}
                 onShouldStartLoadWithRequest={(

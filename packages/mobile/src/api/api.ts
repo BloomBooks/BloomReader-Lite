@@ -30,6 +30,8 @@ export type HostHandlers = Pick<
     | "setSelecting"
     | "setDrawerOpen"
     | "setShelfOpen"
+    | "setReading"
+    | "bloomPlayerMessage"
     | "importReceivedFile"
     | "openFileFromDevice"
     | "startWifiReceive"

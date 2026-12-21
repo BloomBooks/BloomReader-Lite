@@ -42,6 +42,7 @@ import { ShelfAppBar } from "./ShelfAppBar";
 import { ShelfListItem } from "./ShelfListItem";
 import { useLongPress } from "./useLongPress";
 import { useShelfPath } from "./useShelfPath";
+import { ReaderFrame } from "../ReaderFrame";
 
 /** A key for a row. A shelf's id comes from its file and a book's from the backend, so the two could be equal. */
 function itemKey(item: BookOrShelf): string {
@@ -77,8 +78,8 @@ function scrollToTop(row: Element) {
 
 const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
-// Opens the unpacked book in Bloom Player, which replaces the book list.
-function onBookUnpacked(bookIndexUrl: string) {
+// SPIKE (player frame): the URL of Bloom Player showing the unpacked book, which opens in a frame over the book list.
+function bloomPlayerUrl(bookIndexUrl: string): string {
     // The query params that come after the "?" in a bloomPlayer URL
     const queryParams: Record<string, string> = {
         url: bookIndexUrl,
@@ -102,8 +103,7 @@ function onBookUnpacked(bookIndexUrl: string) {
 
     const readUri = `${BLOOM_PLAYER_PATH}?${queryParamsString}`;
     console.info("Read uri: " + readUri);
-
-    window.location.href = readUri;
+    return readUri;
 }
 
 /** Stops the bundle that the backend is writing to share, if any. */
@@ -204,8 +204,11 @@ export const BookList: FunctionComponent = () => {
             return;
         }
 
-        onBookUnpacked(url);
+        setReaderUrl(bloomPlayerUrl(url));
     };
+    // SPIKE (player frame): the book open in Bloom Player's frame, if any.
+    const [readerUrl, setReaderUrl] = useState<string>();
+    const closeReader = useCallback(() => setReaderUrl(undefined), []);
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
@@ -584,6 +587,7 @@ export const BookList: FunctionComponent = () => {
                 <DownloadBar />
             </div>
 
+            {readerUrl && <ReaderFrame url={readerUrl} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
             {offeringBloomFolder && (
                 // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this
