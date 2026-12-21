@@ -14,6 +14,8 @@ import { backend } from "../../api/backend";
 export interface IProps {
     book: Book;
     isSelected: boolean;
+    /** The book that arrived last, which keeps this colour until another arrives. */
+    isHighlighted?: boolean;
 }
 
 // export default class BookListItem extends React.PureComponent<IProps, IState> {
@@ -50,6 +52,7 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
         <div
             css={css`
                 ${styles.container};
+                ${props.isHighlighted ? styles.containerHighlighted : ""}
                 ${props.isSelected ? styles.containerSelected : ""}
             `}
         >
@@ -79,6 +82,9 @@ const styles = {
         flex-direction: row;
         padding: 8px;
         background-color: white;
+    `,
+    containerHighlighted: css`
+        background-color: ${Color.newBookHighlight};
     `,
     containerSelected: css`
         background-color: ${Color.lightGray};

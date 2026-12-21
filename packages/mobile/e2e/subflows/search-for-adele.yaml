@@ -19,8 +19,19 @@ appId: org.sil.bloom.reader.preview
           - extendedWaitUntil:
                 visible: ".*more languages"
                 timeout: 30000
-- tapOn:
-      point: "40%,26%"
+# On Android the search box is found by its placeholder text, because its place on the screen differs between phones.
+# On iOS, where Maestro often cannot read this page, it is found by its place.
+- runFlow:
+      when:
+          platform: Android
+      commands:
+          - tapOn: "enter partial language name"
+- runFlow:
+      when:
+          platform: iOS
+      commands:
+          - tapOn:
+                point: "40%,26%"
 - inputText: "Adel"
 # Otherwise the Android keyboard can replace the word that it is still composing when the page is tapped.
 - runFlow:

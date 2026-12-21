@@ -1,7 +1,8 @@
 import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
-    // Pieces of beforeContentLoaded's script, which work only inside it (they call its postToNative).
+    // Pieces of the injected scripts. PostMessageWorkaround and PassConsoleLoggingToNative work only inside appScript,
+    // because they call its postToNative.
     private static JavaScriptInjections = {
         PostMessageWorkaround: `
 window.postMessage = function(data) {
@@ -37,12 +38,11 @@ window.postMessage = function(data) {
     };
 
     /**
-     * The script that goes into every page before its content loads. The app's own pages (file://) get the bridge,
-     * which sends each message wrapped with the app's token as `{ bridgeToken, message }` (see receiveMessage's
-     * unwrap). The token is held only in this script's closure, so the page's own code cannot read it from a global.
-     * A remote page such as Bloom Library gets only ParentProxy, so the app does not replace the page's own
-     * window.postMessage and console, and its messages carry no token. Bloom Player must not see ParentProxy,
-     * because it would then use it in place of window.postMessage.
+     * The script that goes into each page of the app's WebView, which shows the book list and Bloom Player, before
+     * its content loads. The app's own pages (file://) get the bridge, which sends each message wrapped with the
+     * app's token as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's
+     * closure, so the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own
+     * window.postMessage and console, and never sees the token.
      *
      * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
      * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
@@ -51,7 +51,7 @@ window.postMessage = function(data) {
      * the page's messages until then. It is ES2016, which the oldest WebView that the app supports (Chrome 54) parses.
      * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
      */
-    public static beforeContentLoaded(bridgeToken: string): string {
+    public static appScript(bridgeToken: string): string {
         return `
 if (!window.bloomReaderBridgeReady) {
 window.bloomReaderBridgeReady = true;
@@ -63,9 +63,23 @@ ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
 if (window.bloomReader && typeof window.bloomReader.bridgeReady === "function") {
     window.bloomReader.bridgeReady();
 }
-} else {
-${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
 }
+}
+${SCRIPT_LAST_LINE}`;
+    }
+
+    /**
+     * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
+     * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
+     * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
+     * window.postMessage. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
+     * page where it has already run.
+     */
+    public static libraryScript(): string {
+        return `
+if (!window.bloomReaderBridgeReady) {
+window.bloomReaderBridgeReady = true;
+${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
 }
 ${SCRIPT_LAST_LINE}`;
     }

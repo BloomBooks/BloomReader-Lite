@@ -1,5 +1,16 @@
 import { z } from "zod";
 import { bookCollectionSchema } from "../models/BookCollection";
+import { bookSchema } from "../models/BookOrShelf";
+
+/** The downloads from Bloom Library that are running. */
+const downloadsSchema = z.object({
+    /** The title of each, from its file name, as the existing Bloom Reader shows it. */
+    titles: z.array(z.string()),
+    /** The average of their progress, from 0 to 1. A download whose size is not known yet counts as 0. */
+    progress: z.number().min(0).max(1),
+});
+export type Downloads = z.output<typeof downloadsSchema>;
+export const noDownloads: Downloads = { titles: [], progress: 0 };
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
@@ -49,9 +60,41 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        /**
+         * The downloads that are running. The book list asks when it loads, because it loads again after a book is
+         * read, and a download may have no more progress to report.
+         */
+        getDownloads: {
+            params: z.void(),
+            result: downloadsSchema,
+        },
+        /** Stops every download from Bloom Library that is running. Each sends `downloadCancelled`. */
+        cancelDownloads: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
+         * Shows a short message on top of whatever is on the screen, as an Android toast does, so that it is seen even
+         * when Bloom Library covers the book list. The frontend gives the text, already in the UI language.
+         */
+        showToast: {
+            params: z.object({ message: z.string() }),
+            result: z.void(),
+        },
     },
+    /**
+     * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
+     * bar shows. A backend sends `downloadProgress` as bytes arrive and then one of the other three for each download.
+     */
     backendEvents: {
         collectionChanged: bookCollectionSchema,
+        downloadProgress: z.object({ downloads: downloadsSchema }),
+        /** The book is in the collection, as a new book or in place of the copy that it had. */
+        downloadDone: z.object({ book: bookSchema, downloads: downloadsSchema }),
+        /** The download failed and left no file behind. */
+        downloadFailed: z.object({ downloads: downloadsSchema }),
+        /** The download was cancelled and left no file behind. */
+        downloadCancelled: z.object({ downloads: downloadsSchema }),
     },
     frontendEvents: {
         /** A line that the page logged, for the backend's log. The bridge script in the native host sends these. */

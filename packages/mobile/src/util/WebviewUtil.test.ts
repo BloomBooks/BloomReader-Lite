@@ -8,8 +8,17 @@ const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 /** A message as the app's own pages send it. */
 const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, message });
 
-/** A page's window, as far as the injected scripts use it, before the bridge script has run in it. */
-function fakePageWithoutBridge(protocol: string) {
+const appScript = WebviewUtil.appScript(token);
+const libraryScript = WebviewUtil.libraryScript();
+
+/**
+ * A page's window, as far as the injected scripts use it, in the WebView that the script goes into, before the script
+ * has run in it.
+ */
+function fakePageWithoutBridge(
+    protocol: string,
+    script = protocol === "file:" ? appScript : libraryScript
+) {
     const received: string[] = [];
     const ownPostMessage = (_data: unknown) => {};
     const window = {
@@ -29,13 +38,13 @@ function fakePageWithoutBridge(protocol: string) {
     };
     const ownConsole = { log: () => {} };
     const context = vm.createContext({ window, console: ownConsole });
-    const runBridgeScript = () => vm.runInContext(WebviewUtil.beforeContentLoaded(token), context);
+    const runBridgeScript = () => vm.runInContext(script, context);
     return { window, context, received, ownPostMessage, ownConsole, runBridgeScript };
 }
 
-/** A page's window, as far as the injected scripts use it. */
-function fakePage(protocol: string) {
-    const page = fakePageWithoutBridge(protocol);
+/** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
+function fakePage(protocol: string, script?: string) {
+    const page = fakePageWithoutBridge(protocol, script);
     // The WebView runs this before the page's content loads.
     page.runBridgeScript();
     return page;
@@ -107,6 +116,18 @@ describe("the script injected before a page loads", () => {
         expect(page.window.postMessage).toBe(page.ownPostMessage);
         expect(page.context.console).toBe(page.ownConsole);
     });
+
+    test("Bloom Library's script does not hold the token", () => {
+        expect(libraryScript).not.toContain(token);
+        expect(libraryScript).not.toContain("bridgeToken");
+    });
+
+    test("a remote page in the app's WebView gets neither the bridge nor ParentProxy", () => {
+        const page = fakePage("https:", appScript);
+        expect(page.window.ParentProxy).toBeUndefined();
+        expect(page.window.postMessage).toBe(page.ownPostMessage);
+        expect(page.context.console).toBe(page.ownConsole);
+    });
 });
 
 describe("on a WebView that runs the bridge script only after the page has loaded", () => {
@@ -143,7 +164,8 @@ describe("on a WebView that runs the bridge script only after the page has loade
 describe("the scripts that the app injects into the WebView", () => {
     // Android System WebView Chrome 54, the oldest that the app supports, parses ES2016 and nothing newer.
     test.each([
-        ["the bridge script", WebviewUtil.beforeContentLoaded(token)],
+        ["the bridge script", appScript],
+        ["the library script", libraryScript],
         ["the delivery script", webViewDeliveryScript(JSON.stringify({ kind: "event" }))],
     ])("%s parses as ES2016", (_name, script) => {
         expect(() => parse(script, { ecmaVersion: 2016 })).not.toThrow();

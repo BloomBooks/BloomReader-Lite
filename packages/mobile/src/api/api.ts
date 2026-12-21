@@ -6,6 +6,12 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
+/** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
+export type HostHandlers = Pick<
+    Handlers,
+    "showBookList" | "getDownloads" | "cancelDownloads" | "showToast"
+>;
+
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
  * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
@@ -13,9 +19,10 @@ import { bookPathFor, frontendCollection } from "./bookIds";
  */
 export function bridgeHandlers(
     getCollection: () => StoredCollection,
-    showBookList: () => void
+    hostHandlers: HostHandlers
 ): Handlers {
     return {
+        ...hostHandlers,
         getBookCollection: () => frontendCollection(getCollection()),
         getThumbnail: async ({ bookId }) => {
             const path = bookPathFor(bookId);
@@ -35,7 +42,6 @@ export function bridgeHandlers(
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
             };
         },
-        showBookList,
     };
 }
 

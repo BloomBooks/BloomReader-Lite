@@ -1,17 +1,18 @@
-import { DownloadProgress, DownloadTask } from "expo-file-system";
 import * as Linking from "expo-linking";
 import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
+import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
 import {
     FunctionComponent,
     useCallback,
     useEffect,
+    useMemo,
+    useReducer,
     useRef,
     useState,
 } from "react";
-import { BackHandler, StyleSheet } from "react-native";
-// import { Snackbar } from "react-native-paper";
-import { WebView } from "react-native-webview";
+import { BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
+import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
     ShouldStartLoadRequest,
@@ -19,56 +20,59 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { bridgeEventHandlers, bridgeHandlers } from "./api/api";
+import { bridgeEventHandlers, bridgeHandlers, HostHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
-import { receiveBloomPlayerMessage, receiveMessage } from "./api/receiveMessage";
+import {
+    MessageSender,
+    receiveBloomPlayerMessage,
+    receiveMessage,
+} from "./api/receiveMessage";
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
-// import { DownloadProgressView } from "./components/DownloadProgressView";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
 import {
     getCurrentCollection,
-    importBookToCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
-import { downloadBookFile } from "./storage/downloadBook";
-import { ensureFolder } from "./util/FileUtil";
-import { Path } from "./util/Path";
-import { backAction, screenAt } from "./util/Screen";
+import { createDownloadService } from "./storage/downloads";
+import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
+import { replaceWhenProcessEnds } from "./util/webViewProcess";
 
 // Never log this: it holds the token.
-const BRIDGE_SCRIPT = WebviewUtil.beforeContentLoaded(BRIDGE_TOKEN);
+const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
+const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
+const nextKey = (key: number) => key + 1;
 
 export const WebviewHost: FunctionComponent = () => {
-    // Note: Right now this is a single webview that hosts the entire webapp.
-    // That's simpler in some ways, but more complicated in others.
-    // One annoying thing is that all the native layer code for each of the scenarios is jammed into a single component.
-    // You could have more separation using a separate webview instance for each one, but then you have more boilerplate
-    // with navigating between native screens and such. So it's a judgment call as to which you want.
+    // The app's WebView shows the book list and Bloom Player. Bloom Library has a WebView of its own, which covers the
+    // book list, so that the book list stays loaded underneath with its download progress bar and the book it
+    // highlights. While a download runs, the library's WebView stops short of the bottom, where the bar shows.
     const bloomContext = React.useContext(BloomContext);
     const webviewRef = bloomContext.activeWebviewRef;
+    const libraryRef = useRef<WebView<object>>(null);
 
-    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the WebView shows
-    const [pageTitle, setPageTitle] = useState("");
-    const [canGoBack, setCanGoBack] = useState(false);
-    const screen = screenAt(activeUrl);
-    // The page that the WebView shows, for deciding which messages to accept. A ref, set as each navigation starts,
-    // because a page may post before React renders with the new activeUrl, and its message must not be judged by the
-    // page before.
+    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the app's WebView shows
+    // The page that the app's WebView shows, for deciding which messages to accept. A ref, set as each navigation
+    // starts, because a page may post before React renders with the new activeUrl, and its message must not be judged
+    // by the page before.
     const topPageUrl = useRef(activeUrl);
-
-    const [downloadStarted, setDownloadStarted] = React.useState(false);
-    const [downloadProgress, setDownloadProgress] = React.useState(0);
-    const [downloadComplete, setDownloadComplete] = React.useState(false);
-    const [downloadBookTitle, setDownloadBookTitle] = React.useState("");
-    const [downloadDestination, setDownloadDestination] = React.useState("");
-    const [downloadTask, setDownloadTask] = React.useState<
-        DownloadTask | undefined
-    >(undefined);
+    // Bloom Library, while it is open: the page it opened at, and what its WebView last reported.
+    const [library, setLibrary] = useState<{
+        url: string;
+        title: string;
+        canGoBack: boolean;
+    }>();
+    const [downloading, setDownloading] = useState(false);
+    // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
+    const [appWebViewKey, replaceAppWebView] = useReducer(nextKey, 0);
+    const [libraryWebViewKey, replaceLibraryWebView] = useReducer(nextKey, 0);
+    const appScreen = screenAt(activeUrl);
+    const screen = library ? "library" : appScreen;
+    const coveredByLibrary = library !== undefined && !downloading;
 
     if (!webviewRef) {
         throw new Error(
@@ -79,7 +83,11 @@ export const WebviewHost: FunctionComponent = () => {
     // The WebView loads its source again only when the URL changes, so each visit to the book list needs a URL of its own.
     // A script in the page cannot do this, because a page from the web may not go to a file.
     const [visit, setVisit] = useState(1);
-    const showBookList = useCallback(() => setVisit((v) => v + 1), []);
+    const showBookList = useCallback(() => {
+        setLibrary(undefined);
+        // Under Bloom Library the book list is still loaded, and loading it again would lose its highlight.
+        if (appScreen !== "book-list") setVisit((v) => v + 1);
+    }, [appScreen]);
 
     const uri = createUrlSafely(WEB_BUNDLE_PATH, {
         booksUrlRoot: Locations.BooksFolder,
@@ -88,12 +96,12 @@ export const WebviewHost: FunctionComponent = () => {
 
     // Returns false when Back should leave the app.
     const goBack = useCallback(() => {
-        const action = backAction(screen, canGoBack);
+        const action = backAction(screen, library?.canGoBack ?? false);
         if (action === "leave-app") return false;
         if (action === "show-book-list") showBookList();
-        else webviewRef.current?.goBack();
+        else libraryRef.current?.goBack();
         return true;
-    }, [screen, canGoBack, showBookList, webviewRef]);
+    }, [screen, library?.canGoBack, showBookList]);
 
     // Android's Back button
     useEffect(() => {
@@ -117,6 +125,26 @@ export const WebviewHost: FunctionComponent = () => {
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
     const [transport] = useState(createWebViewHostTransport);
+    const [downloads] = useState(() =>
+        createDownloadService((event, params) => {
+            sendEvent(transport, event, params);
+            setDownloading(params.downloads.titles.length > 0);
+        })
+    );
+    const hostHandlers: HostHandlers = useMemo(
+        () => ({
+            showBookList,
+            getDownloads: downloads.getDownloads,
+            cancelDownloads: downloads.cancelAll,
+            showToast: ({ message }) =>
+                ToastAndroid.show(message, ToastAndroid.SHORT),
+        }),
+        [showBookList, downloads]
+    );
+    const handlers = useMemo(
+        () => bridgeHandlers(getCurrentCollection, hostHandlers),
+        [hostHandlers]
+    );
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -126,93 +154,58 @@ export const WebviewHost: FunctionComponent = () => {
         [transport, webviewRef]
     );
 
-    // An effect, because the server subscribes to the transport, which is a system outside React. It is made once and
-    // stopped when the component goes: its handlers read the collection when each request arrives, and showBookList
-    // never changes.
-    useMountEffect(() => {
-        const server = createServer(
-            transport,
-            bridgeHandlers(getCurrentCollection, showBookList),
-            bridgeEventHandlers
-        );
+    // An effect, because the server subscribes to the transport, which is a system outside React. Its handlers read
+    // the collection when each request arrives, but showBookList changes with the screen, so the server is made again
+    // when the handlers change and stopped when the component goes.
+    useEffect(() => {
+        const server = createServer(transport, handlers, bridgeEventHandlers);
         return server.close;
-    });
+    }, [transport, handlers]);
 
     useEffect(() => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
-        if (screen !== "book-list") return;
+        if (appScreen !== "book-list") return;
 
         sendEvent(
             transport,
             "collectionChanged",
             frontendCollection(bloomContext.bookCollection)
         );
-    }, [bloomContext.bookCollection, transport, screen]);
+    }, [bloomContext.bookCollection, transport, appScreen]);
 
-    const downloadBookAsync = async (bloomPubUrl: string) => {
-        const fileName = Path.getFileName(bloomPubUrl);
-
-        // What if fileName contains "+" symbols instead of spaces?
-        // Well, I figure it's going to get used as a file:// protocol URL for a while still,
-        // so probably better to keep them encoded as "+" indefinitely,
-        // at least until something user-presentable needs to be generated.
-
-        // Ensure it ends with .bloompub, if it doesn't already.
-        // (e.g. older ".bloomd" format)
-        const bloomPubFileName = Path.changeExtension(fileName, "bloompub");
-        ensureFolder(Locations.BooksFolder);
-        const filePath = Path.join(Locations.BooksFolder, bloomPubFileName);
-        setDownloadDestination(filePath);
-
-        const decodedTitle = decodeURIComponent(getTitleFromName(fileName));
-        setDownloadBookTitle(decodedTitle);
-
-        const onProgressCallback = ({
-            bytesWritten,
-            totalBytes,
-        }: DownloadProgress) => {
-            // totalBytes is not positive when the server does not say how long the file is.
-            setDownloadProgress(
-                totalBytes > 0 ? bytesWritten / totalBytes : 0
-            );
-        };
-        setDownloadStarted(true);
-        const downloaded = await downloadBookFile(
-            bloomPubUrl,
-            filePath,
-            onProgressCallback,
-            setDownloadTask
+    // Each WebView has an onMessage of its own, so receiveMessage knows which one a message came from, and checks
+    // it against that WebView and the page that posted it.
+    const onMessageFrom = (sender: MessageSender) => (event: WebViewMessageEvent) =>
+        receiveMessage(
+            event.nativeEvent,
+            sender,
+            Locations.WebRootFolder,
+            BRIDGE_TOKEN,
+            topPageUrl.current,
+            {
+                bridge: transport.deliver,
+                bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
+            }
         );
-        if (!downloaded) return; // paused
-
-        setDownloadComplete(true);
-        setDownloadProgress(1.0); // just in case
-        setDownloadTask(undefined);
-
-        console.log("Download complete.");
-
-        await importBookToCollection(filePath, "AppHostedLibraryDownload");
-    };
 
     return (
-        <>
-            {screen === "library" && (
-                <LibraryBar
-                    title={pageTitle}
-                    onBack={goBack}
-                    onMyBooks={showBookList}
-                />
-            )}
+        <View style={styles.host}>
             <WebView<object>
+                key={appWebViewKey}
                 ref={attachWebView}
-                style={styles.webViewStyles}
+                // While Bloom Library covers this WebView, screen readers and Maestro must not reach the book list
+                // underneath, as they cannot in the existing Bloom Reader, where the library is a screen of its own.
+                // Android counts a transparent view as not visible to the user; marking the WebView unimportant for
+                // accessibility does not keep its page out of the tree that Maestro reads. While a download runs, its bar
+                // shows below Bloom Library in this WebView, so the WebView stays visible then.
+                style={[styles.webViewStyles, coveredByLibrary && styles.hidden]}
                 source={{ uri }}
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
-                injectedJavaScriptBeforeContentLoaded={BRIDGE_SCRIPT}
-                // An old Android System WebView loses the script above (see WebviewUtil.beforeContentLoaded), so it
-                // goes in again once the page has loaded. In a page that already has it, it does nothing.
-                onLoadEnd={() => webviewRef.current?.injectJavaScript(BRIDGE_SCRIPT)}
+                injectedJavaScriptBeforeContentLoaded={APP_SCRIPT}
+                // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
+                // again once the page has loaded. In a page that already has it, it does nothing.
+                onLoadEnd={() => webviewRef.current?.injectJavaScript(APP_SCRIPT)}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -236,40 +229,31 @@ export const WebviewHost: FunctionComponent = () => {
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     topPageUrl.current = event.url;
                     setActiveUrl(event.url);
-                    setCanGoBack(event.canGoBack);
-                    // Until a page has a title, Android gives its address.
-                    setPageTitle(
-                        event.title && !event.url.endsWith(event.title)
-                            ? event.title
-                            : "Bloom Reader"
-                    );
                 }}
-                onMessage={(event) =>
-                    receiveMessage(
-                        event.nativeEvent,
-                        Locations.WebRootFolder,
-                        BRIDGE_TOKEN,
-                        topPageUrl.current,
-                        {
-                            bridge: transport.deliver,
-                            bloomPlayer: (data) =>
-                                receiveBloomPlayerMessage(data, showBookList),
-                        }
-                    )
-                }
+                onMessage={onMessageFrom("app")}
+                {...replaceWhenProcessEnds("app", replaceAppWebView)}
                 onShouldStartLoadWithRequest={(
                     event: ShouldStartLoadRequest
                 ) => {
-                    const urlStr = event.url;
-                    const url = new URL(urlStr);
+                    const url = new URL(event.url);
+                    if (url.protocol === "file:") return true;
 
                     // Goal: If a book has a normal hyperlink (not file:///), it should open in the OS's browser, not the webview.
-                    if (screen === "book" && url.protocol !== "file:") {
+                    if (appScreen === "book") {
                         Linking.openURL(event.url);
                         console.log(
                             "[WebviewHost] Opening URL in default browser instead of webview. URL: " +
                                 url
                         );
+                        return false;
+                    }
+                    // The book list's "Get more books" goes to Bloom Library, which opens in its own WebView.
+                    if (url.protocol === "https:" || url.protocol === "http:") {
+                        setLibrary({
+                            url: event.url,
+                            title: "Bloom Reader",
+                            canGoBack: false,
+                        });
                         return false;
                     }
                     console.log("Loading url: " + url);
@@ -281,82 +265,82 @@ export const WebviewHost: FunctionComponent = () => {
                 // domStorageEnabled={true}
                 // mixedContentMode="always"
                 // allowUniversalAccessFromFileURLs={true}
-                //
-                // This is intended for the Find on Bloom Library scenario.
-                // On Android this needs the patch to react-native-webview in patches/, without which the WebView saves
-                // the file to the public Downloads folder instead.
-                onFileDownload={async (event: FileDownloadEvent) => {
-                    return downloadBookAsync(event.nativeEvent.downloadUrl);
-                }}
             />
-            {/* <Snackbar
-                style={[styles.snackbar]}
-                visible={downloadComplete}
-                elevation={4}
-                onDismiss={() => {
-                    setDownloadComplete(false);
-                }}
-            >
-                {`${downloadBookTitle} added or updated`}
-            </Snackbar>
-            <DownloadProgressView
-                visible={downloadStarted}
-                message={
-                    !downloadComplete
-                        ? `Downloading ${downloadBookTitle}`
-                        : "Book download is complete"
-                }
-                progress={downloadProgress}
-                loadingAction={{
-                    label: "Cancel",
-                    onPress: async () => {
-                        if (!downloadTask) {
-                            return;
+            {library && (
+                <View
+                    style={[
+                        styles.library,
+                        { bottom: downloading ? DOWNLOAD_BAR_HEIGHT : 0 },
+                    ]}
+                >
+                    <LibraryBar
+                        title={library.title}
+                        onBack={goBack}
+                        onMyBooks={showBookList}
+                    />
+                    <WebView<object>
+                        key={libraryWebViewKey}
+                        ref={libraryRef}
+                        style={styles.webViewStyles}
+                        source={{ uri: library.url }}
+                        // The script gives Bloom Library its ParentProxy, whose go_home shows the book list.
+                        injectedJavaScriptBeforeContentLoaded={LIBRARY_SCRIPT}
+                        // Again once the page has loaded, as for the app's WebView.
+                        onLoadEnd={() => libraryRef.current?.injectJavaScript(LIBRARY_SCRIPT)}
+                        javaScriptEnabled={true}
+                        mediaPlaybackRequiresUserAction={false}
+                        onNavigationStateChange={(event: WebViewNavigation) => {
+                            setLibrary(
+                                (open) =>
+                                    open && {
+                                        ...open,
+                                        canGoBack: event.canGoBack,
+                                        // Until a page has a title, Android gives its address.
+                                        title:
+                                            event.title &&
+                                            !event.url.endsWith(event.title)
+                                                ? event.title
+                                                : "Bloom Reader",
+                                    }
+                            );
+                        }}
+                        onMessage={onMessageFrom("library")}
+                        {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
+                        onShouldStartLoadWithRequest={(
+                            event: ShouldStartLoadRequest
+                        ) => {
+                            if (!opensInDeviceBrowser(event.url)) return true;
+                            Linking.openURL(event.url);
+                            return false;
+                        }}
+                        // On Android this needs the patch to react-native-webview in patches/, without which the
+                        // WebView saves the file to the public Downloads folder instead.
+                        onFileDownload={(event: FileDownloadEvent) =>
+                            downloads.start(event.nativeEvent.downloadUrl)
                         }
-                        downloadTask.cancel();
-
-                        setDownloadTask(undefined);
-                        setDownloadStarted(false);
-                        setDownloadProgress(0);
-                    },
-                }}
-                doneAction={{
-                    label: "Read Now",
-                    onPress: () => {
-                        console.log(
-                            "Pretending to navigate to " + downloadDestination
-                        );
-                        // TODO: Implement me
-                        // navigation.navigate("BookReader", {
-                        //     bookUrl: downloadDestination,
-                        // });
-                    },
-                }}
-            /> */}
-        </>
+                    />
+                </View>
+            )}
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
+    host: {
+        flex: 1,
+    },
     webViewStyles: {
         flex: 1,
     },
+    hidden: {
+        opacity: 0,
+    },
+    library: {
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+    },
 });
-
-// A translation of BloomReader's DownloadProgressView's titleFromName
-const getTitleFromName = (name: string) => {
-    // Filenames from BL commonly contain plus signs for spaces.
-    // Nearly always things will be more readable if we replace them.
-    // A sequence of three plus signs might indicate that the name really had a plus sign.
-    // But it might equally indicate a sequence of undesirable characters that each got
-    // changed to a space to make a file name. (We had some code briefly to treat three
-    // plus signs specially, but got bad results for an Adangbe book called "Bɔ++++kuu.bloompub".)
-    let result = name.replace(/\+/, " ");
-    // The above might just possibly have produced a sequence of several spaces.
-    while (result.indexOf("  ") >= 0) result = result.replace("  ", " ");
-    // We don't need a file extension in the name.
-    result = result.replace(".bloompub", "").replace(".bloomd", "");
-    return result;
-};
 
 export default WebviewHost;
