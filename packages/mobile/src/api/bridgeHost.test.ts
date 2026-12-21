@@ -156,7 +156,7 @@ function hostAndPage(
 test.each([true, false])("sendReadingStats sends the waiting analytics events and says whether all went (%s)", async (allSent) => {
     const { setAnalyticsClient } = await import("../analytics/analytics");
     const sendAll = vi.fn(async () => allSent);
-    setAnalyticsClient({ track: vi.fn(), sendAll });
+    setAnalyticsClient({ track: vi.fn(), trackWithLocation: vi.fn(), sendAll });
     try {
         const { client } = hostAndPage();
         await expect(client.methods.sendReadingStats()).resolves.toEqual({ allSent });

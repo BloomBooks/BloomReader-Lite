@@ -10,8 +10,8 @@ vi.mock("../models/BookCollection", () => ({
 }));
 vi.mock("../util/FileUtil", () => ({}));
 vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
-const { track } = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock("../analytics/analytics", () => ({ track }));
+const { trackWithLocation: track } = vi.hoisted(() => ({ trackWithLocation: vi.fn() }));
+vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
 
 import { downloadBook } from "../analytics/events";
 import {

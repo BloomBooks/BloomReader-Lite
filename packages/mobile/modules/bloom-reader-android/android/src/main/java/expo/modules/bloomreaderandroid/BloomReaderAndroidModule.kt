@@ -1,11 +1,20 @@
 package expo.modules.bloomreaderandroid
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Log
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -98,5 +107,76 @@ class BloomReaderAndroidModule : Module() {
       }
       name
     }
+
+    // Whether the device's location service is on, as the existing Bloom Reader reads it (MainActivity.isLocationEnabled).
+    Function("isLocationEnabled") {
+      try {
+        @Suppress("DEPRECATION")
+        Settings.Secure.getInt(context.contentResolver, Settings.Secure.LOCATION_MODE) !=
+          Settings.Secure.LOCATION_MODE_OFF
+      } catch (e: Settings.SettingNotFoundException) {
+        false
+      }
+    }
+
+    // The last location that each of the device's location providers knows, leaving out those that know none, as the
+    // existing Bloom Reader reads them for each analytics event (ReportAnalyticsTask.setLocations). Empty without the
+    // permission. `provider` is the provider asked; `source` is the one that found the location, which may differ for
+    // "passive".
+    Function("lastKnownLocations") {
+      val manager = locationManager() ?: return@Function emptyList<Map<String, Any>>()
+      if (!hasFineLocationPermission()) return@Function emptyList<Map<String, Any>>()
+      manager.allProviders.mapNotNull { provider ->
+        try {
+          manager.getLastKnownLocation(provider)?.let { location ->
+            mapOf(
+              "provider" to provider,
+              "source" to (location.provider ?: provider),
+              "latitude" to location.latitude,
+              "longitude" to location.longitude,
+              "accuracy" to location.accuracy.toDouble(),
+              "time" to location.time.toDouble(),
+              "ageMs" to ((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000).toDouble()
+            )
+          }
+        } catch (e: SecurityException) {
+          null
+        }
+      }
+    }
+
+    // Asks for a location every hour from the first of the gps, network and passive providers that the device has, as
+    // the existing Bloom Reader does (MainActivity.requestLocationUpdates). The locations themselves are ignored; the
+    // requests keep the last known location recent. Once for each run of the app.
+    Function("keepLocationCurrent") {
+      if (keepingLocationCurrent || !hasFineLocationPermission()) return@Function
+      val manager = locationManager() ?: return@Function
+      val providers = manager.allProviders
+      val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        .firstOrNull { it in providers } ?: return@Function
+      try {
+        manager.requestLocationUpdates(provider, 60 * 60 * 1000L, 0f, ignoredLocations, Looper.getMainLooper())
+        keepingLocationCurrent = true
+      } catch (e: Exception) {
+        // A location is not worth stopping the app for.
+        Log.e("locationError", "unable to request location updates", e)
+      }
+    }
   }
+
+  private var keepingLocationCurrent = false
+
+  // Android versions before 11 have no default for the last three methods.
+  private val ignoredLocations = object : LocationListener {
+    override fun onLocationChanged(location: Location) {}
+    @Deprecated("Deprecated in Android")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderDisabled(provider: String) {}
+  }
+
+  private fun locationManager() = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+
+  private fun hasFineLocationPermission() =
+    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }

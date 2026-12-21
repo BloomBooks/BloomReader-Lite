@@ -6,6 +6,7 @@ import {
     sendAllEvents,
     setAnalyticsClient,
     track,
+    trackWithLocation,
 } from "./analytics";
 import { createEventQueue, QueuedEvent } from "./eventQueue";
 
@@ -130,5 +131,41 @@ test("with nothing waiting, sendAll sends Check For Sending Events, so that succ
 test("before analytics starts, track does nothing and sendAll says that nothing waits", async () => {
     track("Application Opened");
     expect(await sendAllEvents()).toBe(true);
+    expect(sent).toEqual([]);
+});
+
+test("trackWithLocation adds the location properties as the event is queued; track adds none", async () => {
+    let id = 0;
+    const queue = createEventQueue({
+        storage: {
+            getItem: async (key) => stored.get(key) ?? null,
+            setItem: async (key, value) => {
+                stored.set(key, value);
+            },
+        },
+        storageKey: "queue",
+        send: async (batch) => {
+            sent.push(...batch);
+        },
+    });
+    setAnalyticsClient(
+        createAnalyticsClient({
+            queue,
+            newId: () => `id-${++id}`,
+            build: { version: "0.2.0", build: "7" },
+            locationProperties: async () => ({ locationSource: "gps", latitude: 1 }),
+        })
+    );
+    await trackWithLocation("Download Book", { title: "Moon" });
+    await track("Application Opened");
+    expect(await sendAllEvents()).toBe(true);
+    expect(sent.map((e) => [e.event, e.properties])).toEqual([
+        ["Download Book", { title: "Moon", locationSource: "gps", latitude: 1 }],
+        ["Application Opened", {}],
+    ]);
+});
+
+test("before analytics starts, trackWithLocation does nothing", async () => {
+    await trackWithLocation("Download Book");
     expect(sent).toEqual([]);
 });

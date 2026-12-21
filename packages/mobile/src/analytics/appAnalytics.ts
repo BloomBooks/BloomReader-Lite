@@ -5,7 +5,7 @@ import { AppState, Dimensions, Platform } from "react-native";
 import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { deviceDetails } from "../util/deviceDetails";
-import { createAnalyticsClient, setAnalyticsClient, track } from "./analytics";
+import { createAnalyticsClient, setAnalyticsClient, track, trackWithLocation } from "./analytics";
 import { createEventQueue } from "./eventQueue";
 import {
     AnalyticsEvent,
@@ -16,6 +16,8 @@ import {
     lifecycleEvent,
 } from "./events";
 import { createReadingReport } from "@shared/analytics/readingReport";
+import { createLocationAnalytics, LocationAnalytics } from "./location";
+import { locationDevice } from "./locationDevice";
 import { postBatch, segmentBatch, writeKeyFor } from "./segment";
 
 const QUEUE_KEY = "bloomreader.analytics.queue";
@@ -23,8 +25,14 @@ const ANONYMOUS_ID_KEY = "bloomreader.analytics.anonymousId";
 // The version and build of the last start, from which the lifecycle events tell an install or an update.
 const LAST_RUN_KEY = "bloomreader.analytics.lastRun";
 
-/** Bloom Player's analytics events, and the reading progress that goes when a book closes. */
-export const readingReport = createReadingReport({ storage: AsyncStorage, track });
+/**
+ * Bloom Player's analytics events, and the reading progress that goes when a book closes, each with the location, as
+ * the existing Bloom Reader sends them.
+ */
+export const readingReport = createReadingReport({ storage: AsyncStorage, track: trackWithLocation });
+
+/** The location in analytics events, and the requests for it; set as analytics starts on Android. */
+let location: LocationAnalytics | undefined;
 
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the lifecycle events that Segment's
@@ -45,7 +53,16 @@ export function startAnalytics(): void {
         send: async (batch) =>
             postBatch(fetch, writeKey, segmentBatch(batch, await anonymousId, contextFor, new Date())),
     });
-    setAnalyticsClient(createAnalyticsClient({ queue, newId: uuid, build: current }));
+    const locationAnalytics = createLocationAnalytics(locationDevice());
+    location = locationAnalytics;
+    setAnalyticsClient(
+        createAnalyticsClient({
+            queue,
+            newId: uuid,
+            build: current,
+            locationProperties: locationAnalytics.properties,
+        })
+    );
 
     reportStart(current).catch((e) => console.warn("Could not report the app's start.", e));
     readingReport.sendPending();
@@ -61,6 +78,15 @@ export function startAnalytics(): void {
 
 const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
 
+/**
+ * What the existing Bloom Reader does about location as its book list starts: it keeps the location current, and once
+ * per installation asks for the permission or for the location service to be turned on (see location.ts). It shows
+ * alerts, so the app calls it once it shows its screen. Only on Android.
+ */
+export function requestLocationAccess(): void {
+    location?.requestAccess().catch((e) => console.warn("Could not request the device's location.", e));
+}
+
 async function reportStart(current: AppBuild): Promise<void> {
     let previous: AppBuild | null = null;
     try {
@@ -72,7 +98,7 @@ async function reportStart(current: AppBuild): Promise<void> {
     const lifecycle = lifecycleEvent(previous, current);
     if (lifecycle) send(lifecycle);
     send(applicationLaunched(current));
-    if (!previous) send(installAttributed(bloomReaderAndroid?.installer()));
+    if (!previous) await trackWithLocation(...installAttributed(bloomReaderAndroid?.installer()));
     await AsyncStorage.setItem(LAST_RUN_KEY, JSON.stringify(current));
 }
 

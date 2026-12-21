@@ -5,6 +5,8 @@ import type { AppBuild } from "./events";
 export type AnalyticsClient = {
     /** Queues an event, which goes with the next batch. Resolves once the queue has saved the event, or failed to. */
     track(event: string, properties: Record<string, unknown>): Promise<void>;
+    /** Queues an event with the device's location added, as the existing Bloom Reader sends some events. */
+    trackWithLocation(event: string, properties: Record<string, unknown>): Promise<void>;
     /** Sends every event that waits. Resolves true when none is left. */
     sendAll(): Promise<boolean>;
 };
@@ -20,17 +22,20 @@ export const FLUSH_AFTER_MS = 30_000;
  * The client over a queue of events.
  * @param newId A new unique id for each event.
  * @param build The app's version and build, which each event keeps (see QueuedEvent).
+ * @param locationProperties The location properties for an event that goes now (see location.ts).
  */
 export function createAnalyticsClient({
     queue,
     newId,
     build,
     now = () => new Date(),
+    locationProperties = async () => ({}),
 }: {
     queue: EventQueue;
     newId: () => string;
     build: AppBuild;
     now?: () => Date;
+    locationProperties?: () => Promise<Record<string, unknown>>;
 }): AnalyticsClient {
     const add = (event: string, properties: Record<string, unknown>) =>
         queue.add({ messageId: newId(), event, properties, timestamp: now().toISOString(), build });
@@ -45,7 +50,7 @@ export function createAnalyticsClient({
         if (!allSent) later();
         return allSent;
     };
-    return {
+    const client: AnalyticsClient = {
         track(event, properties) {
             const queued = add(event, properties);
             queued
@@ -56,6 +61,9 @@ export function createAnalyticsClient({
                 .catch((e) => console.warn(`Could not queue the analytics event ${event}.`, e));
             return queued;
         },
+        async trackWithLocation(event, properties) {
+            return client.track(event, { ...properties, ...(await locationProperties()) });
+        },
         async sendAll() {
             // With nothing waiting, an event is sent anyway, as the existing Bloom Reader sends one for its
             // "Attempting to send reading stats..." line, so that success means the service was reached just now.
@@ -63,6 +71,7 @@ export function createAnalyticsClient({
             return flush();
         },
     };
+    return client;
 }
 
 let client: AnalyticsClient | undefined;
@@ -78,6 +87,15 @@ export function setAnalyticsClient(c: AnalyticsClient | undefined): void {
  */
 export function track(event: string, properties: Record<string, unknown> = {}): Promise<void> {
     return client ? client.track(event, properties) : Promise.resolve();
+}
+
+/**
+ * Sends an analytics event with the location properties that the existing Bloom Reader adds to "Install Attributed",
+ * "Download Book" and Bloom Player's events (see location.ts). Before analytics has started, and in tests, it does
+ * nothing.
+ */
+export function trackWithLocation(event: string, properties: Record<string, unknown> = {}): Promise<void> {
+    return client ? client.trackWithLocation(event, properties) : Promise.resolve();
 }
 
 /**

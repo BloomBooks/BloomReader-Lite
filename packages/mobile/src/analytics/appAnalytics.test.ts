@@ -26,8 +26,23 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     },
 }));
 vi.mock("../util/appVersion", () => ({ appVersion: () => "0.2.0" }));
+// A device without location permission, so that events that carry the location say it was denied.
+vi.mock("./locationDevice", () => ({
+    locationDevice: () => ({
+        hasPermission: async () => false,
+        requestPermission: async () => {},
+        isLocationEnabled: () => true,
+        lastKnownLocations: () => [],
+        keepLocationCurrent: () => {},
+        openLocationSettings: () => {},
+        ask: async () => undefined,
+        text: (id: string) => id,
+        track: () => {},
+        storage: { getItem: async () => "true", setItem: async () => {} },
+    }),
+}));
 
-const { startAnalytics } = await import("./appAnalytics");
+const { readingReport, startAnalytics } = await import("./appAnalytics");
 const { sendAllEvents, setAnalyticsClient } = await import("./analytics");
 
 afterEach(() => {
@@ -69,4 +84,48 @@ test("on Android, the first start sends Application Installed, Application Opene
     expect(context.app).toMatchObject({ version: "0.2.0", build: "" });
     expect(context.majorMinor).toBe("0.2");
     expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+});
+
+test("Install Attributed carries the location, as in the existing Bloom Reader, and the lifecycle events do not", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages: { event: string; properties: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
+    expect(await sendAllEvents()).toBe(true);
+    const properties = Object.fromEntries(messages.map((m) => [m.event, m.properties]));
+    expect(properties["Install Attributed"]).toMatchObject({ locationSource: "denied" });
+    expect(properties["Application Installed"]).not.toHaveProperty("locationSource");
+    expect(properties["Application Opened"]).not.toHaveProperty("locationSource");
+});
+
+test("Bloom Player's events carry the location, as in the existing Bloom Reader", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages: { event: string; properties: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    readingReport.send("BookOrShelf opened", { title: "Moon" });
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.queue")).toContain("BookOrShelf opened"));
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.find((m) => m.event === "BookOrShelf opened")?.properties).toEqual({
+        title: "Moon",
+        locationSource: "denied",
+    });
 });
