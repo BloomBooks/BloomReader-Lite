@@ -19,6 +19,7 @@ import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { sharing } from "../storage/sharing";
 import { appVersion } from "../util/appVersion";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
@@ -76,6 +77,9 @@ export function bridgeHandlers(
         bookClosed: closeBook,
         setBookOrientation: (properties) => readerScreen.bookProperties(properties),
         setNavBarShowing: ({ showing }) => readerScreen.navBar(showing),
+        closeKeyboard: async () => {
+            await bloomReaderAndroid?.hideKeyboard();
+        },
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),

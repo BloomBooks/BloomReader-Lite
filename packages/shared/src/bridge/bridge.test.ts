@@ -62,6 +62,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         // Reader and storage (BL-17544)
         setBookOrientation: async () => {},
         setNavBarShowing: async () => {},
+        closeKeyboard: async () => {},
         ...overrides,
     };
 }

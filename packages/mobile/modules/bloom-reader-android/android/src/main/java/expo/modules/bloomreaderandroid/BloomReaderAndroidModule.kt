@@ -8,6 +8,7 @@ import android.os.Environment
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import expo.modules.kotlin.exception.Exceptions
@@ -131,6 +132,15 @@ class BloomReaderAndroidModule : Module() {
       } else {
         setSystemUiFlags(window.decorView, statusBar, navigationBar)
       }
+    }.runOnQueue(Queues.MAIN)
+
+    // Hides the on-screen keyboard, as the existing Bloom Reader's BloomLibraryActivity does for Bloom Library's
+    // close_keyboard message. Any view's window token names the window; the focused view is the library's WebView.
+    AsyncFunction("hideKeyboard") {
+      val activity = appContext.throwingActivity
+      val view = activity.currentFocus ?: activity.window.decorView
+      val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+      inputMethodManager.hideSoftInputFromWindow(view.windowToken, 0)
     }.runOnQueue(Queues.MAIN)
   }
 

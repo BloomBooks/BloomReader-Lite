@@ -148,6 +148,8 @@ const mockHandlers: Handlers = {
     setBookOrientation: () => {},
     // Nor has it system bars.
     setNavBarShowing: () => {},
+    // A computer has no on-screen keyboard to close.
+    closeKeyboard: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

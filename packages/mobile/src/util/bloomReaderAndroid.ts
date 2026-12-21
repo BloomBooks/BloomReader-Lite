@@ -21,4 +21,6 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     requestOrientation(orientation: Orientation): Promise<void>;
     /** Shows or hides the status bar and the navigation bar, as the existing Bloom Reader's reader screen does. */
     setSystemBars(statusBar: boolean, navigationBar: boolean): Promise<void>;
+    /** Hides the on-screen keyboard, as the existing Bloom Reader does for Bloom Library's close_keyboard. */
+    hideKeyboard(): Promise<void>;
 }>("BloomReaderAndroid");

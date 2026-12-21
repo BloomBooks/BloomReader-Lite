@@ -5,7 +5,7 @@ import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
@@ -19,6 +19,7 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErro
     composeAsync: vi.fn(async (_options: unknown) => ({ status: "sent" })),
     emailErrorLog: vi.fn(async (_compose: unknown, _file: unknown) => {}),
     writeToErrorLog: vi.fn((_message: string) => {}),
+    hideKeyboard: vi.fn(async () => {}),
 }));
 
 const { services, readingReport } = vi.hoisted(() => ({
@@ -55,6 +56,7 @@ vi.mock("../storage/BookStorage", () => ({
 vi.mock("../storage/sharing", () => ({ sharing }));
 vi.mock("expo-mail-composer", () => ({ composeAsync }));
 vi.mock("../util/emailErrorLog", () => ({ emailErrorLog }));
+vi.mock("../util/bloomReaderAndroid", () => ({ bloomReaderAndroid: { hideKeyboard } }));
 vi.mock("../util/ErrorLog", () => ({
     errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
     writeToErrorLog,
@@ -228,6 +230,12 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
     appPageEnded();
     expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
+});
+
+test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
+    const { client } = hostAndPage();
+    await client.methods.closeKeyboard();
+    expect(hideKeyboard).toHaveBeenCalledOnce();
 });
 
 test("Bloom Player's analytics events and reading progress reach the reading report", async () => {

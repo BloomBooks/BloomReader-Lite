@@ -359,6 +359,16 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        // Reader and storage (BL-17544): Bloom Library's close_keyboard.
+        /**
+         * Hides the on-screen keyboard, for Bloom Library's `close_keyboard` message, which the native host's script
+         * turns into this request, as the existing Bloom Reader hides it. A backend without an on-screen keyboard
+         * ignores it.
+         */
+        closeKeyboard: {
+            params: z.void(),
+            result: z.void(),
+        },
         // Reader and storage (BL-17544): the open book's orientation.
         /**
          * Locks the screen's orientation for the open book, for Bloom Player's `reportBookProperties`, as the existing

@@ -117,6 +117,8 @@ describe("mayHandle", () => {
         ["full", "getBookCollection", true],
         ["full", "openBook", true],
         ["library", "showBookList", true],
+        ["library", "closeKeyboard", true],
+        ["none", "closeKeyboard", false],
         ["library", "go_home", false],
         ["library", "getThumbnail", false],
         ["library", "getBookCollection", false],
