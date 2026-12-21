@@ -36,13 +36,14 @@ import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
+import { pages } from "./util/appOriginModule";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
 import { createSentFiles } from "./host/sentFiles";
 
 // Never log this: it holds the token.
 const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
 const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
-const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
+const WEB_BUNDLE_PATH = `${pages.webRoot}/index.html`;
 const nextKey = (key: number) => key + 1;
 
 export const WebviewHost: FunctionComponent = () => {
@@ -206,7 +207,7 @@ export const WebviewHost: FunctionComponent = () => {
         receiveMessage(
             event.nativeEvent,
             sender,
-            Locations.WebRootFolder,
+            pages.webRoot,
             BRIDGE_TOKEN,
             topPageUrl.current,
             transport.deliver
@@ -230,8 +231,10 @@ export const WebviewHost: FunctionComponent = () => {
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
-                allowFileAccess={true} // Needed for Android to access the HTM/HTML file on the filesystem
-                allowFileAccessFromFileURLs={true} // Needed to load the HTML file. allowUniversalAccessFromFileURLs is fine too.
+                // Where the app's origins serve the app's pages and the open book (Android), the pages may read no file.
+                // Otherwise the WebView needs file access to load them.
+                allowFileAccess={!pages.servedByOrigin}
+                allowFileAccessFromFileURLs={!pages.servedByOrigin}
                 // allowingReadAccessToURL is an iOS only prop.
                 // At a high level, under many conditions, file:// requests other than the {source URI} won't work unless its path or a parent directory path
                 // is granted explicit access via allowingReadAccessToURL
@@ -251,7 +254,7 @@ export const WebviewHost: FunctionComponent = () => {
                     topPageUrl.current = topPageAfterNavigation(
                         topPageUrl.current,
                         event.url,
-                        Locations.WebRootFolder,
+                        pages.webRoot,
                         reader.open
                     );
                 }}

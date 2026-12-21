@@ -22,6 +22,7 @@ import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
+import { pages } from "../util/appOriginModule";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
@@ -86,7 +87,7 @@ export function bridgeHandlers(
         getThumbnail: async ({ bookId }) => {
             const thumbPath = findBook(bookId)?.thumbPath;
             if (!thumbPath) throw new Error("The book has no thumbnail.");
-            return { url: await BookStorage.thumbnailUrl(thumbPath) };
+            return { url: pages.thumbnailUrl(thumbPath) ?? (await BookStorage.thumbnailUrl(thumbPath)) };
         },
         // The collection's listeners send the frontend the collection without the book.
         deleteBook: async ({ bookId }) => {
@@ -130,10 +131,7 @@ export function bridgeHandlers(
             const htmFilename = findHtmFile(unzippedBookFolder);
             readingReport.bookOpened();
             reader.open = true;
-            // When it didn't have the file:// protocol, it generated "network error"
-            return {
-                url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
-            };
+            return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
         },
     };
 }

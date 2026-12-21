@@ -30,7 +30,7 @@ import { Path } from "../util/Path";
 
 const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
-export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
+export const OPEN_BOOK_DIR = Locations.OpenBookFolder;
 
 /**
  * Caches the book's thumbnail and reads what the collection stores about it. It gives the book's meta.json too, for

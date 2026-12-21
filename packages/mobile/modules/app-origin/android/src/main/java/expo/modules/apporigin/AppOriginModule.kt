@@ -1,0 +1,110 @@
+package expo.modules.apporigin
+
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import com.reactnativecommunity.webview.RNCWebViewClient
+import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+
+/**
+ * Serves the app's pages, the thumbnails and the open book from origins that the app owns (see AppOrigin, which holds
+ * the rules), through the request hook that the app's patch adds to react-native-webview.
+ */
+class AppOriginModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("AppOrigin")
+
+    // Starts serving the origins from the three folders, given as file:// URLs, and gives the origin of the app's pages.
+    Function("install") { webRoot: String, thumbs: String, book: String ->
+      val context = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
+      val folders = AppOrigin.Folders(fileOf(webRoot), fileOf(thumbs), fileOf(book))
+      RNCWebViewClient.setRequestInterceptor { _, request -> respond(context, request, folders) }
+      AppOrigin.ORIGIN
+    }
+
+    OnDestroy {
+      RNCWebViewClient.setRequestInterceptor(null)
+    }
+  }
+
+  private fun fileOf(url: String): File = File(Uri.parse(url).path ?: throw IllegalArgumentException("Not a file URL: $url"))
+
+  private fun respond(
+    context: Context,
+    request: WebResourceRequest,
+    folders: AppOrigin.Folders
+  ): WebResourceResponse? {
+    val url = request.url
+    return when (val route = AppOrigin.route(url.scheme, url.host, url.path, folders)) {
+      AppOrigin.Route.PassThrough -> null
+      AppOrigin.Route.Refused -> refused()
+      is AppOrigin.Route.Font ->
+        WebResourceResponse("font/ttf", "utf-8", 200, "OK", emptyMap(), context.assets.open("fonts/Andika/${route.fileName}"))
+      is AppOrigin.Route.FromFolder -> fileResponse(route, request.requestHeaders)
+    }
+  }
+
+  private fun fileResponse(route: AppOrigin.Route.FromFolder, requestHeaders: Map<String, String>): WebResourceResponse {
+    val extraHeaders = if (route.forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap()
+    val file = AppOrigin.fileIn(route.folder, route.relativePath)
+      ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", extraHeaders, empty())
+    val length = file.length()
+    val mime = AppOrigin.mimeType(file.name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+    val rangeHeader = requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+    return when (val range = AppOrigin.rangeOf(rangeHeader, length)) {
+      AppOrigin.RangeAnswer.Whole -> WebResourceResponse(
+        mime, null, 200, "OK",
+        extraHeaders + mapOf("Accept-Ranges" to "bytes", "Content-Length" to length.toString()),
+        FileInputStream(file)
+      )
+      is AppOrigin.RangeAnswer.Part -> {
+        val stream = FileInputStream(file)
+        stream.channel.position(range.start)
+        val partLength = range.end - range.start + 1
+        WebResourceResponse(
+          mime, null, 206, "Partial Content",
+          extraHeaders + mapOf(
+            "Accept-Ranges" to "bytes",
+            "Content-Range" to "bytes ${range.start}-${range.end}/$length",
+            "Content-Length" to partLength.toString(),
+          ),
+          BoundedInputStream(stream, partLength)
+        )
+      }
+      AppOrigin.RangeAnswer.Unsatisfiable -> WebResourceResponse(
+        mime, null, 416, "Range Not Satisfiable", extraHeaders + mapOf("Content-Range" to "bytes */$length"), empty()
+      )
+    }
+  }
+
+  private fun refused() = WebResourceResponse("text", "utf-8", 403, "request for file not part of book", emptyMap(), empty())
+
+  private fun empty(): InputStream = ByteArrayInputStream(ByteArray(0))
+
+  /** Reads at most `remaining` bytes of `inner`. */
+  private class BoundedInputStream(private val inner: InputStream, private var remaining: Long) : InputStream() {
+    override fun read(): Int {
+      if (remaining <= 0) return -1
+      val b = inner.read()
+      if (b >= 0) remaining--
+      return b
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, count: Int): Int {
+      if (remaining <= 0) return -1
+      val n = inner.read(buffer, offset, minOf(count.toLong(), remaining).toInt())
+      if (n > 0) remaining -= n
+      return n
+    }
+
+    override fun close() = inner.close()
+  }
+}

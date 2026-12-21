@@ -45,6 +45,10 @@ vi.mock("expo-constants", async () => ({
 }));
 vi.mock("expo-linking", () => ({ openURL }));
 
+// Here the app's pages are file:// pages, as on iOS; appOrigin.test.ts covers the URLs of the Android app origin.
+vi.mock("../util/appOriginModule", async () => ({
+    pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
+}));
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
