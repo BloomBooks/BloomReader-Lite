@@ -65,7 +65,7 @@ None of this is done. There is no Crowdin config, and `I18n.t` returns hard-code
 - Analytics. `BRAnalytics` is stubbed, and Bloom Player's analytics, book stats and page messages are ignored.
 - Saving Bloom Player page data, so that a reader's place survives rotation and reopening.
 - Error log writing and the "email error log" action.
-- The WebView's `originWhitelist` is `*`. The app checks which page posted each message and the per-launch token of its own pages (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
+- The WebView's `originWhitelist` is `*`. The app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether Bloom Player is shown (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
 
 ### Testing
 
