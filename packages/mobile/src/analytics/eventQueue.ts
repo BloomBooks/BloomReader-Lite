@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import type { KeyValueStorage } from "../reader/pageData";
 import type { AppBuild } from "./events";
 
@@ -64,17 +65,16 @@ export function createEventQueue({
         }
     };
     // Each save waits for the one before, so that the last state of the queue is the one saved.
-    let saving: Promise<void> = Promise.resolve();
+    const savesInTurn = serialQueue();
     const save = (list: QueuedEvent[]): Promise<void> => {
         const json = JSON.stringify(list);
-        saving = saving
-            .then(() => storage.setItem(storageKey, json))
-            .catch((e) => console.warn("Could not save the analytics events that wait to be sent.", e));
-        return saving;
+        return savesInTurn(() => storage.setItem(storageKey, json)).catch((e) =>
+            console.warn("Could not save the analytics events that wait to be sent.", e)
+        );
     };
 
     // Each flush starts when the one before has ended, so that no event is sent twice.
-    let flushes: Promise<unknown> = Promise.resolve();
+    const flushesInTurn = serialQueue();
     const sendAll = async (): Promise<boolean> => {
         const list = await queued();
         let sentAny = false;
@@ -112,9 +112,7 @@ export function createEventQueue({
 
         /** Sends every event that waits. Resolves true when none is left, false when a batch could not be sent. */
         flush(): Promise<boolean> {
-            const flush = flushes.then(sendAll);
-            flushes = flush.catch(() => {});
-            return flush;
+            return flushesInTurn(sendAll);
         },
 
         /** How many events wait. */

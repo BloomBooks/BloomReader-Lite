@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     asStoredPaths,
@@ -99,22 +100,11 @@ export function deleteBookOrShelf(
     });
 }
 
-// The change that runs last; each new change waits for it.
-let lastChange: Promise<unknown> = Promise.resolve();
-
 /**
  * Runs each change to the stored collection only after the one before it has finished.
  * Each change reads the stored collection and writes it back, so two that overlapped would lose one of them.
  */
-function changeCollection<T>(change: () => Promise<T>): Promise<T> {
-    const result = lastChange.then(change);
-    // A change that fails must not stop the ones after it; its caller gets the error from result.
-    lastChange = result.then(
-        () => {},
-        () => {}
-    );
-    return result;
-}
+const changeCollection = serialQueue();
 
 /**
  * Makes the stored collection agree with the books folders, which are the truth: it drops the items whose files are

@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     booksAndShelves,
@@ -102,14 +103,9 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
  * requires. Searches run one at a time.
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
-    let queue: Promise<unknown> = Promise.resolve();
+    const oneAtATime = serialQueue();
     // The newest book that importArrived added and that the book list has not taken yet.
     let arrived: BookOrShelf | undefined;
-    function oneAtATime<T>(search: () => Promise<T>): Promise<T> {
-        const result = queue.then(search);
-        queue = result.catch(() => {});
-        return result;
-    }
 
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {

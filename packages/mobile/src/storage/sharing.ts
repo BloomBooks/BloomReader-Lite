@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import { FileSource, packBundle } from "@shared/books/bundle";
 import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
 import { requireOptionalNativeModule } from "expo";
@@ -81,7 +82,7 @@ export function createSharing(d: ShareDevice = device) {
     // The last bundle started. Cancel sets its flag, which a bundle that has already ended no longer reads.
     let lastRun = { cancelled: false };
     // The work of the last bundle started, which the next waits for, because both write the same file.
-    let lastBundle: Promise<unknown> = Promise.resolve();
+    const bundlesInTurn = serialQueue();
 
     // The path of a file in the folder of shared files, which it makes if it is missing.
     function shareFilePath(name: string): string {
@@ -110,9 +111,7 @@ export function createSharing(d: ShareDevice = device) {
             lastRun.cancelled = true;
             const run = { cancelled: false };
             lastRun = run;
-            const result = lastBundle.then(() => writeAndShareBundle(run, paths, dialogTitle));
-            lastBundle = result.catch(() => {});
-            return result;
+            return bundlesInTurn(() => writeAndShareBundle(run, paths, dialogTitle));
         },
 
         /** Stops the bundle being written, if any. */
