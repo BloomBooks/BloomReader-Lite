@@ -1,16 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-    BookCollection,
-    BookCollectionWithNewBook,
-    emptyBookCollection,
-} from "@shared/models/BookCollection";
-import {
-    Book,
-    BookOrShelf,
-    Shelf,
-    isShelf,
-    recursiveListForShelf,
-} from "@shared/models/BookOrShelf";
+    emptyStoredCollection,
+    isUpToDate,
+    itemsToDelete,
+    mergeIntoCollection,
+    StoredBook,
+    StoredBookOrShelf,
+    StoredCollection,
+    StoredShelf,
+    withoutItems,
+    withoutMissingFiles,
+} from "@shared/books/storedCollection";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
 import * as BRAnalytics from "../util/BRAnalytics";
@@ -21,7 +21,11 @@ const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
 const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 
-export function syncCollectionAndFetch(): Promise<BookCollection> {
+interface StoredCollectionWithNewBook extends StoredCollection {
+    newBook?: StoredBook;
+}
+
+export function syncCollectionAndFetch(): Promise<StoredCollection> {
     return changeCollection(async () => {
         let collection = await getBookCollection();
         collection = await syncPublicDirs(collection);
@@ -33,14 +37,14 @@ export function syncCollectionAndFetch(): Promise<BookCollection> {
 export function importBookToCollection(
     filepath: string,
     importMethod: BRAnalytics.AddedBooksMethod | null
-): Promise<BookCollectionWithNewBook> {
+): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
-        const collection = await getBookCollection();
+        const stored = await getBookCollection();
         const book = await BookStorage.importBookFile(filepath);
-        collection.books = collection.books.filter(
-            (b) => b.filepath !== filepath
-        ); // Remove any existing copy
-        collection.books.push(book);
+        const collection = mergeIntoCollection(stored, {
+            books: [book],
+            shelves: [],
+        });
         await writeCollection(collection);
 
         if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
@@ -63,20 +67,15 @@ export function importBookToCollection(
 // }
 
 export function deleteBookOrShelf(
-    bookOrShelf: BookOrShelf
-): Promise<BookCollection> {
+    bookOrShelf: StoredBookOrShelf
+): Promise<StoredCollection> {
     return changeCollection(async () => {
         const collection = await getBookCollection();
         const toDelete = itemsToDelete(bookOrShelf, collection);
         BookStorage.deleteBooksAndShelves(toDelete);
-        collection.books = collection.books.filter(
-            (b) => !toDelete.some((item) => item.filepath === b.filepath)
-        );
-        collection.shelves = collection.shelves.filter(
-            (s) => !toDelete.some((item) => isShelf(item) && item.id === s.id)
-        );
-        await writeCollection(collection);
-        return collection;
+        const remaining = withoutItems(collection, toDelete);
+        await writeCollection(remaining);
+        return remaining;
     });
 }
 
@@ -97,71 +96,30 @@ function changeCollection<T>(change: () => Promise<T>): Promise<T> {
     return result;
 }
 
-function addToCollection(
-    collection: BookCollection,
-    newItems: BookCollection
-): BookCollection {
-    const books = newItems.books.reduce(
-        (combinedBooks, newBook) => [
-            ...combinedBooks.filter((b) => b.filepath !== newBook.filepath),
-            newBook,
-        ],
-        collection.books
-    );
-    const shelves = newItems.shelves.reduce(
-        (combinedShelves, newShelf) => [
-            ...combinedShelves.filter((s) => s.id !== newShelf.id),
-            newShelf,
-        ],
-        collection.shelves
-    );
-    return { books, shelves };
-}
-
-function itemsToDelete(
-    item: BookOrShelf,
-    collection: BookCollection
-): BookOrShelf[] {
-    if (isShelf(item)) return recursiveListForShelf(item, collection);
-    else return [item];
-}
-
 async function syncPublicDirs(
-    collection: BookCollection
-): Promise<BookCollection> {
+    collection: StoredCollection
+): Promise<StoredCollection> {
     const files = await BookStorage.getPublicDirFiles();
-    collection = removeMissingFilesFromCollection(collection, files);
+    collection = withoutMissingFiles(
+        collection,
+        files,
+        BookStorage.privateStorageDirs()
+    );
     collection = await addNewOrUpdatedFilesToCollection(collection, files);
     return collection;
 }
 
-function removeMissingFilesFromCollection(
-    collection: BookCollection,
-    filePaths: string[]
-): BookCollection {
-    const privateDirs = BookStorage.privateStorageDirs();
-    // Filter to keep item if from public dir OR if listed among current files
-    const notRemovedFilter = (item: BookOrShelf) =>
-        privateDirs.some((dirPath) => item.filepath.startsWith(dirPath)) ||
-        filePaths.some((filePath) => filePath === item.filepath);
-
-    return {
-        books: collection.books.filter(notRemovedFilter),
-        shelves: collection.shelves.filter(notRemovedFilter),
-    };
-}
-
 async function addNewOrUpdatedFilesToCollection(
-    collection: BookCollection,
+    collection: StoredCollection,
     filePaths: string[]
-): Promise<BookCollection> {
+): Promise<StoredCollection> {
     console.log(
         "addNewOrUpdatedFilesToCollection: " + JSON.stringify(filePaths)
     );
-    const booksAndShelves = (collection.books as BookOrShelf[]).concat(
+    const booksAndShelves = (collection.books as StoredBookOrShelf[]).concat(
         collection.shelves
     );
-    const newItems = emptyBookCollection();
+    const newItems = emptyStoredCollection();
     for (let i = 0; i < filePaths.length; ++i) {
         const filePath = filePaths[i];
         const existing = booksAndShelves.find(
@@ -169,10 +127,10 @@ async function addNewOrUpdatedFilesToCollection(
         );
         const fileInfo = new File(filePath).info();
         if (
-            existing &&
-            fileInfo.exists &&
-            fileInfo.modificationTime &&
-            fileInfo.modificationTime === existing.modifiedAt
+            isUpToDate(
+                existing,
+                fileInfo.exists ? fileInfo.modificationTime : undefined
+            )
         )
             continue;
         if (isBookFile(filePath))
@@ -180,17 +138,17 @@ async function addNewOrUpdatedFilesToCollection(
         else if (isShelfFile(filePath))
             newItems.shelves.push(await BookStorage.importShelfFile(filePath));
     }
-    return addToCollection(collection, newItems);
+    return mergeIntoCollection(collection, newItems);
 }
 
-export async function getBookCollection(): Promise<BookCollection> {
+export async function getBookCollection(): Promise<StoredCollection> {
     return {
-        books: (await readList(BOOK_LIST_KEY)) as Book[],
-        shelves: (await readList(SHELF_LIST_KEY)) as Shelf[],
+        books: (await readList(BOOK_LIST_KEY)) as StoredBook[],
+        shelves: (await readList(SHELF_LIST_KEY)) as StoredShelf[],
     };
 }
 
-async function writeCollection(collection: BookCollection): Promise<void> {
+async function writeCollection(collection: StoredCollection): Promise<void> {
     try {
         await Promise.all([
             writeList(BOOK_LIST_KEY, collection.books),
@@ -208,17 +166,17 @@ async function writeCollection(collection: BookCollection): Promise<void> {
     for (const listener of listeners) listener(collection);
 }
 
-type CollectionListener = (collection: BookCollection) => void;
+type CollectionListener = (collection: StoredCollection) => void;
 const listeners = new Set<CollectionListener>();
 
 // The collection as last written, empty until the first write.
-let currentCollection: BookCollection = emptyBookCollection();
+let currentCollection: StoredCollection = emptyStoredCollection();
 
 /**
  * Returns the collection as last written. It is the same object until the collection changes, as
  * useSyncExternalStore requires.
  */
-export function getCurrentCollection(): BookCollection {
+export function getCurrentCollection(): StoredCollection {
     return currentCollection;
 }
 
@@ -235,7 +193,7 @@ export function subscribeToCollectionChanges(
     };
 }
 
-async function readList(key: string): Promise<BookOrShelf[]> {
+async function readList(key: string): Promise<StoredBookOrShelf[]> {
     const listJson = await AsyncStorage.getItem(key);
     return listJson ? JSON.parse(listJson) : [];
 }

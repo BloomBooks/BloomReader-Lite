@@ -1,9 +1,10 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
-import type { BookCollection } from "@shared/models/BookCollection";
+import type { StoredCollection } from "@shared/books/storedCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
+import { bookPathFor, frontendCollection } from "./bookIds";
 
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
@@ -11,18 +12,23 @@ import { WebviewUtil } from "../util/WebviewUtil";
  * models/BookCollection.ts), so an answer never holds a collection older than the last write.
  */
 export function bridgeHandlers(
-    getCollection: () => BookCollection,
+    getCollection: () => StoredCollection,
     showBookList: () => void
 ): Handlers {
     return {
-        getBookCollection: () => getCollection(),
-        getThumbnail: async ({ thumbPath }) => {
-            const thumbnail = await BookStorage.getThumbnail(thumbPath);
-            if (!thumbnail) throw new Error("The book has no thumbnail.");
-            return thumbnail;
+        getBookCollection: () => frontendCollection(getCollection()),
+        getThumbnail: async ({ bookId }) => {
+            const path = bookPathFor(bookId);
+            const thumbPath = getCollection().books.find(
+                (book) => book.filepath === path
+            )?.thumbPath;
+            if (!thumbPath) throw new Error("The book has no thumbnail.");
+            return { url: await BookStorage.thumbnailUrl(thumbPath) };
         },
-        openBook: async ({ bookPath }) => {
-            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
+        openBook: async ({ bookId }) => {
+            const unzippedBookFolder = await safeOpenBookForReading(
+                bookPathFor(bookId)
+            );
             const htmFilename = findHtmFile(unzippedBookFolder);
             // When it didn't have the file:// protocol, it generated "network error"
             return {
