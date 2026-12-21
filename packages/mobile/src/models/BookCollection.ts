@@ -86,7 +86,6 @@ export function importShelfToCollection(filepath: string): Promise<StoredShelf> 
     });
 }
 
-
 export function deleteBookOrShelf(
     bookOrShelf: StoredBookOrShelf
 ): Promise<StoredCollection> {
