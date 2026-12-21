@@ -1,0 +1,12 @@
+frame: https://book.appassets.androidplatform.net/activities/book%201.6%20consonant%20review%20grid/index.html
+page: https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=https%3A%2F%2Fbook.appassets.androidplatform.
+{
+ "origin": "https://book.appassets.androidplatform.net",
+ "url": "https://book.appassets.androidplatform.net/activities/book%201.6%20consonant%20review%20gr",
+ "hasReactNativeWebView": "object",
+ "canReachParentDocument": "no: Blocked a frame with origin \"https://book.appassets.androidplatform.net\" from accessing a cross-origin frame.",
+ "fetchFile": "threw: Failed to fetch",
+ "fetchOtherAppPath": "threw",
+ "directPost": "sent",
+ "parentPost": "sent"
+}

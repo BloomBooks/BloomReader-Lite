@@ -1,0 +1,24 @@
+page: https://appassets.androidplatform.net/www/index.html?booksUrlRoot=file%3A%2F%2F%2Fdata%2Fuser%2F0%2Forg.sil.bloom.reader
+{
+ "origin": "https://appassets.androidplatform.net",
+ "isSecureContext": true,
+ "images": [
+  "https://appassets.androidplatform.net/www/bloom-reader-against-dark.png",
+  "https://appassets.androidplatform.net/thumbs/file--------data--user--0--org.sil.bloom.read",
+  "https://appassets.androidplatform.net/thumbs/file--------data--user--0--org.sil.bloom.read",
+  "https://appassets.androidplatform.net/thumbs/file--------data--user--0--org.sil.bloom.read",
+  "https://appassets.androidplatform.net/thumbs/file--------data--user--0--org.sil.bloom.read"
+ ],
+ "fetchFileBook": "threw: Failed to fetch",
+ "xhrFileBook": "error",
+ "xhrFileSharedPrefs": "error",
+ "traversalPlain": "404 null 0 bytes",
+ "traversalEncodedSlash": "404 null 0 bytes",
+ "traversalEncodedDots": "404 null 0 bytes",
+ "traversalWwwAssets": "404 null 0 bytes",
+ "traversalThumbs": "404 null 0 bytes",
+ "unknownPath": "404 null 0 bytes",
+ "fontAndika": "200 font/ttf 677012 bytes",
+ "fontUnknown": "404 null 0 bytes",
+ "bloomPlayer": "200 text/html 1034 bytes"
+}

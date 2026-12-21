@@ -1,0 +1,17 @@
+page: https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=https%3A%2F%2Fappassets.androidplatform.net%2
+{
+ "url": "https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=https%3A%2F%2Fappassets.a",
+ "fontAndAudioRequests": [
+  "200 https://appassets.androidplatform.net/www/bloom-player/host/fonts/Andika Bold",
+  "200 https://appassets.androidplatform.net/www/bloom-player/host/fonts/Andika",
+  "200 https://appassets.androidplatform.net/book/audio/narration0.mp3?nocache=1797874816230&optional=true"
+ ],
+ "rangeRequest": "200 content-range=null length=156360",
+ "audioDuration": 19.67,
+ "audioSeekable": [
+  0,
+  0
+ ],
+ "currentTimeAfterSeekTo3": 0,
+ "audioError": null
+}
