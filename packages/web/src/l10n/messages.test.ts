@@ -2,7 +2,7 @@ import { parse, TYPE, type MessageFormatElement } from "@formatjs/icu-messagefor
 import { describe, expect, test } from "vite-plus/test";
 import languages from "./languages.json";
 import { englishMessages, existingMessages, uiLanguages } from "./messages";
-import newStrings from "./new-strings.en.json";
+import newStrings from "./strings.en.json";
 
 const sources = import.meta.glob<string>(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}"], {
     eager: true,

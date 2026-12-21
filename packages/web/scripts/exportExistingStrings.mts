@@ -5,7 +5,7 @@
  * This app is set up for Crowdin but pushes nothing to it yet. This script only reads: it asks Crowdin for file exports
  * of the existing Bloom Reader's file (id 67) and downloads them, as l10n/downloadFromCrowdin.sh does in the existing
  * Bloom Reader's repository. It changes nothing on Crowdin, and nothing is added to the existing Bloom Reader. This
- * app's own new strings live in src/l10n/new-strings.en.json and are not uploaded anywhere until the app is close to
+ * app's own new strings live in src/l10n/strings.en.json and are not uploaded anywhere until the app is close to
  * publishing, when it gets a Crowdin file of its own (src/l10n/README.md, "The cutover").
  *
  * Usage, in packages/web: BLOOM_CROWDIN_TOKEN=... vp run export-strings

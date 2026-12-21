@@ -1,5 +1,5 @@
 import languages from "./languages.json";
-import newStrings from "./new-strings.en.json";
+import newStrings from "./strings.en.json";
 import { matchLocale } from "./matchLocale";
 
 // Every language is bundled into the app, because the app has to work offline. vite.config.ts converts each
