@@ -21,7 +21,12 @@ function fakePageWithoutBridge(
 ) {
     const received: string[] = [];
     const ownPostMessage = (_data: unknown) => {};
+    // The page's event listeners, by event type.
+    const listeners = new Map<string, (event: unknown) => void>();
     const window = {
+        addEventListener: (type: string, listener: (event: unknown) => void) => {
+            listeners.set(type, listener);
+        },
         location: { protocol },
         ReactNativeWebView: {
             postMessage: (message: unknown) => {
@@ -39,7 +44,7 @@ function fakePageWithoutBridge(
     const ownConsole = { log: () => {} };
     const context = vm.createContext({ window, console: ownConsole });
     const runBridgeScript = () => vm.runInContext(script, context);
-    return { window, context, received, ownPostMessage, ownConsole, runBridgeScript };
+    return { window, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
 }
 
 /** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
@@ -76,6 +81,47 @@ describe("the script injected before a page loads", () => {
             method: "consoleLog",
             params: { logLevel: "warn", message: "hi" },
         });
+    });
+
+    test("an error that the app's page does not catch reaches native as a console error", () => {
+        const page = fakePage("file:");
+        // Made in the page's own realm, as the page's errors are.
+        const error = vm.runInContext('const e = new TypeError("x is undefined"); e.stack = "at read (book.js:1)"; e', page.context);
+        page.listeners.get("error")!({ error, message: "Uncaught TypeError: x is undefined" });
+        const { message } = JSON.parse(page.received[0]);
+        expect(JSON.parse(message)).toMatchObject({
+            method: "consoleLog",
+            params: { logLevel: "error", message: "Uncaught error: TypeError: x is undefined\nat read (book.js:1)" },
+        });
+    });
+
+    test("an Error that the page logs after its message reaches native as its text, not as {}", () => {
+        const page = fakePage("file:");
+        const error = vm.runInContext('const e = new Error("play failed"); e.stack = "at play (player.js:1)"; e', page.context);
+        (page.context.console as unknown as Console).error("Video play failed", error);
+        const { message } = JSON.parse(page.received[0]);
+        expect(JSON.parse(message).params.optionalParams).toEqual(["Error: play failed\nat play (player.js:1)"]);
+    });
+
+    test("an error event without an error object reaches native with its message", () => {
+        const page = fakePage("file:");
+        page.listeners.get("error")!({ error: null, message: "Script error." });
+        const { message } = JSON.parse(page.received[0]);
+        expect(JSON.parse(message).params.message).toBe("Uncaught error: Script error.");
+    });
+
+    test("a promise rejection that the app's page does not handle reaches native as a console error", () => {
+        const page = fakePage("file:");
+        page.listeners.get("unhandledrejection")!({ reason: "offline" });
+        const { message } = JSON.parse(page.received[0]);
+        expect(JSON.parse(message).params).toMatchObject({
+            logLevel: "error",
+            message: "Unhandled promise rejection: offline",
+        });
+    });
+
+    test("a remote page gets no error listeners from the app", () => {
+        expect(fakePage("https:").listeners.size).toBe(0);
     });
 
     test("the app's page cannot read the token from its window", () => {

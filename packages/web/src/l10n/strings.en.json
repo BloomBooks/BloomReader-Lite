@@ -58,5 +58,13 @@
     "app.share.appPicture": {
         "message": "depiction of Bloom Reader transferring from one mobile device to another",
         "description": "What a screen reader says for the picture at the top of the Share Bloom Reader app dialog, which shows two phones and an arrow. The existing Bloom Reader has this text in English only."
+    },
+    "app.drawer.emailErrorLog": {
+        "message": "Email error log",
+        "description": "An item in the navigation drawer. It opens an email app with a message to the Bloom team that has the app's log of errors attached. The existing Bloom Reader has no such item."
+    },
+    "app.drawer.emailErrorLogFailed": {
+        "message": "Could not email the error log.",
+        "description": "A short message when the error log could not be emailed, such as when the device has no email app."
     }
 }
