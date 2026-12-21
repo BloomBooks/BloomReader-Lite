@@ -22,9 +22,11 @@ import java.io.InputStream
  *   for (as the existing Bloom Reader's ReaderWebViewClient does)
  * - /www/: the web bundle and Bloom Player, from the APK's assets (www/, which build.gradle copies from
  *   packages/web/dist), or else from the cache's www folder that StartupTasks fills
- * - /book/: the open book (the cache's currentbook folder), with Range requests answered, so audio and video can seek
  * - /thumbs/: the books' thumbnails (the documents folder's thumbs folder)
- * Any other path on the origin gets a 404, so it never reaches the network. Requests to other hosts are left to the
+ * The open book (the cache's currentbook folder) comes from an origin of its own, https://book.appassets.androidplatform.net,
+ * so that a book's script (an activity's iframe) cannot reach the app's pages or the bridge script in them. Its
+ * responses allow the app origin to read them (CORS), and answer Range requests, so audio and video can seek.
+ * Any other path on either origin gets a 404, so it never reaches the network. Requests to other hosts are left to the
  * WebView.
  */
 class AppOriginModule : Module() {
@@ -48,6 +50,7 @@ class AppOriginModule : Module() {
   companion object {
     const val HOST = "appassets.androidplatform.net"
     const val ORIGIN = "https://$HOST"
+    const val BOOK_HOST = "book.$HOST"
 
     private val FONT_FILES = mapOf(
       "Andika New Basic" to "Andika-Regular.ttf",
@@ -72,9 +75,10 @@ class AppOriginModule : Module() {
       RNCWebViewClient.setRequestInterceptor { _, request ->
         val url = request.url
         when {
-          url.host != HOST || url.scheme != "https" -> null
-          url.path?.startsWith("/book/") == true -> bookFile(bookFolder, url.path!!.removePrefix("/book/"), request.requestHeaders)
-          else -> loader.shouldInterceptRequest(url) ?: notFound()
+          url.scheme != "https" -> null
+          url.host == BOOK_HOST -> bookFile(bookFolder, (url.path ?: "").removePrefix("/"), request.requestHeaders)
+          url.host == HOST -> loader.shouldInterceptRequest(url) ?: notFound()
+          else -> null
         }
       }
     }
@@ -121,6 +125,12 @@ class AppOriginModule : Module() {
      * @param relativePath The decoded path under /book/, which may hold ".." (for example from "..%2F").
      */
     private fun bookFile(folder: File, relativePath: String, headers: Map<String, String>): WebResourceResponse {
+      val response = bookFileResponse(folder, relativePath, headers)
+      response.responseHeaders = (response.responseHeaders ?: emptyMap()) + ("Access-Control-Allow-Origin" to ORIGIN)
+      return response
+    }
+
+    private fun bookFileResponse(folder: File, relativePath: String, headers: Map<String, String>): WebResourceResponse {
       val root = folder.canonicalFile
       val file = File(root, relativePath).canonicalFile
       if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return notFound()

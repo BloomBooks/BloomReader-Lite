@@ -44,6 +44,9 @@ export function createWebViewPageTransport(
  */
 export const ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net";
 
+/** SPIKE (BL-17544): the origin from which the Android app serves the open book, apart from its own pages. */
+export const ANDROID_BOOK_ORIGIN = "https://book.appassets.androidplatform.net";
+
 /** A script expression: whether the page is one of the app's own (file://, or the Android app origin). */
 export const IS_APP_PAGE = `(window.location.protocol === "file:" || window.location.origin === ${JSON.stringify(ANDROID_APP_ORIGIN)})`;
 

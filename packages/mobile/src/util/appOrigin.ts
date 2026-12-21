@@ -1,4 +1,4 @@
-import { ANDROID_APP_ORIGIN } from "@shared/bridge/webView";
+import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
 import { requireNativeModule } from "expo-modules-core";
 import { Platform } from "react-native";
 import { Locations } from "../constants/Locations";
@@ -25,7 +25,7 @@ export const WEB_ROOT_URL = APP_ORIGIN ? `${APP_ORIGIN}/www` : Locations.WebRoot
 /** The URL of a file in the open book's folder. */
 export function openBookFileUrl(unzippedBookFolder: string, fileName: string): string {
     return APP_ORIGIN
-        ? `${APP_ORIGIN}/book/${encodeURIComponent(fileName)}`
+        ? `${ANDROID_BOOK_ORIGIN}/${encodeURIComponent(fileName)}`
         : `${unzippedBookFolder}/${encodeURIComponent(fileName)}`;
 }
 

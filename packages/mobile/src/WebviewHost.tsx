@@ -12,6 +12,7 @@ import {
     WebViewNavigation,
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
+import { ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
 import { BloomContext } from "./BloomContext";
 import { bridgeEventHandlers, useBridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
@@ -251,7 +252,8 @@ export const WebviewHost: FunctionComponent = () => {
                     if (
                         screen === "book" &&
                         url.protocol !== "file:" &&
-                        url.origin !== APP_ORIGIN
+                        url.origin !== APP_ORIGIN &&
+                        url.origin !== ANDROID_BOOK_ORIGIN
                     ) {
                         Linking.openURL(event.url);
                         console.log(

@@ -1,11 +1,11 @@
-import { ANDROID_APP_ORIGIN } from "@shared/bridge/webView";
+import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
 
 /** What the app's one WebView is showing. */
 export type Screen = "book-list" | "book" | "library";
 
 export function screenAt(url: string): Screen {
     const { protocol, pathname, origin } = new URL(url);
-    const isAppPage = origin === ANDROID_APP_ORIGIN;
+    const isAppPage = origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN;
     if (!isAppPage && (protocol === "http:" || protocol === "https:")) return "library";
     return pathname.endsWith("/bloomplayer.htm") ? "book" : "book-list";
 }
