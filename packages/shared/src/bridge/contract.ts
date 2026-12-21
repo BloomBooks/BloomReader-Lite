@@ -29,13 +29,18 @@ const failedImportSchema = z.object({
      */
     problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
 });
-const fileImportSchema = z.discriminatedUnion("outcome", [
+const arrivalSchema = z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
     z.object({ outcome: z.literal("bundleAdded") }),
     failedImportSchema,
-    z.object({ outcome: z.literal("none") }),
 ]);
+const fileImportSchema = z.union([arrivalSchema, z.object({ outcome: z.literal("none") })]);
 export type FileImport = z.output<typeof fileImportSchema>;
+/** A file that arrived without the book list asking for it (see `takeArrivals`), and what became of it. */
+export type Arrival = z.output<typeof arrivalSchema>;
+
+/** The properties of an analytics event, as Bloom Player gives them. */
+const eventParamsSchema = z.record(z.string(), z.unknown());
 
 /**
  * What became of a search for lost books (see `importLostBooks`): the user picked no folder, or the search ended. Then
@@ -127,8 +132,8 @@ export const contract = {
         },
         /**
          * Unpacks a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
-         * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL.
-         * Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
+         * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL. The book's reading time starts
+         * (see `bookClosed`). Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
          */
         openBook: {
             params: z.object({ bookId: z.string() }),
@@ -136,20 +141,12 @@ export const contract = {
             timeoutMs: 5 * 60_000,
         },
         /**
-         * Leaves the book or the library and shows the book list. Bloom Library asks for this with its `go_home`
-         * message, which the native host's script turns into this request.
+         * Closes Bloom Library, which covers the book list. Bloom Library asks for this with its `go_home` message,
+         * which the native host's script turns into this request.
          */
         showBookList: {
             params: z.void(),
             result: z.void(),
-        },
-        /**
-         * The downloads that are running. The book list asks when it loads, because it loads again after a book is
-         * read, and a download may have no more progress to report.
-         */
-        getDownloads: {
-            params: z.void(),
-            result: downloadsSchema,
         },
         /** Stops every download from Bloom Library that is running. Each sends `downloadsChanged` as it stops. */
         cancelDownloads: {
@@ -181,8 +178,9 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend whether the book list shows something that Android's Back button closes: a dialog, the
-         * navigation drawer, a selection or a shelf. While it does, Back sends `backPressed` instead of leaving the app.
+         * Tells the backend whether the book list shows something that Android's Back button closes: a book, a dialog,
+         * the navigation drawer, a selection or a shelf. While it does, Back sends `backPressed` instead of leaving the
+         * app.
          */
         setHandlesBack: {
             params: z.object({ handles: z.boolean() }),
@@ -202,20 +200,20 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Adds the file that another app sent, such as a file manager or a chat app, if one is waiting (see
-         * `fileReceived`), and gives what became of it. A file is added once, for the first request after it arrives.
-         * The book list asks when it loads, because a file may arrive before the list is ready to show it. Unpacking a
-         * large bundle on a slow phone takes a while.
+         * What became of the files that arrived since the book list last asked, oldest first, each given once (see
+         * `arrivalsWaiting`): a file that another app sent, such as a file manager or a chat app, which the backend
+         * adds as it arrives, and the newest of the books that were added as the app started or came back to the
+         * front, because they had arrived in the `Bloom` folder, such as from Bloom Editor over USB. The book list asks
+         * as it starts too, because a file may arrive before it is ready to hear of it.
          */
-        importReceivedFile: {
+        takeArrivals: {
             params: z.void(),
-            result: fileImportSchema,
-            timeoutMs: 5 * 60_000,
+            result: z.array(arrivalSchema),
         },
         /**
          * Shows the system's file picker, as the drawer's "Open BloomPUB file" and "Open BloomBundle file" do, adds the
-         * file that the user picks as `importReceivedFile` does, and gives what became of it, or `none` when the user
-         * picks nothing. It waits for as long as the user may take to find the file.
+         * file that the user picks as a file that another app sent is added, and gives what became of it, or `none`
+         * when the user picks nothing. It waits for as long as the user may take to find the file.
          */
         openFileFromDevice: {
             params: z.void(),
@@ -326,14 +324,40 @@ export const contract = {
             timeoutMs: 60 * 60_000,
         },
         /**
-         * The newest of the books that were added as the app started or came back to the front, because they had
-         * arrived in the `Bloom` folder, such as from Bloom Editor over USB (see `oldBloomFolderBooksAdded`), if the
-         * book list has not taken it yet. It is given once. The book list asks when it loads, because the books may
-         * arrive while it is not showing.
+         * What the activities in the book stored for its pages (see `storePageData`), which the book list gives Bloom
+         * Player as `restorePageData` when the book opens, so that a reader's answers survive closing the book and the
+         * app.
          */
-        takeArrivedBook: {
+        getPageData: {
+            params: z.object({ bookId: z.string() }),
+            result: z.object({ pageData: z.record(z.string(), z.unknown()) }),
+        },
+        /** Keeps a value that an activity in the book, such as a quiz, stored for its page with Bloom Player's `storePageData`. */
+        storePageData: {
+            params: z.object({ bookId: z.string(), key: z.string(), value: z.unknown() }),
+            result: z.void(),
+        },
+        /** Sends an analytics event now, for Bloom Player's `sendAnalytics`. A backend without analytics ignores it. */
+        trackEvent: {
+            params: z.object({ event: z.string(), params: eventParamsSchema }),
+            result: z.void(),
+        },
+        /**
+         * Keeps the open book's reading progress ("Pages Read"), for Bloom Player's `updateBookProgressReport`, in place
+         * of the one before, to send when the book closes (see `bookClosed`).
+         */
+        updateReadingReport: {
+            params: z.object({ event: z.string(), params: eventParamsSchema }),
+            result: z.void(),
+        },
+        /**
+         * The book that `openBook` unpacked is no longer shown. Its reading progress, if Bloom Player reported any,
+         * goes now, with the time that the book was open while the app was in front, as the existing Bloom Reader sends
+         * it when its reader screen closes.
+         */
+        bookClosed: {
             params: z.void(),
-            result: fileImportSchema,
+            result: z.void(),
         },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
@@ -360,18 +384,18 @@ export const contract = {
         }),
         /**
          * Android's Back button was pressed while the book list said that it handles Back (see `setHandlesBack`): the
-         * list closes the newest of its dialogs, drawer, selection and shelf.
+         * list closes the newest of its book, dialogs, drawer, selection and shelf.
          */
         backPressed: z.object({}),
-        /** Another app sent a file while the book list was loaded: the list asks for it with `importReceivedFile`. */
-        fileReceived: z.object({}),
+        /** A file arrived (see `takeArrivals`): the book list asks for it, once no book is open. */
+        arrivalsWaiting: z.object({}),
+        /**
+         * Another app sent a file. As in the existing Bloom Reader, the book list comes to the front to show it, so it
+         * closes the book that it shows, if any.
+         */
+        closeBook: z.object({}),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
-        /**
-         * As the app started or came back to the front, it added the books that had arrived in the `Bloom` folder,
-         * such as from Bloom Editor over USB: a loaded book list asks for the newest with `takeArrivedBook`.
-         */
-        oldBloomFolderBooksAdded: z.object({}),
     },
     frontendEvents: {
         /**

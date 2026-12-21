@@ -33,7 +33,6 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getThumbnail: async () => ({ url: "data:image/png;base64,AAAA" }),
         openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
         showBookList: async () => {},
-        getDownloads: async () => ({ titles: [], progress: 0 }),
         cancelDownloads: async () => {},
         showToast: async () => {},
         deleteBook: async () => {},
@@ -41,7 +40,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         setHandlesBack: async () => {},
         getAppVersion: async () => ({ version: "1.0.0" }),
         openExternally: async () => {},
-        importReceivedFile: async () => ({ outcome: "none" }),
+        takeArrivals: async () => [],
         openFileFromDevice: async () => ({ outcome: "none" }),
         startWifiReceive: async () => {},
         stopWifiReceive: async () => {},
@@ -55,7 +54,11 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
         takeFirstRunOffer: async () => ({ offer: false }),
         importLostBooks: async () => ({ outcome: "cancelled" }),
-        takeArrivedBook: async () => ({ outcome: "none" }),
+        getPageData: async () => ({ pageData: {} }),
+        storePageData: async () => {},
+        trackEvent: async () => {},
+        updateReadingReport: async () => {},
+        bookClosed: async () => {},
         ...overrides,
     };
 }
@@ -383,6 +386,40 @@ describe("the WebView's delivery script", () => {
         const window = { postMessage: vi.fn() };
         createWebViewPageTransport(window).send("hello");
         expect(window.postMessage).toHaveBeenCalledWith("hello");
+    });
+});
+
+describe("the page's transport in a React Native WebView", () => {
+    test("sends with the bridge script's function, takes it off the window, and leaves window.postMessage alone", () => {
+        const window = {
+            ReactNativeWebView: {},
+            postMessage: vi.fn(),
+            bloomReaderPostToNative: vi.fn() as ((m: string) => void) | undefined,
+        };
+        const post = window.bloomReaderPostToNative;
+        createWebViewPageTransport(window).send("hello");
+        expect(post).toHaveBeenCalledWith("hello");
+        expect(window.postMessage).not.toHaveBeenCalled();
+        expect("bloomReaderPostToNative" in window).toBe(false);
+    });
+
+    test("keeps its messages until a late bridge script gives it the function, then sends them with it", () => {
+        const window = {
+            ReactNativeWebView: {},
+            postMessage: vi.fn(),
+            bloomReaderPostToNative: undefined as ((m: string) => void) | undefined,
+            bloomReader: undefined as { receive(m: string): void; bridgeReady?(): void } | undefined,
+        };
+        const transport = createWebViewPageTransport(window);
+        transport.send("one");
+        transport.send("two");
+        const post = vi.fn();
+        window.bloomReaderPostToNative = post;
+        window.bloomReader?.bridgeReady?.();
+        transport.send("three");
+        expect(post.mock.calls).toEqual([["one"], ["two"], ["three"]]);
+        expect(window.postMessage).not.toHaveBeenCalled();
+        expect(window.bloomReaderPostToNative).toBeUndefined();
     });
 });
 

@@ -1,6 +1,16 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
 import { sendAllEvents } from "../analytics/analytics";
+import { readingReport } from "../analytics/appAnalytics";
+import {
+    arrivals,
+    downloads,
+    fileOpener,
+    lostBooks,
+    pageData,
+    reader,
+    wifiReceiver,
+} from "../host/services";
 import * as Linking from "expo-linking";
 import * as MailComposer from "expo-mail-composer";
 import { deleteBookOrShelf } from "../models/BookCollection";
@@ -14,27 +24,8 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
-/**
- * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads, the
- * files that other apps send it or the books that arrive over WiFi, and `bookOpened`, which is told the file path of each book that openBook unpacks,
- * the book that Bloom Player shows next.
- */
-export type HostHandlers = Pick<
-    Handlers,
-    | "showBookList"
-    | "getDownloads"
-    | "cancelDownloads"
-    | "showToast"
-    | "setHandlesBack"
-    | "importReceivedFile"
-    | "openFileFromDevice"
-    | "startWifiReceive"
-    | "stopWifiReceive"
-    | "getOldBloomFolder"
-    | "takeFirstRunOffer"
-    | "importLostBooks"
-    | "takeArrivedBook"
-> & { bookOpened(bookPath: string): void };
+/** The requests that WebviewHost answers itself, because they change what it shows. */
+export type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
 
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
@@ -43,7 +34,7 @@ export type HostHandlers = Pick<
  */
 export function bridgeHandlers(
     getCollection: () => StoredCollection,
-    { bookOpened, ...hostMethods }: HostHandlers
+    hostMethods: HostHandlers
 ): Handlers {
     const findBook = (bookId: string) => {
         const path = bookPathFor(bookId);
@@ -53,6 +44,22 @@ export function bridgeHandlers(
         getCollection().shelves.find((shelf) => shelf.id === shelfId);
     return {
         ...hostMethods,
+        cancelDownloads: downloads.cancelAll,
+        takeArrivals: arrivals.take,
+        openFileFromDevice: fileOpener.pickAndImport,
+        startWifiReceive: wifiReceiver.start,
+        stopWifiReceive: wifiReceiver.stop,
+        getOldBloomFolder: lostBooks.getOldBloomFolder,
+        takeFirstRunOffer: lostBooks.takeFirstRunOffer,
+        importLostBooks: lostBooks.importLostBooks,
+        getPageData: async ({ bookId }) => ({ pageData: await pageData.get(bookPathFor(bookId)) }),
+        storePageData: async ({ bookId, key, value }) => pageData.store(bookPathFor(bookId), key, value),
+        trackEvent: ({ event, params }) => readingReport.send(event, params),
+        updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
+        bookClosed: () => {
+            readingReport.bookClosed();
+            reader.open = false;
+        },
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
@@ -109,7 +116,8 @@ export function bridgeHandlers(
             const bookPath = bookPathFor(bookId);
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
-            bookOpened(bookPath);
+            readingReport.bookOpened();
+            reader.open = true;
             // When it didn't have the file:// protocol, it generated "network error"
             return {
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,

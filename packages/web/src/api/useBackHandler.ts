@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from "react";
 import { backend } from "./backend";
 
 // The things that Android's Back button closes, oldest first. Back closes the newest: a dialog opens after what raised
-// it, a selection after the shelf that it is on, and the drawer only over the top level.
+// it, a selection after the shelf that it is on, the drawer only over the top level, and a book over all of them.
 const stack: (() => void)[] = [];
 let stopListening: (() => void) | undefined;
 
@@ -15,7 +15,7 @@ function report(handles: boolean) {
 
 /**
  * Tells the native host whether the page has something that Back closes. The book list calls it as it loads, because
- * the host still holds what the page that it replaced last said.
+ * the host still holds what the page before said when the host had to replace its WebView.
  */
 export function reportHandlesBack() {
     report(stack.length > 0);

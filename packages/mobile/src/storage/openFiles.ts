@@ -1,6 +1,6 @@
 import { unpackBundle } from "@shared/books/bundle";
 import { openedFileKind, savedFileName } from "@shared/books/openedFiles";
-import type { FileImport } from "@shared/bridge/contract";
+import type { Arrival, FileImport } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
@@ -95,11 +95,7 @@ function isOutOfSpace(error: unknown): boolean {
  * of the file chooses what to do with it (see openedFileKind).
  */
 export function createFileOpener(d: ImportDevice = device) {
-    // The URI of the file that another app sent, until the book list asks for it. A promise, because the URI that
-    // started the app arrives asynchronously, and the book list may ask before it has.
-    let received: Promise<string | undefined> = Promise.resolve(undefined);
-
-    async function importFile(uri: string): Promise<FileImport> {
+    async function importFile(uri: string): Promise<Arrival> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
         if (!kind) {
@@ -143,28 +139,14 @@ export function createFileOpener(d: ImportDevice = device) {
     }
 
     return {
-        /**
-         * Keeps the URI of a file that another app sent, or a promise of it, until `importReceived`. A later file takes
-         * its place.
-         */
-        receive(uri: string | Promise<string | undefined>): void {
-            received = Promise.resolve(uri);
-        },
-        /** Adds the file that another app sent last, once. */
-        async importReceived(): Promise<FileImport> {
-            const waiting = received;
-            received = Promise.resolve(undefined);
-            const uri = await waiting;
-            return uri ? importFile(uri) : { outcome: "none" };
-        },
         /** Shows the file picker and adds the file picked. */
         async pickAndImport(): Promise<FileImport> {
             const uri = await d.pickFile();
             return uri ? importFile(uri) : { outcome: "none" };
         },
         /**
-         * Adds the file at a URI: a book that arrived over WiFi from Bloom Editor, at a file:// URI, or a book or shelf
-         * that a search for lost books found, at a content:// URI.
+         * Adds the file at a URI: a file that another app sent, a book that arrived over WiFi from Bloom Editor, at a
+         * file:// URI, or a book or shelf that a search for lost books found, at a content:// URI.
          */
         importFile,
     };

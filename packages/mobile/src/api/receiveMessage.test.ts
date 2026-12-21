@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
-import {
-    MessageSender,
-    receiveBloomPlayerMessage,
-    receiveMessage,
-    unwrap,
-} from "./receiveMessage";
+import { MessageSender, receiveMessage, unwrap } from "./receiveMessage";
 
 const webRoot = "file:///var/mobile/Containers/Data/Application/A/Library/Caches/www";
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -40,17 +35,17 @@ function receive(
     data: string,
     url: string | undefined,
     sender: MessageSender = webViewOf(url),
-    topPageUrl = `${webRoot}/index.html?visit=1`
+    topPageUrl = `${webRoot}/index.html`
 ) {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const receivers = { bridge: vi.fn(), bloomPlayer: vi.fn() };
-    receiveMessage({ data, url }, sender, webRoot, token, topPageUrl, receivers);
+    const receivers = { bridge: vi.fn() };
+    receiveMessage({ data, url }, sender, webRoot, token, topPageUrl, receivers.bridge);
     const logged = [...warn.mock.calls, ...log.mock.calls].flat().join("\n");
     return { receivers, logged };
 }
 
-test.each(["null", `${webRoot}/index.html?visit=1`])(
+test.each(["null", `${webRoot}/index.html`])(
     "the app's own page, from %s with the token, gets its thumbnail",
     (url) => {
         const { receivers } = receive(wrapped(getThumbnail), url);
@@ -90,20 +85,14 @@ test("go_home from a page that is not Bloom Library is dropped", () => {
     expect(receivers.bridge).not.toHaveBeenCalled();
 });
 
-test("Bloom Player's message from the app's own page goes to the Bloom Player receiver", () => {
-    const { receivers } = receive(wrapped(backButtonClicked), "null");
-    expect(receivers.bloomPlayer).toHaveBeenCalledWith({
-        messageType: "backButtonClicked",
-    });
-    expect(receivers.bridge).not.toHaveBeenCalled();
-});
-
+// Bloom Player posts its messages to the book list, in whose frame it shows, not to the app.
 test.each([
-    ["Bloom Library", "https://alpha.bloomlibrary.org"],
-    ["another site", "https://example.com"],
-])("a Bloom Player message from %s is dropped and logged", (_case, url) => {
-    const { receivers, logged } = receive(backButtonClicked, url);
-    expect(receivers.bloomPlayer).not.toHaveBeenCalled();
+    ["the app's own page, with the token", wrapped(backButtonClicked), "null"],
+    ["Bloom Library", backButtonClicked, "https://alpha.bloomlibrary.org"],
+    ["another site", backButtonClicked, "https://example.com"],
+])("a Bloom Player message from %s is dropped and logged", (_case, data, url) => {
+    const { receivers, logged } = receive(data, url);
+    expect(receivers.bridge).not.toHaveBeenCalled();
     expect(logged).toContain("Dropped a message");
 });
 
@@ -123,11 +112,6 @@ describe("each WebView gives only its own access", () => {
         }
     );
 
-    test("Bloom Player's message with the right token in the library's WebView is dropped", () => {
-        const { receivers } = receive(wrapped(backButtonClicked), "null", "library");
-        expect(receivers.bloomPlayer).not.toHaveBeenCalled();
-    });
-
     test("a request that Bloom Library may not make is dropped in the library's WebView", () => {
         const { receivers } = receive(getThumbnail, libraryUrl, "library");
         expect(receivers.bridge).not.toHaveBeenCalled();
@@ -136,7 +120,7 @@ describe("each WebView gives only its own access", () => {
 
 const bloomPlayerPage = `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
-describe("while the WebView shows Bloom Player, where a book's script can post with the token", () => {
+describe("while Bloom Player's page is the top page, which a book's script could make it, where it can post with the token", () => {
     const consoleLog = JSON.stringify({
         kind: "event",
         method: "consoleLog",
@@ -147,34 +131,15 @@ describe("while the WebView shows Bloom Player, where a book's script can post w
         id: "2",
         method: "showBookList",
     });
-    const getBookCollection = JSON.stringify({
-        kind: "request",
-        id: "3",
-        method: "getBookCollection",
-    });
 
     test.each([
         ["consoleLog", consoleLog],
         ["showBookList", showBookList],
-    ])("%s goes to the bridge", (_case, message) => {
-        const { receivers } = receive(wrapped(message), "null", "app", bloomPlayerPage);
-        expect(receivers.bridge).toHaveBeenCalledWith(message);
-    });
-
-    test.each([
         ["getThumbnail", getThumbnail],
-        ["getBookCollection", getBookCollection],
     ])("%s is dropped and logged", (_case, message) => {
         const { receivers, logged } = receive(wrapped(message), "null", "app", bloomPlayerPage);
         expect(receivers.bridge).not.toHaveBeenCalled();
         expect(logged).toContain("Dropped a message");
-    });
-
-    test("Bloom Player's own message goes to the Bloom Player receiver", () => {
-        const { receivers } = receive(wrapped(backButtonClicked), "null", "app", bloomPlayerPage);
-        expect(receivers.bloomPlayer).toHaveBeenCalledWith({
-            messageType: "backButtonClicked",
-        });
     });
 });
 
@@ -208,25 +173,4 @@ describe("unwrap", () => {
             expect(unwrap(data, token).hasBridgeToken).toBe(false);
         }
     );
-});
-
-test.each([
-    [{ messageType: "backButtonClicked" }, 1],
-    [{ messageType: "logError", message: "x" }, 0],
-    [{ messageType: "updateBookProgressReport" }, 0],
-    ["just a string", 0],
-])("Bloom Player's %j shows the book list %i times", (data, times) => {
-    const showBookList = vi.fn();
-    receiveBloomPlayerMessage(data, { showBookList, storePageData: () => {} });
-    expect(showBookList).toHaveBeenCalledTimes(times);
-});
-
-test.each([
-    [{ messageType: "storePageData", key: "p2.answer", value: "B" }, [["p2.answer", "B"]]],
-    [{ messageType: "storePageData", value: "B" }, []],
-    [{ messageType: "backButtonClicked" }, []],
-])("Bloom Player's %j keeps %j", (data, kept) => {
-    const storePageData = vi.fn();
-    receiveBloomPlayerMessage(data, { showBookList: () => {}, storePageData });
-    expect(storePageData.mock.calls).toEqual(kept);
 });

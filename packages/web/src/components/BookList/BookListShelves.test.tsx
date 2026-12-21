@@ -22,16 +22,16 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             getBookCollection,
-            getDownloads: async () => ({ titles: [], progress: 0 }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast: async () => {},
             openBook,
             setHandlesBack,
             deleteShelf,
             deleteBook,
-            importReceivedFile: async () => ({ outcome: "none" }),
+            takeArrivals: async () => [],
+            bookClosed: async () => {},
+            getPageData: async () => ({ pageData: {} }),
             takeFirstRunOffer: async () => ({ offer: false }),
-            takeArrivedBook: async () => ({ outcome: "none" }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -89,7 +89,6 @@ async function showBookList() {
 }
 
 beforeEach(async () => {
-    sessionStorage.clear();
     listeners.clear();
     getBookCollection.mockResolvedValue(collection);
     setHandlesBack.mockClear();
@@ -218,14 +217,16 @@ describe("opening a shelf", () => {
         expect(openBook).toHaveBeenCalledWith({ bookId: "book-elephant" });
     });
 
-    test("the list that loads again after a book is read shows the shelf that the book was opened from", async () => {
+    test("a book read from a shelf goes back to that shelf, and Back then goes to its parent", async () => {
         tap(shelfRow("animals"));
         tap(shelfRow("birds"));
+        openBook.mockResolvedValueOnce({ url: "file:///cache/owl/Owl.htm" } as never);
         vi.useRealTimers();
-        act(() => root.unmount());
-        root = createRoot(container);
-        await showBookList();
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-owl"]')!.click());
+        expect(document.querySelector("iframe")).not.toBeNull();
 
+        send("backPressed", {});
+        expect(document.querySelector("iframe")).toBeNull();
         expect(appBar()!.textContent).toContain("Birds");
         send("backPressed", {});
         expect(appBar()!.textContent).toContain("Animals");

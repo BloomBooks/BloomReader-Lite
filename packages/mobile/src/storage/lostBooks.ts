@@ -110,8 +110,6 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
     const oneAtATime = serialQueue();
-    // The newest book that importArrived added and that the book list has not taken yet.
-    let arrived: BookOrShelf | undefined;
 
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {
@@ -187,24 +185,16 @@ export function createLostBooksFinder(d: LostBooksDevice) {
 
         /**
          * Adds the books that arrived in the `Bloom` folder since the last search, as the existing Bloom Reader moves
-         * them in when it starts and when it comes back to the front, and says whether it added any; takeArrivedBook
-         * then gives the newest. It does nothing when the app may not read the folder, and adds no book that an earlier
-         * search found, so that a book that the user deleted stays deleted.
+         * them in when it starts and when it comes back to the front, and gives the newest that it added, if any. It
+         * does nothing when the app may not read the folder, and adds no book that an earlier search found, so that a
+         * book that the user deleted stays deleted.
          */
-        importArrived: (): Promise<boolean> =>
+        importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                if (!d.canReadOldBloomFolder()) return false;
+                if (!d.canReadOldBloomFolder()) return undefined;
                 const { newest } = await importFrom(OLD_BLOOM_FOLDER_TREE, { skipFoundBefore: true });
-                if (newest) arrived = newest;
-                return newest !== undefined;
+                return newest;
             }),
-
-        /** The newest book that importArrived added, once (see the contract's `takeArrivedBook`). */
-        takeArrivedBook: async (): Promise<FileImport> => {
-            const item = arrived;
-            arrived = undefined;
-            return item ? { outcome: "added", item } : { outcome: "none" };
-        },
     };
 }
 

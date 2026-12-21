@@ -1,13 +1,8 @@
-import { BLOOM_PLAYER_PAGE } from "@shared/toBackend/bloomPlayerMessages";
-
-/** What the app's one WebView is showing. */
-export type Screen = "book-list" | "book" | "library";
-
-export function screenAt(url: string): Screen {
-    const { protocol, pathname } = new URL(url);
-    if (protocol === "http:" || protocol === "https:") return "library";
-    return pathname.endsWith(`/${BLOOM_PLAYER_PAGE}`) ? "book" : "book-list";
-}
+/**
+ * What the app shows: the book list, with any book open in Bloom Player's frame over it, or Bloom Library, which covers
+ * the book list.
+ */
+export type Screen = "book-list" | "library";
 
 /**
  * Whether a link in Bloom Library opens in the device's browser instead of in the app: one whose query has
@@ -27,9 +22,9 @@ export function opensInDeviceBrowser(url: string): boolean {
  * the book list's page handles itself.
  * In the library, Back goes to the page before; on the library's first page, where the WebView cannot go back,
  * it shows the book list, as Bloom Reader does.
- * On the book list, while the page shows something that Back closes (`pageHandlesBack`: a dialog, the navigation
- * drawer, a selection or a shelf), the page closes it, in the order of the existing Bloom Reader. Otherwise Back
- * leaves the app.
+ * On the book list, while the page shows something that Back closes (`pageHandlesBack`: a book, a dialog, the
+ * navigation drawer, a selection or a shelf), the page closes it, in the order of the existing Bloom Reader. Otherwise
+ * Back leaves the app.
  */
 export function backAction(
     screen: Screen,
@@ -37,5 +32,5 @@ export function backAction(
     pageHandlesBack: boolean
 ): "leave-app" | "back-in-page" | "show-book-list" | "back-in-library" {
     if (screen === "book-list") return pageHandlesBack ? "back-in-page" : "leave-app";
-    return screen === "library" && canGoBack ? "back-in-library" : "show-book-list";
+    return canGoBack ? "back-in-library" : "show-book-list";
 }

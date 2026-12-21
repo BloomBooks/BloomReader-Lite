@@ -1,13 +1,11 @@
 /**
  * Which messages the app accepts from the page that posted one.
  * - "full": the book list, which may send every message.
- * - "player": Bloom Player, and any other of the app's `file://` pages that is not the book list, which may send Bloom
- *   Player's own messages (such as backButtonClicked) and PLAYER_METHODS. A book's own script runs alongside Bloom
- *   Player and can post whatever Bloom Player can, so this is all it gets.
  * - "library": Bloom Library, which may call only LIBRARY_METHODS.
- * - "none": anything else, whose messages the app drops.
+ * - "none": anything else, whose messages the app drops. Bloom Player posts nothing to the app: it shows in a frame
+ *   over the book list, and posts to the book list (see ReaderFrame in packages/web).
  */
-export type BridgeAccess = "full" | "player" | "library" | "none";
+export type BridgeAccess = "full" | "library" | "none";
 
 /**
  * The bridge methods that Bloom Library calls when it is shown in the app. Its `go_home` message becomes a call to
@@ -19,18 +17,9 @@ const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
 const BOOK_LIST_PAGE = "index.html";
 
 /**
- * The bridge methods and events that the app accepts while it shows Bloom Player: the bridge script's consoleLog
- * (WebviewUtil.ts), and showBookList.
- */
-const PLAYER_METHODS: ReadonlySet<string> = new Set([
-    "consoleLog",
-    "showBookList",
-]);
-
-/**
  * Works out the access of the frame that posted a message. This is an allow-list: whatever it does not recognize,
- * including an empty or missing url, gets "none". receiveMessage then allows only "full" and "player" from the app's
- * WebView and only "library" from Bloom Library's.
+ * including an empty or missing url, gets "none". receiveMessage then allows only "full" from the app's WebView and
+ * only "library" from Bloom Library's.
  *
  * Full access needs the token that only the bridge script in the app's `file://` pages holds (see bridgeToken.ts),
  * and a sender URL that fits those pages. `url` is the `nativeEvent.url` that react-native-webview gives with the
@@ -42,10 +31,10 @@ const PLAYER_METHODS: ReadonlySet<string> = new Set([
  * - iOS gives the full URL of the posting frame (checked on iOS 26).
  * Where there is a full URL, it must be in the folder that holds the app's pages.
  *
- * Because Android cannot tell the book list from Bloom Player by the sender URL, the app's own pages get full access
- * only while the top page is the book list (`index.html` in the web root folder), and only when a full sender URL is
- * that page too. Otherwise they get "player" access: on Bloom Player's page, and on any other `file://` page that a
- * book's script could send the WebView to.
+ * Because Android cannot tell one of the app's pages from another by the sender URL, the app's own pages get full
+ * access only while the top page is the book list (`index.html` in the web root folder), and only when a full sender
+ * URL is that page too. A book's script, in Bloom Player's frame, could send the WebView to another `file://` page,
+ * where the bridge script would give it the token; such a page gets "none".
  *
  * @param hasBridgeToken Whether the message came with the app's token.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
@@ -65,7 +54,7 @@ export function bridgeAccess(
         const onBookList =
             pathInFolder(topPageUrl, webRootFolder) === BOOK_LIST_PAGE &&
             (isNullOrigin || senderPath === BOOK_LIST_PAGE);
-        return onBookList ? "full" : "player";
+        return onBookList ? "full" : "none";
     }
     return isBloomLibrary(url) ? "library" : "none";
 }
@@ -74,14 +63,8 @@ export function bridgeAccess(
 export function mayHandle(access: BridgeAccess, method: unknown): boolean {
     if (access === "full") return true;
     if (typeof method !== "string") return false;
-    if (access === "player") return PLAYER_METHODS.has(method);
     if (access === "library") return LIBRARY_METHODS.has(method);
     return false;
-}
-
-/** Whether the app accepts Bloom Player's own messages (which are not bridge messages) from a page with this access. */
-export function mayHandleBloomPlayerMessage(access: BridgeAccess): boolean {
-    return access === "full" || access === "player";
 }
 
 /**
