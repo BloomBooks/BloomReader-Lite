@@ -16,7 +16,7 @@ import {
 import type { BookMeta } from "@shared/books/bookMeta";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
-import { castUnknownErrorToString, logError } from "../util/ErrorLog";
+import { errorWithStack, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile, safeUnlink } from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
@@ -145,7 +145,7 @@ async function collectionFromFolderFiles(
             // One file that cannot be read must not keep the others out of the list. Like the existing Bloom
             // Reader, the list leaves it out, even when an older copy of it was listed.
             unreadable.add(filePath);
-            logError(`Could not read ${filePath}: ${castUnknownErrorToString(err)}`);
+            logError(`Could not read ${filePath}: ${errorWithStack(err)}`);
         }
     }
     return mergeIntoCollection(
@@ -171,7 +171,7 @@ async function writeCollection(collection: StoredCollection): Promise<void> {
             writeList(SHELF_LIST_KEY, collection.shelves),
         ]);
     } catch (err) {
-        logError("Could not save the book collection: " + castUnknownErrorToString(err));
+        logError("Could not save the book collection: " + errorWithStack(err));
     }
     // Even when saving failed, the collection in memory is the one to show.
     currentCollection = collection;

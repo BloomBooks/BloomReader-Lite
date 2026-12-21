@@ -49,7 +49,7 @@ vi.mock("../storage/BookStorage", () => ({
     getBookFolderFiles: async () => [...folderFiles.keys()],
 }));
 vi.mock("../util/ErrorLog", () => ({
-    castUnknownErrorToString: String,
+    errorWithStack: String,
     logError: () => {},
 }));
 vi.mock("../util/FileUtil", () => ({
