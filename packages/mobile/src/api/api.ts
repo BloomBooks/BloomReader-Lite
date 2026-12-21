@@ -14,6 +14,7 @@ import {
     lostBooks,
     pageData,
     reader,
+    readerScreen,
     wifiReceiver,
 } from "../host/services";
 import * as Linking from "expo-linking";
@@ -25,6 +26,7 @@ import { sharing } from "../storage/sharing";
 import { Platform } from "react-native";
 import { appCapabilities } from "../util/appCapabilities";
 import { appVersion } from "../util/appVersion";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
@@ -35,9 +37,10 @@ import { bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
 
-/** Sends the open book's reading report, and marks no book open. */
+/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
 function closeBook() {
     readingReport.bookClosed();
+    readerScreen.bookClosed();
     reader.open = false;
 }
 
@@ -80,6 +83,11 @@ export function bridgeHandlers(
         trackEvent: ({ event, params }) => readingReport.send(event, params),
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,
+        setBookOrientation: (properties) => readerScreen.bookProperties(properties),
+        setNavBarShowing: ({ showing }) => readerScreen.navBar(showing),
+        closeKeyboard: async () => {
+            await bloomReaderAndroid?.hideKeyboard();
+        },
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
@@ -142,6 +150,7 @@ export function bridgeHandlers(
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
             readingReport.bookOpened();
+            readerScreen.bookOpened();
             reader.open = true;
             return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
         },

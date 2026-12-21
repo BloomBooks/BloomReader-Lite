@@ -140,6 +140,16 @@ describe("the script injected before a page loads", () => {
         });
     });
 
+    test("Bloom Library's close_keyboard reaches native as a request for closeKeyboard", () => {
+        const page = fakePage("https:");
+        page.window.ParentProxy?.postMessage("close_keyboard");
+        expect(JSON.parse(page.received[0])).toEqual({
+            kind: "request",
+            id: expect.any(String),
+            method: "closeKeyboard",
+        });
+    });
+
     test("any other message from Bloom Library reaches native as it came", () => {
         const page = fakePage("https:");
         page.window.ParentProxy?.postMessage("something_else");

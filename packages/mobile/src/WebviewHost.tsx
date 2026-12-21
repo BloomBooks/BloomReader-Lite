@@ -24,6 +24,7 @@ import {
     fileOpener,
     lostBooks,
     reader,
+    readerScreen,
     transport,
     wifiReceiver,
 } from "./host/services";
@@ -154,6 +155,14 @@ export const WebviewHost: FunctionComponent = () => {
             subscription.remove();
             wifiReceiver.stop();
         };
+    });
+    // An effect, because the app's state is a system outside React. As in the existing Bloom Reader's onResume, the
+    // system bars are set again for the open book each time the app comes back to the front.
+    useMountEffect(() => {
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active") readerScreen.appResumed();
+        });
+        return () => subscription.remove();
     });
     // An effect, because the files that other apps send come from Android, outside React: the one that started the
     // app, and each one sent while it runs. Each is added as it arrives, and the book list shows what became of it. As

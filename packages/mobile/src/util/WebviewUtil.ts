@@ -36,14 +36,18 @@ window.bloomReaderPostToNative = postToNative;`,
         window.addEventListener("unhandledrejection", (event) =>
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
-        // becomes a bridge request for showBookList, whose response the page never gets (see webViewDeliveryScript).
-        // Any other message goes as it came, and the app drops it.
+        // becomes a bridge request for showBookList, and its close_keyboard one for closeKeyboard, whose responses the
+        // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it.
         BloomLibraryMessages: `
         window.ParentProxy = {
-            postMessage: (messageType) =>
-                window.ReactNativeWebView.postMessage(JSON.stringify(messageType === "go_home"
-                    ? { kind: "request", id: "library-" + Date.now(), method: "showBookList" }
-                    : { messageType })),
+            postMessage: (messageType) => {
+                const method = messageType === "go_home" ? "showBookList"
+                    : messageType === "close_keyboard" ? "closeKeyboard"
+                    : undefined;
+                window.ReactNativeWebView.postMessage(JSON.stringify(method
+                    ? { kind: "request", id: "library-" + Date.now(), method }
+                    : { messageType }));
+            },
         };`,
     };
 

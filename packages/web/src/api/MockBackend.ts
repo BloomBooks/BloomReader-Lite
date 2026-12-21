@@ -157,6 +157,12 @@ const mockHandlers: Handlers = {
     // A browser has no device location for the mock backend to show.
     showsLocationCheck: () => ({ shown: false }),
     checkLocationAnalytics: () => console.info("The mock backend has no location to check."),
+    // A computer's browser does not rotate.
+    setBookOrientation: () => {},
+    // Nor has it system bars.
+    setNavBarShowing: () => {},
+    // A computer has no on-screen keyboard to close.
+    closeKeyboard: () => {},
 };
 
 function mockBookFolder(bookId: string): URL {

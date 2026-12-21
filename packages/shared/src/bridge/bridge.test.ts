@@ -64,6 +64,10 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         takeStatsFolderRequest: async () => ({ ask: false }),
         showsLocationCheck: async () => ({ shown: false }),
         checkLocationAnalytics: async () => {},
+        // Reader and storage (BL-17544)
+        setBookOrientation: async () => {},
+        setNavBarShowing: async () => {},
+        closeKeyboard: async () => {},
         ...overrides,
     };
 }

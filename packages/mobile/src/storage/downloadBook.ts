@@ -15,16 +15,19 @@ export function emptyDownloadsFolder(): void {
 }
 
 /**
- * Downloads a book into a file of its own, and moves it over `bookPath` only once the whole book has arrived. So a
- * download that fails or is cancelled leaves an earlier copy of the same book as it was. Android Bloom Reader does the
- * same with its bl-downloads folder.
+ * Downloads a book into a file of its own, and moves it over `bookPath` only once the whole book has arrived and
+ * `check` has passed it. So a download that fails, is cancelled or cannot be read leaves an earlier copy of the same
+ * book as it was, as a file that another app sends does (see createFileOpener). Android Bloom Reader downloads into its
+ * bl-downloads folder in the same way, but moves the file without a check.
  * Returns false when the download was paused, which leaves `bookPath` as it was.
+ * @param check Throws unless the downloaded file, at the path that it is given, can be read.
  */
 export async function downloadBookFile(
     url: string,
     bookPath: string,
     onProgress: (progress: DownloadProgress) => void,
-    onTaskCreated: (task: Pick<DownloadTask, "cancel">) => void
+    onTaskCreated: (task: Pick<DownloadTask, "cancel">) => void,
+    check: (downloadedPath: string) => Promise<void>
 ): Promise<boolean> {
     const downloadPath = Path.join(
         Locations.DownloadsFolder,
@@ -46,6 +49,7 @@ export async function downloadBookFile(
         // Rejects when the server answers with an error status, the connection fails, or the download is cancelled.
         if (!(await Promise.race([task.downloadAsync(), cancelled])))
             return false;
+        await check(downloadPath);
         // The two folders are on the same file system, so this renames the file in one step.
         await downloadFile.move(new File(bookPath), { overwrite: true });
         return true;

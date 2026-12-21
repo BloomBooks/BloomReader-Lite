@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,7 +16,12 @@ import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.util.Log
+import android.view.View
+import android.view.inputmethod.InputMethodManager
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -169,6 +175,54 @@ class BloomReaderAndroidModule : Module() {
         Log.e("locationError", "unable to request location updates", e)
       }
     }
+    // Asks Android for the screen's orientation, as the existing Bloom Reader's ReaderActivity does when Bloom Player
+    // reports the book's properties: "portrait" and "landscape" turn only between that orientation and its reverse,
+    // and "any" follows the device, as the existing Bloom Reader's main screen does.
+    AsyncFunction("requestOrientation") { orientation: String ->
+      appContext.throwingActivity.requestedOrientation = when (orientation) {
+        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // Shows or hides the status bar and the navigation bar, as the existing Bloom Reader's ReaderActivity does with
+    // SYSTEM_UI_FLAG_IMMERSIVE_STICKY: a hidden bar shows for a moment when the user swipes from its edge. Before
+    // Android 11 it uses the same flags, and keeps the decor view's other flags, which edge-to-edge layout sets.
+    AsyncFunction("setSystemBars") { statusBar: Boolean, navigationBar: Boolean ->
+      val window = appContext.throwingActivity.window
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val controller = window.insetsController ?: return@AsyncFunction
+        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        val show = (if (statusBar) WindowInsets.Type.statusBars() else 0) or
+          (if (navigationBar) WindowInsets.Type.navigationBars() else 0)
+        val hide = (WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()) and show.inv()
+        if (show != 0) controller.show(show)
+        if (hide != 0) controller.hide(hide)
+      } else {
+        setSystemUiFlags(window.decorView, statusBar, navigationBar)
+      }
+    }.runOnQueue(Queues.MAIN)
+
+    // Hides the on-screen keyboard, as the existing Bloom Reader's BloomLibraryActivity does for Bloom Library's
+    // close_keyboard message. Any view's window token names the window; the focused view is the library's WebView.
+    AsyncFunction("hideKeyboard") {
+      val activity = appContext.throwingActivity
+      val view = activity.currentFocus ?: activity.window.decorView
+      val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+      inputMethodManager.hideSoftInputFromWindow(view.windowToken, 0)
+    }.runOnQueue(Queues.MAIN)
+  }
+
+  // The existing Bloom Reader's flags, before Android 11. The decor view's other flags stay as they are.
+  @Suppress("DEPRECATION")
+  private fun setSystemUiFlags(decorView: View, statusBar: Boolean, navigationBar: Boolean) {
+    var flags = 0
+    if (!statusBar) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
+    if (!navigationBar) flags = flags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    if (flags != 0) flags = flags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+    val ours = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    decorView.systemUiVisibility = (decorView.systemUiVisibility and ours.inv()) or flags
   }
 
   private var keepingLocationCurrent = false

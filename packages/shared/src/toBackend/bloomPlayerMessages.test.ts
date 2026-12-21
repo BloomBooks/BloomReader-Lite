@@ -45,7 +45,21 @@ describe("readBloomPlayerMessage", () => {
         });
     });
 
+    test("reads reportBookProperties' canRotate and landscape from its params", () => {
+        expect(
+            readBloomPlayerMessage({ messageType: "reportBookProperties", params: { canRotate: false, landscape: true } })
+        ).toEqual({ messageType: "reportBookProperties", canRotate: false, landscape: true });
+    });
+
+    test.each(["showNavBar", "hideNavBar"])("reads %s", (messageType) => {
+        expect(readBloomPlayerMessage(JSON.stringify({ messageType }))).toEqual({ messageType });
+    });
+
     test.each([
+        [{ messageType: "reportBookProperties" }],
+        [{ messageType: "reportBookProperties", params: null }],
+        [{ messageType: "reportBookProperties", params: { canRotate: true } }],
+        [{ messageType: "reportBookProperties", params: { landscape: false } }],
         [{ messageType: "sendAnalytics", params: {} }],
         [{ messageType: "sendAnalytics", event: "e" }],
         [{ messageType: "updateBookProgressReport", event: "e", params: null }],
@@ -58,7 +72,7 @@ describe("readBloomPlayerMessage", () => {
     });
 
     test.each([
-        [{ messageType: "hideNavBar" }],
+        [{ messageType: "playbackComplete", params: {} }],
         [{ messageType: "storePageData", value: 1 }],
         ["not JSON"],
         ["7"],

@@ -51,7 +51,6 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - New strings live in this repo as ICU messages in `packages/web/src/l10n/strings.en.json`, English only, and are not uploaded anywhere.
 - Close to publishing, the app gets a Crowdin file of its own. That cutover means: a Crowdin manager creates the file (such as `BloomReader/strings.json`); the strings that the app uses from file 67 move, with their ids, into `strings.en.json` beside the new strings, which then becomes the one English source file uploaded to Crowdin; its translations are seeded from file 67 by translation-memory pre-translation; the download writes `strings.<language>.json` beside it; upload and download scripts replace the export script and the converter; and the shipped languages and the approved-only question are decided again from the translators' progress.
 - MUI does not mirror its own components for Dari and Pashto yet (in the "Get more books" button the icon touches the text, because MUI puts the icon's margin on its left side). That needs MUI's right-to-left setup, a theme direction and an Emotion cache with `stylis-plugin-rtl`.
-- The app name is not translated per language, as the existing Bloom Reader does for bn, hi, my, pbu and prs. It is "BR Preview" until the release.
 
 ### Behind the scenes
 
@@ -73,6 +72,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - Google Play: the whole submission.
 - App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `eas.json` must get an `ascAppId` in its iOS submit section once the App Store record for the current bundle identifier, `org.sil.bloom.reader.preview`, exists.
 - Android adaptive icon. The current icon is cropped.
+- Rename the app: set `baseAppName` in `packages/mobile/app.config.js` to `RELEASE_APP_NAME`. Android then shows the existing Bloom Reader's translations of the name for bn, hi, my, pbu, prs, ru and zh (`getAppNameLocales`); until then the app is "BR Preview" in every language. iOS shows no translated name; it would need `CFBundleDisplayName` in the same locales.
 - Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
 - Before a Windows installer is signed or published:
   - Take the smoke test out of the installer. `electron-builder.json5` packages everything under `src/**`, so `src/smokeTestHarness.mjs` ships with the app, and setting `BRL_SMOKE_TEST_SCREENSHOT` switches it on. The smoke test runs the packaged app, so it then needs a build of its own that includes the harness, made before the build that is signed.

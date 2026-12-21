@@ -6,7 +6,7 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
@@ -20,6 +20,7 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErro
     composeAsync: vi.fn(async (_options: unknown) => ({ status: "sent" })),
     emailErrorLog: vi.fn(async (_compose: unknown, _file: unknown) => {}),
     writeToErrorLog: vi.fn((_message: string) => {}),
+    hideKeyboard: vi.fn(async () => {}),
 }));
 
 const { services, readingReport } = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ const { services, readingReport } = vi.hoisted(() => ({
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
+        readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
         pageData: {
             get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
             store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
@@ -61,6 +63,7 @@ vi.mock("../storage/BookStorage", () => ({
 vi.mock("../storage/sharing", () => ({ sharing }));
 vi.mock("expo-mail-composer", () => ({ composeAsync }));
 vi.mock("../util/emailErrorLog", () => ({ emailErrorLog }));
+vi.mock("../util/bloomReaderAndroid", () => ({ bloomReaderAndroid: { hideKeyboard } }));
 vi.mock("../util/ErrorLog", () => ({
     errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
     writeToErrorLog,
@@ -220,6 +223,26 @@ test("when the app's page process ends with a book open, the book's reading repo
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
+});
+
+test("the reader's screen hears of the book opening, of its properties and of its closing, also when the page process ends", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    expect(services.readerScreen.bookOpened).toHaveBeenCalledOnce();
+    await client.methods.setBookOrientation({ canRotate: false, landscape: true });
+    expect(services.readerScreen.bookProperties).toHaveBeenCalledWith({ canRotate: false, landscape: true });
+    await client.methods.setNavBarShowing({ showing: true });
+    expect(services.readerScreen.navBar).toHaveBeenCalledWith(true);
+    await client.methods.bookClosed();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
+    appPageEnded();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
+});
+
+test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
+    const { client } = hostAndPage();
+    await client.methods.closeKeyboard();
+    expect(hideKeyboard).toHaveBeenCalledOnce();
 });
 
 test("Bloom Player's analytics events and reading progress reach the reading report", async () => {

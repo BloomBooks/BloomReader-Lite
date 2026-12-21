@@ -11,9 +11,10 @@ export type BridgeAccess = "full" | "library" | "none";
 
 /**
  * The bridge methods that Bloom Library calls when it is shown in the app. Its `go_home` message becomes a call to
- * showBookList in the script of Bloom Library's WebView (WebviewUtil.libraryScript).
+ * showBookList, and its `close_keyboard` one to closeKeyboard, in the script of Bloom Library's WebView
+ * (WebviewUtil.libraryScript).
  */
-const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
+const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList", "closeKeyboard"]);
 
 /** The book list's page in the web root folder. */
 const BOOK_LIST_PAGE = "index.html";
