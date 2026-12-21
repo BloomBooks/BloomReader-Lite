@@ -15,7 +15,6 @@ import {
 } from "@shared/books/storedCollection";
 import { nameFromPath } from "@shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
-import { Platform } from "react-native";
 import { unzip } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
 import {
@@ -28,7 +27,6 @@ import {
     safeUnlink,
 } from "../util/FileUtil";
 import { Path } from "../util/Path";
-// import { androidExternalStorageDirs } from "../native_modules/AndroidExternalStorageDirsModule";
 
 const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
@@ -92,31 +90,18 @@ export async function importShelfFile(filepath: string): Promise<StoredShelf> {
     return { ...fileContents, filepath, modifiedAt };
 }
 
-async function storageDirs() {
-    const dirs = [PRIVATE_BOOKS_DIR];
-    if (Platform.OS === "android") {
-        console.warn(
-            "Skipping androidExternalStorageDirs, not implemented yet."
-        );
-        // dirs = dirs.concat(await androidExternalStorageDirs());
-    }
-    return dirs;
-}
-
 /**
- * The book and shelf files in the books folders: the app's own, and any other that it can read. Each is the URL that
- * the folder's listing gives it.
+ * The book and shelf files in the app's books folder. Each is the URL that the folder's listing gives it. The books in
+ * the existing Bloom Reader's `Bloom` folder come in through the search for lost books (storage/lostBooks.ts).
  */
 export async function getBookFolderFiles(): Promise<string[]> {
-    return (await storageDirs()).flatMap((dirPath) => {
-        const dir = new Directory(dirPath);
-        if (!dir.exists) return [];
-        return dir
-            .list()
-            .filter((entry) => entry instanceof File)
-            .map((entry) => entry.uri)
-            .filter((uri) => isBookFile(uri) || isShelfFile(uri));
-    });
+    const dir = new Directory(PRIVATE_BOOKS_DIR);
+    if (!dir.exists) return [];
+    return dir
+        .list()
+        .filter((entry) => entry instanceof File)
+        .map((entry) => entry.uri)
+        .filter((uri) => isBookFile(uri) || isShelfFile(uri));
 }
 
 /**
@@ -182,16 +167,6 @@ async function hasAudio(tmpBookPath: string): Promise<boolean> {
     return hasAudioFiles && hasAudioSentences(html);
 }
 
-// export async function moveBook(): Promise<string> {
-//     const fileList = await RNFS.readDir(OPEN_BOOK_DIR);
-//     const htmlFile = fileList.find(entry => /\.html?$/.test(entry.name));
-//     if (!htmlFile || !htmlFile.path) {
-//       return "";
-//     }
-//     await RNFS.moveFile(htmlFile.path, OPEN_BOOK_DIR + "/openBook.htm");
-//     return htmlFile.path;
-//   }
-
 // TODO: BookRead has a somewhat similar function already. Combine them?
 export async function fetchHtml(bookDir = OPEN_BOOK_DIR): Promise<string> {
     const htmlFileName = htmlFileToRead(listFileNames(bookDir));
@@ -214,10 +189,6 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     });
     safeUnlink(OPEN_BOOK_DIR);
 }
-
-//   export function openBookFolderPath(): string {
-//     return OPEN_BOOK_DIR;
-//   }
 
 /** Unzips a book into `outPath`, or by default into a folder in the cache named for the book's file. */
 function extractBookToTmp(inPath: string, outPath?: string): Promise<string> {
