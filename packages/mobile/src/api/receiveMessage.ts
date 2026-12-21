@@ -10,11 +10,19 @@ export type MessageReceivers = {
 };
 
 /**
- * Handles a message that a page in the WebView posted, if the page that posted it may send it.
- * Any page in the WebView, Bloom Library's included, can post to the app, so each message is checked against the
- * page that posted it and the token that only the bridge script in the app's own pages holds. A message that fails the check is logged
- * and dropped.
+ * The WebView that a message came from: "app", which shows the book list and Bloom Player, or "library", which shows
+ * Bloom Library. Each has an onMessage of its own, so the app knows which one sent a message.
+ */
+export type MessageSender = "app" | "library";
+
+/**
+ * Handles a message that a page in one of the WebViews posted, if the page that posted it may send it.
+ * Any page in a WebView can post to the app, so each message is checked against the WebView it came from, the page
+ * that posted it and the token that only the bridge script in the app's own pages holds. Only the app's WebView
+ * can give full access, and only the library's WebView can give Bloom Library's; the library's WebView never holds
+ * the token, so the app does not look for one there. A message that fails the check is logged and dropped.
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
+ * @param sender The WebView whose onMessage received the message.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
  * @param receivers Bridge messages go to the bridge's server, which checks them against the contract. Other messages
@@ -22,6 +30,7 @@ export type MessageReceivers = {
  */
 export function receiveMessage(
     nativeEvent: { data?: string; url?: string | null } | undefined,
+    sender: MessageSender,
     webRootFolder: string,
     bridgeToken: string,
     receivers: MessageReceivers
@@ -34,8 +43,13 @@ export function receiveMessage(
     }
 
     const senderUrl = nativeEvent.url;
-    const { message, hasBridgeToken } = unwrap(nativeEvent.data, bridgeToken);
-    const access = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
+    const { message, hasBridgeToken } =
+        sender === "app"
+            ? unwrap(nativeEvent.data, bridgeToken)
+            : { message: nativeEvent.data, hasBridgeToken: false };
+    const pageAccess = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
+    const access =
+        pageAccess === (sender === "app" ? "full" : "library") ? pageAccess : "none";
     const drop = (messageType: string) =>
         console.warn(
             `[receiveMessage] Dropped a message (${messageType}) from ${String(senderUrl)}, which has ${access} access.`
@@ -90,7 +104,7 @@ function fieldOf(data: unknown, name: string): unknown {
 }
 
 /**
- * The app's own pages wrap each message as `{ bridgeToken, message }` (see WebviewUtil.BeforeContentLoaded).
+ * The app's own pages wrap each message as `{ bridgeToken, message }` (see WebviewUtil.appScript).
  * Returns the message inside such a wrapper, or the whole data when it is not one, and whether the token is the
  * app's. Nothing here logs the data, because the wrapper holds the token.
  */
