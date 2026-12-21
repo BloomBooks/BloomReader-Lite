@@ -355,7 +355,7 @@ describe("a book open in Bloom Player's frame", () => {
         expect(src.searchParams.get("backButtonIcon")).toBe("arrow");
         expect(src.searchParams.get("showBackButton")).toBe("true");
         expect(row("book-1")).toBe(rowBefore);
-        expect(list().inert).toBe(true);
+        expect(list().getAttribute("aria-hidden")).toBe("true");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
     });
 
@@ -370,7 +370,7 @@ describe("a book open in Bloom Player's frame", () => {
         expect(frame()).toBeNull();
         expect(reading.bookClosed).toHaveBeenCalledOnce();
         expect(row("book-1")).toBe(rowBefore);
-        expect(list().inert).toBe(false);
+        expect(list().getAttribute("aria-hidden")).not.toBe("true");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 

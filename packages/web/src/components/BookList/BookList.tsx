@@ -265,8 +265,9 @@ export const BookList: FunctionComponent = () => {
         <>
             <div
                 ref={listRef}
-                // While a book covers the list, screen readers and Maestro must not reach the list underneath.
-                inert={reader !== undefined}
+                // While a book covers the list, screen readers and Maestro must not reach the list underneath. Not `inert`:
+                // in Android's WebView that also keeps Bloom Player's frame out of the accessibility tree.
+                aria-hidden={reader !== undefined}
                 // A tap on the list's own background, outside the rows, ends the selection.
                 onClick={(e) => {
                     if (selecting && e.target === e.currentTarget) endSelection();
