@@ -9,6 +9,9 @@ import {
 const iosWebRoot =
     "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/www";
 const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/www";
+/** The top page's URL while the WebView shows the book list. */
+const bookList = (webRoot: string) => `${webRoot}/index.html?booksUrlRoot=x&visit=1`;
+const bloomPlayer = (webRoot: string) => `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
 describe("bridgeAccess with what Android gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
@@ -39,7 +42,7 @@ describe("bridgeAccess with what Android gives", () => {
         ["not a url", true, "none"],
     ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
         expect(
-            bridgeAccess(url, hasToken, androidWebRoot, "book-list")
+            bridgeAccess(url, hasToken, androidWebRoot, bookList(androidWebRoot))
         ).toBe(expected);
     });
 });
@@ -48,9 +51,10 @@ describe("bridgeAccess with what iOS gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
         [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, true, "full"],
         [`${iosWebRoot}/index.html?booksUrlRoot=x&visit=2`, false, "none"],
-        // Bloom Player's own URL gets only Bloom Player's access, even before the screen catches up.
+        // A frame that is not the book list's page gets only Bloom Player's access, even while the book list is on top.
         [`${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "player"],
-        [`${iosWebRoot}/`, true, "full"],
+        [`${iosWebRoot}/`, true, "player"],
+        [`${iosWebRoot}/other.html`, true, "player"],
         // A book's own pages are in the book's folder, not in the app's.
         [
             "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/currentbook/book.htm",
@@ -69,9 +73,9 @@ describe("bridgeAccess with what iOS gives", () => {
         [null, true, "none"],
         [undefined, true, "none"],
     ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
-        expect(bridgeAccess(url, hasToken, iosWebRoot, "book-list")).toBe(
-            expected
-        );
+        expect(
+            bridgeAccess(url, hasToken, iosWebRoot, bookList(iosWebRoot))
+        ).toBe(expected);
     });
 
     test("a web root folder given with a trailing slash works the same", () => {
@@ -80,7 +84,7 @@ describe("bridgeAccess with what iOS gives", () => {
                 `${iosWebRoot}/index.html`,
                 true,
                 `${iosWebRoot}/`,
-                "book-list"
+                `${iosWebRoot}/index.html?visit=2`
             )
         ).toBe("full");
     });
@@ -100,11 +104,25 @@ describe("bridgeAccess while the WebView shows Bloom Player", () => {
         ["iOS", "https://example.com", true, "none"],
     ])("on %s, %s with token %s gets %s", (platform, url, hasToken, expected) => {
         const webRoot = platform === "iOS" ? iosWebRoot : androidWebRoot;
-        expect(bridgeAccess(url, hasToken, webRoot, "book")).toBe(expected);
+        expect(bridgeAccess(url, hasToken, webRoot, bloomPlayer(webRoot))).toBe(
+            expected
+        );
     });
+});
 
-    test("the app's pages get no more than Bloom Player's access while the library is shown", () => {
-        expect(bridgeAccess("null", true, androidWebRoot, "library")).toBe(
+describe("bridgeAccess while the WebView shows a page that is not the book list", () => {
+    // A book's script could send the WebView to any file:// page, where the bridge script gives it the token too.
+    test.each<[string, string]>([
+        ["a book's own page", "file:///data/user/0/org.sil.bloom.reader.preview/cache/currentbook/book.htm"],
+        ["another page in the web root", `${androidWebRoot}/other.html`],
+        ["a page in a folder below the web root", `${androidWebRoot}/sub/index.html`],
+        ["the web root folder", `${androidWebRoot}/`],
+        ["a page outside the web root with the same name", `${androidWebRoot}-other/index.html`],
+        ["Bloom Library", "https://alpha.bloomlibrary.org"],
+        ["a blob: page", "blob:null/0c6a1b2e-0000-4000-8000-000000000000"],
+        ["an unreadable URL", "not a url"],
+    ])("%s gives the app's pages only Bloom Player's access", (_case, topPageUrl) => {
+        expect(bridgeAccess("null", true, androidWebRoot, topPageUrl)).toBe(
             "player"
         );
     });

@@ -4,7 +4,6 @@ import {
     mayHandle,
     mayHandleBloomPlayerMessage,
 } from "../util/bridgeAccess";
-import type { Screen } from "../util/Screen";
 
 /** Where receiveMessage sends a message that may be handled. */
 export type MessageReceivers = {
@@ -22,7 +21,8 @@ export type MessageReceivers = {
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
- * @param screen What the WebView shows. The app's own pages may send every message only on the book list.
+ * @param topPageUrl The URL of the page that the WebView shows. The app's own pages may send every message only when it
+ * is the book list.
  * @param receivers Bridge messages go to the bridge's server, which checks them against the contract. Other messages
  * are Bloom Player's, which only the app's own pages may send.
  */
@@ -30,7 +30,7 @@ export function receiveMessage(
     nativeEvent: { data?: string; url?: string | null } | undefined,
     webRootFolder: string,
     bridgeToken: string,
-    screen: Screen,
+    topPageUrl: string,
     receivers: MessageReceivers
 ): void {
     if (!nativeEvent?.data) {
@@ -46,7 +46,7 @@ export function receiveMessage(
         senderUrl,
         hasBridgeToken,
         webRootFolder,
-        screen
+        topPageUrl
     );
     const drop = (messageType: string) =>
         console.warn(

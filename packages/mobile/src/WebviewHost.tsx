@@ -33,7 +33,7 @@ import {
 import { downloadBookFile } from "./storage/downloadBook";
 import { ensureFolder } from "./util/FileUtil";
 import { Path } from "./util/Path";
-import { backAction, Screen, screenAt } from "./util/Screen";
+import { backAction, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
@@ -55,9 +55,10 @@ export const WebviewHost: FunctionComponent = () => {
     const [pageTitle, setPageTitle] = useState("");
     const [canGoBack, setCanGoBack] = useState(false);
     const screen = screenAt(activeUrl);
-    // What the WebView shows, for deciding which messages to accept. A ref, set as each navigation starts, because a
-    // page may post before React renders with the new activeUrl, and its message must not be judged by the page before.
-    const messageScreen = useRef<Screen>(screen);
+    // The page that the WebView shows, for deciding which messages to accept. A ref, set as each navigation starts,
+    // because a page may post before React renders with the new activeUrl, and its message must not be judged by the
+    // page before.
+    const topPageUrl = useRef(activeUrl);
 
     const [downloadStarted, setDownloadStarted] = React.useState(false);
     const [downloadProgress, setDownloadProgress] = React.useState(0);
@@ -225,7 +226,7 @@ export const WebviewHost: FunctionComponent = () => {
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
-                    messageScreen.current = screenAt(event.url);
+                    topPageUrl.current = event.url;
                     setActiveUrl(event.url);
                     setCanGoBack(event.canGoBack);
                     // Until a page has a title, Android gives its address.
@@ -240,7 +241,7 @@ export const WebviewHost: FunctionComponent = () => {
                         event.nativeEvent,
                         Locations.WebRootFolder,
                         BRIDGE_TOKEN,
-                        messageScreen.current,
+                        topPageUrl.current,
                         {
                             bridge: transport.deliver,
                             bloomPlayer: (data) =>

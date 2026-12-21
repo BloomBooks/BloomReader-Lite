@@ -1,5 +1,3 @@
-import type { Screen } from "./Screen";
-
 /**
  * Which messages the app accepts from the page that posted one.
  * - "full": the book list, which may send every message.
@@ -40,25 +38,27 @@ const PLAYER_METHODS: ReadonlySet<string> = new Set([
  * Where there is a full URL, it must be in the folder that holds the app's pages.
  *
  * Because Android cannot tell the book list from Bloom Player by the sender URL, the app's own pages get full access
- * only while the WebView shows the book list. While it shows Bloom Player, or when the sender URL is Bloom Player's,
- * they get "player" access.
+ * only while the top page is the book list (`index.html` in the web root folder), and only when a full sender URL is
+ * that page too. Otherwise they get "player" access: on Bloom Player's page, and on any other `file://` page that a
+ * book's script could send the WebView to.
  *
  * @param hasBridgeToken Whether the message came with the app's token.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
- * @param screen What the WebView shows (see Screen.ts).
+ * @param topPageUrl The URL of the page that the WebView shows, as its last navigation gave it.
  */
 export function bridgeAccess(
     url: string | null | undefined,
     hasBridgeToken: boolean,
     webRootFolder: string,
-    screen: Screen
+    topPageUrl: string
 ): BridgeAccess {
     if (!url) return "none";
     if (
         hasBridgeToken &&
         (url === "null" || isUnderFolder(url, webRootFolder))
     ) {
-        return screen === "book-list" && !isBloomPlayer(url)
+        return isBookList(topPageUrl, webRootFolder) &&
+            (url === "null" || isBookList(url, webRootFolder))
             ? "full"
             : "player";
     }
@@ -79,14 +79,27 @@ export function mayHandleBloomPlayerMessage(access: BridgeAccess): boolean {
     return access === "full" || access === "player";
 }
 
-function isBloomPlayer(url: string): boolean {
-    const parsed = parse(url);
-    return !!parsed && parsed.pathname.endsWith("/bloomplayer.htm");
+/** Whether the URL is the book list's page, `index.html` in the web root folder, whatever its query. */
+function isBookList(url: string, webRootFolder: string): boolean {
+    const parsedUrl = parse(url);
+    const parsedFolder = parse(withSlash(webRootFolder));
+    return (
+        !!parsedUrl &&
+        !!parsedFolder &&
+        parsedUrl.protocol === "file:" &&
+        parsedFolder.protocol === "file:" &&
+        parsedUrl.host === parsedFolder.host &&
+        parsedUrl.pathname === parsedFolder.pathname + "index.html"
+    );
+}
+
+function withSlash(folder: string): string {
+    return folder.endsWith("/") ? folder : folder + "/";
 }
 
 function isUnderFolder(url: string, folder: string): boolean {
     const parsedUrl = parse(url);
-    const parsedFolder = parse(folder.endsWith("/") ? folder : folder + "/");
+    const parsedFolder = parse(withSlash(folder));
     if (!parsedUrl || !parsedFolder) return false;
     if (parsedUrl.protocol !== "file:" || parsedFolder.protocol !== "file:") {
         return false;
