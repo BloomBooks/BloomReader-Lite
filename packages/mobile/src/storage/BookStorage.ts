@@ -4,7 +4,7 @@ import {
     parseBookMeta,
     storedBook,
 } from "@shared/books/bookMeta";
-import { htmlFileToRead } from "@shared/books/htmlFile";
+import { htmlFileOfBook, htmlFileToRead } from "@shared/books/htmlFile";
 import { isShelf } from "@shared/models/BookOrShelf";
 import {
     parseShelfFile,
@@ -52,6 +52,27 @@ export async function importBookFile(filepath: string): Promise<StoredBook> {
         // Also when the book cannot be read, so that a bad book leaves no copy in the cache.
         safeUnlink(tmpBookPath);
     }
+}
+
+/**
+ * Throws unless the file is a book that importBookFile can read and the reader can open: a zip with a meta.json that
+ * parses, and the HTML file that opening a book looks for. It unzips the book into `unzipFolder`, which
+ * no other book may use at the same time, and deletes it, so a file can be checked before it takes the place of a book.
+ */
+export async function checkBookFile(filepath: string, unzipFolder: string): Promise<void> {
+    const tmpBookPath = await extractBookToTmp(filepath, unzipFolder);
+    try {
+        parseBookMeta(await new File(tmpBookPath, "meta.json").text());
+        if (!htmlFileOfBook(listFileNames(tmpBookPath)))
+            throw new Error("The book has no HTML file.");
+    } finally {
+        safeUnlink(tmpBookPath);
+    }
+}
+
+/** Throws unless the file is a shelf that importShelfFile can read. */
+export async function checkShelfFile(filepath: string): Promise<void> {
+    parseShelfFile(await new File(filepath).text());
 }
 
 // Parses shelf file and return Shelf based on contents
@@ -192,14 +213,22 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
 //     return OPEN_BOOK_DIR;
 //   }
 
-function extractBookToTmp(inPath: string): Promise<string> {
-    return withPathWithoutPercent(inPath, unzipToTmp);
+/** Unzips a book into `outPath`, or by default into a folder in the cache named for the book's file. */
+function extractBookToTmp(inPath: string, outPath?: string): Promise<string> {
+    return withPathWithoutPercent(inPath, (path) =>
+        unzipTo(path, outPath ?? Path.join(Locations.CacheFolder, `${nameFromPath(path)}_FILES/`))
+    );
 }
 
-async function unzipToTmp(inPath: string): Promise<string> {
-    const outPath = Path.join(Locations.CacheFolder, `${nameFromPath(inPath)}_FILES/`);
+async function unzipTo(inPath: string, outPath: string): Promise<string> {
     safeUnlink(outPath);
-    return "file://" + (await unzip(inPath, outPath));
+    try {
+        return "file://" + (await unzip(inPath, outPath));
+    } catch (e) {
+        // The entries unzipped before the one that failed.
+        safeUnlink(outPath);
+        throw e;
+    }
 }
 
 async function saveThumbnail(

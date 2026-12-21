@@ -31,6 +31,7 @@ vi.mock("../../api/backend", () => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
     true;
 
+const onOpenFile = vi.fn();
 let container: HTMLDivElement;
 let root: Root;
 
@@ -39,13 +40,14 @@ beforeEach(async () => {
     setDrawerOpen.mockClear();
     getAppVersion.mockClear();
     openExternally.mockClear();
+    onOpenFile.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <BloomReaderAppBar />
+                <BloomReaderAppBar onOpenFile={onOpenFile} />
             </IntlProvider>
         )
     );
@@ -132,7 +134,7 @@ describe("opening and closing", () => {
             await act(async () =>
                 root.render(
                     <IntlProvider locale="en" messages={englishMessages}>
-                        <BloomReaderAppBar />
+                        <BloomReaderAppBar onOpenFile={onOpenFile} />
                     </IntlProvider>
                 )
             );
@@ -196,13 +198,22 @@ describe("items", () => {
         "Receive books via WiFi",
         "Receive books via USB",
         "Share Bloom Reader app",
-        "Open BloomPUB file",
-        "Open BloomBundle file",
         "Find lost books",
     ])("%s is disabled until its feature is built", async (label) => {
         await openDrawer();
         expect(item(label)!.getAttribute("aria-disabled")).toBe("true");
     });
+
+    test.each(["Open BloomPUB file", "Open BloomBundle file"])(
+        "%s closes the drawer and shows the file picker",
+        async (label) => {
+            await openDrawer();
+            await act(async () => item(label)!.click());
+            expect(onOpenFile).toHaveBeenCalledOnce();
+            await until(() => !drawerOpen());
+            expect(dialog()).toBeNull();
+        }
+    );
 
     test("a link in a dialog opens outside the app", async () => {
         await openDrawer();

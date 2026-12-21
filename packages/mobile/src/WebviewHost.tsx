@@ -42,6 +42,7 @@ import {
     syncCollectionAndFetch,
 } from "./models/BookCollection";
 import { createDownloadService } from "./storage/downloads";
+import { createFileOpener } from "./storage/openFiles";
 import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
@@ -53,6 +54,12 @@ const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
 const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
 const WEB_BUNDLE_PATH = `${Locations.WebRootFolder}/index.html`;
 const nextKey = (key: number) => key + 1;
+
+// Another app sends a file as a content:// URI, or on old versions of Android as a file:// one. Other URLs that open the
+// app, such as a development build's, are not files.
+function isSentFile(url: string): boolean {
+    return url.startsWith("content:") || url.startsWith("file:");
+}
 
 export const WebviewHost: FunctionComponent = () => {
     // The app's WebView shows the book list and Bloom Player. Bloom Library has a WebView of its own, which covers the
@@ -157,6 +164,28 @@ export const WebviewHost: FunctionComponent = () => {
             setDownloading(params.downloads.titles.length > 0);
         })
     );
+    const [fileOpener] = useState(() => createFileOpener());
+    // An effect, because the file that another app sent the app to open it comes from Android, outside React. The book
+    // list asks for it when it loads.
+    useMountEffect(() => {
+        fileOpener.receive(
+            Linking.getInitialURL().then((url) =>
+                url && isSentFile(url) ? url : undefined
+            )
+        );
+    });
+    // An effect, because Android delivers a file that is sent while the app runs, outside React. As in the existing
+    // Bloom Reader, the book list comes to the front to show it.
+    useEffect(() => {
+        const subscription = Linking.addEventListener("url", ({ url }) => {
+            if (!isSentFile(url)) return;
+            fileOpener.receive(url);
+            showBookList();
+            // A book list that is loaded asks now; one that loads asks as it starts.
+            sendEvent(transport, "fileReceived", {});
+        });
+        return () => subscription.remove();
+    }, [fileOpener, showBookList, transport]);
     // What the activities in each book keep for their pages, such as a quiz's answers.
     const [pageData] = useState(() => createPageDataStore(AsyncStorage, Locations.BooksFolder));
     const hostHandlers: HostHandlers = useMemo(
@@ -170,8 +199,10 @@ export const WebviewHost: FunctionComponent = () => {
             setDrawerOpen: ({ open }) => setDrawerOpen(open),
             setShelfOpen: ({ open }) => setShelfOpen(open),
             bookOpened: pageData.bookOpened,
+            importReceivedFile: fileOpener.importReceived,
+            openFileFromDevice: fileOpener.pickAndImport,
         }),
-        [showBookList, downloads, pageData]
+        [showBookList, downloads, pageData, fileOpener]
     );
     const handlers = useMemo(
         () => bridgeHandlers(getCurrentCollection, hostHandlers),

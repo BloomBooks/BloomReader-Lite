@@ -113,6 +113,12 @@ const mockHandlers: Handlers = {
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },
+    // A browser sends the mock backend no files, and it has no file picker.
+    importReceivedFile: () => ({ outcome: "none" }),
+    openFileFromDevice: () => {
+        console.info("The mock backend opens no files.");
+        return { outcome: "none" };
+    },
 };
 
 function mockBookFolder(bookId: string): URL {

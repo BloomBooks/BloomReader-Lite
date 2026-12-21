@@ -43,6 +43,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         setShelfOpen: async () => {},
         getAppVersion: async () => ({ version: "1.0.0" }),
         openExternally: async () => {},
+        importReceivedFile: async () => ({ outcome: "none" }),
+        openFileFromDevice: async () => ({ outcome: "none" }),
         ...overrides,
     };
 }
