@@ -1,5 +1,5 @@
 /** @jsxImportSource @emotion/react **/
-import { css, Global } from "@emotion/react";
+import { css } from "@emotion/react";
 import {
     readBloomPlayerMessage,
     ToBloomPlayerMessage,
@@ -97,28 +97,23 @@ export const ReaderFrame: FunctionComponent<{
     };
 
     return (
-        <>
-            {/* A drag in Bloom Player that its page does not scroll goes on to scroll this page, which would move the
-                list under the book. */}
-            <Global styles={css`html { overflow: hidden; }`} />
-            <iframe
-                ref={frameRef}
-                src={url}
-                title="Bloom Player"
-                allow="autoplay; fullscreen"
-                onLoad={loaded}
-                css={css`
-                    position: fixed;
-                    top: 0;
-                    left: 0;
-                    width: 100vw;
-                    height: 100vh;
-                    border: none;
-                    z-index: 2000;
-                    background: black;
-                `}
-            />
-        </>
+        <iframe
+            ref={frameRef}
+            src={url}
+            title="Bloom Player"
+            allow="autoplay; fullscreen"
+            onLoad={loaded}
+            css={css`
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100vw;
+                height: 100vh;
+                border: none;
+                z-index: 2000;
+                background: black;
+            `}
+        />
     );
 };
 

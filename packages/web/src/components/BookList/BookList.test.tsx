@@ -357,8 +357,6 @@ describe("a book open in Bloom Player's frame", () => {
         expect(row("book-1")).toBe(rowBefore);
         expect(list().getAttribute("aria-hidden")).toBe("true");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
-        // A drag in the book must not scroll the list underneath.
-        expect(getComputedStyle(document.documentElement).overflow).toBe("hidden");
     });
 
     test.each<[string, () => void]>([
@@ -373,7 +371,6 @@ describe("a book open in Bloom Player's frame", () => {
         expect(reading.bookClosed).toHaveBeenCalledOnce();
         expect(row("book-1")).toBe(rowBefore);
         expect(list().getAttribute("aria-hidden")).not.toBe("true");
-        expect(getComputedStyle(document.documentElement).overflow).not.toBe("hidden");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
