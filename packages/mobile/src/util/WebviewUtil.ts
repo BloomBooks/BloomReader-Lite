@@ -43,6 +43,12 @@ window.postMessage = function(data) {
      * app's token as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's
      * closure, so the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own
      * window.postMessage and console, and never sees the token.
+     *
+     * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
+     * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
+     * runs it again when each page has loaded. The script does nothing in a page where it has already run, and when it
+     * runs late in one of the app's pages, it tells the page's transport (createWebViewPageTransport), which has kept
+     * the page's messages until then. It is ES2016, which the oldest WebView that the app supports (Chrome 54) parses.
      * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
      */
     public static appScript(bridgeToken: string): string {
@@ -54,6 +60,9 @@ const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
 ${WebviewUtil.JavaScriptInjections.PostMessageWorkaround}
 ${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
+if (window.bloomReader && typeof window.bloomReader.bridgeReady === "function") {
+    window.bloomReader.bridgeReady();
+}
 }
 }
 ${SCRIPT_LAST_LINE}`;
@@ -63,11 +72,15 @@ ${SCRIPT_LAST_LINE}`;
      * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
      * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
      * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
-     * window.postMessage.
+     * window.postMessage. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
+     * page where it has already run.
      */
     public static libraryScript(): string {
         return `
+if (!window.bloomReaderBridgeReady) {
+window.bloomReaderBridgeReady = true;
 ${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
+}
 ${SCRIPT_LAST_LINE}`;
     }
 

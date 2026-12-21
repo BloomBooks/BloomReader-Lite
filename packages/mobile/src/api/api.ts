@@ -12,22 +12,18 @@ export type HostHandlers = Pick<
     "showBookList" | "getDownloads" | "cancelDownloads" | "showToast"
 >;
 
-/** The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge). */
-export function useBridgeHandlers(hostHandlers: HostHandlers): Handlers {
-    const { bookCollection } = useContext(BloomContext);
-    return useMemo(
-        () => bridgeHandlers(bookCollection, hostHandlers),
-        [bookCollection, hostHandlers]
-    );
-}
-
+/**
+ * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
+ * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
+ * models/BookCollection.ts), so an answer never holds a collection older than the last write.
+ */
 export function bridgeHandlers(
-    bookCollection: StoredCollection,
+    getCollection: () => StoredCollection,
     hostHandlers: HostHandlers
 ): Handlers {
     return {
         ...hostHandlers,
-        getBookCollection: () => frontendCollection(bookCollection),
+        getBookCollection: () => frontendCollection(getCollection()),
         getThumbnail: async ({ bookId }) => {
             const path = bookPathFor(bookId);
             const thumbPath = getCollection().books.find(

@@ -96,7 +96,7 @@ function hostAndPage(
     hostTransport.setWebView(webView);
     createServer(
         hostTransport,
-        bridgeHandlers(storedCollection, {
+        bridgeHandlers(getCollection, {
             showBookList,
             getDownloads: vi.fn(),
             cancelDownloads: vi.fn(),

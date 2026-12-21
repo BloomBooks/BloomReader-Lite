@@ -20,7 +20,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { bridgeEventHandlers, HostHandlers, useBridgeHandlers } from "./api/api";
+import { bridgeEventHandlers, bridgeHandlers, HostHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
 import {
     MessageSender,
@@ -30,7 +30,10 @@ import {
 import { createWebViewHostTransport } from "./api/webViewHostTransport";
 import { LibraryBar } from "./components/LibraryBar";
 import { Locations } from "./constants/Locations";
-import { syncCollectionAndFetch } from "./models/BookCollection";
+import {
+    getCurrentCollection,
+    syncCollectionAndFetch,
+} from "./models/BookCollection";
 import { createDownloadService } from "./storage/downloads";
 import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
@@ -53,6 +56,10 @@ export const WebviewHost: FunctionComponent = () => {
     const libraryRef = useRef<WebView<object>>(null);
 
     const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the app's WebView shows
+    // The page that the app's WebView shows, for deciding which messages to accept. A ref, set as each navigation
+    // starts, because a page may post before React renders with the new activeUrl, and its message must not be judged
+    // by the page before.
+    const topPageUrl = useRef(activeUrl);
     // Bloom Library, while it is open: the page it opened at, and what its WebView last reported.
     const [library, setLibrary] = useState<{
         url: string;
@@ -134,7 +141,10 @@ export const WebviewHost: FunctionComponent = () => {
         }),
         [showBookList, downloads]
     );
-    const handlers = useBridgeHandlers(hostHandlers);
+    const handlers = useMemo(
+        () => bridgeHandlers(getCurrentCollection, hostHandlers),
+        [hostHandlers]
+    );
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
         (webView: WebView<object> | null) => {
@@ -144,17 +154,13 @@ export const WebviewHost: FunctionComponent = () => {
         [transport, webviewRef]
     );
 
-    // An effect, because the server subscribes to the transport, which is a system outside React. It is made once and
-    // stopped when the component goes: its handlers read the collection when each request arrives, and showBookList
-    // never changes.
-    useMountEffect(() => {
-        const server = createServer(
-            transport,
-            bridgeHandlers(getCurrentCollection, showBookList),
-            bridgeEventHandlers
-        );
+    // An effect, because the server subscribes to the transport, which is a system outside React. Its handlers read
+    // the collection when each request arrives, but showBookList changes with the screen, so the server is made again
+    // when the handlers change and stopped when the component goes.
+    useEffect(() => {
+        const server = createServer(transport, handlers, bridgeEventHandlers);
         return server.close;
-    });
+    }, [transport, handlers]);
 
     useEffect(() => {
         // The other screens do not listen. The WebView may show the list again as it was, so it needs this when it returns.
@@ -175,6 +181,7 @@ export const WebviewHost: FunctionComponent = () => {
             sender,
             Locations.WebRootFolder,
             BRIDGE_TOKEN,
+            topPageUrl.current,
             {
                 bridge: transport.deliver,
                 bloomPlayer: (data) => receiveBloomPlayerMessage(data, showBookList),
@@ -196,6 +203,9 @@ export const WebviewHost: FunctionComponent = () => {
                 // Note: On Android, the injectedJavscript prop often causes (maybe 95% of the time) an ERR_ACCESS_DENIED error
                 // But the injectedJavaScriptBeforeContentLoaded version doesn't have that problem
                 injectedJavaScriptBeforeContentLoaded={APP_SCRIPT}
+                // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
+                // again once the page has loaded. In a page that already has it, it does nothing.
+                onLoadEnd={() => webviewRef.current?.injectJavaScript(APP_SCRIPT)}
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
@@ -216,9 +226,10 @@ export const WebviewHost: FunctionComponent = () => {
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
-                onNavigationStateChange={(event: WebViewNavigation) =>
-                    setActiveUrl(event.url)
-                }
+                onNavigationStateChange={(event: WebViewNavigation) => {
+                    topPageUrl.current = event.url;
+                    setActiveUrl(event.url);
+                }}
                 onMessage={onMessageFrom("app")}
                 {...replaceWhenProcessEnds("app", replaceAppWebView)}
                 onShouldStartLoadWithRequest={(
@@ -274,6 +285,8 @@ export const WebviewHost: FunctionComponent = () => {
                         source={{ uri: library.url }}
                         // The script gives Bloom Library its ParentProxy, whose go_home shows the book list.
                         injectedJavaScriptBeforeContentLoaded={LIBRARY_SCRIPT}
+                        // Again once the page has loaded, as for the app's WebView.
+                        onLoadEnd={() => libraryRef.current?.injectJavaScript(LIBRARY_SCRIPT)}
                         javaScriptEnabled={true}
                         mediaPlaybackRequiresUserAction={false}
                         onNavigationStateChange={(event: WebViewNavigation) => {

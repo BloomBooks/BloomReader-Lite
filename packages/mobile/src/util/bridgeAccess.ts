@@ -29,8 +29,8 @@ const PLAYER_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * Works out the access of the frame that posted a message. This is an allow-list: whatever it does not recognize,
- * including an empty or missing url, gets "none". receiveMessage then allows only "full" from the app's WebView and
- * only "library" from Bloom Library's.
+ * including an empty or missing url, gets "none". receiveMessage then allows only "full" and "player" from the app's
+ * WebView and only "library" from Bloom Library's.
  *
  * Full access needs the token that only the bridge script in the app's `file://` pages holds (see bridgeToken.ts),
  * and a sender URL that fits those pages. `url` is the `nativeEvent.url` that react-native-webview gives with the

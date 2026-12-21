@@ -11,8 +11,14 @@ const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, messag
 const appScript = WebviewUtil.appScript(token);
 const libraryScript = WebviewUtil.libraryScript();
 
-/** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
-function fakePage(protocol: string, script = protocol === "file:" ? appScript : libraryScript) {
+/**
+ * A page's window, as far as the injected scripts use it, in the WebView that the script goes into, before the script
+ * has run in it.
+ */
+function fakePageWithoutBridge(
+    protocol: string,
+    script = protocol === "file:" ? appScript : libraryScript
+) {
     const received: string[] = [];
     const ownPostMessage = (_data: unknown) => {};
     const window = {
@@ -32,16 +38,16 @@ function fakePage(protocol: string, script = protocol === "file:" ? appScript : 
     };
     const ownConsole = { log: () => {} };
     const context = vm.createContext({ window, console: ownConsole });
-    const runBridgeScript = () => vm.runInContext(WebviewUtil.beforeContentLoaded(token), context);
+    const runBridgeScript = () => vm.runInContext(script, context);
     return { window, context, received, ownPostMessage, ownConsole, runBridgeScript };
 }
 
-/** A page's window, as far as the injected scripts use it. */
-function fakePage(protocol: string) {
-    const page = fakePageWithoutBridge(protocol);
+/** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
+function fakePage(protocol: string, script?: string) {
+    const page = fakePageWithoutBridge(protocol, script);
     // The WebView runs this before the page's content loads.
-    vm.runInNewContext(script, context);
-    return { window, context, received, ownPostMessage, ownConsole };
+    page.runBridgeScript();
+    return page;
 }
 
 describe("the script injected before a page loads", () => {
@@ -158,7 +164,8 @@ describe("on a WebView that runs the bridge script only after the page has loade
 describe("the scripts that the app injects into the WebView", () => {
     // Android System WebView Chrome 54, the oldest that the app supports, parses ES2016 and nothing newer.
     test.each([
-        ["the bridge script", WebviewUtil.beforeContentLoaded(token)],
+        ["the bridge script", appScript],
+        ["the library script", libraryScript],
         ["the delivery script", webViewDeliveryScript(JSON.stringify({ kind: "event" }))],
     ])("%s parses as ES2016", (_name, script) => {
         expect(() => parse(script, { ecmaVersion: 2016 })).not.toThrow();

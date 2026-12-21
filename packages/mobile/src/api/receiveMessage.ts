@@ -23,14 +23,14 @@ export type MessageSender = "app" | "library";
  * Handles a message that a page in one of the WebViews posted, if the page that posted it may send it.
  * Any page in a WebView can post to the app, so each message is checked against the WebView it came from, the page
  * that posted it and the token that only the bridge script in the app's own pages holds. Only the app's WebView
- * can give full access, and only the library's WebView can give Bloom Library's; the library's WebView never holds
+ * can give full or player access, and only the library's WebView can give Bloom Library's; the library's WebView never holds
  * the token, so the app does not look for one there. A message that fails the check is logged and dropped.
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param sender The WebView whose onMessage received the message.
  * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
- * @param topPageUrl The URL of the page that the WebView shows. The app's own pages may send every message only when it
- * is the book list.
+ * @param topPageUrl The URL of the page that the app's WebView shows. The app's own pages may send every message only
+ * when it is the book list.
  * @param receivers Bridge messages go to the bridge's server, which checks them against the contract. Other messages
  * are Bloom Player's, which only the app's own pages may send.
  */
@@ -54,9 +54,17 @@ export function receiveMessage(
         sender === "app"
             ? unwrap(nativeEvent.data, bridgeToken)
             : { message: nativeEvent.data, hasBridgeToken: false };
-    const pageAccess = bridgeAccess(senderUrl, hasBridgeToken, webRootFolder);
-    const access =
-        pageAccess === (sender === "app" ? "full" : "library") ? pageAccess : "none";
+    const pageAccess = bridgeAccess(
+        senderUrl,
+        hasBridgeToken,
+        webRootFolder,
+        topPageUrl
+    );
+    const fitsSender =
+        sender === "app"
+            ? pageAccess === "full" || pageAccess === "player"
+            : pageAccess === "library";
+    const access = fitsSender ? pageAccess : "none";
     const drop = (messageType: string) =>
         console.warn(
             `[receiveMessage] Dropped a message (${messageType}) from ${String(senderUrl)}, which has ${access} access.`
