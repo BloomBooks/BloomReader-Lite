@@ -1,3 +1,4 @@
+import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     asStoredPaths,
@@ -12,11 +13,11 @@ import {
     withoutItems,
     withoutMissingFiles,
 } from "@shared/books/storedCollection";
+import type { BookMeta } from "@shared/books/bookMeta";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
-import * as BRAnalytics from "../util/BRAnalytics";
-import { castUnknownErrorToString, logError } from "../util/ErrorLog";
-import { isBookFile, isShelfFile } from "../util/FileUtil";
+import { errorWithStack, logError } from "../util/ErrorLog";
+import { isBookFile, isShelfFile, safeUnlink } from "../util/FileUtil";
 
 const KEY_PREFIX = "bloomreader.books.";
 const BOOK_LIST_KEY = KEY_PREFIX + "books";
@@ -24,6 +25,8 @@ const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
     newBook: StoredBook;
+    /** The new book's meta.json, for what the collection does not store. */
+    meta: BookMeta;
 }
 
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
@@ -35,40 +38,41 @@ export function syncCollectionAndFetch(): Promise<StoredCollection> {
     });
 }
 
-export function importBookToCollection(
-    filepath: string,
-    importMethod: BRAnalytics.AddedBooksMethod | null
-): Promise<StoredCollectionWithNewBook> {
+/** Reads a book file into the collection, and gives the collection with the book, once it is stored. */
+export function importBookToCollection(filepath: string): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
-        const book = await BookStorage.importBookFile(
-            asStoredPaths([filepath], stored)[0]
-        );
+        const path = asStoredPaths([filepath], stored)[0];
+        const { book, meta } = await BookStorage.importBookFile(path);
         const collection = mergeIntoCollection(stored, {
             books: [book],
             shelves: [],
         });
         await writeCollection(collection);
-
-        if (importMethod) BRAnalytics.addedBooks(importMethod, [book.title]);
-        return {
-            ...collection,
-            newBook: book,
-        };
+        return { ...collection, newBook: book, meta };
     });
 }
 
-// export async function importBookDirToCollection(
-//   srcDir: string
-// ): Promise<BookCollection> {
-//   const newItems = await BookStorage.importBooksDir(srcDir);
-//   const collection = await getBookCollection();
-//   const newCollection = addToCollection(collection, newItems);
-//   writeCollection(newCollection);
-//   BRAnalytics.addedBooks("FileIntent", newItems.books.map(b => b.title));
-//   return newCollection;
-// }
+/**
+ * Reads a shelf file into the collection, in place of a shelf with the same id, and gives the shelf as stored. The
+ * file of the shelf it replaces is deleted, so that the old copy does not come back when the folder is next read.
+ */
+export function importShelfToCollection(filepath: string): Promise<StoredShelf> {
+    return changeCollection(async () => {
+        const stored = await getBookCollection();
+        const shelf = await BookStorage.importShelfFile(
+            asStoredPaths([filepath], stored)[0]
+        );
+        stored.shelves
+            .filter((s) => s.id === shelf.id && s.filepath !== shelf.filepath)
+            .forEach((old) => safeUnlink(old.filepath));
+        await writeCollection(
+            mergeIntoCollection(stored, { books: [], shelves: [shelf] })
+        );
+        return shelf;
+    });
+}
 
 export function deleteBookOrShelf(
     bookOrShelf: StoredBookOrShelf
@@ -83,22 +87,11 @@ export function deleteBookOrShelf(
     });
 }
 
-// The change that runs last; each new change waits for it.
-let lastChange: Promise<unknown> = Promise.resolve();
-
 /**
  * Runs each change to the stored collection only after the one before it has finished.
  * Each change reads the stored collection and writes it back, so two that overlapped would lose one of them.
  */
-function changeCollection<T>(change: () => Promise<T>): Promise<T> {
-    const result = lastChange.then(change);
-    // A change that fails must not stop the ones after it; its caller gets the error from result.
-    lastChange = result.then(
-        () => {},
-        () => {}
-    );
-    return result;
-}
+const changeCollection = serialQueue();
 
 /**
  * Makes the stored collection agree with the books folders, which are the truth: it drops the items whose files are
@@ -143,7 +136,7 @@ async function collectionFromFolderFiles(
             continue;
         try {
             if (isBookFile(filePath))
-                newItems.books.push(await BookStorage.importBookFile(filePath));
+                newItems.books.push((await BookStorage.importBookFile(filePath)).book);
             else if (isShelfFile(filePath))
                 newItems.shelves.push(
                     await BookStorage.importShelfFile(filePath)
@@ -152,9 +145,7 @@ async function collectionFromFolderFiles(
             // One file that cannot be read must not keep the others out of the list. Like the existing Bloom
             // Reader, the list leaves it out, even when an older copy of it was listed.
             unreadable.add(filePath);
-            logError({
-                logMessage: `Could not read ${filePath}: ${castUnknownErrorToString(err)}`,
-            });
+            logError(`Could not read ${filePath}: ${errorWithStack(err)}`);
         }
     }
     return mergeIntoCollection(
@@ -180,11 +171,7 @@ async function writeCollection(collection: StoredCollection): Promise<void> {
             writeList(SHELF_LIST_KEY, collection.shelves),
         ]);
     } catch (err) {
-        logError({
-            logMessage:
-                "Could not save the book collection: " +
-                castUnknownErrorToString(err),
-        });
+        logError("Could not save the book collection: " + errorWithStack(err));
     }
     // Even when saving failed, the collection in memory is the one to show.
     currentCollection = collection;

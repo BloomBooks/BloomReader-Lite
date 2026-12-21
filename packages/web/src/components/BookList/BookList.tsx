@@ -9,45 +9,32 @@ import {
 } from "bloom-reader-shared/dist/models/BookCollection";
 import {
     Book,
+    BookOrShelf,
     Shelf,
     isShelf,
+    recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
-import { displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useCallback, useEffect, useRef, useState } from "react";
+import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import bookArrivalSound from "../../assets/bookarrival.mp3";
-import { BloomReaderAppBar } from "./AppBar";
+import { showToast } from "../../api/showToast";
+import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
+import { warn } from "../../api/warn";
+import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
+import { MessageDialog } from "../MessageDialog";
 import BookListItem from "./BookListItem";
-import { DeleteBookDialog } from "./DeleteBookDialog";
+import { DeleteDialog } from "./DeleteDialog";
 import { DownloadBar } from "./DownloadBar";
 import { SelectionAppBar } from "./SelectionAppBar";
+import { ShareBooksDialog } from "./ShareBooksDialog";
+import { ShelfAppBar } from "./ShelfAppBar";
+import { ShelfListItem } from "./ShelfListItem";
+import { itemKey, useArrivals } from "./useArrivals";
 import { useLongPress } from "./useLongPress";
-
-/** The sound that the existing Bloom Reader plays when a book arrives. */
-function playArrivalSound() {
-    new Audio(bookArrivalSound)
-        .play()
-        .catch((e) => console.warn("Could not play the arrival sound.", e));
-}
-
-function showToast(message: string) {
-    backend()
-        .methods.showToast({ message })
-        .catch((e) => console.warn("Could not show a message.", e));
-}
-
-/** Scrolls the page so that the row is at the top, just below the app bar, which stays at the top of the screen. */
-function scrollToTop(row: Element) {
-    const appBarHeight =
-        document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-    window.scrollTo({
-        top: window.scrollY + row.getBoundingClientRect().top - appBarHeight,
-        behavior: "smooth",
-    });
-}
+import { useShareSelection } from "./useShareSelection";
+import { useShelfPath } from "./useShelfPath";
 
 const BLOOM_PLAYER_PATH = `./bloom-player/bloomplayer.htm`;
 
@@ -63,12 +50,10 @@ function onBookUnpacked(bookIndexUrl: string) {
         hideFullScreenButton: "true",
         independent: "false",
         // host=bloomreader is the value that the existing Bloom Reader sends, so bloom-player names this app "Bloom Reader" too.
-        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app) and by this app's own
-        // analytics properties, once this app forwards bloom-player's analytics, which it does not do yet.
+        // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app), which every event
+        // that the app forwards from bloom-player carries in its context.
         host: "bloomreader",
     };
-    // Additional params that might possibly be useful, or might not
-    // &useOriginalPageSize=true&lang=en
 
     const queryParamsString = Object.entries(queryParams)
         .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
@@ -80,68 +65,23 @@ function onBookUnpacked(bookIndexUrl: string) {
     window.location.href = readUri;
 }
 
-/** Tells the native host, so that Android's Back button ends the selection instead of leaving the app. */
-function reportSelecting(selecting: boolean) {
-    backend()
-        .methods.setSelecting({ selecting })
-        .catch((e) => console.warn("Could not report the selection.", e));
-}
+const libraryUrl = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
 
 // TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
-    // The ids of the selected books. As in the existing Bloom Reader, a long press starts the selection, and while it
-    // lasts a tap adds or removes a book.
-    const [selectedIds, setSelectedIds] = useState<string[]>([]);
-    const selecting = selectedIds.length > 0;
-    // The book that the "Delete from device?" dialog asks about, while it is open.
-    const [bookToDelete, setBookToDelete] = useState<Book>();
+    const intl = useIntl();
+    // The keys (see itemKey) of the selected books and shelves. As in the existing Bloom Reader, a long press starts the
+    // selection, and while it lasts a tap adds or removes an item.
+    const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
+    const selecting = selectedKeys.length > 0;
+    // The book or shelf that the "Delete from device?" dialog asks about, while it is open.
+    const [itemToDelete, setItemToDelete] = useState<BookOrShelf>();
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
     );
 
-    // // TODO: This is way too small in Landscape mode. not sure why.
-    // const headerImageHeight =
-    //     useHeaderHeight() - Constants.statusBarHeight - Spacing.Small;
-
-    // const bloomContext = React.useContext(BloomContext);
-
-    // React.useEffect(() => {
-    //     const syncCollectionAsync = async () => {
-    //         if (route.params.shelf === undefined) {
-    //             // This is the root BookList
-    //             // // Sync collection with actual contents of public book folders
-    //             // const updatedCollection = await syncCollectionAndFetch();
-    //             // bloomContext.setBookCollection(updatedCollection);
-    //             // // Having a file shared with us results in a new instance of our app,
-    //             // // so we can check for imports in componentDidMount()
-    //             // await checkForBooksToImport();
-
-    //             await initRootCollection();
-    //             // BRAnalytics.screenView("Main");
-    //         } else {
-    //             // BRAnalytics.screenView("Shelf", displayName(shelf));
-    //         }
-    //         setFullyLoaded(true);
-    //     };
-    //     syncCollectionAsync();
-    // }, [route.params.shelf]);
-
-    // const checkForBooksToImport = async () => {
-    //     const updatedCollection =
-    //         await ImportBookModule.checkForBooksToImport();
-    //     if (updatedCollection) {
-    //         bloomContext.setBookCollection(updatedCollection);
-    //         if (updatedCollection.newBook) openBook(updatedCollection.newBook);
-    //     }
-    // };
-
-
     const openBook = async (book: Book) => {
-        // navigation.navigate("BookReader", {
-        //     bookUrl: book.filepath,
-        // });
-
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({
@@ -157,19 +97,33 @@ export const BookList: FunctionComponent = () => {
         onBookUnpacked(url);
     };
 
-    const openShelf = (shelf: Shelf) => {
-        console.log("Got shelf: " + shelf);
-        throw new Error("Not implemented");
-        // navigation.push("BookList", {
-        //     shelf: shelf,
-        // });
-    };
+    // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
+    // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
+    const { path: shelfPath, setPath: setShelfPath } = useShelfPath();
+    const openShelves = useMemo(() => {
+        const shelves: Shelf[] = [];
+        for (const id of shelfPath) {
+            const shelf = bookCollection.shelves.find((s) => s.id === id);
+            if (!shelf) break;
+            shelves.push(shelf);
+        }
+        return shelves;
+    }, [shelfPath, bookCollection.shelves]);
+    const currentShelf = openShelves[openShelves.length - 1];
 
-    const list = sortedListForShelf(
-        // TODO: Set shelf
-        // route.params.shelf,
-        undefined,
-        bookCollection
+    const openShelf = (shelf: Shelf) => {
+        setShelfPath([...openShelves.map((s) => s.id), shelf.id]);
+        window.scrollTo({ top: 0 });
+    };
+    // Goes to the parent of the shelf shown: the shelf that holds it, or the top level.
+    const closeShelf = useCallback(() => {
+        setShelfPath(openShelves.slice(0, -1).map((s) => s.id));
+        window.scrollTo({ top: 0 });
+    }, [openShelves, setShelfPath]);
+
+    const list = useMemo(
+        () => sortedListForShelf(currentShelf, bookCollection),
+        [currentShelf, bookCollection]
     );
 
     // An effect, because the book collection lives in the backend, outside React: the list asks for it once when it
@@ -182,156 +136,120 @@ export const BookList: FunctionComponent = () => {
         backend()
             .methods.getBookCollection()
             .then(setBookCollection)
-            .catch((e) => console.warn("Could not get the books.", e));
+            .catch(warn("Could not get the books."));
 
         // Also subscribe to notifications whenever the book collection changes
         return backend().on("collectionChanged", setBookCollection);
     });
 
-    const intl = useIntl();
-    // The book that arrived last, which stays highlighted until another arrives, as in the existing Bloom Reader.
-    // A new object for each arrival, so that a book that arrives again renders, and scrolls, again.
-    const [arrival, setArrival] = useState<{ bookId: string }>();
-    const highlightedBookId = arrival?.bookId;
-    // The book to scroll to once its row is in the list. A ref, because the list scrolls to it once and shows nothing of it.
-    const scrollToBookId = useRef<string | undefined>(undefined);
-    const listRef = useRef<HTMLDivElement>(null);
+    const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
+        useArrivals(list);
+    const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
-    // An effect, because the downloads run in the backend, outside React. It subscribes again when the UI language
-    // changes, because the messages that it shows are in that language. DownloadBar shows how the downloads go.
-    useEffect(() => {
-        const client = backend();
-        const unsubscribe = [
-            client.on("downloadDone", ({ book }) => {
-                setArrival({ bookId: book.id });
-                scrollToBookId.current = book.id;
-                playArrivalSound();
-                showToast(
-                    intl.formatMessage(
-                        { id: "app.bookList.bookAdded" },
-                        { title: displayName(book) }
-                    )
-                );
-            }),
-            client.on("downloadFailed", () =>
-                showToast(
-                    intl.formatMessage({ id: "app.bookList.downloadFailed" })
-                )
-            ),
-        ];
-        return () => unsubscribe.forEach((stop) => stop());
-    }, [intl]);
-
-    // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
-    // after its downloadDone, so this waits for its row.
-    useEffect(() => {
-        const bookId = scrollToBookId.current;
-        if (!bookId) return;
-        const row = [
-            ...(listRef.current?.querySelectorAll("[data-book-id]") ?? []),
-        ].find((element) => element.getAttribute("data-book-id") === bookId);
-        if (!row) return;
-        scrollToBookId.current = undefined;
-        scrollToTop(row);
-    }, [arrival, bookCollection]);
+    // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
+    // app's first run, when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`).
+    const [offeringBloomFolder, setOfferingBloomFolder] = useState(false);
+    // An effect, because the backend keeps whether the app has run before.
+    useMountEffect(() => {
+        backend()
+            .methods.takeFirstRunOffer()
+            .then(({ offer }) => setOfferingBloomFolder(offer))
+            .catch(warn("Could not check for the Bloom folder."));
+    });
+    const acceptBloomFolderOffer = () => {
+        setOfferingBloomFolder(false);
+        backend()
+            .methods.importLostBooks({ pickFolder: true })
+            .then(showLostBooks)
+            .catch(warn("Could not search for lost books."));
+    };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
-    const startSelection = (book: Book) => {
-        setSelectedIds([book.id]);
-        setArrival(undefined);
+    const startSelection = (key: string) => {
+        setSelectedKeys([key]);
+        endHighlight();
     };
-    // It only sets state, so the Back listener below can keep the first copy.
     const endSelection = useCallback(() => {
-        setSelectedIds([]);
-        setArrival(undefined);
-    }, []);
-    const toggleSelected = (book: Book) => {
-        if (!selectedIds.includes(book.id))
-            setSelectedIds([...selectedIds, book.id]);
-        else if (selectedIds.length > 1)
-            setSelectedIds(selectedIds.filter((id) => id !== book.id));
+        setSelectedKeys([]);
+        endHighlight();
+    }, [endHighlight]);
+    const toggleSelected = (key: string) => {
+        if (!selectedKeys.includes(key)) setSelectedKeys([...selectedKeys, key]);
+        else if (selectedKeys.length > 1)
+            setSelectedKeys(selectedKeys.filter((k) => k !== key));
         else endSelection();
     };
-    // A long press on a selected book does nothing, and on another book adds it.
-    const longPress = (book: Book) => {
-        if (!selecting) startSelection(book);
-        else if (!selectedIds.includes(book.id))
-            setSelectedIds([...selectedIds, book.id]);
+    // A long press on a selected item does nothing, and on another item adds it.
+    const longPress = (key: string) => {
+        if (!selecting) startSelection(key);
+        else if (!selectedKeys.includes(key))
+            setSelectedKeys([...selectedKeys, key]);
     };
 
-    // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
-    // what the host was told by the book list's last page.
-    useEffect(() => reportSelecting(selecting), [selecting]);
+    // The selected books and shelves, in the order that they were selected.
+    const selectedItems = selectedKeys.flatMap((key) => list.filter((item) => itemKey(item) === key));
+    const selectedItem = selectedItems.length === 1 ? selectedItems[0] : undefined;
 
-    // An effect, because Back is pressed in the native host, outside React. It subscribes again when the dialog opens
-    // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
-    useEffect(
-        () =>
-            backend().on("endSelection", () => {
-                if (bookToDelete) setBookToDelete(undefined);
-                else endSelection();
-            }),
-        [bookToDelete, endSelection]
-    );
+    // Android's Back button closes the newest of these, as in the existing Bloom Reader: a dialog before the selection
+    // under it, and the selection before the shelf that it is on, whose parent Back then shows. The drawer and the
+    // bundle being shared register themselves.
+    useMountEffect(reportHandlesBack);
+    useBackHandler(currentShelf !== undefined, closeShelf);
+    useBackHandler(selecting, endSelection);
+    useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
+    useBackHandler(offeringBloomFolder, () => setOfferingBloomFolder(false));
 
-    const deleteBook = (book: Book) => {
-        setBookToDelete(undefined);
+    const deleteItem = (item: BookOrShelf) => {
+        setItemToDelete(undefined);
         endSelection();
-        // The list loses the book when the backend sends collectionChanged.
-        backend()
-            .methods.deleteBook({ bookId: book.id })
-            .catch((e) => console.warn("Could not delete the book.", e));
+        // The list loses the item when the backend sends collectionChanged.
+        const deleted = isShelf(item)
+            ? backend().methods.deleteShelf({ shelfId: item.id })
+            : backend().methods.deleteBook({ bookId: item.id });
+        deleted.catch(warn("Could not delete it."));
     };
 
     const longPressHandlers = useLongPress();
 
     const booksJsx = list.map((item) => {
-        // A shelf's id comes from its file and a book's from the backend, so the two could be equal.
-        const key = `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
-        if (isShelf(item))
-            return (
-                <div
-                    key={key}
-                    onClick={() => {
-                        if (!selecting) openShelf(item);
-                    }}
-                >
-                    <span>ShelfListItem is not implemented yet.</span>
-                </div>
-            );
+        const key = itemKey(item);
+        const isSelected = selectedKeys.includes(key);
+        const isHighlighted = key === highlightedKey;
         return (
             <div
                 key={key}
-                data-book-id={item.id}
+                data-item-key={key}
                 css={css`
                     // A long press would otherwise select the title's text.
                     user-select: none;
                     -webkit-touch-callout: none;
                 `}
                 {...longPressHandlers(
-                    () => longPress(item),
-                    () => (selecting ? toggleSelected(item) : openBook(item))
+                    () => longPress(key),
+                    () => {
+                        if (selecting) toggleSelected(key);
+                        else if (isShelf(item)) openShelf(item);
+                        else openBook(item);
+                    }
                 )}
             >
-                <BookListItem
-                    book={item}
-                    isSelected={selectedIds.includes(item.id)}
-                    isHighlighted={item.id === highlightedBookId}
-                />
+                {isShelf(item) ? (
+                    <ShelfListItem
+                        shelf={item}
+                        isSelected={isSelected}
+                        isHighlighted={isHighlighted}
+                    />
+                ) : (
+                    <BookListItem
+                        book={item}
+                        isSelected={isSelected}
+                        isHighlighted={isHighlighted}
+                    />
+                )}
             </div>
         );
     });
-
-    // const host = "https://bloomlibrary.org";
-    const host = "https://alpha.bloomlibrary.org";
-    // const host = "https://dev-alpha.bloomlibrary.org";
-    const libraryUrl = host + "/app-hosted-v1/langs";
-
-    const selectedBook =
-        selectedIds.length === 1
-            ? bookCollection.books.find((b) => b.id === selectedIds[0])
-            : undefined;
 
     return (
         <>
@@ -348,15 +266,28 @@ export const BookList: FunctionComponent = () => {
                 {selecting ? (
                     <SelectionAppBar
                         onClose={endSelection}
-                        // As in the existing Bloom Reader, Delete is offered only while one book is selected.
+                        // Share ends the selection, as in the existing Bloom Reader.
+                        onShare={() => {
+                            endSelection();
+                            share(selectedItems);
+                        }}
+                        // As in the existing Bloom Reader, Delete is offered only while one item is selected.
                         onDelete={
-                            selectedBook
-                                ? () => setBookToDelete(selectedBook)
+                            selectedItem
+                                ? () => setItemToDelete(selectedItem)
                                 : undefined
                         }
                     />
+                ) : currentShelf ? (
+                    <ShelfAppBar shelf={currentShelf} onBack={closeShelf} />
                 ) : (
-                    <BloomReaderAppBar />
+                    // The drawer is in the page only at the top level, with nothing selected, as in the existing Bloom
+                    // Reader.
+                    <AppBarWithDrawer
+                        onOpenFile={openFileFromDevice}
+                        onWifiBookReceived={announce}
+                        onLostBooks={showLostBooks}
+                    />
                 )}
                 {booksJsx}
                 <div
@@ -381,11 +312,28 @@ export const BookList: FunctionComponent = () => {
                 <DownloadBar />
             </div>
 
-            {bookToDelete && (
-                <DeleteBookDialog
-                    book={bookToDelete}
-                    onCancel={() => setBookToDelete(undefined)}
-                    onDelete={() => deleteBook(bookToDelete)}
+            {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
+            {offeringBloomFolder && (
+                // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this
+                // text when it is tapped.
+                <MessageDialog
+                    title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
+                    message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
+                    onOk={acceptBloomFolderOffer}
+                    onCancel={() => setOfferingBloomFolder(false)}
+                />
+            )}
+            {itemToDelete && (
+                <DeleteDialog
+                    item={itemToDelete}
+                    itemCount={
+                        isShelf(itemToDelete)
+                            ? recursiveListForShelf(itemToDelete, bookCollection)
+                                  .length
+                            : 1
+                    }
+                    onCancel={() => setItemToDelete(undefined)}
+                    onDelete={() => deleteItem(itemToDelete)}
                 />
             )}
         </>

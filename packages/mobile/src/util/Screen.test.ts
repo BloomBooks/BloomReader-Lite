@@ -30,15 +30,15 @@ test.each([
 );
 
 test.each([
-    ["book-list", true, "end-selection"],
+    ["book-list", true, "back-in-page"],
     ["book-list", false, "leave-app"],
-    // Only the book list selects books.
+    // Only the book list has a dialog, drawer, selection or shelf that Back closes.
     ["book", true, "show-book-list"],
     ["library", true, "show-book-list"],
 ] as const)(
-    "Back on the %s screen, when books are selected is %s, does %s",
-    (screen, selecting, action) => {
-        expect(backAction(screen, false, selecting)).toBe(action);
+    "Back on the %s screen, when the book list said that it handles Back is %s, does %s",
+    (screen, pageHandlesBack, action) => {
+        expect(backAction(screen, false, pageHandlesBack)).toBe(action);
     }
 );
 

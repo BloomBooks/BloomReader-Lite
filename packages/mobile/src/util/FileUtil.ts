@@ -1,6 +1,23 @@
 import { htmlFileOfBook } from "@shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
+import { Locations } from "../constants/Locations";
+import { Path } from "./Path";
+
+const cacheFolderCounts: Record<string, number> = {};
+
+/**
+ * A new, empty folder under `parent` in the cache, numbered so that each call gives a different one while the app runs.
+ * In the cache, so that a folder left there if the app stopped is not kept for ever; one left from an earlier run is
+ * emptied first.
+ */
+export function newCacheFolder(parent: string): string {
+    cacheFolderCounts[parent] = (cacheFolderCounts[parent] || 0) + 1;
+    const folder = Path.join(Locations.CacheFolder, parent, String(cacheFolderCounts[parent]));
+    safeUnlink(folder);
+    ensureFolder(folder);
+    return folder;
+}
 
 /**
  * Deletes a directory or file
@@ -25,14 +42,7 @@ export function safeUnlink(path: string): void {
     }
 }
 
-export function isBookFile(filePath: string): boolean {
-    const toLower = filePath.toLowerCase();
-    return toLower.endsWith(".bloomd") || toLower.endsWith(".bloompub");
-}
-
-export function isShelfFile(filePath: string): boolean {
-    return filePath.toLowerCase().endsWith(".bloomshelf");
-}
+export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
 export function nameifyPath(filepath: string): string {
@@ -88,10 +98,14 @@ export function ensureFolder(folderPath: string): void {
 }
 
 /**
- * Returns the names, not URL-encoded, of the files and folders directly inside a folder
+ * Returns the names, not URL-encoded, of the files directly inside a folder, without its folders, so that a folder
+ * whose name ends in ".htm" is never taken for a book's HTML file.
  */
 export function listFileNames(folderPath: string): string[] {
-    return new Directory(folderPath).list().map((entry) => entry.name);
+    return new Directory(folderPath)
+        .list()
+        .filter((entry) => entry instanceof File)
+        .map((entry) => entry.name);
 }
 
 /**

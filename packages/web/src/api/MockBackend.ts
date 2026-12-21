@@ -1,6 +1,7 @@
 import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
+import { version as webVersion } from "../../package.json";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.
@@ -35,28 +36,46 @@ const mockHandlers: Handlers = {
                 hasThumbnail: true,
                 modifiedAt: 1693406201.6894588,
             },
-            // Books with no files, which show the list's order, a book with no thumbnail, the speaker icon and a
-            // title that wraps. Only the book above opens.
+            // Books with no files, which show the list's order, a book with no thumbnail, the speaker icon, a title
+            // that wraps, and books on a shelf and on a shelf inside it. Only the book above opens.
             ...(
                 [
-                    ["Book 10", []],
-                    ["book 2", []],
+                    ["Book 10", [], []],
+                    ["book 2", [], []],
                     [
                         "A talking book with a title long enough to wrap onto a second line",
                         ["talkingBook"],
+                        [],
                     ],
+                    ["Elephant", [], ["bookshelf:animals"]],
+                    ["Owl", [], ["bookshelf:birds"]],
                 ] as const
-            ).map(([title, features]) => ({
+            ).map(([title, features, tags]) => ({
                 id: title,
                 title,
                 allTitles: {},
-                tags: [],
+                tags: [...tags],
                 features: [...features],
                 hasThumbnail: false,
                 modifiedAt: 1,
             })),
         ],
-        shelves: [],
+        shelves: [
+            {
+                id: "animals",
+                label: [{ en: "Animals", fr: "Animaux" }],
+                name: "Animals",
+                color: "ffcc00",
+                tags: [],
+            },
+            {
+                id: "birds",
+                label: [{ en: "Birds", fr: "Oiseaux" }],
+                name: "Birds",
+                color: "1d4f91",
+                tags: ["bookshelf:animals"],
+            },
+        ],
     }),
 
     getThumbnail: ({ bookId }) => ({
@@ -82,8 +101,45 @@ const mockHandlers: Handlers = {
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>
         console.info(`The mock backend does not delete "${bookId}".`),
+    deleteShelf: ({ shelfId }) =>
+        console.info(`The mock backend does not delete shelf "${shelfId}".`),
     // A browser has no Back button that the mock backend could answer.
-    setSelecting: () => {},
+    setHandlesBack: () => {},
+
+    // The web app's own version, since a browser has no app to ask.
+    getAppVersion: () => ({ version: webVersion }),
+    openExternally: ({ url }) => {
+        window.open(url, "_blank", "noopener");
+    },
+    // A browser sends the mock backend no files, and it has no file picker.
+    importReceivedFile: () => ({ outcome: "none" }),
+    openFileFromDevice: () => {
+        console.info("The mock backend opens no files.");
+        return { outcome: "none" };
+    },
+    // A browser cannot listen for Bloom Editor.
+    startWifiReceive: () => console.info("The mock backend receives no books over WiFi."),
+    stopWifiReceive: () => {},
+    // A browser has no share sheet that the mock backend could show.
+    shareBook: ({ bookId }) => console.info(`The mock backend does not share "${bookId}".`),
+    shareBundle: ({ bookIds, shelfIds }) => {
+        console.info("The mock backend does not share", { bookIds, shelfIds });
+        return { cancelled: false };
+    },
+    cancelShareBundle: () => {},
+    shareApp: () => console.info("The mock backend does not share the app."),
+    shareText: ({ text }) => console.info(`The mock backend does not share: ${text}`),
+    emailErrorLog: () => console.info("The mock backend has no error log to email."),
+    // The mock backend sends no analytics, so none wait.
+    sendReadingStats: () => ({ allSent: true }),
+    // A browser has no Bloom folder, and the mock backend no folder picker.
+    getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
+    takeFirstRunOffer: () => ({ offer: false }),
+    takeArrivedBook: () => ({ outcome: "none" }),
+    importLostBooks: () => {
+        console.info("The mock backend finds no lost books.");
+        return { outcome: "cancelled" };
+    },
 };
 
 function mockBookFolder(bookId: string): URL {

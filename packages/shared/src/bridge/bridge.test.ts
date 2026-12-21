@@ -37,7 +37,25 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         cancelDownloads: async () => {},
         showToast: async () => {},
         deleteBook: async () => {},
-        setSelecting: async () => {},
+        deleteShelf: async () => {},
+        setHandlesBack: async () => {},
+        getAppVersion: async () => ({ version: "1.0.0" }),
+        openExternally: async () => {},
+        importReceivedFile: async () => ({ outcome: "none" }),
+        openFileFromDevice: async () => ({ outcome: "none" }),
+        startWifiReceive: async () => {},
+        stopWifiReceive: async () => {},
+        shareBook: async () => {},
+        shareBundle: async () => ({ cancelled: false }),
+        cancelShareBundle: async () => {},
+        shareApp: async () => {},
+        shareText: async () => {},
+        emailErrorLog: async () => {},
+        sendReadingStats: async () => ({ allSent: true }),
+        getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+        takeFirstRunOffer: async () => ({ offer: false }),
+        importLostBooks: async () => ({ outcome: "cancelled" }),
+        takeArrivedBook: async () => ({ outcome: "none" }),
         ...overrides,
     };
 }
@@ -287,6 +305,7 @@ describe("a collection whose items have no tags", () => {
         const shelfWithoutTags = {
             id: "s",
             label: [{ en: "Shelf" }],
+            name: "Shelf",
             color: "blue",
         };
         const { client } = connect(

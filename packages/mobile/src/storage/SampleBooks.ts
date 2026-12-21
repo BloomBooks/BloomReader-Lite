@@ -25,7 +25,7 @@ export async function importSampleBooks() {
             to: copyToPath,
         });
         debugging.push(copyToPath);
-        await importBookToCollection(copyToPath, null);
+        await importBookToCollection(copyToPath);
     }
 
     console.log({ imported: debugging });

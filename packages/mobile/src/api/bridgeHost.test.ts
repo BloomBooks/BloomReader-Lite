@@ -1,14 +1,31 @@
 import vm from "node:vm";
+import type { StoredCollection } from "@shared/books/storedCollection";
 import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
-import type { StoredCollection } from "@shared/books/storedCollection";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails, deleteBookOrShelf } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
+    openURL: vi.fn(async (_url: string) => {}),
+    sharing: {
+        shareBook: vi.fn((_path: string, _title: string) => {}),
+        shareBundle: vi.fn(async (_paths: string[], _title: string) => ({ cancelled: false })),
+        cancelBundle: vi.fn(),
+        shareApp: vi.fn(async (_title: string) => {}),
+        shareText: vi.fn(async (_options: unknown) => {}),
+    },
+    composeAsync: vi.fn(async (_options: unknown) => ({ status: "sent" })),
+    emailErrorLog: vi.fn(async (_compose: unknown, _file: unknown) => {}),
+    writeToErrorLog: vi.fn((_message: string) => {}),
 }));
+
+// Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
+vi.mock("expo-constants", async () => ({
+    default: { expoConfig: (await import("../../app.config.js")).default },
+}));
+vi.mock("expo-linking", () => ({ openURL }));
 
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
@@ -16,15 +33,22 @@ vi.mock("../storage/BookStorage", () => ({
     safeOpenBookForReading: async (path: string) =>
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
+vi.mock("../storage/sharing", () => ({ sharing }));
+vi.mock("expo-mail-composer", () => ({ composeAsync }));
+vi.mock("../util/emailErrorLog", () => ({ emailErrorLog }));
+vi.mock("../util/ErrorLog", () => ({
+    errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
+    writeToErrorLog,
+}));
 vi.mock("../util/FileUtil", () => ({
     findHtmFile: () => "The Moon & the Cap.htm",
 }));
 
-const { bridgeHandlers } = await import("./api");
+const { bridgeHandlers, bridgeEventHandlers } = await import("./api");
 const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
-const storedCollection = {
+const storedCollection: StoredCollection = {
     books: [
         {
             filepath: "file:///books/a.bloompub",
@@ -75,6 +99,7 @@ const collection = {
 afterEach(() => {
     vi.restoreAllMocks();
     thumbnails.clear();
+    openURL.mockClear();
 });
 
 /**
@@ -104,7 +129,15 @@ function hostAndPage(
             getDownloads: vi.fn(),
             cancelDownloads: vi.fn(),
             showToast: vi.fn(),
-            setSelecting: vi.fn(),
+            setHandlesBack: vi.fn(),
+            importReceivedFile: vi.fn(),
+            openFileFromDevice: vi.fn(),
+            startWifiReceive: vi.fn(),
+            stopWifiReceive: vi.fn(),
+            getOldBloomFolder: vi.fn(),
+            takeFirstRunOffer: vi.fn(),
+            importLostBooks: vi.fn(),
+            takeArrivedBook: vi.fn(),
             bookOpened,
         })
     );
@@ -113,6 +146,19 @@ function hostAndPage(
     });
     return { client, hostTransport, showBookList };
 }
+
+test.each([true, false])("sendReadingStats sends the waiting analytics events and says whether all went (%s)", async (allSent) => {
+    const { setAnalyticsClient } = await import("../analytics/analytics");
+    const sendAll = vi.fn(async () => allSent);
+    setAnalyticsClient({ track: vi.fn(), sendAll });
+    try {
+        const { client } = hostAndPage();
+        await expect(client.methods.sendReadingStats()).resolves.toEqual({ allSent });
+        expect(sendAll).toHaveBeenCalledOnce();
+    } finally {
+        setAnalyticsClient(undefined);
+    }
+});
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
@@ -202,6 +248,34 @@ test("deleteBook with an id that the page was never given gets an error and dele
     expect(deleteBookOrShelf).not.toHaveBeenCalled();
 });
 
+test("deleteShelf deletes the stored shelf that the id names, which deletes what is on it too", async () => {
+    deleteBookOrShelf.mockClear();
+    const shelf = {
+        id: "animals",
+        label: [{ en: "Animals" }],
+        color: "ffcc00",
+        tags: [],
+        filepath: "file:///books/Animals.bloomshelf",
+        modifiedAt: 1,
+    };
+    const { client } = hostAndPage(vi.fn(), () => ({
+        ...storedCollection,
+        shelves: [shelf],
+    }));
+    await client.methods.deleteShelf({ shelfId: "animals" });
+    expect(deleteBookOrShelf).toHaveBeenCalledExactlyOnceWith(shelf);
+});
+
+test("deleteShelf with an id that the collection lacks gets an error and deletes nothing", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    deleteBookOrShelf.mockClear();
+    const { client } = hostAndPage();
+    await expect(
+        client.methods.deleteShelf({ shelfId: "animals" })
+    ).rejects.toMatchObject({ code: "handler-error" });
+    expect(deleteBookOrShelf).not.toHaveBeenCalled();
+});
+
 test("collectionChanged reaches the page", async () => {
     const { client, hostTransport } = hostAndPage();
     const listener = vi.fn();
@@ -215,4 +289,120 @@ test("a message to a WebView that is not ready is logged, not thrown", () => {
     const transport = createWebViewHostTransport();
     transport.send("{}");
     expect(warn.mock.calls[0][0]).toContain("not ready");
+});
+
+test("getAppVersion gives the version in app.config.js", async () => {
+    const appConfig = (await import("../../app.config.js")).default;
+    const { client } = hostAndPage();
+    expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
+    await expect(client.methods.getAppVersion()).resolves.toEqual({
+        version: appConfig.version,
+    });
+});
+
+test.each(["https://bloomlibrary.org", "mailto:someone@example.org"])(
+    "openExternally opens %s outside the app",
+    async (url) => {
+        const { client } = hostAndPage();
+        await client.methods.openExternally({ url });
+        expect(openURL.mock.calls).toEqual([[url]]);
+    }
+);
+
+test.each(["javascript:alert(1)", "file:///books/a.bloompub", "bloomlibrary.org"])(
+    "openExternally refuses %s",
+    async (url) => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { client } = hostAndPage();
+        await expect(client.methods.openExternally({ url })).rejects.toThrow();
+        expect(openURL).not.toHaveBeenCalled();
+    }
+);
+
+describe("sharing", () => {
+    const shelf = {
+        id: "animals",
+        label: [{ en: "Animals" }],
+        color: "ffcc00",
+        tags: [],
+        filepath: "file:///books/Animals.bloomshelf",
+        modifiedAt: 1,
+    };
+    const withShelf = { ...storedCollection, shelves: [shelf] };
+    beforeEach(() => Object.values(sharing).forEach((fn) => fn.mockClear()));
+
+    test("shareBook shares the file of the book that the id names", async () => {
+        const { client } = hostAndPage();
+        await client.methods.shareBook({ bookId: bookA, dialogTitle: "Share A" });
+        expect(sharing.shareBook.mock.calls).toEqual([["file:///books/a.bloompub", "Share A"]]);
+    });
+
+    test("shareBundle bundles the files of the books and shelves that the ids name, and gives its result", async () => {
+        sharing.shareBundle.mockResolvedValueOnce({ cancelled: true });
+        const { client } = hostAndPage(vi.fn(), () => withShelf);
+        await expect(
+            client.methods.shareBundle({
+                bookIds: [bookA, bookWithoutThumbnail],
+                shelfIds: ["animals"],
+                dialogTitle: "Share Books via",
+            })
+        ).resolves.toEqual({ cancelled: true });
+        expect(sharing.shareBundle.mock.calls).toEqual([
+            [
+                [
+                    "file:///books/a.bloompub",
+                    "file:///books/no-thumbnail.bloompub",
+                    "file:///books/Animals.bloomshelf",
+                ],
+                "Share Books via",
+            ],
+        ]);
+    });
+
+    test("shareBook and shareBundle with an id that the collection lacks get an error and share nothing", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { client } = hostAndPage();
+        await expect(
+            client.methods.shareBook({ bookId: "file:///books/a.bloompub", dialogTitle: "t" })
+        ).rejects.toMatchObject({ code: "handler-error" });
+        await expect(
+            client.methods.shareBundle({ bookIds: [bookA], shelfIds: ["animals"], dialogTitle: "t" })
+        ).rejects.toMatchObject({ code: "handler-error" });
+        expect(sharing.shareBook).not.toHaveBeenCalled();
+        expect(sharing.shareBundle).not.toHaveBeenCalled();
+    });
+
+    test("cancelShareBundle, shareApp and shareText reach the sharing", async () => {
+        const { client } = hostAndPage();
+        await client.methods.cancelShareBundle();
+        await client.methods.shareApp({ dialogTitle: "Share App via" });
+        const text = { text: "Read", subject: "Bloom Reader", dialogTitle: "Share Link via" };
+        await client.methods.shareText(text);
+        expect(sharing.cancelBundle).toHaveBeenCalledOnce();
+        expect(sharing.shareApp.mock.calls).toEqual([["Share App via"]]);
+        expect(sharing.shareText.mock.calls).toEqual([[text]]);
+    });
+});
+
+describe("the error log", () => {
+    test("emailErrorLog emails the log's file through the mail composer", async () => {
+        const { client } = hostAndPage();
+        await client.methods.emailErrorLog();
+        expect(emailErrorLog.mock.calls).toEqual([
+            [composeAsync, { uri: "file:///documents/bloomreader-errors.log", exists: true }],
+        ]);
+    });
+
+    test("a page's console errors go to the error log, and its other lines do not", () => {
+        writeToErrorLog.mockClear();
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        bridgeEventHandlers.consoleLog!({ logLevel: "warn", message: "slow" });
+        bridgeEventHandlers.consoleLog!({ logLevel: "error", message: "Uncaught error: boom" });
+        bridgeEventHandlers.consoleLog!({ logLevel: "error", message: "Could not load", optionalParams: [{ code: 404 }] });
+        expect(writeToErrorLog.mock.calls).toEqual([
+            ["[WEBVIEW] Uncaught error: boom"],
+            ['[WEBVIEW] Could not load {"code":404}'],
+        ]);
+    });
 });

@@ -9,9 +9,9 @@ import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
-const { listeners, setSelecting, deleteBook, openBook } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, deleteBook, openBook } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
-    setSelecting: vi.fn(async (_params: { selecting: boolean }) => {}),
+    setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     deleteBook: vi.fn(async (_params: { bookId: string }) => {}),
     openBook: vi.fn(() => new Promise(() => {})),
 }));
@@ -23,8 +23,11 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             showToast: async () => {},
             openBook,
-            setSelecting,
+            setHandlesBack,
             deleteBook,
+            importReceivedFile: async () => ({ outcome: "none" }),
+            takeFirstRunOffer: async () => ({ offer: false }),
+            takeArrivedBook: async () => ({ outcome: "none" }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -57,7 +60,7 @@ let root: Root;
 
 beforeEach(async () => {
     listeners.clear();
-    setSelecting.mockClear();
+    setHandlesBack.mockClear();
     deleteBook.mockClear();
     openBook.mockClear();
     vi.stubGlobal("Audio", vi.fn(function () {
@@ -85,7 +88,7 @@ afterEach(() => {
 });
 
 const row = (bookId: string) =>
-    container.querySelector(`[data-book-id="${bookId}"]`)!;
+    container.querySelector(`[data-item-key="book:${bookId}"]`)!;
 const selected = (bookId: string) =>
     getComputedStyle(row(bookId).firstElementChild!).backgroundColor ===
     Color.accent;
@@ -127,7 +130,7 @@ describe("selecting", () => {
         expect(selected("book-2")).toBe(false);
         expect(button("Delete")).not.toBeNull();
         expect(button("Open navigation drawer")).toBeNull();
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: true });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: true });
         expect(openBook).not.toHaveBeenCalled();
     });
 
@@ -136,11 +139,11 @@ describe("selecting", () => {
 
         expect(selected("book-1")).toBe(false);
         expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
-        expect(setSelecting).not.toHaveBeenCalledWith({ selecting: true });
+        expect(setHandlesBack).not.toHaveBeenCalledWith({ handles: true });
     });
 
     test("the list tells the backend that nothing is selected when it appears", () => {
-        expect(setSelecting).toHaveBeenCalledExactlyOnceWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenCalledExactlyOnceWith({ handles: false });
     });
 
     test("a touch that moves is a scroll, not a long press", () => {
@@ -172,7 +175,7 @@ describe("selecting", () => {
 
         expect(selected("book-1")).toBe(false);
         expect(button("Open navigation drawer")).not.toBeNull();
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("a long press on another book while selecting adds it", () => {
@@ -186,19 +189,19 @@ describe("selecting", () => {
     test.each([
         ["a tap outside the rows", () => act(() => container.firstElementChild!.dispatchEvent(new MouseEvent("click", { bubbles: true })))],
         ["the bar's back arrow", () => act(() => button("Close")!.click())],
-        ["Android's Back button", () => send("endSelection", {})],
+        ["Android's Back button", () => send("backPressed", {})],
     ])("%s ends the selection", (_, endIt) => {
         longPress(row("book-1"));
         endIt();
 
         expect(selected("book-1")).toBe(false);
         expect(button("Delete")).toBeNull();
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("a long press ends the highlight of the book that arrived last", () => {
-        send("downloadDone", {
-            book: spider,
+        send("downloadsChanged", {
+            added: spider,
             downloads: { titles: [], progress: 0 },
         });
         const highlighted = () =>
@@ -235,7 +238,7 @@ describe("deleting", () => {
         expect(deleteBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-1" });
         expect(dialog()).toBeNull();
         expect(selected("book-1")).toBe(false);
-        expect(setSelecting).toHaveBeenLastCalledWith({ selecting: false });
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
     test("Cancel deletes nothing and leaves the book selected", () => {
@@ -250,11 +253,11 @@ describe("deleting", () => {
     test("Android's Back button closes the dialog first, then ends the selection", () => {
         openDeleteDialog();
 
-        send("endSelection", {});
+        send("backPressed", {});
         expect(dialog()).toBeNull();
         expect(selected("book-1")).toBe(true);
 
-        send("endSelection", {});
+        send("backPressed", {});
         expect(selected("book-1")).toBe(false);
         expect(deleteBook).not.toHaveBeenCalled();
     });

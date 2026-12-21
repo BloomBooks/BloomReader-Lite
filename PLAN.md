@@ -36,16 +36,11 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 - Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, the bridge's contract (`packages/shared/src/bridge`), and the rules for the books (`packages/shared/src/books`), which the Electron backend calls with its own file reading and writing.
 - Web: write a browser backend for the bridge's contract (`packages/shared/src/bridge`): store books, unzip them, serve them to Bloom Player. It runs in the frontend's page, joined to it by `createInProcessTransportPair`, as the mock backend is. Decide where it is hosted.
 
-### Features that only Android needs
-
-- Reading the old Bloom folder.
-
 ### Features that are stubbed or missing on every target
 
 - Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.
 - The "Book download is complete" bar with Read Now, or "Book downloads are complete" with View books, which the existing Bloom Reader shows when a download from Bloom Library finishes.
 - Drawer: it does not close, and its menu items do nothing.
-- Bookshelves. `openShelf` throws, and a shelf cannot be selected or deleted.
 - Opening a `.bloompub` file sent to the app.
 - Book list styling to match Bloom Reader, and a talking-book icon in place of the text "Talking Book".
 
@@ -61,9 +56,9 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 
 ### Behind the scenes
 
-- Analytics. `BRAnalytics` is stubbed, and Bloom Player's analytics, book stats and page messages are ignored.
+- Analytics: location (the existing Bloom Reader's "Share location" request and the coordinates in each event), and the device and project id ("Stats ID", `deviceId.json` and its dialog). The events themselves are sent on Android (`packages/mobile/src/analytics`).
 - Refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does. react-native-webview gives no hook for the requests of a page's images, scripts and fonts, so this needs a native change.
-- Error log writing and the "email error log" action.
+- The existing Bloom Reader's toast for a console error from a book's activity ("There might be a problem with an activity on this page or the next: ..."). Activities run in frames, and react-native-webview injects scripts only into a page's main frame and gives no hook for a frame's console, so this needs a native change.
 - The WebView's `originWhitelist` is `*`. The app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether Bloom Player is shown (`bridgeAccess.ts`), and checks each message against the bridge's contract or Bloom Player's schema (`packages/shared/src/bridge`).
 
 ### Testing

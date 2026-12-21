@@ -47,12 +47,12 @@ appId: org.sil.bloom.reader.preview
 - extendedWaitUntil:
       visible: ".*Get more books from our library"
       timeout: 30000
-# The list shows the English title of the same book.
+# The list shows the title from the book's meta.json, as the existing Bloom Reader does.
 - extendedWaitUntil:
-      visible: ".*Spider, Spider.*"
+      visible: ".*Ɛfɩya Ɛfɩya.*"
       timeout: 60000
 - takeScreenshot: 9-downloaded-book-in-list
-- tapOn: ".*Spider, Spider.*"
+- tapOn: ".*Ɛfɩya Ɛfɩya.*"
 # Only the book's cover has this text, so it shows that Bloom Player opened the book.
 - extendedWaitUntil:
       visible: ".*Animal Stories.*"

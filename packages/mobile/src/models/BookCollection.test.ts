@@ -5,14 +5,25 @@ const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
 
 // The books folders, as a map from each file's URL to its modification time.
-const { folderFiles, deleteBooksAndShelves, importBookFile } = vi.hoisted(
+const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = vi.hoisted(
     () => ({
         folderFiles: new Map<string, number>(),
+        unlinked: [] as string[],
         deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
         importBookFile: vi.fn(async (filepath: string) => {
             if (filepath.includes("bad")) throw new Error("not a zip");
-            return { filepath, title: "The Moon and the Cap" };
+            return {
+                book: { filepath, title: "The Moon and the Cap" },
+                meta: { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" },
+            };
         }),
+        importShelfFile: vi.fn(async (filepath: string) => ({
+            filepath,
+            id: "animals",
+            label: [{ en: "Animals" }],
+            color: "ffcc00",
+            modifiedAt: 2,
+        })),
     })
 );
 
@@ -34,22 +45,24 @@ vi.mock("expo-file-system", () => ({
 vi.mock("../storage/BookStorage", () => ({
     deleteBooksAndShelves,
     importBookFile,
+    importShelfFile,
     getBookFolderFiles: async () => [...folderFiles.keys()],
 }));
-vi.mock("../util/BRAnalytics", () => ({ addedBooks: () => {} }));
 vi.mock("../util/ErrorLog", () => ({
-    castUnknownErrorToString: String,
+    errorWithStack: String,
     logError: () => {},
 }));
 vi.mock("../util/FileUtil", () => ({
     isBookFile: () => true,
     isShelfFile: () => false,
+    safeUnlink: (path: string) => unlinked.push(path),
 }));
 
 const {
     deleteBookOrShelf,
     getCurrentCollection,
     importBookToCollection,
+    importShelfToCollection,
     subscribeToCollectionChanges,
     syncCollectionAndFetch,
 } = await import("./BookCollection");
@@ -79,7 +92,7 @@ test("finishes importing a book only once the collection with the book is stored
     };
 
     let imported = false;
-    const importing = importBookToCollection(sampleBook.filepath, null).then(
+    const importing = importBookToCollection(sampleBook.filepath).then(
         () => (imported = true)
     );
 
@@ -110,10 +123,22 @@ test("returns the imported book even when saving the collection fails", async ()
         throw new Error("storage full");
     };
 
-    const collection = await importBookToCollection(sampleBook.filepath, null);
+    const collection = await importBookToCollection(sampleBook.filepath);
 
     expect(collection.newBook).toEqual(sampleBook);
     expect(collection.books).toEqual([sampleBook]);
+});
+
+test("gives the book's meta.json once the book is stored", async () => {
+    const imported = await importBookToCollection(sampleBook.filepath);
+
+    expect(imported.meta).toEqual({
+        title: "The Moon and the Cap",
+        allTitles: {},
+        bloomdVersion: 1,
+        bookInstanceId: "a1",
+    });
+    expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([sampleBook]);
 });
 
 test("importing a file that the collection holds under another spelling of its path replaces that book", async () => {
@@ -121,8 +146,7 @@ test("importing a file that the collection holds under another spelling of its p
     stored.set("bloomreader.books.books", JSON.stringify([storedBook]));
 
     const collection = await importBookToCollection(
-        "file:///Books/The Moon.bloompub",
-        null
+        "file:///Books/The Moon.bloompub"
     );
 
     expect(importBookFile).toHaveBeenCalledWith(storedBook.filepath);
@@ -137,11 +161,11 @@ test("tells its listeners of each change to the collection, whatever made it", a
         seen.push(collection.books.map((b) => b.filepath))
     );
 
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
     // The mocked BookStorage gives books only these two fields.
     await deleteBookOrShelf(sampleBook as StoredBook);
     unsubscribe();
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
 
     expect(seen).toEqual([[sampleBook.filepath], []]);
 });
@@ -155,7 +179,7 @@ test("tells its listeners of the imported book even when saving the collection f
         seen.push(collection.books.map((b) => b.filepath))
     );
 
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
     unsubscribe();
 
     expect(seen).toEqual([[sampleBook.filepath]]);
@@ -165,8 +189,8 @@ test("keeps both books when two imports overlap", async () => {
     const otherBookPath = "file:///Books/Another_Book.bloompub";
 
     await Promise.all([
-        importBookToCollection(sampleBook.filepath, null),
-        importBookToCollection(otherBookPath, null),
+        importBookToCollection(sampleBook.filepath),
+        importBookToCollection(otherBookPath),
     ]);
 
     const storedPaths = JSON.parse(stored.get("bloomreader.books.books")!).map(
@@ -186,7 +210,7 @@ test("goes on changing the collection after a change fails", async () => {
     setItem = async (key, value) => {
         stored.set(key, value);
     };
-    await importBookToCollection(sampleBook.filepath, null);
+    await importBookToCollection(sampleBook.filepath);
 
     expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
         sampleBook,
@@ -194,7 +218,7 @@ test("goes on changing the collection after a change fails", async () => {
 });
 
 test("gives the collection as last changed, the same object until it changes again", async () => {
-    const imported = await importBookToCollection(sampleBook.filepath, null);
+    const imported = await importBookToCollection(sampleBook.filepath);
     const current = getCurrentCollection();
 
     expect(current.books).toEqual(imported.books);
@@ -311,4 +335,41 @@ test("deleting a book deletes its files and leaves the other books in the collec
     expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
         otherBook,
     ]);
+});
+test("deleting a shelf deletes its file and the files of everything on it, at any depth, and nothing else", async () => {
+    const animals = { id: "animals", label: [{ en: "Animals" }], color: "ffcc00", filepath: "file:///Books/Animals.bloomshelf", modifiedAt: 1, tags: [] };
+    const birds = { id: "birds", label: [{ en: "Birds" }], color: "1d4f91", filepath: "file:///Books/Birds.bloomshelf", modifiedAt: 1, tags: ["bookshelf:animals"] };
+    const elephant = { filepath: "file:///Books/Elephant.bloompub", title: "Elephant", tags: ["bookshelf:animals"] };
+    const owl = { filepath: "file:///Books/Owl.bloompub", title: "Owl", tags: ["bookshelf:birds"] };
+    stored.set("bloomreader.books.books", JSON.stringify([sampleBook, elephant, owl]));
+    stored.set("bloomreader.books.shelves", JSON.stringify([animals, birds]));
+
+    const remaining = await deleteBookOrShelf(animals);
+
+    expect(deleteBooksAndShelves).toHaveBeenCalledExactlyOnceWith([animals, elephant, birds, owl]);
+    expect(remaining).toEqual({ books: [sampleBook], shelves: [] });
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([]);
+});
+
+test("a shelf that is imported, such as one downloaded, takes the place of the shelf with its id", async () => {
+    const older = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "file:///Books/Animals.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([older]));
+
+    const shelf = await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(shelf.label).toEqual([{ en: "Animals" }]);
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([shelf]);
+});
+
+test("a shelf that is imported from another file deletes the file of the shelf with its id, which would otherwise come back", async () => {
+    const older = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+    const other = { id: "birds", label: [{ en: "Birds" }], color: "000000", filepath: "file:///Books/Birds.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([older, other]));
+    unlinked.length = 0;
+
+    const shelf = await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(unlinked).toEqual(["file:///Books/Wildlife.bloomshelf"]);
+    expect(deleteBooksAndShelves).not.toHaveBeenCalled();
+    expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([other, shelf]);
 });
