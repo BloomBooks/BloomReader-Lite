@@ -12,8 +12,8 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
 import Toolbar from "@mui/material/Toolbar";
-import I18n from "bloom-reader-shared/dist/i18n/i18n";
 import { useState } from "react";
+import { useIntl } from "react-intl";
 import { darkTheme } from "../../bloomMaterialUiTheme";
 
 const drawerWidth = 240;
@@ -28,6 +28,7 @@ const drawerWidth = 240;
 //   }));
 
 export function BloomReaderAppBar() {
+    const intl = useIntl();
     const [drawerOpen, setDrawerOpen] = useState(false);
 
     const handleDrawerOpen = () => {
@@ -66,7 +67,7 @@ export function BloomReaderAppBar() {
                 >
                     <IconButton
                         color="inherit"
-                        aria-label="open drawer"
+                        aria-label={intl.formatMessage({ id: "navigation_drawer_open" })}
                         onClick={handleDrawerOpen}
                         edge="start"
                         sx={{ mr: 2, ...(drawerOpen && { display: "none" }) }}
@@ -101,7 +102,7 @@ export function BloomReaderAppBar() {
             >
                 {/* There's a header section that goes here */}
                 <List>
-                    {[I18n.t("Open BloomPUB file")].map((text, _index) => (
+                    {[intl.formatMessage({ id: "open_bloompub_file" })].map((text, _index) => (
                         <ListItem key={text} disablePadding>
                             <ListItemButton>
                                 {/* TODO: Use bookshelf.png instead */}
@@ -116,9 +117,9 @@ export function BloomReaderAppBar() {
                 <Divider />
                 <List>
                     {[
-                        I18n.t("Release Notes"),
-                        I18n.t("About Bloom"),
-                        I18n.t("About SIL"),
+                        intl.formatMessage({ id: "release_notes" }),
+                        intl.formatMessage({ id: "about_bloom" }),
+                        intl.formatMessage({ id: "about_sil" }),
                     ].map((text) => (
                         <ListItem key={text} disablePadding>
                             <ListItemButton>

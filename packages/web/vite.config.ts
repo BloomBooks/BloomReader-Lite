@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
 import { defineConfig, type Plugin } from "vite-plus";
+import { androidStringsToIcu } from "./scripts/androidStringsToIcu.mts";
 
 const contentTypes: Record<string, string> = {
     ".css": "text/css",
@@ -51,9 +52,26 @@ function serveMockData(): Plugin {
     };
 }
 
+/**
+ * Turns an import of an Android strings.xml with "?icu" (src/l10n/messages.ts imports the existing Bloom Reader's
+ * strings that way) into a module whose default export is the file's react-intl messages.
+ */
+function androidStringsAsMessages(): Plugin {
+    return {
+        name: "android-strings-as-messages",
+        load(id) {
+            const [file, query] = id.split("?");
+            if (query !== "icu" || !file.endsWith(".xml")) return null;
+            this.addWatchFile(file);
+            const messages = androidStringsToIcu(fs.readFileSync(file, "utf8"));
+            return `export default ${JSON.stringify(messages)};`;
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [react(), serveMockData()],
+    plugins: [react(), serveMockData(), androidStringsAsMessages()],
     base: "./", // Generate relative path "./foo.css" instead of absolute path "/foo.css". The absolute path doesn't make sense in the Expo context
     build: {
         assetsDir: "./", // Simpler to generate a flat structure rather than one with subfolders.  But it's okay to delete this if needed. Downstream consumers (e.g. Expo's webBundleAssets) may just need more smarts added to them.

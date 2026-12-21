@@ -16,6 +16,7 @@ import {
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
+import { FormattedMessage } from "react-intl";
 import { backend } from "../../api/backend";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
@@ -294,7 +295,7 @@ export const BookList: FunctionComponent = () => {
                     `}
                     startIcon={<SearchIcon />}
                 >
-                    Get more books from our library
+                    <FormattedMessage id="get_more_books" />
                 </Button>
             </div>
         </div>
