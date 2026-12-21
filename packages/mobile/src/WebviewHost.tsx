@@ -217,6 +217,8 @@ export const WebviewHost: FunctionComponent = () => {
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
+                // SPIKE (BL-17544): lets the spike probe the page through Chrome DevTools in a release build.
+                webviewDebuggingEnabled={true}
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     setActiveUrl(event.url);
                     setCanGoBack(event.canGoBack);

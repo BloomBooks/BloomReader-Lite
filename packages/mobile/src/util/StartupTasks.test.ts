@@ -19,6 +19,8 @@ vi.mock("./FileUtil", () => ({
     safeUnlink: () => {},
 }));
 vi.mock("expo-asset", () => ({ Asset: {} }));
+// SPIKE (BL-17544): the app-origin module is native; here the app copies its web bundle as before.
+vi.mock("./appOrigin", () => ({ WEB_BUNDLE_IN_APP: false }));
 
 import startupTasks from "./StartupTasks";
 

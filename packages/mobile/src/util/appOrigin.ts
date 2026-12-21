@@ -8,10 +8,12 @@ import { Locations } from "../constants/Locations";
  * AppOrigin module (modules/app-origin) serves, and the WebView gets no file access. Elsewhere (iOS) they are still
  * file:// URLs.
  */
-export const APP_ORIGIN: string | undefined =
-    Platform.OS === "android"
-        ? (requireNativeModule("AppOrigin").install() as string)
-        : undefined;
+const appOriginModule = Platform.OS === "android" ? requireNativeModule("AppOrigin") : undefined;
+
+export const APP_ORIGIN: string | undefined = appOriginModule?.install() as string | undefined;
+
+/** Whether the AppOrigin module serves the web bundle and Bloom Player from the APK, so they need no copy. */
+export const WEB_BUNDLE_IN_APP: boolean = !!appOriginModule?.hasBundledWeb();
 
 if (APP_ORIGIN !== undefined && APP_ORIGIN !== ANDROID_APP_ORIGIN) {
     throw new Error(`The AppOrigin module serves ${APP_ORIGIN}, not ${ANDROID_APP_ORIGIN}.`);

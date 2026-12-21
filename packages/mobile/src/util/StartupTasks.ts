@@ -7,6 +7,7 @@ import { Locations } from "../constants/Locations";
 import { emptyDownloadsFolder } from "../storage/downloadBook";
 import { importSampleBooks } from "../storage/SampleBooks";
 import { allFinished } from "./allFinished";
+import { WEB_BUNDLE_IN_APP } from "./appOrigin";
 import { copyAssetAsync, ensureFolder, safeUnlink } from "./FileUtil";
 import { Path } from "./Path";
 
@@ -15,11 +16,13 @@ export default async function startupTasks(): Promise<void> {
 
     emptyDownloadsFolder();
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
-    await allFinished([
-        loadWebBundleAsync(),
-        loadBloomPlayerAsync(),
-        importSampleBooks(),
-    ]);
+    // SPIKE (BL-17544): where the APK serves the web bundle and Bloom Player itself, they are not copied.
+    console.log(`startupTasks(): web bundle in the APK: ${WEB_BUNDLE_IN_APP}`);
+    await allFinished(
+        WEB_BUNDLE_IN_APP
+            ? [importSampleBooks()]
+            : [loadWebBundleAsync(), loadBloomPlayerAsync(), importSampleBooks()]
+    );
 
     console.log("startupTasks(): done.");
 }
