@@ -32,6 +32,9 @@ vi.mock("../../api/backend", () => ({
             bookClosed: async () => {},
             getPageData: async () => ({ pageData: {} }),
             takeFirstRunOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

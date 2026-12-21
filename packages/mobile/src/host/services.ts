@@ -41,11 +41,11 @@ export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiti
 /** What the activities in each book keep for their pages, such as a quiz's answers. */
 export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder);
 
-/** Logs the console errors of the book's frames, and has the book list show those of its activities. */
-export const consoleErrors = createConsoleErrorReporter({
-    log: writeToErrorLog,
-    activityError: (params) => sendEvent(transport, "activityError", params),
-});
+/** Shows a short message in the book list, where the existing Bloom Reader shows a toast. */
+export const showMessage = (text: string) => sendEvent(transport, "showMessage", { text });
+
+/** Logs the console errors of the book's frames, and shows a message for those of its activities. */
+export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, showMessage });
 
 /**
  * Whether a book is open in Bloom Player's frame, from openBook until bookClosed. WebviewHost opens a link that leaves

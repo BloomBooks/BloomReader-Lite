@@ -1,7 +1,12 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
 import { sendAllEvents } from "../analytics/analytics";
-import { readingReport } from "../analytics/appAnalytics";
+import {
+    checkLocationAnalytics,
+    readingReport,
+    showsLocationCheck,
+    statsId,
+} from "../analytics/appAnalytics";
 import {
     arrivals,
     downloads,
@@ -78,6 +83,11 @@ export function bridgeHandlers(
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
+        getStatsId: async () => ({ statsId: (await statsId.get()) ?? null }),
+        setStatsId: (id) => statsId.set(id),
+        takeStatsFolderRequest: () => statsId.takeFolderRequest(),
+        showsLocationCheck: () => ({ shown: showsLocationCheck() }),
+        checkLocationAnalytics: () => checkLocationAnalytics(),
         // As in the existing Bloom Reader, a link that no app can open does nothing.
         openExternally: async ({ url }) => {
             try {

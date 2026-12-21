@@ -7,7 +7,7 @@ import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView from "react-native-webview";
 import { BloomContext } from "./src/BloomContext";
-import { startAnalytics } from "./src/analytics/appAnalytics";
+import { requestLocationAccess, startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
 import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
 import {
@@ -66,6 +66,8 @@ export default function App() {
                 // Tell the application to render
                 console.info("Setting appIsReady=true.");
                 setAppIsReady(true);
+                // As the existing Bloom Reader asks once its book list shows.
+                requestLocationAccess();
             }
         }
 

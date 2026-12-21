@@ -1,8 +1,11 @@
 import Snackbar from "@mui/material/Snackbar";
+import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useSyncExternalStore } from "react";
+import { backend } from "../api/backend";
 import { useBackHandler } from "../api/useBackHandler";
 import {
     dismissUserMessage,
+    showMessage,
     SNACKBAR_MS,
     subscribeToUserMessages,
     userMessages,
@@ -12,13 +15,15 @@ import { MessageDialog } from "./MessageDialog";
 /**
  * Draws the messages that `showMessage` and `showProblem` give (see api/userMessages.ts): the oldest short message in a
  * snackbar at the bottom of the screen, until it goes by itself, and the oldest failure in a dialog, until the user
- * closes it with OK, a touch outside it or Back.
+ * closes it with OK, a touch outside it or Back. The backend's messages (`showMessage` events) show as snackbars too.
  */
 export const UserMessages: FunctionComponent = () => {
     const messages = useSyncExternalStore(subscribeToUserMessages, userMessages);
     const snackbar = messages.find((m) => m.kind === "snackbar");
     const dialog = messages.find((m) => m.kind === "dialog");
     useBackHandler(dialog !== undefined, () => dialog && dismissUserMessage(dialog));
+    // Subscribes to the backend's messages, which come from outside React, for as long as the messages show.
+    useMountEffect(() => backend().on("showMessage", ({ text }) => showMessage(text)));
     return (
         <>
             {snackbar && (

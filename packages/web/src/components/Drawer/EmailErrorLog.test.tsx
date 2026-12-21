@@ -16,6 +16,8 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getAppVersion: async () => androidAppVersion("3.4.0"),
             sendReadingStats: async () => ({ allSent: true }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
             setHandlesBack: async () => {},
             emailErrorLog,
         },

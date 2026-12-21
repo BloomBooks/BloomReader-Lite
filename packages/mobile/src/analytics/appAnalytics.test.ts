@@ -26,8 +26,42 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     },
 }));
 vi.mock("../util/appVersion", () => ({ appVersion: () => "0.2.0" }));
+// The Stats ID kept with the other stored values, without a Bloom folder.
+vi.mock("./statsIdDevice", async () => {
+    const { identify } = await import("./analytics");
+    return {
+        statsIdDevice: () => ({
+            storage: {
+                getItem: async (key: string) => stored.get(key) ?? null,
+                setItem: async (key: string, value: string) => {
+                    stored.set(key, value);
+                },
+            },
+            canReadBloomFolder: () => false,
+            deviceIdFileVisible: () => false,
+            readDeviceIdFile: async () => undefined,
+            showToast: () => {},
+            identify: ({ project, device }: { project: string; device: string }) => identify(project, device),
+        }),
+    };
+});
+// A device without location permission, so that events that carry the location say it was denied.
+vi.mock("./locationDevice", () => ({
+    locationDevice: () => ({
+        hasPermission: async () => false,
+        requestPermission: async () => {},
+        isLocationEnabled: () => true,
+        lastKnownLocations: () => [],
+        keepLocationCurrent: () => {},
+        openLocationSettings: () => {},
+        ask: async () => undefined,
+        text: (id: string) => id,
+        track: () => {},
+        storage: { getItem: async () => "true", setItem: async () => {} },
+    }),
+}));
 
-const { startAnalytics } = await import("./appAnalytics");
+const { readingReport, showsLocationCheck, startAnalytics } = await import("./appAnalytics");
 const { sendAllEvents, setAnalyticsClient } = await import("./analytics");
 
 afterEach(() => {
@@ -70,3 +104,95 @@ test("on Android, the first start sends Application Installed, Application Opene
     expect(context.majorMinor).toBe("0.2");
     expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
 });
+
+test("Install Attributed carries the location, as in the existing Bloom Reader, and the lifecycle events do not", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages: { event: string; properties: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
+    expect(await sendAllEvents()).toBe(true);
+    const properties = Object.fromEntries(messages.map((m) => [m.event, m.properties]));
+    expect(properties["Install Attributed"]).toMatchObject({ locationSource: "denied" });
+    expect(properties["Application Installed"]).not.toHaveProperty("locationSource");
+    expect(properties["Application Opened"]).not.toHaveProperty("locationSource");
+});
+
+test("Bloom Player's events carry the location, as in the existing Bloom Reader", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages: { event: string; properties: Record<string, unknown> }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    readingReport.send("BookOrShelf opened", { title: "Moon" });
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.queue")).toContain("BookOrShelf opened"));
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.find((m) => m.event === "BookOrShelf opened")?.properties).toEqual({
+        title: "Moon",
+        locationSource: "denied",
+    });
+});
+
+test("with a stored Stats ID, each start first identifies the device, and the start's events name it", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    stored.set("bloomreader.analytics.statsId", JSON.stringify({ project: "Ghana", device: "tab-7" }));
+    const messages: { type: string; event?: string; userId?: string; groupId?: string }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    startAnalytics();
+    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.map(({ type, event, userId, groupId }) => [type, event ?? groupId, userId])).toEqual([
+        ["identify", undefined, "Ghana-tab-7"],
+        ["group", "Ghana", "Ghana-tab-7"],
+        ["track", "Application Installed", "Ghana-tab-7"],
+        ["track", "Application Opened", "Ghana-tab-7"],
+        ["track", "Install Attributed", "Ghana-tab-7"],
+    ]);
+});
+
+test.each([
+    [undefined, true, true],
+    ["alpha", false, true],
+    ["developer", false, true],
+    ["beta", false, false],
+    ["release", false, false],
+])(
+    "a build of channel %s (development bundle: %s) has Check Location Analytics: %s, as the existing Bloom Reader's test-analytics builds do",
+    async (channel, dev, shown) => {
+        platform.OS = "android";
+        vi.stubGlobal("__DEV__", dev);
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+        const extra = (await import("expo-constants")).default.expoConfig!.extra!;
+        extra.releaseChannel = channel;
+        try {
+            startAnalytics();
+            expect(showsLocationCheck()).toBe(shown);
+        } finally {
+            delete extra.releaseChannel;
+        }
+    }
+);

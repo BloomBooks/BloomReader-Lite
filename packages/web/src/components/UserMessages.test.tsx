@@ -67,6 +67,11 @@ test("a message shows in a snackbar for as long as an Android toast, and the nex
     expect(userMessages()).toEqual([]);
 });
 
+test("a message from the backend shows in a snackbar", () => {
+    act(() => listeners.get("showMessage")!({ text: "Device Metadata Loaded" }));
+    expect(snackbarText()).toBe("Device Metadata Loaded");
+});
+
 test("a touch elsewhere does not take a snackbar away", () => {
     act(() => showMessage("Unable to open book"));
     act(() => document.body.dispatchEvent(new MouseEvent("click", { bubbles: true })));

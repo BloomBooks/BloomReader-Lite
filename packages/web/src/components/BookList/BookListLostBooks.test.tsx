@@ -8,8 +8,18 @@ import { androidAppVersion } from "../../api/appVersion.testFixture";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
-const { listeners, showMessage, showProblem, setHandlesBack, getOldBloomFolder, takeFirstRunOffer, importLostBooks, takeArrivals } =
-    vi.hoisted(() => ({
+const {
+    listeners,
+    showMessage,
+    showProblem,
+    setHandlesBack,
+    getOldBloomFolder,
+    takeFirstRunOffer,
+    importLostBooks,
+    takeArrivals,
+    takeStatsFolderRequest,
+    getStatsId,
+} = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showMessage: vi.fn((_text: string) => {}),
@@ -18,6 +28,8 @@ const { listeners, showMessage, showProblem, setHandlesBack, getOldBloomFolder, 
     takeFirstRunOffer: vi.fn(),
     importLostBooks: vi.fn(async (_params: { pickFolder: boolean }): Promise<LostBooks> => ({ outcome: "cancelled" })),
     takeArrivals: vi.fn(),
+    takeStatsFolderRequest: vi.fn(),
+    getStatsId: vi.fn(async () => ({ statsId: null })),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
@@ -29,6 +41,9 @@ vi.mock("../../api/backend", () => ({
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,
             takeFirstRunOffer,
+            takeStatsFolderRequest,
+            getStatsId,
+            showsLocationCheck: async () => ({ shown: false }),
             importLostBooks,
             takeArrivals,
         },
@@ -86,6 +101,8 @@ beforeEach(() => {
     vi.stubGlobal("scrollTo", vi.fn());
     getOldBloomFolder.mockReset().mockResolvedValue({ exists: true, hasAccess: false });
     takeFirstRunOffer.mockReset().mockResolvedValue({ offer: false });
+    takeStatsFolderRequest.mockReset().mockResolvedValue({ ask: false });
+    getStatsId.mockClear();
     importLostBooks.mockReset().mockResolvedValue({ outcome: "cancelled" });
     takeArrivals.mockReset().mockResolvedValue([]);
 });
@@ -295,5 +312,37 @@ describe("Receive books via USB", () => {
         await until(() => dialog() !== null);
         await click("OK");
         await until(() => dialog() === null);
+    });
+});
+
+describe("the request for the Bloom folder, for the analytics' deviceId.json", () => {
+    test("asks with the existing Bloom Reader's alert, then adds the picked folder's books, and the backend reads the Stats ID", async () => {
+        takeStatsFolderRequest.mockResolvedValue({ ask: true });
+        importLostBooks.mockResolvedValue({ outcome: "searched", newest: moon, failed: [] });
+        await showBookList();
+
+        expect(dialog()?.textContent).toContain("Select Bloom directory");
+        expect(dialog()?.textContent).toContain("To finish setting up stats reporting");
+        await click("OK");
+
+        expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
+        expect(toasts()).toEqual(["The Moon and the Cap added or updated"]);
+        expect(getStatsId).toHaveBeenCalledOnce();
+        await until(() => dialog() === null);
+    });
+
+    test("Android's Back opens the folder picker too, as the existing Bloom Reader's alert does however it closes", async () => {
+        takeStatsFolderRequest.mockResolvedValue({ ask: true });
+        await showBookList();
+        await act(async () => listeners.get("backPressed")?.forEach((listener) => listener(undefined)));
+        await until(() => dialog() === null);
+        expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
+        // No folder was picked, so there is nothing to read.
+        expect(getStatsId).not.toHaveBeenCalled();
+    });
+
+    test("nothing shows when the backend does not ask", async () => {
+        await showBookList();
+        expect(dialog()).toBeNull();
     });
 });

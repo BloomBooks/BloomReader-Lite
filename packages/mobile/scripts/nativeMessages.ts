@@ -8,8 +8,21 @@
 import fs from "fs";
 import { androidStringsToIcu } from "../../web/scripts/androidStringsToIcu.mts";
 
-/** The ids that the native screens use. */
-const nativeMessageIds = ["need_newer_webview", "restart", "app.startup.failed"];
+/** The ids that the native screens and alerts use. */
+const nativeMessageIds = [
+    "need_newer_webview",
+    "restart",
+    "app.startup.failed",
+    // The location alerts of analytics (src/analytics/location.ts).
+    "share_location",
+    "request_location",
+    "allow",
+    "dont_allow",
+    "turn_on_location",
+    "request_gps",
+    "ok",
+    "cancel",
+];
 
 const l10nFolder = new URL("../../web/src/l10n/", import.meta.url);
 

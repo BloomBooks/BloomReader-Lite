@@ -55,7 +55,6 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 
 ### Behind the scenes
 
-- Analytics: location (the existing Bloom Reader's "Share location" request and the coordinates in each event), and the device and project id ("Stats ID", `deviceId.json` and its dialog). The events themselves are sent on Android (`packages/mobile/src/analytics`).
 - On iOS, refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does and as the Android app does through its app origin. It needs the same scheme handler as the app origin on iOS.
 - On iOS, the existing Bloom Reader's message for a console error from a book's activity ("There might be a problem with an activity on this page or the next: ..."), which Android shows. Activities run in frames, and react-native-webview on iOS reaches only a page's main frame, so this needs a native change there too.
 - The WebView version check (`WebViewVersionCheck` in `packages/mobile/src/components/NativeScreens.tsx`) mounts a hidden 1-pixel WebView at each start only to read the WebView's user agent. `Constants.getWebViewUserAgentAsync()` from expo-constants cannot stand in for it: on Android (expo-constants 58) it returns `System.getProperty("http.agent")`, the Dalvik HTTP agent, which has neither `; wv)` nor a Chrome version, so every phone would fail the check. Revisit when expo-constants returns the WebView's own user agent on Android (`WebSettings.getDefaultUserAgent`), or when the app drops the check.

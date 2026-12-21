@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import type { ProviderLocation } from "../analytics/location";
 
 /** modules/bloom-reader-android: what the app needs from Android that Expo's own modules do not give. Null elsewhere. */
 export const bloomReaderAndroid = requireOptionalNativeModule<{
@@ -14,6 +15,14 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     installer(): string | null;
     /** Whether the folder "Bloom" at the root of the phone's shared storage exists. */
     oldBloomFolderExists(): boolean;
+    /** Whether a file in the "Bloom" folder can be seen without permission to read the folder. */
+    oldBloomFolderFileExists(name: string): boolean;
     /** The name that the app owning a content:// URI gives its file, or null when it gives none. */
     displayName(uri: string): string | null;
+    /** Whether the device's location service is on. */
+    isLocationEnabled(): boolean;
+    /** The last location that each location provider knows (see ProviderLocation); empty without the permission. */
+    lastKnownLocations(): ProviderLocation[];
+    /** Asks for a location every hour, so that the last known location stays recent. Does nothing without permission. */
+    keepLocationCurrent(): void;
 }>("BloomReaderAndroid");

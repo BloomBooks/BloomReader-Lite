@@ -59,6 +59,11 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         trackEvent: async () => {},
         updateReadingReport: async () => {},
         bookClosed: async () => {},
+        getStatsId: async () => ({ statsId: null }),
+        setStatsId: async () => {},
+        takeStatsFolderRequest: async () => ({ ask: false }),
+        showsLocationCheck: async () => ({ shown: false }),
+        checkLocationAnalytics: async () => {},
         ...overrides,
     };
 }
@@ -137,6 +142,18 @@ describe("a request", () => {
             })
         ).rejects.toMatchObject({ code: "invalid-params" });
         expect(openBook).not.toHaveBeenCalled();
+    });
+
+    test("setStatsId gets the project and device trimmed, and refuses either blank", async () => {
+        quietWarnings();
+        const setStatsId = vi.fn(async () => {});
+        const { client } = connect(handlers({ setStatsId }));
+        await client.methods.setStatsId({ project: " Ghana ", device: "tab-7 " });
+        expect(setStatsId.mock.calls).toEqual([[{ project: "Ghana", device: "tab-7" }]]);
+        await expect(client.methods.setStatsId({ project: "Ghana", device: "  " })).rejects.toMatchObject({
+            code: "invalid-params",
+        });
+        expect(setStatsId).toHaveBeenCalledOnce();
     });
 
     test("whose handler's result does not fit the contract gets an error", async () => {

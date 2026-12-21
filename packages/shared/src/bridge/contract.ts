@@ -91,6 +91,13 @@ const wifiProgressSchema = z.discriminatedUnion("step", [
 ]);
 export type WifiProgress = z.output<typeof wifiProgressSchema>;
 
+/** The analytics' project and device (see `getStatsId`). Both have text, without space at either end. */
+const statsIdSchema = z.object({
+    project: z.string().trim().min(1),
+    device: z.string().trim().min(1),
+});
+export type StatsId = z.output<typeof statsIdSchema>;
+
 /** A URL that `openExternally` may open: http, https or mailto. */
 const externalUrlSchema = z.string().refine((url) => {
     try {
@@ -397,6 +404,52 @@ export const contract = {
             params: z.object({ shown: z.boolean() }),
             result: z.void(),
         },
+
+        // ---- Analytics: the Stats ID and the location (BL-17544) ----
+
+        /**
+         * The project and device that analytics events name, the existing Bloom Reader's "Stats ID", for the drawer's
+         * line "Stats ID: <device> (<project>)" and its dialog, or null when there is none. Until one is stored, the
+         * backend looks for `deviceId.json` in the `Bloom` folder each time, and stores the one it finds, with a toast.
+         */
+        getStatsId: {
+            params: z.void(),
+            result: z.object({ statsId: statsIdSchema.nullable() }),
+        },
+        /**
+         * Stores the Stats ID that the user typed in its dialog, shows the existing Bloom Reader's toast "Device
+         * Metadata Loaded", and names it in this and every later analytics event. It cannot be cleared.
+         */
+        setStatsId: {
+            params: statsIdSchema,
+            result: z.void(),
+        },
+        /**
+         * Whether the book list asks, as it starts, for the `Bloom` folder so that the backend can read `deviceId.json`:
+         * true when the app may not read the folder and the file is there, as the existing Bloom Reader asks at each
+         * start. A backend without such a folder says false.
+         */
+        takeStatsFolderRequest: {
+            params: z.void(),
+            result: z.object({ ask: z.boolean() }),
+        },
+        /**
+         * Whether the drawer has "Check Location Analytics", as the existing Bloom Reader has it only in its debug
+         * builds and alpha flavor: true in the builds whose analytics go to the test source.
+         */
+        showsLocationCheck: {
+            params: z.void(),
+            result: z.object({ shown: z.boolean() }),
+        },
+        /**
+         * The drawer's "Check Location Analytics": the backend shows the location that analytics events carry, or asks
+         * for the location permission, or opens the location settings, as the existing Bloom Reader does.
+         */
+        checkLocationAnalytics: {
+            params: z.void(),
+            result: z.void(),
+            timeoutMs: 60 * 60_000,
+        },
     },
     backendEvents: {
         collectionChanged: bookCollectionSchema,
@@ -426,14 +479,12 @@ export const contract = {
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
 
-        // Serving the book (worker A).
         /**
-         * One of the open book's activities, which run in frames of Bloom Player, logged an error to its console. As the
-         * existing Bloom Reader does, the book list shows the message "There might be a problem with an activity on this
-         * page or the next: <message> at line <line> in <source>", in English. `source` is the address of the script
-         * from `activities/` onward, as it is encoded in its URL.
+         * A short message from the backend, which the frontend shows as it shows its own, where the existing Bloom
+         * Reader shows a toast: the Stats ID's toasts, and the message for an error in one of the open book's
+         * activities. The text is already in the UI language, or in English where the existing Bloom Reader's is.
          */
-        activityError: z.object({ message: z.string(), line: z.number(), source: z.string() }),
+        showMessage: z.object({ text: z.string() }),
     },
     frontendEvents: {
         /**

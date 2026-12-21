@@ -49,6 +49,9 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
             showBookList: showBookListRequest,
@@ -392,14 +395,6 @@ describe("a book open in Bloom Player's frame", () => {
         expect(row("book-1")).toBe(rowBefore);
         expect(list().getAttribute("aria-hidden")).not.toBe("true");
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
-    });
-
-    test("an error in one of the book's activities shows the existing Bloom Reader's message", async () => {
-        await openMoon();
-        send("activityError", { message: "ReferenceError: cp is not defined", line: 12, source: "activities/a/main.js" });
-        expect(showMessage).toHaveBeenCalledWith(
-            "There might be a problem with an activity on this page or the next: ReferenceError: cp is not defined at line 12 in activities/a/main.js"
-        );
     });
 
     test("a message that another window posts is ignored", async () => {

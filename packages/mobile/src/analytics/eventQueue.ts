@@ -18,6 +18,14 @@ export type QueuedEvent = {
      * build that made it, as Segment's library keeps each queued event's context.
      */
     build: AppBuild;
+    /**
+     * A Segment "identify" or "group" call, as the existing Bloom Reader makes for its Stats ID, with `userId` or
+     * `groupId`; a "track" event when absent, whose `event` and `properties` are used.
+     */
+    type?: "identify" | "group";
+    /** The Stats ID's user when the event happened (see statsId.ts), which Segment's library adds to every call. */
+    userId?: string;
+    groupId?: string;
 };
 
 /**

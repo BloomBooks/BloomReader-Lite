@@ -8,7 +8,7 @@ import { describeError } from "@shared/bridge/envelope";
 import type { BookMeta } from "@shared/books/bookMeta";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import type { DownloadTask } from "expo-file-system";
-import { track } from "../analytics/analytics";
+import { trackWithLocation } from "../analytics/analytics";
 import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
 import { ensureFolder } from "../util/FileUtil";
@@ -110,7 +110,7 @@ export function createDownloadService(
             if (finished) {
                 const added = await add(filePath);
                 // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
-                if (added.meta) track(...downloadBook(added.meta, sourcePage ?? ""));
+                if (added.meta) trackWithLocation(...downloadBook(added.meta, sourcePage ?? ""));
                 item = added.item;
             }
         } catch (e) {

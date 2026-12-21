@@ -21,6 +21,8 @@ vi.mock("../../api/backend", () => ({
             setHandlesBack,
             getAppVersion,
             sendReadingStats: async () => ({ allSent: true }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
             shareApp,
             shareText,
         },
