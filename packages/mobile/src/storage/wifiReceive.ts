@@ -10,7 +10,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
-import { deviceDetails, wifiDeviceName } from "../util/deviceDetails";
+import { wifiDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
@@ -299,7 +299,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
             serverFolder = undefined;
         },
         deviceAddress: () => nativeModule().deviceAddress(),
-        deviceName: () => wifiDeviceName(deviceDetails()),
+        deviceName: wifiDeviceName,
         sendRequest: (address, message) => nativeModule().sendBookRequest(address, message),
         importBook,
         // With the server's folder, which holds only that book.

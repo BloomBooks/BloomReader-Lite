@@ -22,9 +22,8 @@ import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
-import { NavigationDrawer } from "../Drawer/NavigationDrawer";
+import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
-import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
 import { DownloadBar } from "./DownloadBar";
@@ -77,9 +76,6 @@ export const BookList: FunctionComponent = () => {
     const selecting = selectedKeys.length > 0;
     // The book or shelf that the "Delete from device?" dialog asks about, while it is open.
     const [itemToDelete, setItemToDelete] = useState<BookOrShelf>();
-    // Whether the navigation drawer is open. It is in the page only at the top level, with nothing selected, as in the
-    // existing Bloom Reader.
-    const [drawerOpen, setDrawerOpen] = useState(false);
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
@@ -285,17 +281,13 @@ export const BookList: FunctionComponent = () => {
                 ) : currentShelf ? (
                     <ShelfAppBar shelf={currentShelf} onBack={closeShelf} />
                 ) : (
-                    <>
-                        <BloomReaderAppBar onMenu={() => setDrawerOpen(true)} />
-                        <NavigationDrawer
-                            open={drawerOpen}
-                            onOpen={() => setDrawerOpen(true)}
-                            onClose={() => setDrawerOpen(false)}
-                            onOpenFile={openFileFromDevice}
-                            onWifiBookReceived={announce}
-                            onLostBooks={showLostBooks}
-                        />
-                    </>
+                    // The drawer is in the page only at the top level, with nothing selected, as in the existing Bloom
+                    // Reader.
+                    <AppBarWithDrawer
+                        onOpenFile={openFileFromDevice}
+                        onWifiBookReceived={announce}
+                        onLostBooks={showLostBooks}
+                    />
                 )}
                 {booksJsx}
                 <div

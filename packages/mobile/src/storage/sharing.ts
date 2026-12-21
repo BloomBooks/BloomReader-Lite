@@ -6,7 +6,7 @@ import * as Sharing from "expo-sharing";
 import { Share } from "react-native";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
-import { bundleDeviceName, deviceDetails } from "../util/deviceDetails";
+import { bundleDeviceName } from "../util/deviceDetails";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
 
@@ -43,7 +43,7 @@ const device: ShareDevice = {
         if (!bloomReaderAndroid) throw new Error("Only Android can share the app's APK.");
         return `file://${bloomReaderAndroid.apkPath()}`;
     },
-    deviceName: () => bundleDeviceName(deviceDetails()),
+    deviceName: bundleDeviceName,
     ensureFolder,
     copy: (from, to) => new File(from).copy(new File(to), { overwrite: true }),
     size: (path) => new File(path).size,

@@ -69,9 +69,7 @@ export const DownloadBar: FunctionComponent = () => {
                     onClick={() =>
                         backend()
                             .methods.cancelDownloads()
-                            .catch((e) =>
-                                console.warn("Could not cancel the downloads.", e)
-                            )
+                            .catch(warn("Could not cancel the downloads."))
                     }
                 >
                     <FormattedMessage id="cancel" />
