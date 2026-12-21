@@ -4,11 +4,11 @@ import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showToast } from "../../api/showToast";
+import { DialogColumn } from "../DialogColumn";
 import { TransferPicture } from "../TransferPicture";
 
 /**
@@ -54,78 +54,60 @@ export function ShareAppDialog(props: { onClose: () => void }) {
         text-align: center;
     `;
     return (
-        <Dialog open onClose={props.onClose}>
-            <div
+        <DialogColumn onClose={props.onClose} closeLabel={intl.formatMessage({ id: "cancel" })}>
+            <TransferPicture
+                label={intl.formatMessage({ id: "app.share.appPicture" })}
                 css={css`
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    padding: 4px;
+                    padding: 10px 40px 20px;
                 `}
             >
-                <TransferPicture
-                    label={intl.formatMessage({ id: "app.share.appPicture" })}
-                    css={css`
-                        padding: 10px 40px 20px;
-                    `}
-                >
-                    <PhoneAndroidIcon />
-                    <ArrowForwardIcon />
-                    <PhoneAndroidIcon />
-                </TransferPicture>
-                <div
-                    css={css`
-                        ${textCss};
-                        margin: 0 30px 50px;
-                    `}
-                >
-                    {intl.formatMessage({ id: "share_app_with_friend" })}
-                </div>
-                <Button
-                    onClick={shareApk}
-                    css={css`
-                        margin-bottom: 70px;
-                        padding: 12px;
-                        border-radius: 5px;
-                        background-color: ${Color.bloomRed};
-                        color: white;
-                        text-transform: none;
-                        &:hover {
-                            background-color: ${Color.bloomRed};
-                        }
-                    `}
-                >
-                    {intl.formatMessage({ id: "share" })}
-                </Button>
-                <div
-                    css={css`
-                        color: ${Color.primary};
-                    `}
-                >
-                    {intl.formatMessage({ id: "or" })}
-                </div>
-                <Button
-                    onClick={shareLink}
-                    css={css`
-                        margin-bottom: 50px;
-                        padding: 12px;
-                        color: ${Color.bloomRed};
-                        text-decoration: underline;
-                        text-transform: none;
-                    `}
-                >
-                    {intl.formatMessage({ id: "share_app_link" })}
-                </Button>
-                <Button
-                    onClick={props.onClose}
-                    css={css`
-                        align-self: flex-end;
-                        color: ${Color.bloomRed};
-                    `}
-                >
-                    {intl.formatMessage({ id: "cancel" })}
-                </Button>
+                <PhoneAndroidIcon />
+                <ArrowForwardIcon />
+                <PhoneAndroidIcon />
+            </TransferPicture>
+            <div
+                css={css`
+                    ${textCss};
+                    margin: 0 30px 50px;
+                `}
+            >
+                {intl.formatMessage({ id: "share_app_with_friend" })}
             </div>
-        </Dialog>
+            <Button
+                onClick={shareApk}
+                css={css`
+                    margin-bottom: 70px;
+                    padding: 12px;
+                    border-radius: 5px;
+                    background-color: ${Color.bloomRed};
+                    color: white;
+                    text-transform: none;
+                    &:hover {
+                        background-color: ${Color.bloomRed};
+                    }
+                `}
+            >
+                {intl.formatMessage({ id: "share" })}
+            </Button>
+            <div
+                css={css`
+                    color: ${Color.primary};
+                `}
+            >
+                {intl.formatMessage({ id: "or" })}
+            </div>
+            <Button
+                onClick={shareLink}
+                css={css`
+                    margin-bottom: 50px;
+                    padding: 12px;
+                    color: ${Color.bloomRed};
+                    text-decoration: underline;
+                    text-transform: none;
+                `}
+            >
+                {intl.formatMessage({ id: "share_app_link" })}
+            </Button>
+        </DialogColumn>
     );
 }
