@@ -21,10 +21,10 @@ dependencies {
 
 // SPIKE (BL-17544): the web bundle and Bloom Player go into the APK's assets under www/, which the AppOrigin module
 // serves at /www/, so the app does not copy them into its cache at each start. Run `vp run build` first.
-def generatedAssets = layout.buildDirectory.dir("generated/app-origin-assets")
+def generatedAssets = layout.buildDirectory.dir("generated/app-origin-assets").get().asFile
 def copyWebBundle = tasks.register("copyWebBundleToAssets", Sync) {
   from(file("${projectDir}/../../../../web/dist"))
-  into(generatedAssets.map { it.dir("www") })
+  into(new File(generatedAssets, "www"))
 }
 android.sourceSets.main.assets.srcDir(generatedAssets)
 tasks.named("preBuild") { dependsOn(copyWebBundle) }
