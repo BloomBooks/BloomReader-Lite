@@ -10,8 +10,15 @@ const releaseChannel = process.env.RELEASE_CHANNEL?.toLowerCase();
 // The languages that the web UI ships, from packages/web/src/l10n/languages.json.
 const uiLanguages = JSON.parse(readFileSync(new URL("../web/src/l10n/languages.json", import.meta.url), "utf8"));
 
+// The app's name until it is ready to replace the existing Bloom Reader (see "Release" in PLAN.md), and after.
+const PREVIEW_APP_NAME = "BR Preview";
+const RELEASE_APP_NAME = "Bloom Reader";
+const baseAppName = PREVIEW_APP_NAME;
+
 export default {
-    name: getAppName(),
+    name: baseAppName + getAppNameSuffix(),
+    // The app's name in the languages that translate it (see getAppNameLocales).
+    locales: getAppNameLocales(baseAppName, getAppNameSuffix()),
     // The slug names the team's Expo project, so it keeps the app's old name.
     slug: "bloom-reader-lite-mobile", // Used in Expo URLs or the project name in Expo Go, I think. I don't think it needs to vary based on release channel.
     version: "0.1.0",
@@ -73,26 +80,58 @@ export default {
     },
 };
 
+// What follows the app's name in a build that installs beside the store's (see getPackageIdentifier).
 // expo prebuild names the Xcode project after the app, without spaces; APP_NAME in .github/workflows/ios-simulator.yml
 // must match it.
-function getAppName() {
-    const baseAppName = "BR Preview";
+function getAppNameSuffix() {
     switch (releaseChannel) {
         case "developer":
-            return `${baseAppName} (Dev)`;
+            return " (Dev)";
         case "beta-internal":
-            return `${baseAppName} (Beta)`;
+            return " (Beta)";
         case "release-internal":
-            return `${baseAppName} (Release)`;
+            return " (Release)";
         case "alpha":
         case "beta":
         case "release":
         case undefined:
-            return baseAppName;
+            return "";
         default:
             console.warn("Unknown releaseChannel " + releaseChannel);
-            return baseAppName;
+            return "";
     }
+}
+
+/**
+ * The app's name, as Android shows it under the app's icon, in each language whose translation of the existing Bloom
+ * Reader's `app_name` differs from "Bloom Reader", keyed by the language tags that Android matches the device's
+ * language with: the shipped languages and their aliases, as the web UI matches them. Each is the existing Bloom
+ * Reader's translation, from its strings in packages/web/src/l10n/existing-bloom-reader, followed by `suffix`.
+ *
+ * Those translations are of "Bloom Reader", so they apply only once the app is called that. Until then the app is
+ * "BR Preview" in every language, so that it can be told apart from the existing Bloom Reader on a phone that has both,
+ * and this gives undefined. Android only: iOS would need `CFBundleDisplayName` as well.
+ */
+export function getAppNameLocales(appName, suffix) {
+    if (appName !== RELEASE_APP_NAME) return undefined;
+    const translatedName = (tag) => {
+        const strings = readFileSync(
+            new URL(`../web/src/l10n/existing-bloom-reader/${tag}.xml`, import.meta.url),
+            "utf8",
+        );
+        return strings.match(/<string name="app_name">([^<]*)<\/string>/)?.[1].trim();
+    };
+    const tags = [
+        ...uiLanguages.languages.map(({ tag }) => [tag, tag]),
+        // "in" is Android's old code for Indonesian, which Expo writes for "id" by itself.
+        ...Object.entries(uiLanguages.aliases).filter(([alias]) => alias !== "in"),
+    ];
+    const locales = {};
+    for (const [androidTag, uiTag] of tags) {
+        const name = translatedName(uiTag);
+        if (name && name !== RELEASE_APP_NAME) locales[androidTag] = { android: { app_name: name + suffix } };
+    }
+    return locales;
 }
 
 // The shipped languages and their aliases. "in" is Android's old code for Indonesian, which iOS calls "id".
