@@ -315,7 +315,7 @@ describe("sharing", () => {
 
     test("shareBundle bundles the files of the books and shelves that the ids name, and gives its result", async () => {
         sharing.shareBundle.mockResolvedValueOnce({ cancelled: true });
-        const { client } = hostAndPage(vi.fn(), vi.fn(), withShelf);
+        const { client } = hostAndPage(vi.fn(), () => withShelf);
         await expect(
             client.methods.shareBundle({
                 bookIds: [bookA, bookWithoutThumbnail],
