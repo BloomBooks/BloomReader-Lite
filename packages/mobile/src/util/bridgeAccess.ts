@@ -59,6 +59,23 @@ export function bridgeAccess(
     return isBloomLibrary(url) ? "library" : "none";
 }
 
+/** Bloom Player's page in the web root folder, which the book list shows in a frame. */
+const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
+
+/**
+ * The top page after the app's WebView reports a navigation to `url`. An old Android System WebView reports the
+ * navigations of frames too, so while a book is open, Bloom Player's page loading in its frame leaves the top page
+ * as it was; otherwise the book list would lose its access to the bridge.
+ */
+export function topPageAfterNavigation(
+    topPageUrl: string,
+    url: string,
+    webRootFolder: string,
+    readerOpen: boolean
+): string {
+    return readerOpen && pathInFolder(url, webRootFolder) === BLOOM_PLAYER_PAGE ? topPageUrl : url;
+}
+
 /** Whether the app handles a bridge message for this method from a page with this access. */
 export function mayHandle(access: BridgeAccess, method: unknown): boolean {
     if (access === "full") return true;

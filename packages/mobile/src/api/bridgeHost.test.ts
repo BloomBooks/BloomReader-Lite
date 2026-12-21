@@ -62,7 +62,7 @@ vi.mock("../util/FileUtil", () => ({
     findHtmFile: () => "The Moon & the Cap.htm",
 }));
 
-const { bridgeHandlers, bridgeEventHandlers } = await import("./api");
+const { appPageEnded, bridgeHandlers, bridgeEventHandlers } = await import("./api");
 const { bookIdFor } = await import("./bookIds");
 const { createWebViewHostTransport } = await import("./webViewHostTransport");
 
@@ -205,6 +205,15 @@ test("openBook starts the book's reading time and marks a book open, once the bo
     await client.methods.bookClosed();
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
+});
+
+test("when the app's page process ends with a book open, the book's reading report is sent, no book is open, and WiFi receiving stops", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    appPageEnded();
+    expect(readingReport.bookClosed).toHaveBeenCalledOnce();
+    expect(services.reader.open).toBe(false);
+    expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
 });
 
 test("Bloom Player's analytics events and reading progress reach the reading report", async () => {

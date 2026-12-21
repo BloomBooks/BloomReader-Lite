@@ -27,6 +27,21 @@ import { bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 export type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
 
+/** Sends the open book's reading report, and marks no book open. */
+function closeBook() {
+    readingReport.bookClosed();
+    reader.open = false;
+}
+
+/**
+ * What the host does when the page process of the app's WebView ends, before a new WebView loads the book list afresh:
+ * the open book, if any, is closed, with its reading report, and the screen that receives books over WiFi is gone.
+ */
+export function appPageEnded() {
+    wifiReceiver.stop();
+    closeBook();
+}
+
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
  * @param getCollection Gives the collection as it is when a request arrives (getCurrentCollection in
@@ -56,10 +71,7 @@ export function bridgeHandlers(
         storePageData: async ({ bookId, key, value }) => pageData.store(bookPathFor(bookId), key, value),
         trackEvent: ({ event, params }) => readingReport.send(event, params),
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
-        bookClosed: () => {
-            readingReport.bookClosed();
-            reader.open = false;
-        },
+        bookClosed: closeBook,
         getBookCollection: () => frontendCollection(getCollection()),
         getAppVersion: () => ({ version: appVersion() }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),

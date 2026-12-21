@@ -12,8 +12,7 @@ import {
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
-import { readingReport } from "./analytics/appAnalytics";
-import { bridgeEventHandlers, bridgeHandlers } from "./api/api";
+import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
@@ -34,6 +33,7 @@ import {
 } from "./models/BookCollection";
 import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
+import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
@@ -196,9 +196,7 @@ export const WebviewHost: FunctionComponent = () => {
 
     // A new WebView loads the book list afresh, with no book open and no screen that receives books over WiFi.
     const appWebViewEnded = useCallback(() => {
-        wifiReceiver.stop();
-        readingReport.bookClosed();
-        reader.open = false;
+        appPageEnded();
         replaceAppWebView();
     }, []);
 
@@ -250,7 +248,12 @@ export const WebviewHost: FunctionComponent = () => {
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
-                    topPageUrl.current = event.url;
+                    topPageUrl.current = topPageAfterNavigation(
+                        topPageUrl.current,
+                        event.url,
+                        Locations.WebRootFolder,
+                        reader.open
+                    );
                 }}
                 onLoadEnd={() => {
                     // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in

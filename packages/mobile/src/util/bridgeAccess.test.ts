@@ -3,6 +3,7 @@ import {
     BridgeAccess,
     bridgeAccess,
     mayHandle,
+    topPageAfterNavigation,
 } from "./bridgeAccess";
 
 const iosWebRoot =
@@ -128,5 +129,17 @@ describe("mayHandle", () => {
         ["none", "consoleLog", false],
     ])("%s access, %s: %s", (access, method, expected) => {
         expect(mayHandle(access, method)).toBe(expected);
+    });
+});
+
+describe("topPageAfterNavigation", () => {
+    const web = androidWebRoot;
+    test("while a book is open, Bloom Player's page loading in its frame leaves the book list as the top page", () => {
+        expect(topPageAfterNavigation(bookList(web), bloomPlayer(web), web, true)).toBe(bookList(web));
+    });
+    test("any other page that the WebView reports becomes the top page", () => {
+        expect(topPageAfterNavigation(bookList(web), bloomPlayer(web), web, false)).toBe(bloomPlayer(web));
+        expect(topPageAfterNavigation(bookList(web), `${web}/other.htm`, web, true)).toBe(`${web}/other.htm`);
+        expect(topPageAfterNavigation(bloomPlayer(web), bookList(web), web, true)).toBe(bookList(web));
     });
 });
