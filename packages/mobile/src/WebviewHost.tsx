@@ -5,7 +5,6 @@ import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
 import { FunctionComponent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-    bloomPlayerDeliveryScript,
     ToBloomPlayerMessage,
 } from "@shared/toBackend/bloomPlayerMessages";
 import { AppState, BackHandler, StyleSheet, ToastAndroid, View } from "react-native";
@@ -31,7 +30,7 @@ import { createDownloadService } from "./storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "./storage/lostBooks";
 import { createFileOpener } from "./storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "./storage/wifiReceive";
-import { backAction, opensInDeviceBrowser, screenAt } from "./util/Screen";
+import { backAction, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { createUrlSafely } from "./util/UrlUtil";
 import { WebviewUtil } from "./util/WebviewUtil";
@@ -54,7 +53,6 @@ export const WebviewHost: FunctionComponent = () => {
     const webviewRef = bloomContext.activeWebviewRef;
     const libraryRef = useRef<WebView<object>>(null);
 
-    const [activeUrl, setActiveUrl] = useState(WEB_BUNDLE_PATH); // The URL that the app's WebView shows
     // Bloom Library, while it is open: the page it opened at, and what its WebView last reported.
     const [library, setLibrary] = useState<{
         url: string;
@@ -341,9 +339,6 @@ export const WebviewHost: FunctionComponent = () => {
                 //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
                 allowingReadAccessToURL={Locations.CacheFolder}
                 mediaPlaybackRequiresUserAction={false}
-                onNavigationStateChange={(event: WebViewNavigation) =>
-                    setActiveUrl(event.url)
-                }
                 // A page that loads shows no drawer, and so no screen that receives books over WiFi.
                 onLoadStart={() => {
                     setDrawerOpen(false);

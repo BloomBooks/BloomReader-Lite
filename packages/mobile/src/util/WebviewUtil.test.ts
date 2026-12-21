@@ -26,6 +26,7 @@ function fakePage(protocol: string) {
             },
         },
         postMessage: ownPostMessage,
+        bloomReaderPostToNative: undefined as ((data: unknown) => void) | undefined,
         ParentProxy: undefined as
             | { postMessage: (data: string) => void }
             | undefined,
@@ -41,14 +42,16 @@ describe("the script injected before a page loads", () => {
     test("a string message from the app's page reaches native unchanged", () => {
         const page = fakePage("file:");
         const message = JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" });
-        page.window.postMessage(message);
+        // SPIKE (player frame): the page's transport posts with the function that the script gives it.
+        page.window.bloomReaderPostToNative?.(message);
+        expect(page.window.postMessage).toBe(page.ownPostMessage);
         expect(page.received).toEqual([wrapped(message)]);
     });
 
     test("an object message from the app's page reaches native as JSON", () => {
         const page = fakePage("file:");
         const message = { messageType: "backButtonClicked" };
-        page.window.postMessage(message);
+        page.window.bloomReaderPostToNative?.(message);
         expect(page.received).toEqual([wrapped(JSON.stringify(message))]);
     });
 
