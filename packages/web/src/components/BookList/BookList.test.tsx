@@ -414,6 +414,23 @@ describe("a book open in Bloom Player's frame", () => {
         error.mockRestore();
     });
 
+    test("Bloom Player gets back what the book's pages stored even when its window's console is out of reach", async () => {
+        reading.getPageData.mockResolvedValue({ pageData: { "p2.answer": "B" } });
+        Object.defineProperty(frameWindow, "console", {
+            get: () => {
+                throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
+            },
+        });
+        const reported = vi.fn((event: ErrorEvent) => event.preventDefault());
+        window.addEventListener("error", reported);
+        await openMoon();
+        await act(async () => frame()!.dispatchEvent(new Event("load")));
+        window.removeEventListener("error", reported);
+        expect(postedToBloomPlayer()).toEqual([
+            { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
+        ]);
+    });
+
     test("Bloom Player pauses when the app goes to the background, which hides the page, and resumes when it returns", async () => {
         await openMoon();
         let state: DocumentVisibilityState = "hidden";
