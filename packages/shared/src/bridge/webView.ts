@@ -67,10 +67,14 @@ export function createWebViewPageTransport(
  * redefine `location`. It is ES2016, which the oldest Android System WebView that the app supports (Chrome 54) parses.
  */
 export function webViewDeliveryScript(message: string): string {
+    return `if (window.location.protocol === "file:" && window.bloomReader && typeof window.bloomReader.receive === "function") { window.bloomReader.receive(${scriptStringLiteral(message)}); }
+${SCRIPT_LAST_LINE}`;
+}
+
+/** The text as a JavaScript string literal, which nothing in the text can end. */
+export function scriptStringLiteral(text: string): string {
     // JSON is valid JavaScript since ES2019, and these two characters are the reason it was not before.
-    const literal = JSON.stringify(String(message))
+    return JSON.stringify(String(text))
         .replace(/\u2028/g, "\\u2028")
         .replace(/\u2029/g, "\\u2029");
-    return `if (window.location.protocol === "file:" && window.bloomReader && typeof window.bloomReader.receive === "function") { window.bloomReader.receive(${literal}); }
-${SCRIPT_LAST_LINE}`;
 }

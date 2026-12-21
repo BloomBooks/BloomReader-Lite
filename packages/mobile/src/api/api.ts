@@ -7,7 +7,10 @@ import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
-/** The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads. */
+/**
+ * The requests that WebviewHost answers itself, because they change what it shows or ask about its downloads, and
+ * `bookOpened`, which is told the file path of each book that openBook unpacks, the book that Bloom Player shows next.
+ */
 export type HostHandlers = Pick<
     Handlers,
     | "showBookList"
@@ -15,7 +18,7 @@ export type HostHandlers = Pick<
     | "cancelDownloads"
     | "showToast"
     | "setSelecting"
->;
+> & { bookOpened(bookPath: string): void };
 
 /**
  * The native host's answers to the frontend's requests (see the contract in packages/shared/src/bridge).
@@ -24,14 +27,14 @@ export type HostHandlers = Pick<
  */
 export function bridgeHandlers(
     getCollection: () => StoredCollection,
-    hostHandlers: HostHandlers
+    { bookOpened, ...hostMethods }: HostHandlers
 ): Handlers {
     const findBook = (bookId: string) => {
         const path = bookPathFor(bookId);
         return getCollection().books.find((book) => book.filepath === path);
     };
     return {
-        ...hostHandlers,
+        ...hostMethods,
         getBookCollection: () => frontendCollection(getCollection()),
         getThumbnail: async ({ bookId }) => {
             const thumbPath = findBook(bookId)?.thumbPath;
@@ -45,10 +48,10 @@ export function bridgeHandlers(
             await deleteBookOrShelf(book);
         },
         openBook: async ({ bookId }) => {
-            const unzippedBookFolder = await safeOpenBookForReading(
-                bookPathFor(bookId)
-            );
+            const bookPath = bookPathFor(bookId);
+            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
+            bookOpened(bookPath);
             // When it didn't have the file:// protocol, it generated "network error"
             return {
                 url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,

@@ -78,11 +78,13 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 | `sendAnalytics` and `updateBookProgressReport` go to Segment, with the read duration measured by the app | Not handled |
 | `reportBookProperties` locks the orientation for books that cannot rotate | Not handled. The app is locked to portrait in `app.config.js`. |
 | `showNavBar` and `hideNavBar` switch the system bars; the status bar is always hidden while reading | Not handled |
-| Sends `control` messages with `pause` and `resume` when the app leaves and returns | Not sent |
-| Serves the Andika fonts for requests under `/host/fonts/` | Not done |
-| Refuses requests for files outside the book and the player | The WebView may read any file |
+| Sends `control` messages with `pause` and `resume` when the app leaves and returns | The same, when the app goes to the background and when it becomes active again |
+| Serves the Andika fonts for requests under `/host/fonts/` | The same four Andika files. Android's WebView in this app cannot answer a request from code, so when the app starts it copies each file beside Bloom Player, to `bloom-player/host/fonts/`, under each of the eight names that the player asks for. |
+| Refuses requests for files outside the book and the player | The WebView may read any file. react-native-webview gives no hook for the requests of a page's images, scripts and fonts. |
 | `http` and `https` links in a book open in the device's browser | Done in `WebviewHost.tsx` |
-| Checks that the WebView is new enough (Chrome 54 or later), and shows a screen with instructions when it is not | Not done. The app runs in Chrome 54 and later, as the existing Bloom Reader does: `browserslist` in `packages/web/package.json` holds the versions, and the web build's `check-browser-support` step checks its output against them. |
+| Checks that the WebView is new enough, and shows a screen with instructions when it is not | The same test (`; wv)` and Chrome 54) and the same screen, with its text in the same languages. The app runs the test once, when it starts; the existing Bloom Reader also runs it as each book opens, on the same WebView. The app runs in Chrome 54 and later, as the existing Bloom Reader does: `browserslist` in `packages/web/package.json` holds the versions, and the web build's `check-browser-support` step checks its output against them. |
+| Stores no page data for bloom-player | Keeps what bloom-player stores for each book's pages, and gives it back when the book opens again (see "Deliberate differences") |
+| A book that cannot be opened shows nothing, and the reader stays open | Says "Unable to open book" and stays on the book list (see "Deliberate differences") |
 
 ### Bloom Library and downloads
 
@@ -138,3 +140,6 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 - A tap outside the rows ends a selection, as Back does. The existing Bloom Reader ends its action mode only through Back, the bar's close control, or by removing the last selected item. A tap on the empty part of the list does nothing there.
 - Deleting a book also deletes its thumbnail and the unpacked copy of the book opened last, which is made again when a book is opened. The existing Bloom Reader leaves the cached thumbnail in `.thumbs`. Nothing else uses them once the book is gone.
 - A book with no thumbnail shows the Material icon `LocalFloristOutlined`, where the existing Bloom Reader draws its own Bloom icon outline. This project adds no icon image files, and the repository holds no SVG of the Bloom icon.
+- The app keeps, for each book, what bloom-player's activities store for their pages (`storePageData`, such as a quiz's answers), and gives it back in `restorePageData` when the book opens again, also after the app restarts. The existing Bloom Reader handles neither message, so its quizzes start empty each time. bloom-player sends the data for its host to keep, and the card for this work asked for it.
+- A book that cannot be opened says "Unable to open book" (the existing Bloom Reader's `failed_to_open_book`, which that app never shows) and the book list stays. The existing Bloom Reader logs the error and leaves an empty reader open.
+- When the app cannot prepare the book list or bloom-player as it starts, it says "Bloom Reader could not start. Close it and open it again." in place of the book list. The existing Bloom Reader has no such step; this app's WebView would otherwise show an empty page.

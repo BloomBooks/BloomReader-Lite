@@ -7,6 +7,10 @@
         "message": "{title} added or updated",
         "description": "A short message when a book has arrived from Bloom Library. {title} is the book's title. The existing Bloom Reader shows this text in English only."
     },
+    "app.startup.failed": {
+        "message": "Bloom Reader could not start. Close it and open it again.",
+        "description": "Shown on a screen of its own, in place of the book list, when the app could not prepare the book list or the book reader as it started. The existing Bloom Reader has no such message."
+    },
     "app.bookList.downloadFailed": {
         "message": "A problem occurred while downloading that book.",
         "description": "A short message when a book from Bloom Library could not be downloaded. The existing Bloom Reader shows this text in English only."
