@@ -17,6 +17,7 @@ import {
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import type { FileImport } from "bloom-reader-shared/dist/bridge/contract";
+import { shareSelection } from "bloom-reader-shared/dist/books/sharing";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import {
     FunctionComponent,
@@ -28,12 +29,14 @@ import {
 } from "react";
 import { FormattedMessage, IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
+import { showToast } from "../../api/showToast";
 import { playArrivalSound } from "../arrivalSound";
 import { BloomReaderAppBar } from "./AppBar";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
 import { DownloadBar } from "./DownloadBar";
 import { SelectionAppBar } from "./SelectionAppBar";
+import { ShareBooksDialog } from "./ShareBooksDialog";
 import { ShelfAppBar } from "./ShelfAppBar";
 import { ShelfListItem } from "./ShelfListItem";
 import { useLongPress } from "./useLongPress";
@@ -42,12 +45,6 @@ import { useShelfPath } from "./useShelfPath";
 /** A key for a row. A shelf's id comes from its file and a book's from the backend, so the two could be equal. */
 function itemKey(item: BookOrShelf): string {
     return `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
-}
-
-function showToast(message: string) {
-    backend()
-        .methods.showToast({ message })
-        .catch((e) => console.warn("Could not show a message.", e));
 }
 
 /** The one message that says why a file that another app sent, or that the user picked, was not added. */
@@ -108,6 +105,13 @@ function onBookUnpacked(bookIndexUrl: string) {
     window.location.href = readUri;
 }
 
+/** Stops the bundle that the backend is writing to share, if any. */
+function stopBundle() {
+    backend()
+        .methods.cancelShareBundle()
+        .catch((e) => console.warn("Could not cancel sharing.", e));
+}
+
 /** Tells the native host, so that Android's Back button ends the selection instead of leaving the app. */
 function reportSelecting(selecting: boolean) {
     backend()
@@ -131,6 +135,15 @@ export const BookList: FunctionComponent = () => {
     const selecting = selectedKeys.length > 0;
     // The book or shelf that the "Delete from device?" dialog asks about, while it is open.
     const [itemToDelete, setItemToDelete] = useState<BookOrShelf>();
+    // Whether a bundle is being written to share, while the dialog with Cancel shows.
+    const [sharingBundle, setSharingBundle] = useState(false);
+    // The request for that bundle: a new object for each, so that one that ends after Cancel neither closes the dialog
+    // of a later one nor stops its bundle. A ref, because only the request's own callbacks read it.
+    const bundleRequest = useRef<object | undefined>(undefined);
+    const setBundleRequest = (request: object | undefined) => {
+        bundleRequest.current = request;
+        setSharingBundle(request !== undefined);
+    };
 
     const [bookCollection, setBookCollection] = useState<BookCollection>(
         emptyBookCollection()
@@ -349,19 +362,63 @@ export const BookList: FunctionComponent = () => {
             setSelectedKeys([...selectedKeys, key]);
     };
 
-    // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
-    // what the host was told by the book list's last page.
-    useEffect(() => reportSelecting(selecting), [selecting]);
+    // The selected books and shelves, in the order that they were selected.
+    const selectedItems = selectedKeys.flatMap((key) => list.filter((item) => itemKey(item) === key));
+    const selectedItem = selectedItems.length === 1 ? selectedItems[0] : undefined;
 
-    // An effect, because Back is pressed in the native host, outside React. It subscribes again when the dialog opens
+    // Share ends the selection, as in the existing Bloom Reader. One book is shared as its file, and anything else as
+    // a bundle, with a dialog while it is written.
+    const share = () => {
+        endSelection();
+        const toShare = shareSelection(selectedItems, bookCollection);
+        if (toShare.kind === "book") {
+            backend()
+                .methods.shareBook({
+                    bookId: toShare.book.id,
+                    dialogTitle: intl.formatMessage({ id: "shareBook" }, { 1: toShare.book.title }),
+                })
+                .catch((e) => console.warn("Could not share the book.", e));
+            return;
+        }
+        const request = {};
+        setBundleRequest(request);
+        backend()
+            .methods.shareBundle({
+                bookIds: toShare.bookIds,
+                shelfIds: toShare.shelfIds,
+                dialogTitle: intl.formatMessage({ id: "share_books_via" }),
+            })
+            .catch((e) => {
+                console.warn("Could not share the books.", e);
+                if (bundleRequest.current !== request) return;
+                showToast(intl.formatMessage({ id: "failed_to_share_books" }));
+                // A request that timed out leaves the backend writing, so it is stopped, lest the share sheet show later.
+                stopBundle();
+            })
+            .finally(() => {
+                if (bundleRequest.current === request) setBundleRequest(undefined);
+            });
+    };
+    const cancelSharing = () => {
+        setBundleRequest(undefined);
+        stopBundle();
+    };
+
+    // An effect, because the native host is outside React. On mount it says that nothing is selected, which clears
+    // what the host was told by the book list's last page. While a bundle is written, the host is told that books are
+    // selected too, so that Back cancels it.
+    useEffect(() => reportSelecting(selecting || sharingBundle), [selecting, sharingBundle]);
+
+    // An effect, because Back is pressed in the native host, outside React. It subscribes again when a dialog opens
     // or closes, because Back then closes the dialog and leaves the selection, as Back does in the existing Bloom Reader.
     useEffect(
         () =>
             backend().on("endSelection", () => {
-                if (itemToDelete) setItemToDelete(undefined);
+                if (sharingBundle) cancelSharing();
+                else if (itemToDelete) setItemToDelete(undefined);
                 else endSelection();
             }),
-        [itemToDelete, endSelection]
+        [itemToDelete, endSelection, sharingBundle, cancelSharing]
     );
 
     // An effect, because the native host is outside React. On mount it says whether the page that loaded shows a shelf.
@@ -428,11 +485,6 @@ export const BookList: FunctionComponent = () => {
     // const host = "https://dev-alpha.bloomlibrary.org";
     const libraryUrl = host + "/app-hosted-v1/langs";
 
-    const selectedItem =
-        selectedKeys.length === 1
-            ? list.find((item) => itemKey(item) === selectedKeys[0])
-            : undefined;
-
     return (
         <>
             <div
@@ -448,6 +500,7 @@ export const BookList: FunctionComponent = () => {
                 {selecting ? (
                     <SelectionAppBar
                         onClose={endSelection}
+                        onShare={share}
                         // As in the existing Bloom Reader, Delete is offered only while one item is selected.
                         onDelete={
                             selectedItem
@@ -486,6 +539,7 @@ export const BookList: FunctionComponent = () => {
                 <DownloadBar />
             </div>
 
+            {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

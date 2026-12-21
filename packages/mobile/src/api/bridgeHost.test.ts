@@ -3,12 +3,19 @@ import type { StoredCollection } from "@shared/books/storedCollection";
 import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
-import { afterEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
-const { thumbnails, deleteBookOrShelf, openURL } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
+    sharing: {
+        shareBook: vi.fn((_path: string, _title: string) => {}),
+        shareBundle: vi.fn(async (_paths: string[], _title: string) => ({ cancelled: false })),
+        cancelBundle: vi.fn(),
+        shareApp: vi.fn(async (_title: string) => {}),
+        shareText: vi.fn(async (_options: unknown) => {}),
+    },
 }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
@@ -23,6 +30,7 @@ vi.mock("../storage/BookStorage", () => ({
     safeOpenBookForReading: async (path: string) =>
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
+vi.mock("../storage/sharing", () => ({ sharing }));
 vi.mock("../util/FileUtil", () => ({
     findHtmFile: () => "The Moon & the Cap.htm",
 }));
@@ -286,3 +294,68 @@ test.each(["javascript:alert(1)", "file:///books/a.bloompub", "bloomlibrary.org"
         expect(openURL).not.toHaveBeenCalled();
     }
 );
+
+describe("sharing", () => {
+    const shelf = {
+        id: "animals",
+        label: [{ en: "Animals" }],
+        color: "ffcc00",
+        tags: [],
+        filepath: "file:///books/Animals.bloomshelf",
+        modifiedAt: 1,
+    };
+    const withShelf = { ...storedCollection, shelves: [shelf] };
+    beforeEach(() => Object.values(sharing).forEach((fn) => fn.mockClear()));
+
+    test("shareBook shares the file of the book that the id names", async () => {
+        const { client } = hostAndPage();
+        await client.methods.shareBook({ bookId: bookA, dialogTitle: "Share A" });
+        expect(sharing.shareBook.mock.calls).toEqual([["file:///books/a.bloompub", "Share A"]]);
+    });
+
+    test("shareBundle bundles the files of the books and shelves that the ids name, and gives its result", async () => {
+        sharing.shareBundle.mockResolvedValueOnce({ cancelled: true });
+        const { client } = hostAndPage(vi.fn(), () => withShelf);
+        await expect(
+            client.methods.shareBundle({
+                bookIds: [bookA, bookWithoutThumbnail],
+                shelfIds: ["animals"],
+                dialogTitle: "Share Books via",
+            })
+        ).resolves.toEqual({ cancelled: true });
+        expect(sharing.shareBundle.mock.calls).toEqual([
+            [
+                [
+                    "file:///books/a.bloompub",
+                    "file:///books/no-thumbnail.bloompub",
+                    "file:///books/Animals.bloomshelf",
+                ],
+                "Share Books via",
+            ],
+        ]);
+    });
+
+    test("shareBook and shareBundle with an id that the collection lacks get an error and share nothing", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const { client } = hostAndPage();
+        await expect(
+            client.methods.shareBook({ bookId: "file:///books/a.bloompub", dialogTitle: "t" })
+        ).rejects.toMatchObject({ code: "handler-error" });
+        await expect(
+            client.methods.shareBundle({ bookIds: [bookA], shelfIds: ["animals"], dialogTitle: "t" })
+        ).rejects.toMatchObject({ code: "handler-error" });
+        expect(sharing.shareBook).not.toHaveBeenCalled();
+        expect(sharing.shareBundle).not.toHaveBeenCalled();
+    });
+
+    test("cancelShareBundle, shareApp and shareText reach the sharing", async () => {
+        const { client } = hostAndPage();
+        await client.methods.cancelShareBundle();
+        await client.methods.shareApp({ dialogTitle: "Share App via" });
+        const text = { text: "Read", subject: "Bloom Reader", dialogTitle: "Share Link via" };
+        await client.methods.shareText(text);
+        expect(sharing.cancelBundle).toHaveBeenCalledOnce();
+        expect(sharing.shareApp.mock.calls).toEqual([["Share App via"]]);
+        expect(sharing.shareText.mock.calls).toEqual([[text]]);
+    });
+});

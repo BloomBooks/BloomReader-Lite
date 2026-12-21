@@ -21,6 +21,8 @@ export default async function startupTasks(): Promise<void> {
     console.log("startupTasks(): starting.");
 
     emptyDownloadsFolder();
+    // The files that sharing made, which the apps they were shared with have had time to read.
+    safeUnlink(Locations.ShareFolder);
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
     await allFinished([
         loadWebBundleAsync(),
