@@ -35,27 +35,25 @@ const THUMBS_DIR = Locations.ThumbsFolder;
 export const OPEN_BOOK_DIR = Path.join(Locations.CacheFolder, "currentbook"); // BR-Android uses "currentbook", BR-RN used "openBook";
 
 /**
- * Caches the book's thumbnail and reads what the collection stores about it.
- * @param onMeta Is given the book's meta.json, for what the collection does not store.
+ * Caches the book's thumbnail and reads what the collection stores about it. It gives the book's meta.json too, for
+ * what the collection does not store.
  */
 export async function importBookFile(
-    filepath: string,
-    onMeta?: (meta: BookMeta) => void
-): Promise<StoredBook> {
+    filepath: string
+): Promise<{ book: StoredBook; meta: BookMeta }> {
     const tmpBookPath = await extractBookToTmp(filepath);
     try {
         const thumbPath = await saveThumbnail(tmpBookPath, filepath);
         const meta = parseBookMeta(
             await new File(tmpBookPath, "meta.json").text()
         );
-        onMeta?.(meta);
         const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
         const fileInfo = new File(filepath).info();
         if (!fileInfo.exists) {
             throw new Error("File does not exist: " + filepath);
         }
         const modifiedAt = fileInfo.modificationTime ?? 0;
-        return storedBook({ filepath, meta, features, thumbPath, modifiedAt });
+        return { book: storedBook({ filepath, meta, features, thumbPath, modifiedAt }), meta };
     } finally {
         // Also when the book cannot be read, so that a bad book leaves no copy in the cache.
         safeUnlink(tmpBookPath);

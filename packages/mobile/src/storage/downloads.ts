@@ -5,6 +5,7 @@ import {
 } from "@shared/books/downloadNames";
 import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
+import type { BookMeta } from "@shared/books/bookMeta";
 import type { Book, BookOrShelf, Shelf } from "@shared/models/BookOrShelf";
 import type { DownloadTask } from "expo-file-system";
 import { track } from "../analytics/analytics";
@@ -24,11 +25,8 @@ export type DownloadDevice = {
     bookPathFor: (fileName: string) => string;
     /** Downloads the file to the path given, as downloadBookFile does. */
     download: typeof downloadBookFile;
-    /**
-     * Puts the downloaded book into the collection, and gives the book as the frontend sees it.
-     * @param sourcePage The Bloom Library page that asked for the download, for the analytics event.
-     */
-    addBook: (bookPath: string, sourcePage?: string) => Promise<Book>;
+    /** Puts the downloaded book into the collection, and gives the book as the frontend sees it, with its meta.json. */
+    addBook: (bookPath: string) => Promise<{ book: Book; meta: BookMeta }>;
     /** The path of the shelf file for a name from downloadFileName. */
     shelfPathFor: (fileName: string) => string;
     /** Puts the downloaded shelf into the collection, and gives the shelf as the frontend sees it. */
@@ -41,9 +39,7 @@ const device: DownloadDevice = {
         return Path.join(Locations.BooksFolder, `${fileName}.bloompub`);
     },
     download: downloadBookFile,
-    // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
-    addBook: (bookPath, sourcePage) =>
-        addBookFile(bookPath, (meta) => track(...downloadBook(meta, sourcePage ?? ""))),
+    addBook: addBookFile,
     shelfPathFor: (fileName) => {
         ensureFolder(Locations.BooksFolder);
         return Path.join(Locations.BooksFolder, `${fileName}.bloomshelf`);
@@ -91,11 +87,14 @@ export function createDownloadService(
             emit({ downloads: downloads(), failed: true });
             return;
         }
-        // A book is told the page that asked for it, when that page is known.
+        const addDownloadedBook = async (path: string) => {
+            const { book, meta } = await addBook(path);
+            // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
+            track(...downloadBook(meta, sourcePage ?? ""));
+            return book;
+        };
         const [pathFor, add]: [(name: string) => string, (path: string) => Promise<BookOrShelf>] =
-            isShelfDownload(url)
-                ? [shelfPathFor, addShelf]
-                : [bookPathFor, sourcePage ? (path) => addBook(path, sourcePage) : addBook];
+            isShelfDownload(url) ? [shelfPathFor, addShelf] : [bookPathFor, addDownloadedBook];
         const filePath = pathFor(fileName);
         const entry: Running = {
             title: titleFromFileName(fileName),

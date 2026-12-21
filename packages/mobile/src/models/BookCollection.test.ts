@@ -12,7 +12,10 @@ const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unl
         deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
         importBookFile: vi.fn(async (filepath: string) => {
             if (filepath.includes("bad")) throw new Error("not a zip");
-            return { filepath, title: "The Moon and the Cap" };
+            return {
+                book: { filepath, title: "The Moon and the Cap" },
+                meta: { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" },
+            };
         }),
         importShelfFile: vi.fn(async (filepath: string) => ({
             filepath,
@@ -126,22 +129,16 @@ test("returns the imported book even when saving the collection fails", async ()
     expect(collection.books).toEqual([sampleBook]);
 });
 
-test("gives the book's meta.json to a caller that asks, once the book is stored, and not for a book that cannot be read", async () => {
-    const meta = { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" };
-    importBookFile.mockImplementationOnce(async (filepath: string, onMeta?: (m: typeof meta) => void) => {
-        onMeta?.(meta);
-        return { filepath, title: meta.title };
+test("gives the book's meta.json once the book is stored", async () => {
+    const imported = await importBookToCollection(sampleBook.filepath);
+
+    expect(imported.meta).toEqual({
+        title: "The Moon and the Cap",
+        allTitles: {},
+        bloomdVersion: 1,
+        bookInstanceId: "a1",
     });
-    const onAdded = vi.fn((_meta: unknown) =>
-        expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([sampleBook])
-    );
-
-    await importBookToCollection(sampleBook.filepath, onAdded);
-    expect(onAdded.mock.calls).toEqual([[meta]]);
-
-    onAdded.mockClear();
-    await expect(importBookToCollection("file:///Books/bad.bloompub", onAdded)).rejects.toThrow();
-    expect(onAdded).not.toHaveBeenCalled();
+    expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([sampleBook]);
 });
 
 test("importing a file that the collection holds under another spelling of its path replaces that book", async () => {

@@ -25,6 +25,8 @@ const SHELF_LIST_KEY = KEY_PREFIX + "shelves";
 
 interface StoredCollectionWithNewBook extends StoredCollection {
     newBook: StoredBook;
+    /** The new book's meta.json, for what the collection does not store. */
+    meta: BookMeta;
 }
 
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
@@ -36,34 +38,19 @@ export function syncCollectionAndFetch(): Promise<StoredCollection> {
     });
 }
 
-/**
- * Reads a book file into the collection, and gives the collection with the book.
- * @param onAdded Is given the book's meta.json once the book is in the collection.
- */
-export function importBookToCollection(
-    filepath: string,
-    onAdded?: (meta: BookMeta) => void
-): Promise<StoredCollectionWithNewBook> {
+/** Reads a book file into the collection, and gives the collection with the book, once it is stored. */
+export function importBookToCollection(filepath: string): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
         const path = asStoredPaths([filepath], stored)[0];
-        let meta: BookMeta | undefined;
-        // Only a caller that asks is given meta.json.
-        const book = onAdded
-            ? await BookStorage.importBookFile(path, (m) => (meta = m))
-            : await BookStorage.importBookFile(path);
+        const { book, meta } = await BookStorage.importBookFile(path);
         const collection = mergeIntoCollection(stored, {
             books: [book],
             shelves: [],
         });
         await writeCollection(collection);
-
-        if (meta) onAdded?.(meta);
-        return {
-            ...collection,
-            newBook: book,
-        };
+        return { ...collection, newBook: book, meta };
     });
 }
 
@@ -149,7 +136,7 @@ async function collectionFromFolderFiles(
             continue;
         try {
             if (isBookFile(filePath))
-                newItems.books.push(await BookStorage.importBookFile(filePath));
+                newItems.books.push((await BookStorage.importBookFile(filePath)).book);
             else if (isShelfFile(filePath))
                 newItems.shelves.push(
                     await BookStorage.importShelfFile(filePath)

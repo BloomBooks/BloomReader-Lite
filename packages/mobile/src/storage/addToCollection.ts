@@ -8,15 +8,12 @@ import {
 } from "../models/BookCollection";
 
 /**
- * Puts a book file in the books folder into the collection, and gives the book as the frontend sees it.
- * @param onAdded Is given the book's meta.json once the book is in the collection.
+ * Puts a book file in the books folder into the collection, and gives the book as the frontend sees it, with its
+ * meta.json, once the book is in the collection.
  */
-export async function addBookFile(
-    path: string,
-    onAdded?: (meta: BookMeta) => void
-): Promise<Book> {
-    const { newBook } = await importBookToCollection(path, onAdded);
-    return bookForFrontend(newBook, bookIdFor(newBook.filepath));
+export async function addBookFile(path: string): Promise<{ book: Book; meta: BookMeta }> {
+    const { newBook, meta } = await importBookToCollection(path);
+    return { book: bookForFrontend(newBook, bookIdFor(newBook.filepath)), meta };
 }
 
 /** Puts a shelf file in the books folder into the collection, and gives the shelf as the frontend sees it. */

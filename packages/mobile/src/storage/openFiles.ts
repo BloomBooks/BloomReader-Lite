@@ -79,7 +79,7 @@ const device: ImportDevice = {
         await new File(path).move(new File(savedPath), { overwrite: true });
         return savedPath;
     },
-    addBook: addBookFile,
+    addBook: async (path) => (await addBookFile(path)).book,
     addShelf: addShelfFile,
     remove: safeUnlink,
 };
