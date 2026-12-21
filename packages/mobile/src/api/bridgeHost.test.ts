@@ -3,7 +3,6 @@ import type { StoredCollection } from "@shared/books/storedCollection";
 import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
-import type { StoredCollection } from "@shared/books/storedCollection";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
 const { thumbnails, deleteBookOrShelf, openURL } = vi.hoisted(() => ({

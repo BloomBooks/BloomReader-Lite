@@ -62,7 +62,7 @@ export function bridgeHandlers(
         },
         // Deletes what is on the shelf too, as the existing Bloom Reader does.
         deleteShelf: async ({ shelfId }) => {
-            const shelf = bookCollection.shelves.find((s) => s.id === shelfId);
+            const shelf = getCollection().shelves.find((s) => s.id === shelfId);
             if (!shelf) throw new Error("The shelf is not in the collection.");
             await deleteBookOrShelf(shelf);
         },
