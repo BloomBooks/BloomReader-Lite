@@ -151,7 +151,7 @@ export const contract = {
             params: z.void(),
             result: downloadsSchema,
         },
-        /** Stops every download from Bloom Library that is running. Each sends `downloadCancelled`. */
+        /** Stops every download from Bloom Library that is running. Each sends `downloadsChanged` as it stops. */
         cancelDownloads: {
             params: z.void(),
             result: z.void(),
@@ -345,25 +345,19 @@ export const contract = {
             result: z.void(),
         },
     },
-    /**
-     * Each download event carries `downloads`, the downloads still running after it, which is all that the progress
-     * bar shows. A backend sends `downloadProgress` as bytes arrive and then one of the other three for each download.
-     */
     backendEvents: {
         collectionChanged: bookCollectionSchema,
-        downloadProgress: z.object({ downloads: downloadsSchema }),
         /**
-         * The book, or the shelf, is in the collection, as a new item or in place of the copy that it had. Bloom
-         * Library can deliver a .bloomshelf file as well as books.
+         * The downloads from Bloom Library changed: one started, made progress or ended. `downloads` is the downloads
+         * still running, which is all that the progress bar shows. A download that ended by putting its book, or its
+         * shelf, in the collection (as a new item or in place of the copy that it had) gives it as `added`. One that
+         * failed, and left no file behind, has `failed`. One that was cancelled, and left no file behind, has neither.
          */
-        downloadDone: z.object({
-            item: z.union([bookSchema, shelfSchema]),
+        downloadsChanged: z.object({
             downloads: downloadsSchema,
+            added: z.union([bookSchema, shelfSchema]).optional(),
+            failed: z.literal(true).optional(),
         }),
-        /** The download failed and left no file behind. */
-        downloadFailed: z.object({ downloads: downloadsSchema }),
-        /** The download was cancelled and left no file behind. */
-        downloadCancelled: z.object({ downloads: downloadsSchema }),
         /**
          * Android's Back button was pressed while the book list said that it handles Back (see `setHandlesBack`): the
          * list closes the newest of its dialogs, drawer, selection and shelf.

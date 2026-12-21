@@ -200,8 +200,8 @@ describe("selecting", () => {
     });
 
     test("a long press ends the highlight of the book that arrived last", () => {
-        send("downloadDone", {
-            item: spider,
+        send("downloadsChanged", {
+            added: spider,
             downloads: { titles: [], progress: 0 },
         });
         const highlighted = () =>

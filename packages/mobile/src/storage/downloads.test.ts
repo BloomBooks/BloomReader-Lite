@@ -14,7 +14,7 @@ vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
 import {
     createDownloadService,
     DownloadDevice,
-    EmitDownloadEvent,
+    EmitDownloadsChanged,
 } from "./downloads";
 
 /** A download that the test finishes, fails or reports progress for. */
@@ -27,7 +27,7 @@ type FakeDownload = {
 };
 
 let running: FakeDownload[];
-let events: [string, unknown][];
+let events: Parameters<EmitDownloadsChanged>[0][];
 let addBook: ReturnType<typeof vi.fn<DownloadDevice["addBook"]>>;
 let addShelf: ReturnType<typeof vi.fn<DownloadDevice["addShelf"]>>;
 let service: ReturnType<typeof createDownloadService>;
@@ -49,9 +49,9 @@ beforeEach(() => {
     events = [];
     addBook = vi.fn(async (bookPath: string) => book(bookPath));
     addShelf = vi.fn(async (shelfPath: string) => shelf(shelfPath));
-    const emit = ((event, params) => {
-        events.push([event, params]);
-    }) as EmitDownloadEvent;
+    const emit: EmitDownloadsChanged = (params) => {
+        events.push(params);
+    };
     service = createDownloadService(emit, {
         bookPathFor: (fileName) => `file:///books/${fileName}.bloompub`,
         download: (_url, bookPath, onProgress, onTaskCreated) =>
@@ -92,10 +92,10 @@ function shelf(shelfPath: string): Shelf {
 /** Lets the service handle what a fake download did. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("a download reports its progress in whole percents, then puts the book in the collection and sends downloadDone", async () => {
+test("a download reports its progress in whole percents, then puts the book in the collection and sends it as added", async () => {
     const done = service.start("https://example.org/b/Spider+Book.bloompub");
     expect(events).toEqual([
-        ["downloadProgress", { downloads: { titles: ["Spider Book"], progress: 0 } }],
+        { downloads: { titles: ["Spider Book"], progress: 0 } },
     ]);
 
     // The server has not said how long the file is.
@@ -104,46 +104,40 @@ test("a download reports its progress in whole percents, then puts the book in t
     // Still 25 percent.
     running[0].progress(51, 200);
     expect(events.slice(1)).toEqual([
-        ["downloadProgress", { downloads: { titles: ["Spider Book"], progress: 0.25 } }],
+        { downloads: { titles: ["Spider Book"], progress: 0.25 } },
     ]);
 
     running[0].finish();
     await done;
     expect(running[0].bookPath).toBe("file:///books/Spider+Book.bloompub");
     expect(addBook).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
-    expect(events.at(-1)).toEqual([
-        "downloadDone",
-        {
-            item: book("file:///books/Spider+Book.bloompub"),
+    expect(events.at(-1)).toEqual({
+            added: book("file:///books/Spider+Book.bloompub"),
             downloads: { titles: [], progress: 0 },
-        },
-    ]);
+        });
 });
 
-test("a download that fails sends downloadFailed and adds no book", async () => {
+test("a download that fails sends that it failed and adds no book", async () => {
     const done = service.start("https://example.org/b/Spider.bloompub");
     running[0].fail();
     await done;
     expect(addBook).not.toHaveBeenCalled();
-    expect(events.at(-1)).toEqual([
-        "downloadFailed",
-        { downloads: { titles: [], progress: 0 } },
-    ]);
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
 });
 
-test("a book that downloads but cannot be added sends downloadFailed", async () => {
+test("a book that downloads but cannot be added sends that it failed", async () => {
     addBook.mockRejectedValueOnce(new Error("Not a book"));
     const done = service.start("https://example.org/b/Spider.bloompub");
     running[0].finish();
     await done;
-    expect(events.at(-1)?.[0]).toBe("downloadFailed");
+    expect(events.at(-1)?.failed).toBe(true);
 });
 
-test("a URL that names no file sends downloadFailed and downloads nothing", async () => {
+test("a URL that names no file sends that it failed and downloads nothing", async () => {
     await service.start("https://example.org/b/");
     expect(running).toEqual([]);
     expect(events).toEqual([
-        ["downloadFailed", { downloads: { titles: [], progress: 0 } }],
+        { downloads: { titles: [], progress: 0 }, failed: true },
     ]);
 });
 
@@ -151,10 +145,7 @@ test("several downloads show the average of their progress, and Cancel stops the
     const first = service.start("https://example.org/b/Spider.bloompub");
     const second = service.start("https://example.org/b/Moon.bloompub");
     running[0].progress(50, 100);
-    expect(events.at(-1)).toEqual([
-        "downloadProgress",
-        { downloads: { titles: ["Spider", "Moon"], progress: 0.25 } },
-    ]);
+    expect(events.at(-1)).toEqual({ downloads: { titles: ["Spider", "Moon"], progress: 0.25 } });
     // What a book list that loads now is told.
     expect(service.getDownloads()).toEqual({
         titles: ["Spider", "Moon"],
@@ -167,8 +158,8 @@ test("several downloads show the average of their progress, and Cancel stops the
     expect(running.map((d) => d.cancelled)).toEqual([true, true]);
     expect(addBook).not.toHaveBeenCalled();
     expect(events.slice(-2)).toEqual([
-        ["downloadCancelled", { downloads: { titles: [], progress: 0 } }],
-        ["downloadCancelled", { downloads: { titles: [], progress: 0 } }],
+        { downloads: { titles: [], progress: 0 } },
+        { downloads: { titles: [], progress: 0 } },
     ]);
 });
 
@@ -183,23 +174,20 @@ test("Cancel leaves alone a book whose file has already arrived", async () => {
     addedBook(book("file:///books/Spider.bloompub"));
     await done;
     expect(running[0].cancelled).toBe(false);
-    expect(events.at(-1)?.[0]).toBe("downloadDone");
+    expect(events.at(-1)?.added).toBeDefined();
 });
 
-test("a .bloomshelf download is saved as a shelf, put in the collection as a shelf, and sent in downloadDone", async () => {
+test("a .bloomshelf download is saved as a shelf, put in the collection as a shelf, and sent as added", async () => {
     const done = service.start("https://example.org/b/Animals.bloomshelf");
     running[0].finish();
     await done;
     expect(running[0].bookPath).toBe("file:///books/Animals.bloomshelf");
     expect(addShelf).toHaveBeenCalledWith("file:///books/Animals.bloomshelf");
     expect(addBook).not.toHaveBeenCalled();
-    expect(events.at(-1)).toEqual([
-        "downloadDone",
-        {
-            item: shelf("file:///books/Animals.bloomshelf"),
+    expect(events.at(-1)).toEqual({
+            added: shelf("file:///books/Animals.bloomshelf"),
             downloads: { titles: [], progress: 0 },
-        },
-    ]);
+        });
 });
 
 test("a book is told the Bloom Library page that asked for its download, which its analytics event names", async () => {

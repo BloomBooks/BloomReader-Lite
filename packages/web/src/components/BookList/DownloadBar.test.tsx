@@ -1,7 +1,4 @@
-import type {
-    BackendEventName,
-    Downloads,
-} from "bloom-reader-shared/dist/bridge/contract";
+import type { Downloads } from "bloom-reader-shared/dist/bridge/contract";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
@@ -55,8 +52,8 @@ async function showBar() {
     );
 }
 
-function send(event: BackendEventName, downloads: Downloads) {
-    act(() => listeners.get(event)!({ downloads }));
+function send(downloads: Downloads, ended: object = {}) {
+    act(() => listeners.get("downloadsChanged")!({ downloads, ...ended }));
 }
 
 const progressBar = () => container.querySelector('[role="progressbar"]');
@@ -68,25 +65,29 @@ test("with no download running, there is no bar", async () => {
 
 test("one download shows its title and its progress in whole percents", async () => {
     await showBar();
-    send("downloadProgress", { titles: ["Spider Book"], progress: 0.426 });
+    send({ titles: ["Spider Book"], progress: 0.426 });
     expect(container.textContent).toContain("Downloading Spider Book");
     expect(progressBar()?.getAttribute("aria-valuenow")).toBe("42");
 });
 
 test("several downloads show one bar for them all", async () => {
     await showBar();
-    send("downloadProgress", { titles: ["Spider", "Moon"], progress: 0.5 });
+    send({ titles: ["Spider", "Moon"], progress: 0.5 });
     expect(container.textContent).toContain("Downloading books");
     expect(container.textContent).not.toContain("Spider");
     expect(progressBar()?.getAttribute("aria-valuenow")).toBe("50");
 });
 
-test.each(["downloadDone", "downloadFailed", "downloadCancelled"] as const)(
-    "the bar goes when %s leaves no download running",
-    async (event) => {
+test.each([
+    ["added its book", { added: { id: "book-1", title: "Spider" } }],
+    ["failed", { failed: true }],
+    ["was cancelled", {}],
+])(
+    "the bar goes when a download that %s leaves no download running",
+    async (_, ended) => {
         await showBar();
-        send("downloadProgress", { titles: ["Spider"], progress: 0.3 });
-        send(event, { titles: [], progress: 0 });
+        send({ titles: ["Spider"], progress: 0.3 });
+        send({ titles: [], progress: 0 }, ended);
         expect(container.innerHTML).toBe("");
     }
 );
@@ -103,14 +104,14 @@ test("an answer to the bar's question that comes after a download event does not
         new Promise<Downloads>((resolve) => (answer = resolve))
     );
     await showBar();
-    send("downloadDone", { titles: [], progress: 0 });
+    send({ titles: [], progress: 0 });
     await act(async () => answer({ titles: ["Spider"], progress: 0.9 }));
     expect(container.innerHTML).toBe("");
 });
 
 test("Cancel asks the backend to cancel the downloads", async () => {
     await showBar();
-    send("downloadProgress", { titles: ["Spider"], progress: 0.1 });
+    send({ titles: ["Spider"], progress: 0.1 });
     const cancel = [...container.querySelectorAll("button")].find(
         (button) => button.textContent === "Cancel"
     );

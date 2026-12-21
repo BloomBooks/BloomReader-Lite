@@ -153,8 +153,8 @@ export const WebviewHost: FunctionComponent = () => {
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
     const [downloads] = useState(() =>
-        createDownloadService((event, params) => {
-            sendEvent(transport, event, params);
+        createDownloadService((params) => {
+            sendEvent(transport, "downloadsChanged", params);
             setDownloading(params.downloads.titles.length > 0);
         })
     );

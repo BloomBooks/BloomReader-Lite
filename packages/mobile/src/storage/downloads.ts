@@ -15,17 +15,8 @@ import { Path } from "../util/Path";
 import { addBookFile, addShelfFile } from "./addToCollection";
 import { downloadBookFile } from "./downloadBook";
 
-type DownloadEvent =
-    | "downloadProgress"
-    | "downloadDone"
-    | "downloadFailed"
-    | "downloadCancelled";
-
-/** Sends a download event of the bridge contract to the frontend. Each carries the downloads still running. */
-export type EmitDownloadEvent = <E extends DownloadEvent>(
-    event: E,
-    params: BackendEventParams<E> & { downloads: Downloads }
-) => void;
+/** Sends the contract's `downloadsChanged` event to the frontend. */
+export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged">) => void;
 
 /** What the download service needs from the device. Tests give it a fake. */
 export type DownloadDevice = {
@@ -70,12 +61,11 @@ type Running = {
 /**
  * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
  * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at once, as in the existing
- * Bloom Reader, and cancelling stops them all. Each download sends `downloadProgress` as bytes arrive, then
- * `downloadDone`, `downloadFailed` or `downloadCancelled`. A download that does not finish leaves no file behind
- * (see downloadBookFile).
+ * Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it starts, as bytes arrive
+ * and as it ends. A download that does not finish leaves no file behind (see downloadBookFile).
  */
 export function createDownloadService(
-    emit: EmitDownloadEvent,
+    emit: EmitDownloadsChanged,
     { bookPathFor, download, addBook, shelfPathFor, addShelf }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
@@ -98,7 +88,7 @@ export function createDownloadService(
         const fileName = downloadFileName(url);
         if (!fileName) {
             console.warn(`[downloads] ${url} names no file.`);
-            emit("downloadFailed", { downloads: downloads() });
+            emit({ downloads: downloads(), failed: true });
             return;
         }
         // A book is told the page that asked for it, when that page is known.
@@ -113,7 +103,7 @@ export function createDownloadService(
             cancelled: false,
         };
         running.add(entry);
-        emit("downloadProgress", { downloads: downloads() });
+        emit({ downloads: downloads() });
 
         let item: BookOrShelf | undefined;
         try {
@@ -128,7 +118,7 @@ export function createDownloadService(
                     // The bar shows whole percents, so a smaller step is not worth a message.
                     if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
                     entry.progress = progress;
-                    emit("downloadProgress", { downloads: downloads() });
+                    emit({ downloads: downloads() });
                 },
                 (task) => {
                     entry.task = task;
@@ -142,9 +132,9 @@ export function createDownloadService(
             }
         }
 
-        if (item) emit("downloadDone", { item, downloads: downloads() });
-        else if (entry.cancelled) emit("downloadCancelled", { downloads: downloads() });
-        else emit("downloadFailed", { downloads: downloads() });
+        if (item) emit({ downloads: downloads(), added: item });
+        else if (entry.cancelled) emit({ downloads: downloads() });
+        else emit({ downloads: downloads(), failed: true });
     }
 
     /** Stops every download that is running. */

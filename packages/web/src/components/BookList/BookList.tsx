@@ -340,12 +340,11 @@ export const BookList: FunctionComponent = () => {
     useEffect(() => {
         const client = backend();
         const unsubscribe = [
-            client.on("downloadDone", ({ item }) => arrive(item)),
-            client.on("downloadFailed", () =>
-                showToast(
-                    intl.formatMessage({ id: "app.bookList.downloadFailed" })
-                )
-            ),
+            client.on("downloadsChanged", ({ added, failed }) => {
+                if (added) arrive(added);
+                else if (failed)
+                    showToast(intl.formatMessage({ id: "app.bookList.downloadFailed" }));
+            }),
             client.on("fileReceived", importReceivedFile),
             client.on("oldBloomFolderBooksAdded", takeArrivedBook),
         ];
@@ -353,7 +352,7 @@ export const BookList: FunctionComponent = () => {
     }, [intl, arrive, importReceivedFile, takeArrivedBook]);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
-    // after its downloadDone, so this waits for its row, which may be on a shelf that the user opens later.
+    // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.
     useEffect(() => {
         const key = scrollToKey.current;
         if (!key) return;

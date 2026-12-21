@@ -38,13 +38,7 @@ export const DownloadBar: FunctionComponent = () => {
             heardEvent = true;
             setDownloads(downloads);
         };
-        const unsubscribe = [
-            client.on("downloadProgress", show),
-            client.on("downloadDone", show),
-            client.on("downloadFailed", show),
-            client.on("downloadCancelled", show),
-        ];
-        return () => unsubscribe.forEach((stop) => stop());
+        return client.on("downloadsChanged", show);
     });
 
     if (titles.length === 0) return null;

@@ -272,8 +272,8 @@ test("a shelf is named in the device's language, though the UI shows another, an
 });
 
 test("a shelf that is downloaded is highlighted", () => {
-    send("downloadDone", {
-        item: shelf("animals", "Animals", "ffcc00"),
+    send("downloadsChanged", {
+        added: shelf("animals", "Animals", "ffcc00"),
         downloads: { titles: [], progress: 0 },
     });
     const row = shelfRow("animals").firstElementChild!;
@@ -281,8 +281,8 @@ test("a shelf that is downloaded is highlighted", () => {
 });
 
 test("a book downloaded onto a shelf scrolls into view when that shelf is opened", () => {
-    send("downloadDone", {
-        item: book("book-elephant", "Elephant", ["bookshelf:animals"]),
+    send("downloadsChanged", {
+        added: book("book-elephant", "Elephant", ["bookshelf:animals"]),
         downloads: { titles: [], progress: 0 },
     });
     const scrollTo = window.scrollTo as ReturnType<typeof vi.fn>;
