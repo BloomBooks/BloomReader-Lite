@@ -9,6 +9,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import android.webkit.MimeTypeMap
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
 
@@ -21,7 +22,7 @@ import java.io.InputStream
  *   for (as the existing Bloom Reader's ReaderWebViewClient does)
  * - /www/: the web bundle and Bloom Player, from the APK's assets (www/, which build.gradle copies from
  *   packages/web/dist), or else from the cache's www folder that StartupTasks fills
- * - /book/: the open book (the cache's currentbook folder)
+ * - /book/: the open book (the cache's currentbook folder), with Range requests answered, so audio and video can seek
  * - /thumbs/: the books' thumbnails (the documents folder's thumbs folder)
  * Any other path on the origin gets a 404, so it never reaches the network. Requests to other hosts are left to the
  * WebView.
@@ -65,15 +66,15 @@ class AppOriginModule : Module() {
         .addPathHandler("/www/bloom-player/host/fonts/") { path -> font(context, path) }
         .addPathHandler("/www/") { path -> bundledWeb(context, path) }
         .addPathHandler("/www/", WebViewAssetLoader.InternalStoragePathHandler(context, File(context.cacheDir, "www")))
-        .addPathHandler("/book/", WebViewAssetLoader.InternalStoragePathHandler(context, File(context.cacheDir, "currentbook")))
         .addPathHandler("/thumbs/", WebViewAssetLoader.InternalStoragePathHandler(context, File(context.filesDir, "thumbs")))
         .build()
+      val bookFolder = File(context.cacheDir, "currentbook")
       RNCWebViewClient.setRequestInterceptor { _, request ->
         val url = request.url
-        if (url.host != HOST) {
-          null
-        } else {
-          loader.shouldInterceptRequest(url) ?: notFound()
+        when {
+          url.host != HOST || url.scheme != "https" -> null
+          url.path?.startsWith("/book/") == true -> bookFile(bookFolder, url.path!!.removePrefix("/book/"), request.requestHeaders)
+          else -> loader.shouldInterceptRequest(url) ?: notFound()
         }
       }
     }
@@ -90,7 +91,7 @@ class AppOriginModule : Module() {
       "html" to "text/html", "htm" to "text/html", "js" to "text/javascript", "mjs" to "text/javascript",
       "css" to "text/css", "json" to "application/json", "svg" to "image/svg+xml", "png" to "image/png",
       "jpg" to "image/jpeg", "jpeg" to "image/jpeg", "gif" to "image/gif", "webp" to "image/webp",
-      "mp3" to "audio/mpeg", "mp4" to "video/mp4", "woff" to "font/woff", "woff2" to "font/woff2",
+      "mp3" to "audio/mpeg", "mp4" to "video/mp4", "webm" to "video/webm", "txt" to "text/plain", "woff" to "font/woff", "woff2" to "font/woff2",
       "ttf" to "font/ttf", "otf" to "font/otf",
     )
 
@@ -110,6 +111,69 @@ class AppOriginModule : Module() {
       } catch (e: IOException) {
         null
       }
+    }
+
+    private val RANGE = Regex("""bytes=(\d*)-(\d*)""")
+
+    /**
+     * A file of the open book. WebViewAssetLoader's handlers see only the path, so they cannot answer a Range request,
+     * and without one the WebView cannot seek in audio or video. This answers it with 206 and the part asked for.
+     * @param relativePath The decoded path under /book/, which may hold ".." (for example from "..%2F").
+     */
+    private fun bookFile(folder: File, relativePath: String, headers: Map<String, String>): WebResourceResponse {
+      val root = folder.canonicalFile
+      val file = File(root, relativePath).canonicalFile
+      if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return notFound()
+      val length = file.length()
+      val mime = mimeType(file.name)
+      val rangeHeader = headers.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
+      val match = rangeHeader?.let { RANGE.matchEntire(it.trim()) }
+      if (match == null) {
+        return WebResourceResponse(mime, null, 200, "OK",
+          mapOf("Accept-Ranges" to "bytes", "Content-Length" to length.toString()), FileInputStream(file))
+      }
+      val (first, last) = match.destructured
+      val start: Long
+      val end: Long
+      if (first.isEmpty()) {
+        start = maxOf(0L, length - (last.toLongOrNull() ?: 0L))
+        end = length - 1
+      } else {
+        start = first.toLong()
+        end = minOf(last.toLongOrNull() ?: (length - 1), length - 1)
+      }
+      if (start > end || start >= length) {
+        return WebResourceResponse(mime, null, 416, "Range Not Satisfiable",
+          mapOf("Content-Range" to "bytes */$length"), null)
+      }
+      val stream = FileInputStream(file)
+      stream.channel.position(start)
+      return WebResourceResponse(mime, null, 206, "Partial Content",
+        mapOf(
+          "Accept-Ranges" to "bytes",
+          "Content-Range" to "bytes $start-$end/$length",
+          "Content-Length" to (end - start + 1).toString(),
+        ),
+        BoundedInputStream(stream, end - start + 1))
+    }
+
+    /** Reads at most `remaining` bytes of `inner`. */
+    private class BoundedInputStream(private val inner: InputStream, private var remaining: Long) : InputStream() {
+      override fun read(): Int {
+        if (remaining <= 0) return -1
+        val b = inner.read()
+        if (b >= 0) remaining--
+        return b
+      }
+
+      override fun read(buffer: ByteArray, offset: Int, count: Int): Int {
+        if (remaining <= 0) return -1
+        val n = inner.read(buffer, offset, minOf(count.toLong(), remaining).toInt())
+        if (n > 0) remaining -= n
+        return n
+      }
+
+      override fun close() = inner.close()
     }
 
     private fun font(context: Context, path: String): WebResourceResponse? {
