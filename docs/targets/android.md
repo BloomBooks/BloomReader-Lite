@@ -35,7 +35,7 @@ The table describes master on 2026-12-22, after [PR 76](https://github.com/Bloom
 | Right-to-left layout for Dari and Pashto | Deferred | Until before release. |
 | Translations of the app's name | Deferred | Until before release, with the real name. |
 | Moving the books that the existing Bloom Reader holds on a phone into this app | Deferred | Until this app is about to replace it. |
-| Updates over the air | Not built | `expo-updates` is configured, but the app does not check for updates. Whether to use them is open. |
+| Updates over the air | Not built | `expo-updates` is configured, but the app does not check for updates. Whether to use them is open. A build's runtime version is a fingerprint of its native code, so a later update could reach only the builds that it fits. |
 | Crash reports of the app's own | Deferred | Google Play reports crashes. |
 
 ## How this app differs from the existing Bloom Reader
@@ -218,7 +218,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | Restart ends the process and schedules a new start. | The same. | Matched. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/mobile/src/util/restartApp.ts` |
 | (No such step.) | "Bloom Reader could not start…" when the app cannot prepare its pages. | Kept: better; the WebView would otherwise show an empty page. | [PR 52](https://github.com/BloomBooks/BloomReader-Lite/pull/52) |
 | Serves the Andika fonts, and refuses requests for files outside the book and the player. | The same on Android, from the app's own origin. On iOS the fonts are copied beside Bloom Player once per app version, and the WebView may read any file in the cache. | Matched on Android; iOS postponed (needs a scheme handler; [ios.md](ios.md)). | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `modules/app-origin` |
-| No updates over the air. | `expo-updates` is configured, but builds do not check for an update as they start; whether to ship updates over the air, and the runtime version policy, are not decided. | Postponed, needs research. | [decisions.md](../decisions.md#over-the-air-updates) |
+| No updates over the air. | `expo-updates` is configured, but builds do not check for an update as they start; whether to ship updates over the air is not decided. The runtime version is a fingerprint of the native code. | Postponed, needs research. | [decisions.md](../decisions.md#over-the-air-updates) |
 
 ### How it is built
 
