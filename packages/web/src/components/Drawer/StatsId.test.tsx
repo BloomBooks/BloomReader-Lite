@@ -20,7 +20,6 @@ vi.mock("../../api/backend", () => ({
             getAppVersion,
             sendReadingStats: async () => ({ allSent: true }),
             getStatsId,
-            showsLocationCheck: async () => ({ shown: false }),
             setStatsId,
         },
         on: () => () => {},
@@ -100,12 +99,15 @@ test("without a Stats ID, the last line is blank", async () => {
     expect(lines()[1].textContent?.trim()).toBe("");
 });
 
-test("a backend that sends no reading stats gets only the Stats ID line", async () => {
+test("a backend that sends no analytics, as on iOS, gets neither the reading stats line nor the Stats ID line", async () => {
     getAppVersion.mockResolvedValue({ version: "3.4.0", features: [] });
     getStatsId.mockResolvedValue({ statsId: { project: "Ghana", device: "tab-7" } });
     await openDrawer();
-    await until(() => lines()[1].textContent === "Stats ID: tab-7 (Ghana)");
-    expect(document.querySelector(".MuiDrawer-paper")!.textContent).not.toContain("reading stats");
+    await until(() => document.querySelector(".MuiDrawer-paper")!.textContent!.includes("About SIL"));
+    const text = document.querySelector(".MuiDrawer-paper")!.textContent;
+    expect(text).not.toContain("reading stats");
+    expect(text).not.toContain("Stats ID");
+    expect(getStatsId).not.toHaveBeenCalled();
 });
 
 test.each([0, 1])(

@@ -44,6 +44,9 @@ async function unpack(bytes: Uint8Array) {
             close: () => {
                 file.closed = true;
             },
+            remove: () => {
+                files.delete(name);
+            },
         };
     };
     const names = await unpackBundle(reader(bytes), createFile);
@@ -97,50 +100,106 @@ describe("unpackBundle", () => {
         );
     });
 
-    test("refuses a bundle that ends in the middle of an entry, after closing the file it was writing", async () => {
+    test("refuses a bundle that ends in the middle of an entry, after closing and removing the file it was writing", async () => {
         // Cut off in the middle of Big.bloompub, the last entry.
         const bundle = fixture("gnu-long-names.bloombundle");
         const files = new Map<string, boolean>();
+        const removed: string[] = [];
+        let unpacked: string[] = [];
         const truncated = bundle.subarray(0, bundle.length - 30000);
         await expect(
-            unpackBundle(reader(truncated), (name) => {
-                files.set(name, false);
-                return {
-                    write: async () => {},
-                    close: () => {
-                        files.set(name, true);
-                    },
-                };
-            })
+            unpackBundle(
+                reader(truncated),
+                (name) => {
+                    files.set(name, false);
+                    return {
+                        write: async () => {},
+                        close: () => {
+                            files.set(name, true);
+                        },
+                        remove: () => {
+                            expect(files.get(name)).toBe(true);
+                            removed.push(name);
+                        },
+                    };
+                },
+                (names) => {
+                    unpacked = names;
+                }
+            )
         ).rejects.toThrow("middle of an entry");
         expect(files.get("Big.bloompub")).toBe(true);
+        // Only the file cut off is removed, after it is closed, so that it takes no space from the files before it.
+        expect(removed).toEqual(["Big.bloompub"]);
+        // Each whole file is reported as it is written, and the one cut off is not.
+        expect(unpacked).not.toContain("Big.bloompub");
+        expect(unpacked).toContain("First Book.bloompub");
+    });
+
+    test("drops the name of a file cut off when an earlier entry of that name was whole, since its file is gone", async () => {
+        const bundle = new Uint8Array([
+            ...tarEntry("A.bloompub", "first a"),
+            ...tarEntry("B.bloompub", "b"),
+            // Says it holds 2000 bytes, but the archive ends after 10.
+            ...tarEntry("A.bloompub", "x".repeat(2000)).subarray(0, 512 + 10),
+        ]);
+        const files = new Set<string>();
+        let unpacked: string[] = [];
+        await expect(
+            unpackBundle(
+                reader(bundle),
+                (name) => {
+                    files.add(name);
+                    return { write: async () => {}, close: () => {}, remove: () => void files.delete(name) };
+                },
+                (names) => {
+                    unpacked = names;
+                }
+            )
+        ).rejects.toThrow("middle of an entry");
+        expect(unpacked).toEqual(["B.bloompub"]);
+        expect([...files]).toEqual(["B.bloompub"]);
     });
 
     test.each(["L", "x"])(
         "refuses a %s name entry too large to be a name, without reading it",
         async (type) => {
-            const block = new Uint8Array(512);
-            const put = (offset: number, text: string) =>
-                block.set(new TextEncoder().encode(text), offset);
-            put(0, "././@LongLink");
-            put(124, "77777777777"); // about 8 GB, in octal
-            put(156, type);
-            put(257, "ustar  ");
-            put(148, "        ");
-            const sum = block.reduce((total, byte) => total + byte, 0);
-            put(148, `${sum.toString(8).padStart(6, "0")}\0 `);
+            const block = tarHeader("././@LongLink", 0o77777777777, type); // about 8 GB
             const lengths: number[] = [];
             const read: ReadBytes = async (length) => {
                 lengths.push(length);
                 return lengths.length === 1 ? block : new Uint8Array(length);
             };
-            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {} }))).rejects.toThrow(
+            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {}, remove: () => {} }))).rejects.toThrow(
                 "too large"
             );
             expect(lengths).toEqual([512]);
         }
     );
 });
+
+/** A GNU tar header for an entry of this name, size and type. */
+function tarHeader(name: string, size: number, type: string): Uint8Array {
+    const block = new Uint8Array(512);
+    const put = (offset: number, text: string) => block.set(new TextEncoder().encode(text), offset);
+    put(0, name);
+    put(124, size.toString(8).padStart(11, "0"));
+    put(156, type);
+    put(257, "ustar  ");
+    put(148, "        ");
+    const sum = block.reduce((total, byte) => total + byte, 0);
+    put(148, `${sum.toString(8).padStart(6, "0")}\0 `);
+    return block;
+}
+
+/** A tar entry of a regular file, with its header and padding. */
+function tarEntry(name: string, content: string): Uint8Array {
+    const data = new TextEncoder().encode(content);
+    const entry = new Uint8Array(512 + Math.ceil(data.length / 512) * 512);
+    entry.set(tarHeader(name, data.length, "0"));
+    entry.set(data, 512);
+    return entry;
+}
 
 /** A file in memory, for packBundle, that records whether it was closed. */
 function entry(name: string, content: string | Uint8Array) {

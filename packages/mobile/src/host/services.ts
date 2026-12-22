@@ -1,11 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "@shared/books/arrivals";
 import { sendEvent } from "@shared/bridge/server";
-import { createPageDataStore } from "@shared/reader/pageData";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
-import { Locations } from "../constants/Locations";
 import { createReaderScreen } from "../reader/readerScreen";
+import { createBookReopener } from "../reader/reopenBook";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
@@ -39,9 +39,6 @@ export const lostBooks = createLostBooksFinder(lostBooksDevice(fileOpener.import
 /** The files that arrived without the book list asking, until it takes them. */
 export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
 
-/** What the activities in each book keep for their pages, such as a quiz's answers. */
-export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder);
-
 /** Shows a short message in the book list, where the existing Bloom Reader shows a toast. */
 export const showMessage = (text: string) => sendEvent(transport, "showMessage", { text });
 
@@ -53,6 +50,12 @@ export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, 
  * the page in the device's browser while one is.
  */
 export const reader = { open: false };
+
+/** Brings back the book that was open when Android ended the app's process in the background. */
+export const bookReopener = createBookReopener({
+    storage: AsyncStorage,
+    activityRecreated: () => bloomReaderAndroid?.activityRecreated() ?? false,
+});
 
 /** How the screen behaves while a book is open: its orientation and system bars. */
 export const readerScreen = createReaderScreen();

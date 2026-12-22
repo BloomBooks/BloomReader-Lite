@@ -7,7 +7,6 @@ export type BloomPlayerMessage =
     | UpdateBookProgressReportMessage
     | LogErrorMessage
     | BackButtonClickedMessage
-    | StorePageDataMessage
     | ReportBookPropertiesMessage
     | NavBarMessage;
 
@@ -41,16 +40,6 @@ export type BackButtonClickedMessage = {
 };
 
 /**
- * A value that an activity in the book, such as a quiz, keeps for its page. `key` names the page and the value, as
- * `p<page index>.<name>`. Bloom Player gets every value back in `restorePageData` when the book opens again.
- */
-export type StorePageDataMessage = {
-    messageType: "storePageData";
-    key: string;
-    value: unknown;
-};
-
-/**
  * What Bloom Player found about the book as its first page loaded: whether the book may turn with the device
  * (`canRotate`), and whether its pages are landscape. Bloom Player sends them in `params`.
  */
@@ -72,8 +61,7 @@ export const BLOOM_PLAYER_PAGE = "bloom-player/bloomplayer.htm";
 /** A message from the app to Bloom Player, which the app posts to Bloom Player's window as JSON. */
 export type ToBloomPlayerMessage =
     | { messageType: "control"; pause: true }
-    | { messageType: "control"; resume: true }
-    | { messageType: "restorePageData"; pageData: Record<string, unknown> };
+    | { messageType: "control"; resume: true };
 
 /**
  * Reads what Bloom Player posted: its JSON text, or an object. Gives undefined for a message that the app does not
@@ -109,10 +97,6 @@ export function readBloomPlayerMessage(posted: unknown): BloomPlayerMessage | un
         }
         case "logError":
             return { messageType, message: String(fields.message) };
-        case "storePageData":
-            return typeof fields.key === "string"
-                ? { messageType, key: fields.key, value: fields.value }
-                : undefined;
         case "sendAnalytics":
         case "updateBookProgressReport": {
             const { event, params } = fields;

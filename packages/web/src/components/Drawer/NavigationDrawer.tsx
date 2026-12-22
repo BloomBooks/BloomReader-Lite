@@ -30,7 +30,7 @@ import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
-import { UseThisFolderPicture } from "../UseThisFolderPicture";
+import { FolderAlert } from "../FolderAlert";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
@@ -76,8 +76,9 @@ interface DrawerItem {
 
 /**
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
- * features this app does not have yet are disabled. The items whose features the backend lacks are left out, as is the
- * line about the reading stats; until the backend has said which it has, they are left out too.
+ * features this app does not have yet are disabled. The items whose features the backend lacks are left out, as are the
+ * lines about the reading stats and the Stats ID on a backend that sends no analytics; until the backend has said which
+ * it has, they are left out too.
  *
  * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
  * closes the dialog that an item opened.
@@ -108,18 +109,6 @@ export const NavigationDrawer: FunctionComponent<{
             .methods.getAppVersion()
             .then(setAppInfo)
             .catch(warn("Could not get the app's version."));
-    }, [open]);
-    // Whether the build has "Check Location Analytics", once the backend has said.
-    const [showsLocationCheck, setShowsLocationCheck] = useState(false);
-    const askedForLocationCheck = useRef(false);
-    // An effect, because the build's kind is in the backend, outside React. The drawer asks the first time it opens.
-    useEffect(() => {
-        if (!open || askedForLocationCheck.current) return;
-        askedForLocationCheck.current = true;
-        backend()
-            .methods.showsLocationCheck()
-            .then((result) => setShowsLocationCheck(result.shown))
-            .catch(warn("Could not ask whether the drawer has Check Location Analytics."));
     }, [open]);
     const versionText =
         appVersion &&
@@ -240,17 +229,14 @@ export const NavigationDrawer: FunctionComponent<{
             action: findLostBooks,
         },
         // In English and without an icon, as in the existing Bloom Reader, which has it only in debug and alpha builds.
-        ...(showsLocationCheck
-            ? [
-                  {
-                      label: "Check Location Analytics",
-                      action: () =>
-                          backend()
-                              .methods.checkLocationAnalytics()
-                              .catch(warn("Could not check the location analytics.")),
-                  },
-              ]
-            : []),
+        {
+            label: "Check Location Analytics",
+            feature: "checkLocationAnalytics",
+            action: () =>
+                backend()
+                    .methods.checkLocationAnalytics()
+                    .catch(warn("Could not check the location analytics.")),
+        },
     ];
     const about: DrawerItem[] = [
         {
@@ -320,16 +306,19 @@ export const NavigationDrawer: FunctionComponent<{
                 <List>{itemsJsx(getBooks)}</List>
                 <Divider />
                 <List>{itemsJsx(about)}</List>
-                <Divider />
-                <List>
-                    <StatsLines
-                        readingStats={has("readingStats")}
-                        onTripleTap={() => {
-                            onClose();
-                            setDialog({ kind: "statsId" });
-                        }}
-                    />
-                </List>
+                {has("readingStats") && (
+                    <>
+                        <Divider />
+                        <List>
+                            <StatsLines
+                                onTripleTap={() => {
+                                    onClose();
+                                    setDialog({ kind: "statsId" });
+                                }}
+                            />
+                        </List>
+                    </>
+                )}
             </SwipeableDrawer>
             {dialog?.kind === "wifi" ? (
                 <ReceiveWifiDialog
@@ -349,13 +338,11 @@ export const NavigationDrawer: FunctionComponent<{
                     onOk={closeDialog}
                 />
             ) : dialog?.kind === "folderAlert" ? (
-                <MessageDialog
+                <FolderAlert
                     title={intl.formatMessage({ id: "select_bloom_directory" })}
                     message={dialog.message}
                     onOk={dismissDialog}
-                >
-                    <UseThisFolderPicture />
-                </MessageDialog>
+                />
             ) : (
                 dialog?.kind === "text" && (
                     <AboutDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />

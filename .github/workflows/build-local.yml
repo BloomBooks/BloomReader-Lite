@@ -69,11 +69,11 @@ jobs:
               run: vp update bloom-player --filter bloom-reader-web
               working-directory: ./
 
-            # Beta and release builds ship the bloom-player that packages/web/package.json chooses, as the existing Bloom
-            # Reader's production builds ship the one that its lockfile pins.
-            - name: "[${{ matrix.platform }}] Install the bloom-player that beta and release ship"
+            # Beta and release builds take bloom-player's newest release, its "latest" dist-tag, as BloomDesktop and Bloom
+            # Library do.
+            - name: "[${{ matrix.platform }}] Take the newest bloom-player release"
               if: startsWith(inputs.releaseChannel, 'beta') || startsWith(inputs.releaseChannel, 'release')
-              run: vp add "bloom-player@$(node -p "require('./packages/web/package.json').bloomPlayerForBetaAndRelease")" --filter bloom-reader-web
+              run: vp add bloom-player@latest --filter bloom-reader-web
               working-directory: ./
 
             - name: "[${{ matrix.platform }}] Build and check for compile errors"

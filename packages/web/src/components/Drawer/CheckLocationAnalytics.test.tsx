@@ -6,18 +6,17 @@ import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
-const { showsLocationCheck, checkLocationAnalytics } = vi.hoisted(() => ({
-    showsLocationCheck: vi.fn(async () => ({ shown: true })),
+const { getAppVersion, checkLocationAnalytics } = vi.hoisted(() => ({
+    getAppVersion: vi.fn(),
     checkLocationAnalytics: vi.fn(async () => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             setHandlesBack: async () => {},
-            getAppVersion: async () => androidAppVersion("3.4.0"),
+            getAppVersion,
             sendReadingStats: async () => ({ allSent: true }),
             getStatsId: async () => ({ statsId: null }),
-            showsLocationCheck,
             checkLocationAnalytics,
         },
         on: () => () => {},
@@ -31,7 +30,10 @@ let container: HTMLDivElement;
 let root: Root;
 
 async function openDrawer(shown: boolean) {
-    showsLocationCheck.mockResolvedValue({ shown });
+    const version = androidAppVersion("3.4.0");
+    getAppVersion.mockResolvedValue(
+        shown ? { ...version, features: [...version.features, "checkLocationAnalytics"] } : version
+    );
     checkLocationAnalytics.mockClear();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -82,7 +84,6 @@ test("in a build that has it, Check Location Analytics follows Find lost books, 
 
 test("in other builds the drawer has no such item", async () => {
     await openDrawer(false);
-    expect(showsLocationCheck).toHaveBeenCalled();
-    expect(labels()).toContain("Find lost books");
+    await until(() => labels().includes("Find lost books"));
     expect(labels()).not.toContain("Check Location Analytics");
 });

@@ -185,6 +185,13 @@ test("a book with the .htm file that opening a book looks for is accepted, even 
     expect(deleted).toContain(folder);
 });
 
+test("checking a book gives the bookInstanceId in its meta.json", async () => {
+    const folder = "file:///cache/import/3/unzipped/";
+    listings.set(folder, ["book.htm"]);
+    texts.set(`${folder}/meta.json`, JSON.stringify({ bookInstanceId: "owl-1" }));
+    await expect(checkBookFile("file:///cache/import/3/Owl.bloompub", folder)).resolves.toBe("owl-1");
+});
+
 test("a book that fails partway through unzipping leaves none of its files in the cache", async () => {
     const book = "file:///documents/Books/Damaged.bloompub";
     brokenZips.add(book);
