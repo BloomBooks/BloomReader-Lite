@@ -145,20 +145,8 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         [arrive, intl]
     );
 
-    // An effect, because the downloads and the files that other apps send arrive in the backend, outside React.
-    // DownloadBar shows how the downloads go, and their messages.
-    useEffect(() => {
-        const client = backend();
-        const unsubscribe = [
-            client.on("downloadsChanged", ({ added }) => {
-                if (!added) return;
-                playArrivalSound();
-                highlight(added);
-            }),
-            client.on("arrivalsWaiting", () => takeArrivals()),
-        ];
-        return () => unsubscribe.forEach((stop) => stop());
-    }, [highlight]);
+    // An effect, because the files that other apps send arrive in the backend, outside React.
+    useEffect(() => backend().on("arrivalsWaiting", () => takeArrivals()), []);
 
     // An effect, because it scrolls the page, outside React. A book that is new to the list arrives in the collection
     // after its downloadsChanged, so this waits for its row, which may be on a shelf that the user opens later.
@@ -182,6 +170,17 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         listRef,
         /** Highlights and scrolls to an item that arrived over WiFi, with a message. */
         announce,
+        /**
+         * Highlights and scrolls to an item that a download added, with the arrival sound. DownloadBar, which hears of
+         * the downloads, shows its message.
+         */
+        downloadAdded: useCallback(
+            (item: BookOrShelf) => {
+                playArrivalSound();
+                highlight(item);
+            },
+            [highlight]
+        ),
         /** Shows the system's file picker, and adds the file picked. */
         openFileFromDevice,
         /** Shows what a search for lost books found. */

@@ -360,6 +360,7 @@ test("once the page is gone, the events wait for the next page to listen", async
     service.listen();
     expect(events).toEqual([
         { downloads: { titles: [], progress: 0 }, added: book("file:///books/Spider.bloompub") },
+        { downloads: { titles: [], progress: 0 } },
     ]);
 });
 

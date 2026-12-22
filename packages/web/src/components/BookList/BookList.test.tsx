@@ -182,7 +182,7 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
     expect(scrollTo).toHaveBeenCalledOnce();
 });
 
-test("the list tells the backend that it listens for downloads once the strip and the highlight both listen, so both hear what the backend held back", async () => {
+test("a download that the backend held back until the list listened shows in the strip, with its sound and highlight", async () => {
     act(() => root.unmount());
     root = createRoot(container);
     listenToDownloads.mockClear().mockImplementationOnce(async () => {

@@ -158,16 +158,8 @@ export const BookList: FunctionComponent = () => {
         return backend().on("collectionChanged", setBookCollection);
     });
 
-    const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
+    const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
         useArrivals(list, reader !== undefined);
-    // An effect, because the downloads run in the backend, outside React, which holds back their events until the page
-    // listens (see the contract's `listenToDownloads`). It comes after useArrivals, and after DownloadBar's own effect
-    // (a child's effects run first), so that both listen for `downloadsChanged` before the backend sends what it held.
-    useMountEffect(() => {
-        backend()
-            .methods.listenToDownloads()
-            .catch(warn("Could not listen for the downloads."));
-    });
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
     // The offer to add the books in the existing Bloom Reader's Bloom folder, which shows once, on the app's first run,
@@ -356,6 +348,7 @@ export const BookList: FunctionComponent = () => {
                     </Button>
                 </div>
                 <DownloadBar
+                    onAdded={downloadAdded}
                     onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
                     reading={reader !== undefined}
                 />

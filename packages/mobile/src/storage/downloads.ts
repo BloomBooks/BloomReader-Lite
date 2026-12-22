@@ -85,15 +85,13 @@ export function createDownloadService(
     { pathFor, download, resume: findDownloads, check, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
-    /** The events that wait until the page listens, or undefined while it listens. */
+    /** The events of the downloads that ended while the page did not listen, or undefined while it listens. */
     let held: DownloadsChanged[] | undefined = [];
 
     function send(params: DownloadsChanged): void {
-        if (!held) return emit(params);
-        // Of the events that end no download, only the newest says anything that the page needs.
-        const last = held.at(-1);
-        if (last && !last.added && !last.failed) held.pop();
-        held.push(params);
+        if (!held) emit(params);
+        // While the page does not listen, only the end of a download says anything that `listen` cannot.
+        else if (params.added || params.failed) held.push(params);
     }
 
     const downloads = (): Downloads => {
@@ -189,10 +187,9 @@ export function createDownloadService(
     }
 
     /**
-     * Follows the downloads that the system ran on while the app was not following them, as the existing Bloom Reader
-     * does each time its screen comes back: one that still runs shows in the progress bar, one that ended while the
-     * app was not running is added now, and one that failed meanwhile says so. A download that this run of the app
-     * already follows is not followed twice. It returns once it has found them, without waiting for them to end.
+     * Follows the downloads that the system ran on while the app was not running, which the native host asks for as it
+     * starts: one that still runs shows in the progress bar, one that ended is added now, and one that failed says so.
+     * A download that this run of the app already follows is not followed twice.
      */
     async function resume(): Promise<void> {
         for (const found of await findDownloads()) {
@@ -205,9 +202,12 @@ export function createDownloadService(
         }
     }
 
-    /** The page listens: it gets what waited for it (see the contract's `listenToDownloads`), then each event as it happens. */
+    /**
+     * The page listens: it gets the end of each download that ended while it did not, then the downloads as they are,
+     * and from then on each event as it happens (see the contract's `listenToDownloads`).
+     */
     function listen(): void {
-        const waiting = held?.length ? held : [{ downloads: downloads() }];
+        const waiting = [...(held ?? []), { downloads: downloads() }];
         held = undefined;
         waiting.forEach(emit);
     }

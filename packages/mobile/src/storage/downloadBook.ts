@@ -107,8 +107,11 @@ export type FoundDownload = {
  */
 type Note = { url: string; sourcePage?: string; arrived?: true };
 
+/** A transfer that has already ended as `done` says. */
+const settled = (done: Promise<unknown>): Transfer => ({ done, onProgress: () => {}, cancel: () => {} });
+
 /** A transfer whose file is already all there. */
-const arrived: Transfer = { done: Promise.resolve(), onProgress: () => {}, cancel: () => {} };
+const arrived = settled(Promise.resolve());
 
 /**
  * Downloads books in the system, as the existing Bloom Reader does with Android's DownloadManager: on Android
@@ -186,11 +189,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     /** The transfer of a download that failed while the app was not following it, which the system then forgets. */
     function failedWhileAway(id: string): Transfer {
         d.forget(id).catch((e) => console.warn(`[downloads] Could not forget ${id}.`, e));
-        return {
-            done: Promise.reject(new Error("The download failed while the app was not running.")),
-            onProgress: () => {},
-            cancel: () => {},
-        };
+        return settled(Promise.reject(new Error("The download failed while the app was not running.")));
     }
 
     /** Downloads a book in the system, and puts it at `request.bookPath` (see `follow`). */
