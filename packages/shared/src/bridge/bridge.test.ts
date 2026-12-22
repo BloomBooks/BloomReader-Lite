@@ -53,6 +53,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         sendReadingStats: async () => ({ allSent: true }),
         getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
         takeStartFolderRequest: async () => ({ request: "none" as const }),
+        takeBookToReopen: async () => ({ bookId: null }),
         importLostBooks: async () => ({ outcome: "cancelled" }),
         trackEvent: async () => {},
         updateReadingReport: async () => {},

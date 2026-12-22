@@ -16,6 +16,7 @@ const {
     showProblem,
     getBookCollection,
     openBook,
+    takeBookToReopen,
     takeArrivals,
     openFileFromDevice,
     setHandlesBack,
@@ -28,6 +29,7 @@ const {
     showProblem: vi.fn((_text: string, _title?: string) => {}),
     getBookCollection: vi.fn(),
     openBook: vi.fn(),
+    takeBookToReopen: vi.fn(),
     takeArrivals: vi.fn(),
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
@@ -49,6 +51,7 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
             takeStartFolderRequest: async () => ({ request: "none" as const }),
+            takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
             setHandlesBack,
@@ -115,6 +118,7 @@ beforeEach(async () => {
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
     takeArrivals.mockReset().mockResolvedValue([]);
     openBook.mockReset();
+    takeBookToReopen.mockReset().mockResolvedValue({ bookId: null });
     setHandlesBack.mockClear();
     Object.values(reading).forEach((method) => method.mockClear());
     openFileFromDevice.mockReset();
@@ -557,4 +561,29 @@ test("READ NOW in the download strip leaves Bloom Library and opens the book tha
     expect(openBook).toHaveBeenCalledWith({ bookId: "book-2" });
     expect(document.querySelector("iframe")).not.toBeNull();
     expect(downloadStrip()).toBeUndefined();
+});
+
+describe("as the list appears, the book that the backend gives to reopen", () => {
+    async function showBookListAfresh() {
+        act(() => root.unmount());
+        root = createRoot(container);
+        await showBookList();
+    }
+
+    test("opens at its first page, as the existing Bloom Reader comes back to its open book", async () => {
+        takeBookToReopen.mockResolvedValue({ bookId: "book-1" });
+        openBook.mockResolvedValue({ url: "file:///cache/open/moon/Moon.htm" });
+        await showBookListAfresh();
+        expect(openBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-1" });
+        const src = new URL(document.querySelector("iframe")!.getAttribute("src")!, "file:///www/index.html");
+        expect(src.searchParams.get("url")).toBe("file:///cache/open/moon/Moon.htm");
+        expect(src.searchParams.has("start-page")).toBe(false);
+    });
+
+    test("when there is none, leaves the list showing", async () => {
+        await showBookListAfresh();
+        expect(takeBookToReopen).toHaveBeenCalled();
+        expect(openBook).not.toHaveBeenCalled();
+        expect(document.querySelector("iframe")).toBeNull();
+    });
 });

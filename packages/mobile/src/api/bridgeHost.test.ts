@@ -32,6 +32,11 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
         readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
+        bookReopener: {
+            opened: vi.fn(async (_path: string) => {}),
+            closed: vi.fn(async () => {}),
+            take: vi.fn(async (): Promise<string | undefined> => undefined),
+        },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
     statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(() => false) },
@@ -262,6 +267,25 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
 });
 
+test("openBook keeps the book's path to reopen, and bookClosed and the end of the page process forget it", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    expect(services.bookReopener.opened).toHaveBeenCalledExactlyOnceWith("file:///books/a.bloompub");
+    await client.methods.bookClosed();
+    expect(services.bookReopener.closed).toHaveBeenCalledOnce();
+    appPageEnded();
+    expect(services.bookReopener.closed).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+    ["the book that was open, which the collection has", "file:///books/a.bloompub", bookA],
+    ["a book that the collection no longer has", "file:///books/deleted.bloompub", null],
+    ["no book", undefined, null],
+])("takeBookToReopen gives the id of %s, or null", async (_, path, bookId) => {
+    services.bookReopener.take.mockResolvedValue(path);
+    const { client } = hostAndPage();
+    await expect(client.methods.takeBookToReopen()).resolves.toEqual({ bookId });
+});
 test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
     const { client } = hostAndPage();
     await client.methods.closeKeyboard();

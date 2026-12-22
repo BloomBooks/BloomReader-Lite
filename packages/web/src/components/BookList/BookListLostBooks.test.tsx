@@ -37,6 +37,7 @@ vi.mock("../../api/backend", () => ({
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,
             takeStartFolderRequest,
+            takeBookToReopen: async () => ({ bookId: null }),
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
             importLostBooks,

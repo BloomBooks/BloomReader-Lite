@@ -31,6 +31,7 @@ vi.mock("../../api/backend", () => ({
             takeArrivals: async () => [],
             bookClosed: async () => {},
             takeStartFolderRequest: async () => ({ request: "none" as const }),
+            takeBookToReopen: async () => ({ bookId: null }),
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
         },

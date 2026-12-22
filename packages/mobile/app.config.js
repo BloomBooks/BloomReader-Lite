@@ -58,6 +58,7 @@ export default {
     plugins: [
         "expo-updates",
         "./plugins/withShortObjectPaths",
+        "./plugins/withActivityRecreated",
         [
             "expo-splash-screen",
             {

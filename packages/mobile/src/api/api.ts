@@ -9,6 +9,7 @@ import {
 } from "../analytics/appAnalytics";
 import {
     arrivals,
+    bookReopener,
     downloads,
     fileOpener,
     lostBooks,
@@ -32,16 +33,20 @@ import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { pages } from "../util/appOriginModule";
-import { bookPathFor, frontendCollection } from "./bookIds";
+import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
 
-/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
+/**
+ * Sends the open book's reading report, gives the screen back to the book list, marks no book open, and forgets the book
+ * so that a later start does not open it again.
+ */
 function closeBook() {
     readingReport.bookClosed();
     readerScreen.bookClosed();
     reader.open = false;
+    bookReopener.closed().catch((e) => console.warn("Could not forget the closed book.", e));
 }
 
 /**
@@ -98,6 +103,11 @@ export function bridgeHandlers(
             await bloomReaderAndroid?.hideKeyboard();
         },
         getBookCollection: () => frontendCollection(getCollection()),
+        takeBookToReopen: async () => {
+            const path = await bookReopener.take();
+            const inCollection = getCollection().books.some((book) => book.filepath === path);
+            return { bookId: path && inCollection ? bookIdFor(path) : null };
+        },
         getSdCardOffer: sdCardBooks.getOffer,
         // The collection's listeners send the frontend the collection with the card's books.
         showBooksOnSdCard: () => sdCardBooks.showBooks(syncCollectionAndFetch),
@@ -162,6 +172,7 @@ export function bridgeHandlers(
             readingReport.bookOpened();
             readerScreen.bookOpened();
             reader.open = true;
+            bookReopener.opened(bookPath).catch((e) => console.warn("Could not keep the open book's path.", e));
             return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
         },
     };

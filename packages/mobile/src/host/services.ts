@@ -3,6 +3,9 @@ import { sendEvent } from "@shared/bridge/server";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";
+import { createBookReopener } from "../reader/reopenBook";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
@@ -47,6 +50,12 @@ export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, 
  * the page in the device's browser while one is.
  */
 export const reader = { open: false };
+
+/** Brings back the book that was open when Android ended the app's process in the background. */
+export const bookReopener = createBookReopener({
+    storage: AsyncStorage,
+    activityRecreated: () => bloomReaderAndroid?.activityRecreated() ?? false,
+});
 
 /** How the screen behaves while a book is open: its orientation and system bars. */
 export const readerScreen = createReaderScreen();

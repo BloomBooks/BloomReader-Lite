@@ -98,6 +98,10 @@ class BloomReaderAndroidModule : Module() {
     // Whether the app runs in Firebase Test Lab, as Google Play's pre-launch report runs it. Test Lab says so in the
     // system setting "firebase.test.lab", which the existing Bloom Reader reads the same way
     // (BloomReaderApplication.IsRunningInFirebaseTestLab). No other module reads Android's system settings.
+    // Whether Android recreated the activity from its saved state, as when it ended the app's process in the
+    // background and the user came back to the app, rather than starting it afresh.
+    Function("activityRecreated") { ActivityStart.recreated }
+
     Function("inFirebaseTestLab") {
       try {
         Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"

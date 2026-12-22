@@ -179,6 +179,16 @@ export const contract = {
             timeoutMs: 5 * 60_000,
         },
         /**
+         * The book to open at its first page as the book list appears: the one that was open when Android ended the
+         * app's process in the background, as the existing Bloom Reader comes back to its open book then. Null on a
+         * fresh start, on the backends that do not do this, and for a book that is no longer in the collection. The
+         * backend answers with a book only once per run of the app.
+         */
+        takeBookToReopen: {
+            params: z.void(),
+            result: z.object({ bookId: z.string().nullable() }),
+        },
+        /**
          * Closes Bloom Library, which covers the book list. Bloom Library asks for this with its `go_home` message,
          * which the native host's script turns into this request.
          */

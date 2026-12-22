@@ -8,7 +8,6 @@ import {
     emptyBookCollection,
 } from "bloom-reader-shared/dist/models/BookCollection";
 import {
-    Book,
     BookOrShelf,
     Shelf,
     isShelf,
@@ -91,11 +90,11 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     }, []);
 
-    const openBook = async (book: Book) => {
+    const openBook = async (bookId: string) => {
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({
-                bookId: book.id,
+                bookId,
             }));
         } catch (e) {
             // The book list stays, with one message.
@@ -104,7 +103,7 @@ export const BookList: FunctionComponent = () => {
             return;
         }
 
-        setReader({ bookId: book.id, url: bloomPlayerUrl(url) });
+        setReader({ bookId, url: bloomPlayerUrl(url) });
     };
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
@@ -154,6 +153,17 @@ export const BookList: FunctionComponent = () => {
 
         // Also subscribe to notifications whenever the book collection changes
         return backend().on("collectionChanged", setBookCollection);
+    });
+
+    // An effect, because the book to reopen is known only to the backend, which learns as the app starts whether Android
+    // brought the app back after ending its process: the list asks once when it appears.
+    useMountEffect(() => {
+        backend()
+            .methods.takeBookToReopen()
+            .then(({ bookId }) => {
+                if (bookId) openBook(bookId);
+            })
+            .catch(warn("Could not ask for the book to open again."));
     });
 
     const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
@@ -225,7 +235,7 @@ export const BookList: FunctionComponent = () => {
                     () => {
                         if (selecting) toggleSelected(key);
                         else if (isShelf(item)) openShelf(item);
-                        else openBook(item);
+                        else openBook(item.id);
                     }
                 )}
             >
@@ -314,7 +324,7 @@ export const BookList: FunctionComponent = () => {
                     </Button>
                 </div>
                 <DownloadBar
-                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item.id))}
                     reading={reader !== undefined}
                 />
             </div>

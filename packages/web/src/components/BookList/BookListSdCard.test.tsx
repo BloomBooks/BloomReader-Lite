@@ -22,6 +22,7 @@ vi.mock("../../api/backend", () => ({
             setDownloadStripShown: async () => {},
             takeArrivals: async () => [],
             takeStartFolderRequest: async () => ({ request: "none" as const }),
+            takeBookToReopen: async () => ({ bookId: null }),
             getStatsId: async () => ({ statsId: null }),
             getSdCardOffer,
             showBooksOnSdCard,
