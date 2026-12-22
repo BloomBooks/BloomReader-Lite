@@ -45,7 +45,7 @@ object ZipEntries {
         val entry = zip.getEntry(entryName) ?: throw IOException("The zip has no $entryName.")
         zip.getInputStream(entry).use { input -> partial.outputStream().use { input.copyTo(it) } }
       }
-      if (!partial.renameTo(target)) throw IOException("Could not save ${target.name}.")
+      partial.copyTo(target, overwrite = true)
     } finally {
       partial.delete()
     }
