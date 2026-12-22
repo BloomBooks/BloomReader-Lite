@@ -28,18 +28,35 @@ export type ReaderScreenDevice = {
  * hidden, as the existing Bloom Reader keeps it in a static field. The bars are set again each time the app comes back
  * to the front, as the existing Bloom Reader sets them in onResume.
  *
+ * While a book is open, the app also gives the book the status bar's area (App.tsx), as the existing Bloom Reader's
+ * SYSTEM_UI_FLAG_FULLSCREEN does; `subscribe` and `isReading` tell React when.
+ *
  * When the book closes, the book list follows the device again and shows both bars, as the existing Bloom Reader's
  * main screen does.
  */
 export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
     let reading = false;
     let navBarShowing = false;
+    const listeners = new Set<() => void>();
+    const setReading = (value: boolean) => {
+        reading = value;
+        listeners.forEach((listener) => listener());
+    };
 
     const hideBars = () => d.setSystemBars({ statusBar: false, navigationBar: navBarShowing });
 
     return {
+        /** Whether a book is open. */
+        isReading: () => reading,
+
+        /** Calls `listener` when a book opens or closes. Returns a function that stops it. */
+        subscribe(listener: () => void): () => void {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+        },
+
         bookOpened(): void {
-            reading = true;
+            setReading(true);
             hideBars();
         },
 
@@ -64,7 +81,7 @@ export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
 
         bookClosed(): void {
             if (!reading) return;
-            reading = false;
+            setReading(false);
             d.requestOrientation("any");
             d.setSystemBars({ statusBar: true, navigationBar: true });
         },

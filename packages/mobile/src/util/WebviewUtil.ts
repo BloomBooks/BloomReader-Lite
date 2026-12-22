@@ -1,4 +1,5 @@
 import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "bloom-reader-shared/bridge/webView";
+import { MODERN_BROWSER_TEST } from "../reader/consoleErrors";
 
 export class WebviewUtil {
     // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
@@ -31,8 +32,19 @@ window.bloomReaderPostToNative = postToNative;`,
         });
         // Errors that the page does not catch go to native as errors, for the app's error log.
         const describeUncaught = (error) => (error instanceof Error ? errorText(error) : String(error));
-        window.addEventListener("error", (event) =>
-            customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message)));
+        // Except the two by which a WebView too old for the page's modern build turns it down, after which the page runs
+        // its legacy build: the error of the test for a modern browser, and the error of parsing the modern build's file.
+        // An error of parsing has no calls in its stack.
+        const refusesModernBuild = (event) => {
+            const file = event.filename || "";
+            if (file.indexOf(${JSON.stringify(MODERN_BROWSER_TEST)}) === 0) return true;
+            return event.error instanceof SyntaxError && !/\\n\\s+at /.test(event.error.stack || "") &&
+                Array.from(document.querySelectorAll('script[type="module"][src]')).some((script) => script.src === file);
+        };
+        window.addEventListener("error", (event) => {
+            if (!refusesModernBuild(event))
+                customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message));
+        });
         window.addEventListener("unhandledrejection", (event) =>
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home

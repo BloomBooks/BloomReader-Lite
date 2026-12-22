@@ -31,3 +31,14 @@ test("the errors of the book list and Bloom Player are left to the bridge, which
     expect(d.log).not.toHaveBeenCalled();
     expect(d.showMessage).not.toHaveBeenCalled();
 });
+
+test("the error of the page's test for a modern browser, which an old WebView fails, is not logged", () => {
+    const { d, report } = reporter();
+    report({
+        message: "Uncaught Error: import.meta.resolve not supported",
+        line: 1,
+        source: 'data:text/javascript,if(!import.meta.resolve)throw Error("import.meta.resolve not supported")',
+    });
+    expect(d.log).not.toHaveBeenCalled();
+    expect(d.showMessage).not.toHaveBeenCalled();
+});

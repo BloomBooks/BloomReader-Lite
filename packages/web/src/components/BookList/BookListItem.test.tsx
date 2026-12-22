@@ -120,3 +120,10 @@ test("a book without audio hides the speaker icon but keeps its place", async ()
     expect(speakerIcon().style.visibility).toBe("hidden");
     expect(speakerIcon().getAttribute("aria-hidden")).toBe("true");
 });
+
+test("the thumbnail is decorative, because the row has the book's title beside it", async () => {
+    getThumbnail.mockResolvedValue({ url: "https://example.org/867b2fbe2a53ce7c" });
+    await show(book({}));
+    expect(container.querySelector("img")!.getAttribute("alt")).toBe("");
+    expect(container.textContent).toContain("The Moon and the Cap");
+});

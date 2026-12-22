@@ -2,12 +2,13 @@ import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { Platform, StyleSheet, useWindowDimensions } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { type Edge, SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { requestLocationAccess, startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
 import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
+import { readerScreen } from "./src/host/services";
 import { errorWithStack, logError, writeToErrorLog } from "./src/util/ErrorLog";
 import { logNewAppVersion } from "./src/util/logNewAppVersion";
 import startupTasks from "./src/util/StartupTasks";
@@ -21,7 +22,11 @@ SplashScreen.preventAutoHideAsync();
 // Once for each start of the app, as the existing Bloom Reader sets its analytics up when its process starts.
 startAnalytics();
 
+const ALL_EDGES: Edge[] = ["top", "right", "bottom", "left"];
+const ALL_BUT_TOP: Edge[] = ["right", "bottom", "left"];
+
 export default function App() {
+    const reading = useSyncExternalStore(readerScreen.subscribe, readerScreen.isReading);
     const [appIsReady, setAppIsReady] = useState(false);
     // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
     const [startupFailed, setStartupFailed] = useState(false);
@@ -93,6 +98,8 @@ export default function App() {
         <SafeAreaProvider>
             <SafeAreaView
                 style={styles.container}
+                // On Android the status bar is hidden while a book is open, and the book gets its area.
+                edges={Platform.OS === "android" && reading ? ALL_BUT_TOP : ALL_EDGES}
                 onLayout={onLayoutRootView}
             >
                 {startupFailed ? <StartupFailed /> : <WebviewHost />}

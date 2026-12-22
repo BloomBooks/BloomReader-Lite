@@ -93,3 +93,20 @@ describe("system bars", () => {
         expect(bars).toEqual([hidden]);
     });
 });
+
+describe("whether a book is open, for the app's layout", () => {
+    test("listeners hear when a book opens and when it closes, and what a listener then reads is up to date", () => {
+        const heard: boolean[] = [];
+        const stop = screen.subscribe(() => heard.push(screen.isReading()));
+        expect(screen.isReading()).toBe(false);
+        screen.bookOpened();
+        screen.navBar(true);
+        screen.bookClosed();
+        // A second close, as when the page ends after the book has closed.
+        screen.bookClosed();
+        expect(heard).toEqual([true, false]);
+        stop();
+        screen.bookOpened();
+        expect(heard).toEqual([true, false]);
+    });
+});

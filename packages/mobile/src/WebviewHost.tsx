@@ -17,6 +17,7 @@ import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
 import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
+import { LibraryUnavailable } from "./components/NativeScreens";
 import { libraryTitle } from "./util/libraryTitle";
 import { Locations } from "./constants/Locations";
 import {
@@ -353,6 +354,8 @@ export const WebviewHost: FunctionComponent = () => {
                             // Most progress leaves the title as it was, and then the host need not draw again.
                             setLibrary((open) => (open && open.title !== title ? { ...open, title } : open));
                         }}
+                        // In place of react-native-webview's own view, which is for developers.
+                        renderError={() => <LibraryUnavailable />}
                         onMessage={onMessageFrom("library")}
                         {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
                         onShouldStartLoadWithRequest={(

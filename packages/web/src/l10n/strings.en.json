@@ -39,6 +39,10 @@
         "message": "You need a newer version of Bloom editor to exchange data with this BloomReader",
         "description": "A line in the progress text of Receive books via WiFi, when a computer offers a book with a version of Bloom Editor that is too old for this app. The existing Bloom Reader shows this text in English only."
     },
+    "app.library.offline": {
+        "message": "Bloom Library could not be opened. Please connect to the internet and try again.",
+        "description": "Shown in place of the Bloom Library website, where the user finds books to download, when it cannot be loaded, usually because the device has no internet connection. The existing Bloom Reader shows Android's own \"Webpage not available\" page instead."
+    },
     "app.wifi.readerTooOld": {
         "message": "You need a newer version of BloomReader to exchange data with this sender",
         "description": "A line in the progress text of Receive books via WiFi, when a computer offers a book with a version of Bloom Editor that is too new for this app. The existing Bloom Reader shows this text in English only."

@@ -6,11 +6,13 @@ import { ExternalLink } from "./ExternalLink";
 
 /**
  * The top of the navigation drawer, as in the existing Bloom Reader's nav_header_main.xml. `versionText` is the app's
- * version and build date; it is undefined until the app has said its version.
+ * version and build date; it is undefined until the app has said its version. `onLinkOpened` is called when the user
+ * opens the link to Bloom Library.
  */
-export const DrawerHeader: FunctionComponent<{ versionText?: string }> = ({
-    versionText,
-}) => {
+export const DrawerHeader: FunctionComponent<{
+    versionText?: string;
+    onLinkOpened: () => void;
+}> = ({ versionText, onLinkOpened }) => {
     const intl = useIntl();
     return (
         <div
@@ -80,7 +82,7 @@ export const DrawerHeader: FunctionComponent<{ versionText?: string }> = ({
                             white-space: nowrap;
                         `}
                     >
-                        <ExternalLink url="https://bloomlibrary.org">
+                        <ExternalLink url="https://bloomlibrary.org" onOpened={onLinkOpened}>
                             bloomlibrary.org
                         </ExternalLink>
                     </div>
@@ -90,6 +92,9 @@ export const DrawerHeader: FunctionComponent<{ versionText?: string }> = ({
                     alt={intl.formatMessage({ id: "app.drawer.silLogo" })}
                     css={css`
                         width: 56px;
+                        // An old WebView makes an SVG without a height 150px high, which pushes the header's top off.
+                        height: 34px;
+                        align-self: center;
                         object-fit: contain;
                     `}
                 />

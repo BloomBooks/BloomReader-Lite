@@ -11,6 +11,8 @@ const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, messag
 const appScript = WebviewUtil.appScript(token);
 const libraryScript = WebviewUtil.libraryScript();
 
+const MODERN_BUILD = "https://appassets.androidplatform.net/www/index-D10Z3_mn.js";
+
 /**
  * A page's window, as far as the injected scripts use it, in the WebView that the script goes into, before the script
  * has run in it.
@@ -43,7 +45,12 @@ function fakePageWithoutBridge(
             | undefined,
     };
     const ownConsole = { log: () => {} };
-    const context = vm.createContext({ window, console: ownConsole });
+    // The page's script elements that load its modern build, which the scripts look for by this selector.
+    const document = {
+        querySelectorAll: (selector: string) =>
+            selector === 'script[type="module"][src]' ? [{ src: MODERN_BUILD }] : [],
+    };
+    const context = vm.createContext({ window, document, console: ownConsole });
     const runBridgeScript = () => vm.runInContext(script, context);
     return { window, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
 }
@@ -87,6 +94,34 @@ describe("the script injected before a page loads", () => {
         expect(JSON.parse(message)).toMatchObject({
             method: "consoleLog",
             params: { logLevel: "error", message: "Uncaught error: TypeError: x is undefined\nat read (book.js:1)" },
+        });
+    });
+
+    describe("on a WebView too old for the page's modern build", () => {
+        const errorEvent = (page: ReturnType<typeof fakePage>, script: string, filename: string) => {
+            // Made in the page's own realm, as the page's errors are.
+            const error = vm.runInContext(script, page.context);
+            page.listeners.get("error")!({ error, message: String(error), filename });
+            return page.received;
+        };
+        const parseError = (name: string) => `var e = new ${name}("Unexpected token ?"); e.stack = "${name}: Unexpected token ?"; e`;
+        const thrown = 'var e = new SyntaxError("bad JSON"); e.stack = "SyntaxError: bad JSON\\n    at JSON.parse (<anonymous>)"; e';
+
+        test("the error of the page's test for a modern browser does not reach native", () => {
+            const test = 'data:text/javascript,if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';
+            expect(errorEvent(fakePage("file:"), parseError("Error"), test)).toEqual([]);
+        });
+
+        test("the error of parsing the modern build does not reach native", () => {
+            expect(errorEvent(fakePage("file:"), parseError("SyntaxError"), MODERN_BUILD)).toEqual([]);
+        });
+
+        test.each([
+            ["an error of parsing another file", parseError("SyntaxError"), "https://appassets.androidplatform.net/www/index-legacy.js"],
+            ["a SyntaxError that the modern build throws as it runs", thrown, MODERN_BUILD],
+            ["any other error of the modern build", parseError("TypeError"), MODERN_BUILD],
+        ])("%s still reaches native", (_name, script, filename) => {
+            expect(errorEvent(fakePage("file:"), script, filename)).toHaveLength(1);
         });
     });
 
