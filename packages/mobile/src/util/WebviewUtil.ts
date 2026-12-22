@@ -1,4 +1,5 @@
 import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "bloom-reader-shared/bridge/webView";
+import { MODERN_BROWSER_TEST } from "../reader/consoleErrors";
 
 export class WebviewUtil {
     // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
@@ -31,8 +32,18 @@ window.bloomReaderPostToNative = postToNative;`,
         });
         // Errors that the page does not catch go to native as errors, for the app's error log.
         const describeUncaught = (error) => (error instanceof Error ? errorText(error) : String(error));
-        window.addEventListener("error", (event) =>
-            customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message)));
+        // A WebView too old for the page's modern build fails to load it, and the page then runs its legacy build.
+        // @vitejs/plugin-legacy sets __vite_is_modern_browser, before the page's load event, where the modern build can
+        // run. So an error in the modern build's files, or in the plugin's data: tests, waits for that answer.
+        const isInModernBuild = (file) => ${MODERN_BROWSER_TEST}.test(file) ||
+            Array.from(document.querySelectorAll('script[type="module"][src]')).some((script) => script.src === file);
+        window.addEventListener("error", (event) => {
+            const report = () => customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message));
+            const reportIfModern = () => { if (window.__vite_is_modern_browser) report(); };
+            if (!isInModernBuild(event.filename || "")) report();
+            else if (document.readyState === "complete") reportIfModern();
+            else window.addEventListener("load", reportIfModern);
+        });
         window.addEventListener("unhandledrejection", (event) =>
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home

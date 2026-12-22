@@ -1,10 +1,10 @@
-import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
+import { decodedFileName } from "bloom-reader-shared/util/FileUtil";
 import { bloomReaderAndroid } from "./bloomReaderAndroid";
 
 /**
  * The name of the file at a URI that another app sent or that the file picker gave: for a content:// URI, the name that
- * the app owning it gives, as the existing Bloom Reader reads it; otherwise, or when that app gives none, the last
- * segment of the URI's path.
+ * the app owning it gives, as the existing Bloom Reader reads it; otherwise, or when that app gives none, the end
+ * of the URI's path.
  */
 export function fileDisplayName(uri: string): string {
     const given = uri.startsWith("content:") ? bloomReaderAndroid?.displayName(uri) : null;
@@ -15,5 +15,5 @@ export function fileDisplayName(uri: string): string {
     } catch {
         // Not a URL: the name is the end of the text.
     }
-    return decodeIfEncoded(nameFromPath(path));
+    return decodedFileName(path);
 }

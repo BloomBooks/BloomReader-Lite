@@ -17,17 +17,20 @@ import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
 import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
+import { LibraryUnavailable } from "./components/NativeScreens";
 import { libraryTitle } from "./util/libraryTitle";
 import { Locations } from "./constants/Locations";
 import {
     activityRecreated,
     arrivals,
+    bookReopener,
     consoleErrors,
     downloads,
     fileOpener,
     lostBooks,
     reader,
     readerScreen,
+    takeSentUrls,
     transport,
     wifiReceiver,
 } from "./host/services";
@@ -187,23 +190,31 @@ export const WebviewHost: FunctionComponent = () => {
         return () => subscription.remove();
     });
     // An effect, because the files that other apps send come from Android, outside React: the one that started the
-    // app, and each one sent while it runs. Each is added as it arrives, and the book list shows what became of it. As
-    // in the existing Bloom Reader, a file sent while the app runs brings the book list to the front.
+    // app, and each one sent since, also before this listens. Each is added as it arrives, and the book list shows what
+    // became of it. As in the existing Bloom Reader, a file sent since brings the book list to the front.
     useMountEffect(() => {
         const sentFiles = createSentFiles({
             importFile: fileOpener.importFile,
             fileSent: arrivals.fileSent,
             activityRecreated,
+            takeSentUrls,
             storage: AsyncStorage,
             showBookList: () => {
                 showBookList();
+                // The page may not have loaded yet, or not have asked yet for a book to open again.
+                bookReopener.closed().catch((e) => console.warn("Could not forget the open book.", e));
                 sendEvent(transport, "closeBook", {});
             },
         });
         Linking.getInitialURL()
             .then(sentFiles.appStarted)
             .catch((e) => console.warn("Could not read the file that started the app.", e));
-        const subscription = Linking.addEventListener("url", ({ url }) => sentFiles.received(url));
+        const received = (url?: string) =>
+            sentFiles
+                .received(url)
+                .catch((e) => console.warn("Could not add the files that other apps sent.", e));
+        received();
+        const subscription = Linking.addEventListener("url", ({ url }) => received(url));
         return () => subscription.remove();
     });
 
@@ -353,6 +364,8 @@ export const WebviewHost: FunctionComponent = () => {
                             // Most progress leaves the title as it was, and then the host need not draw again.
                             setLibrary((open) => (open && open.title !== title ? { ...open, title } : open));
                         }}
+                        // In place of react-native-webview's own view, which is for developers.
+                        renderError={() => <LibraryUnavailable />}
                         onMessage={onMessageFrom("library")}
                         {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
                         onShouldStartLoadWithRequest={(

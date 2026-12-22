@@ -167,16 +167,21 @@ export const BookList: FunctionComponent = () => {
     // An effect, because the book to reopen is known only to the backend, which learns as the app starts whether Android
     // brought the app back after ending its process: the list asks once when it appears. The book opens over the shelves
     // that were open under it, so that Back shows them, as Android recreates the existing Bloom Reader's shelf screens.
+    // A tap before the answer comes wins over the book.
     useMountEffect(() => {
+        let tapped = false;
+        const onTap = () => (tapped = true);
+        window.addEventListener("click", onTap, true);
         backend()
             .methods.takeBookToReopen()
             .then(({ bookId, shelfIds }) => {
-                if (!bookId) return;
+                if (!bookId || tapped) return;
                 // The shelves' Back must be in place before the book's, which closes the book first.
                 flushSync(() => setShelfPath(shelfIds.map((id) => ({ id, parentScrollY: 0 }))));
                 openBook(bookId, shelfIds);
             })
-            .catch(warn("Could not ask for the book to open again."));
+            .catch(warn("Could not ask for the book to open again."))
+            .finally(() => window.removeEventListener("click", onTap, true));
     });
 
     const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =

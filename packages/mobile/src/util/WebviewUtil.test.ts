@@ -1,4 +1,6 @@
 import { parse } from "acorn";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
 import { createWebViewPageTransport, webViewDeliveryScript } from "bloom-reader-shared/bridge/webView";
@@ -10,6 +12,8 @@ const wrapped = (message: string) => JSON.stringify({ bridgeToken: token, messag
 
 const appScript = WebviewUtil.appScript(token);
 const libraryScript = WebviewUtil.libraryScript();
+
+const MODERN_BUILD = "https://appassets.androidplatform.net/www/index-D10Z3_mn.js";
 
 /**
  * A page's window, as far as the injected scripts use it, in the WebView that the script goes into, before the script
@@ -38,14 +42,21 @@ function fakePageWithoutBridge(
         },
         postMessage: ownPostMessage,
         bloomReaderPostToNative: undefined as ((message: string) => void) | undefined,
+        __vite_is_modern_browser: undefined as boolean | undefined,
         ParentProxy: undefined as
             | { postMessage: (data: string) => void }
             | undefined,
     };
     const ownConsole = { log: () => {} };
-    const context = vm.createContext({ window, console: ownConsole });
+    // The page's script elements that load its modern build, which the scripts look for by this selector.
+    const document = {
+        readyState: "loading",
+        querySelectorAll: (selector: string) =>
+            selector === 'script[type="module"][src]' ? [{ src: MODERN_BUILD }] : [],
+    };
+    const context = vm.createContext({ window, document, console: ownConsole });
     const runBridgeScript = () => vm.runInContext(script, context);
-    return { window, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
+    return { window, document, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
 }
 
 /** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
@@ -87,6 +98,53 @@ describe("the script injected before a page loads", () => {
         expect(JSON.parse(message)).toMatchObject({
             method: "consoleLog",
             params: { logLevel: "error", message: "Uncaught error: TypeError: x is undefined\nat read (book.js:1)" },
+        });
+    });
+
+    describe("an error in the page's modern build", () => {
+        const MODERN_TEST =
+            'data:text/javascript,"index-Q66j7-3P.js";if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';
+        const fail = (page: ReturnType<typeof fakePage>, filename: string) =>
+            page.listeners.get("error")!({ error: null, message: "Unexpected token ?", filename });
+        /** The page's load event, by which @vitejs/plugin-legacy has set its variable if the modern build can run. */
+        const load = (page: ReturnType<typeof fakePage>, canRunModernBuild: boolean) => {
+            if (canRunModernBuild) page.window.__vite_is_modern_browser = true;
+            page.document.readyState = "complete";
+            page.listeners.get("load")?.({});
+        };
+
+        test.each([MODERN_TEST, MODERN_BUILD])("does not reach native from a WebView too old for that build (%s)", (file) => {
+            const page = fakePage("file:");
+            fail(page, file);
+            load(page, false);
+            expect(page.received).toEqual([]);
+        });
+
+        test("reaches native from a WebView that can run that build", () => {
+            const page = fakePage("file:");
+            fail(page, MODERN_BUILD);
+            load(page, true);
+            expect(page.received).toHaveLength(1);
+        });
+
+        test("reaches native at once after the page has loaded", () => {
+            const page = fakePage("file:");
+            load(page, true);
+            fail(page, MODERN_BUILD);
+            expect(page.received).toHaveLength(1);
+        });
+
+        test("is told from an error in the legacy build, which reaches native from an old WebView", () => {
+            const page = fakePage("file:");
+            fail(page, "https://appassets.androidplatform.net/www/index-legacy.js");
+            expect(page.received).toHaveLength(1);
+        });
+
+        test("is recognized by what @vitejs/plugin-legacy writes into the page", () => {
+            const plugin = readFileSync(createRequire(import.meta.url).resolve("@vitejs/plugin-legacy"), "utf8");
+            expect(plugin).toContain('"__vite_is_modern_browser"');
+            expect(plugin).toContain("`data:text/javascript,");
+            expect(plugin).toContain("if(!import.meta.resolve)");
         });
     });
 

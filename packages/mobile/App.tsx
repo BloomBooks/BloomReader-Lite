@@ -1,13 +1,13 @@
 import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { useCallback, useState } from "react";
-import { Platform, StyleSheet, useWindowDimensions } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { Platform } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { requestLocationAccess, startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
 import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
+import { SystemBarsLayout } from "./src/components/SystemBarsLayout";
 import { errorWithStack, logError, writeToErrorLog } from "./src/util/ErrorLog";
 import { logNewAppVersion } from "./src/util/logNewAppVersion";
 import startupTasks from "./src/util/StartupTasks";
@@ -25,19 +25,6 @@ export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);
     // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
     const [startupFailed, setStartupFailed] = useState(false);
-
-    // Besides height and width, the object also contains scale and fontsize,
-    // should we ever have need of them.
-    const windowSize = useWindowDimensions();
-
-    const styles = StyleSheet.create({
-        container: {
-            flex: 1,
-            backgroundColor: "white", // Without this, it is black behind the status bar's dark icons when the device is in dark mode
-            height: windowSize.height, // Setting the width/height seems to be necessary for WebView to show up
-            width: windowSize.width,
-        },
-    });
 
     // An effect, because startupTasks prepares storage outside React before the app can show anything,
     // and the cleanup must reset appIsReady when hot reload remounts App.
@@ -91,15 +78,11 @@ export default function App() {
 
     return (
         <SafeAreaProvider>
-            <SafeAreaView
-                style={styles.container}
-                onLayout={onLayoutRootView}
-            >
+            <SystemBarsLayout onLayout={onLayoutRootView}>
                 {startupFailed ? <StartupFailed /> : <WebviewHost />}
                 {/* The test is for Android's System WebView, which iOS does not have. */}
                 {Platform.OS === "android" && <WebViewVersionCheck />}
-                <StatusBar style="auto" />
-            </SafeAreaView>
+            </SystemBarsLayout>
         </SafeAreaProvider>
     );
 }

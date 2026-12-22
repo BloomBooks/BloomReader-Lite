@@ -3,10 +3,20 @@ import type {
     WebViewRenderProcessGoneEvent,
     WebViewTerminatedEvent,
 } from "react-native-webview/lib/WebViewTypes";
+
+const { writeToErrorLog } = vi.hoisted(() => ({ writeToErrorLog: vi.fn((_message: string) => {}) }));
+vi.mock("./ErrorLog", () => ({
+    logError: (message: string) => {
+        console.warn(message);
+        writeToErrorLog(message);
+    },
+}));
+
 import { replaceWhenProcessEnds } from "./webViewProcess";
 
 afterEach(() => {
     vi.restoreAllMocks();
+    writeToErrorLog.mockClear();
 });
 
 test.each([true, false])(
@@ -21,6 +31,8 @@ test.each([true, false])(
         expect(warn.mock.calls.flat().join()).toContain(
             didCrash ? "crashed" : "ended by the system"
         );
+        // Only a crash goes to the error log.
+        expect(writeToErrorLog).toHaveBeenCalledTimes(didCrash ? 1 : 0);
     }
 );
 
