@@ -94,19 +94,25 @@ describe("system bars", () => {
     });
 });
 
-describe("whether a book is open, for the app's layout", () => {
-    test("listeners hear when a book opens and when it closes, and what a listener then reads is up to date", () => {
-        const heard: boolean[] = [];
-        const stop = screen.subscribe(() => heard.push(screen.isReading()));
-        expect(screen.isReading()).toBe(false);
+describe("the bars that show, for the app's layout", () => {
+    test("listeners hear of each change, and read the bars as they are then", () => {
+        const heard: SystemBars[] = [];
+        const stop = screen.subscribe(() => heard.push(screen.systemBars()));
+        expect(screen.systemBars()).toEqual({ statusBar: true, navigationBar: true });
         screen.bookOpened();
         screen.navBar(true);
+        screen.appResumed();
         screen.bookClosed();
         // A second close, as when the page ends after the book has closed.
         screen.bookClosed();
-        expect(heard).toEqual([true, false]);
+        const changes = [
+            { statusBar: false, navigationBar: false },
+            { statusBar: false, navigationBar: true },
+            { statusBar: true, navigationBar: true },
+        ];
+        expect(heard).toEqual(changes);
         stop();
         screen.bookOpened();
-        expect(heard).toEqual([true, false]);
+        expect(heard).toEqual(changes);
     });
 });

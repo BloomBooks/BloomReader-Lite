@@ -28,8 +28,8 @@ export type ReaderScreenDevice = {
  * hidden, as the existing Bloom Reader keeps it in a static field. The bars are set again each time the app comes back
  * to the front, as the existing Bloom Reader sets them in onResume.
  *
- * While a book is open, the app also gives the book the status bar's area (App.tsx), as the existing Bloom Reader's
- * SYSTEM_UI_FLAG_FULLSCREEN does; `subscribe` and `isReading` tell React when.
+ * A hidden bar's area goes to the book (App.tsx), as in the existing Bloom Reader; `subscribe` and `systemBars` tell
+ * React which bars show.
  *
  * When the book closes, the book list follows the device again and shows both bars, as the existing Bloom Reader's
  * main screen does.
@@ -37,26 +37,28 @@ export type ReaderScreenDevice = {
 export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
     let reading = false;
     let navBarShowing = false;
+    let bars: SystemBars = { statusBar: true, navigationBar: true };
     const listeners = new Set<() => void>();
-    const setReading = (value: boolean) => {
-        reading = value;
+
+    const setBars = (showing: SystemBars) => {
+        bars = showing;
+        d.setSystemBars(bars);
         listeners.forEach((listener) => listener());
     };
-
-    const hideBars = () => d.setSystemBars({ statusBar: false, navigationBar: navBarShowing });
+    const hideBars = () => setBars({ statusBar: false, navigationBar: navBarShowing });
 
     return {
-        /** Whether a book is open. */
-        isReading: () => reading,
+        /** The bars that show now. The status bar is hidden exactly while a book is open. */
+        systemBars: () => bars,
 
-        /** Calls `listener` when a book opens or closes. Returns a function that stops it. */
+        /** Calls `listener` when a bar shows or hides. Returns a function that stops it. */
         subscribe(listener: () => void): () => void {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
 
         bookOpened(): void {
-            setReading(true);
+            reading = true;
             hideBars();
         },
 
@@ -76,14 +78,14 @@ export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
 
         /** The app came back to the front. */
         appResumed(): void {
-            if (reading) hideBars();
+            if (reading) d.setSystemBars(bars);
         },
 
         bookClosed(): void {
             if (!reading) return;
-            setReading(false);
+            reading = false;
             d.requestOrientation("any");
-            d.setSystemBars({ statusBar: true, navigationBar: true });
+            setBars({ statusBar: true, navigationBar: true });
         },
     };
 }

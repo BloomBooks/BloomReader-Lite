@@ -27,12 +27,14 @@ const ANDROID = Platform.OS === "android";
 const TOP: Edge[] = ["top"];
 const ALL_BUT_TOP: Edge[] = ["right", "bottom", "left"];
 const NO_EDGES: Edge[] = [];
-// While the status bar is hidden, Android 11 (API 30) and later give a top inset only for a camera cutout. Earlier
-// versions still give the status bar's height.
-const HIDDEN_STATUS_BAR_HAS_INSET = ANDROID && Number(Platform.Version) < 30;
+// Android 11 (API 30) and later give no inset for a hidden bar, only one for a camera cutout. Earlier versions give a
+// hidden bar's inset as if it showed.
+const HIDDEN_BARS_HAVE_INSETS = ANDROID && Number(Platform.Version) < 30;
 
 export default function App() {
-    const reading = useSyncExternalStore(readerScreen.subscribe, readerScreen.isReading);
+    const { statusBar, navigationBar } = useSyncExternalStore(readerScreen.subscribe, readerScreen.systemBars);
+    // The status bar is hidden only while a book is open, on Android.
+    const reading = !statusBar;
     const [appIsReady, setAppIsReady] = useState(false);
     // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
     const [startupFailed, setStartupFailed] = useState(false);
@@ -109,14 +111,14 @@ export default function App() {
         <SafeAreaProvider>
             <SafeAreaView
                 style={styles.container}
-                edges={ANDROID ? ALL_BUT_TOP : undefined}
+                // The book gets the area of the bars that are hidden while it is open.
+                edges={!ANDROID ? undefined : HIDDEN_BARS_HAVE_INSETS && !navigationBar ? NO_EDGES : ALL_BUT_TOP}
                 onLayout={onLayoutRootView}
             >
-                {/* The status bar is hidden while a book is open, and the book gets its area. */}
                 {ANDROID && (
                     <SafeAreaView
                         style={styles.statusBar}
-                        edges={HIDDEN_STATUS_BAR_HAS_INSET && reading ? NO_EDGES : TOP}
+                        edges={HIDDEN_BARS_HAVE_INSETS && !statusBar ? NO_EDGES : TOP}
                     />
                 )}
                 <View style={styles.content}>
