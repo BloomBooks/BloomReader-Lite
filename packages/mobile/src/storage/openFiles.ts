@@ -138,11 +138,13 @@ function isOutOfSpace(error: unknown): boolean {
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
     // repeated download and both have the same bookInstanceId; otherwise `name`.
+    // As the existing Bloom Reader's getBookId, a kept book whose id cannot be read counts as a different book.
     async function nameToSave(name: string, id: string | undefined, folder: string): Promise<string> {
         const original = repeatedDownloadOf(name);
         const kept = original && d.inBooksFolder(original);
         if (!original || !kept || !id) return name;
-        return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
+        const keptId = await d.bookIdOf(kept.path, folder).catch(() => undefined);
+        return id === keptId ? original : name;
     }
 
     // The name under which the bundle's book or shelf `name`, unpacked at `path`, is saved, or undefined when it cannot
@@ -150,17 +152,16 @@ export function createFileOpener(d: ImportDevice = device) {
     // it are left out, not renamed.
     async function readableAs(name: string, path: string, folder: string, fileName: string): Promise<string | undefined> {
         const saveAs = savedFileName(name);
+        let bookId: string | undefined;
         try {
-            if (openedFileKind(name) === "shelf") {
-                await d.checkShelf(path);
-                return saveAs;
-            }
-            return await nameToSave(saveAs, await d.checkBook(path, folder), folder);
+            if (openedFileKind(name) === "shelf") await d.checkShelf(path);
+            else bookId = await d.checkBook(path, folder);
         } catch (e) {
             if (isOutOfSpace(e)) throw e;
             logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
             return undefined;
         }
+        return openedFileKind(name) === "book" ? nameToSave(saveAs, bookId, folder) : saveAs;
     }
 
     // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener), each before the next is unpacked.

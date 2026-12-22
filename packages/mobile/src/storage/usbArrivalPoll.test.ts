@@ -42,7 +42,7 @@ test("starting again does not start a second series of checks", async () => {
     expect(check).toHaveBeenCalledTimes(2);
 });
 
-test("a check that is slow is not overlapped, and one that finishes after a stop and a start starts no second series", async () => {
+test("a check that is slow is not overlapped, also across a stop and a start, and the checks go on once it ends", async () => {
     let finish = () => {};
     check.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
     poll.start();
@@ -50,6 +50,8 @@ test("a check that is slow is not overlapped, and one that finishes after a stop
     expect(check).toHaveBeenCalledOnce();
     poll.stop();
     poll.start();
+    await vi.advanceTimersByTimeAsync(USB_POLL_MS * 2);
+    expect(check).toHaveBeenCalledOnce();
     finish();
     await vi.advanceTimersByTimeAsync(USB_POLL_MS * 2);
     expect(check).toHaveBeenCalledTimes(3);

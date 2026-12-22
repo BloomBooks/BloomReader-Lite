@@ -117,12 +117,12 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     }
 
     // Adds the books in the `Bloom` folder that the books folder lacks or has older (see importArrived), and gives the
-    // newest that it added, if any.
-    async function importArrivedNow(): Promise<BookOrShelf | undefined> {
+    // newest that it added, if any. `marker` is when USB_MARKER last changed, when the caller has just read it.
+    async function importArrivedNow(marker?: number): Promise<BookOrShelf | undefined> {
         const bloomUri = await d.bloomFolder.readableUri();
         if (!bloomUri) return undefined;
         // Read before the folder is listed, so that a book that arrives while it is listed is found at the next check.
-        markerSeen = await d.markerModified();
+        markerSeen = marker ?? (await d.markerModified());
         const { newest } = await importFrom(bloomUri);
         return newest;
     }
@@ -178,18 +178,18 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          * any. It does nothing when the app may not read the folder. In a build that keeps the folder's files, as in
          * the existing Bloom Reader's alpha and beta builds, a book that the user deleted is added again.
          */
-        importArrived: (): Promise<BookOrShelf | undefined> => oneAtATime(importArrivedNow),
+        importArrived: (): Promise<BookOrShelf | undefined> => oneAtATime(() => importArrivedNow()),
 
         /**
          * As importArrived, but only when USB_MARKER has changed since the app last looked, as Bloom Editor changes it
-         * each time it copies a book into the folder over USB. Otherwise it reads nothing but when the marker changed,
-         * so the book list can call it every second, as the existing Bloom Reader's book list checks the marker
-         * (BaseActivity.createFileObserver).
+         * each time it copies a book into the folder over USB. Otherwise it lists nothing: it asks only whether the app
+         * may read the folder and when the marker changed, so the book list can call it every second, as the existing
+         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver).
          */
         importIfUsbArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
                 const marker = await d.markerModified();
-                return marker === undefined || marker === markerSeen ? undefined : importArrivedNow();
+                return marker === undefined || marker === markerSeen ? undefined : importArrivedNow(marker);
             }),
     };
 }

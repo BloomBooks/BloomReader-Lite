@@ -23,15 +23,20 @@ export type QueueFilesDevice = {
  * is saved to its file, which removes it from AsyncStorage.
  */
 export function createQueueFiles(d: QueueFilesDevice = queueFilesDevice): KeyValueStorage {
-    // The queues saved to their files in this run, which AsyncStorage no longer holds.
-    const moved = new Set<string>();
+    // The queues read from AsyncStorage, which leave it once they are saved to their files.
+    const fromEarlier = new Set<string>();
     return {
-        getItem: async (key) => (await d.read(key)) ?? (await d.earlier.getItem(key)),
+        getItem: async (key) => {
+            const text = await d.read(key);
+            if (text !== null) return text;
+            const earlier = await d.earlier.getItem(key);
+            if (earlier !== null) fromEarlier.add(key);
+            return earlier;
+        },
         setItem: async (key, value) => {
             await d.write(key, value);
-            if (moved.has(key)) return;
+            if (!fromEarlier.delete(key)) return;
             await d.earlier.removeItem(key);
-            moved.add(key);
         },
     };
 }

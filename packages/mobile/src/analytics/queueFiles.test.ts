@@ -40,7 +40,7 @@ const event = (n: number) => ({
     build: { version: "0.1.0", build: "1" },
 });
 
-test("a full queue of 1000 events, too big for one AsyncStorage value, is kept whole in its file and read back by the next run", async () => {
+test("a full queue of 1000 events, more than one AsyncStorage value can read back, goes whole to the queue's file, not to AsyncStorage, and the next run reads it", async () => {
     const storage = createQueueFiles(device);
     const queue = createEventQueue({ storage, storageKey: "queue", send: async () => {} });
     for (let n = 0; n < 1001; n++) await queue.add(event(n));
@@ -60,6 +60,12 @@ test("a queue that an earlier build kept in AsyncStorage is read, and moves to i
     await queue.add(event(3));
     expect(JSON.parse(files.get("queue")!).map((e: { messageId: string }) => e.messageId)).toEqual(["m1", "m2", "m3"]);
     expect(earlier.has("queue")).toBe(false);
-    // AsyncStorage is cleared once in a run, not at every save.
+    // AsyncStorage is cleared once, not at every save.
     expect(device.earlier.removeItem).toHaveBeenCalledOnce();
+});
+
+test("a run that finds no queue in AsyncStorage does not touch it", async () => {
+    const queue = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
+    await queue.add(event(1));
+    expect(device.earlier.removeItem).not.toHaveBeenCalled();
 });

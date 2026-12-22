@@ -331,6 +331,19 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test("whose book repeats a kept book whose id cannot be read keeps both, and does not rename the bundle's book -BAD", async () => {
+        fake.keep("Owl.bloompub", "id:owl-1");
+        fake.device.bookIdOf.mockRejectedValue(new Error("meta.json is not JSON"));
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            fake.files.set(`${folder}/${encodeURIComponent("Owl (1).bloompub")}`, bytes("id:owl-1"));
+            await onWhole("Owl (1).bloompub");
+            return ["Owl (1).bloompub"];
+        };
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
+        expect(fake.booksFolder()).toEqual(["Owl (1).bloompub", "Owl.bloompub"]);
+    });
+
     test("adds its other books, and renames a book or shelf that cannot be read with -BAD, as in the existing Bloom Reader", async () => {
         fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
         fake.device.checkBook.mockImplementation(async (path: string) => {

@@ -131,9 +131,6 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // Sending and receiving messages to/from the webview //
     ////////////////////////////////////////////////////////
-    // Whether Bloom Library covers the book list, for the check for books that arrive over USB, which runs outside
-    // React. A ref, because only that check reads it.
-    const libraryOpenForPoll = useRef(libraryOpen);
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
     // and each time it comes back to the front, and the book list highlights the newest. While the app is in front and
@@ -150,7 +147,7 @@ export const WebviewHost: FunctionComponent = () => {
                 .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
         const usbPoll = createUsbArrivalPoll(
             () => lostBooks.importIfUsbArrived().then(added),
-            () => !reader.open && !libraryOpenForPoll.current
+            () => !reader.open && !arrivals.holdsBloomFolderBook()
         );
         importArrived();
         if (AppState.currentState === "active") usbPoll.start();
@@ -174,10 +171,7 @@ export const WebviewHost: FunctionComponent = () => {
     // An effect, because the arrivals and the check for books that arrive over USB are outside React: a book found in
     // the Bloom folder while Bloom Library covers the book list is announced once the list shows (see
     // holdBloomFolderBook), and the check does not look while it covers the list.
-    useEffect(() => {
-        arrivals.holdBloomFolderBook(libraryOpen);
-        libraryOpenForPoll.current = libraryOpen;
-    }, [libraryOpen]);
+    useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
     useMountEffect(() => {
