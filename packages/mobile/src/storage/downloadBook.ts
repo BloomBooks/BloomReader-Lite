@@ -107,10 +107,17 @@ export type FoundDownload = {
 /**
  * What a later start of the app needs to know of a download: its URL, and the Bloom Library page that asked for it,
  * which it has no other way to know. The system forgets a download as soon as it hands the app the file, so a file
- * that arrived but was not yet put in place when the app stopped is known only by its folder. `checking` is set while
- * the book is checked, so that a book whose check stopped the app is not checked again at every start.
+ * that arrived but was not yet put in place when the app stopped is known only by its folder. `checks` counts the
+ * checks of the book that began, so that a book whose check stopped the app is not checked again at every start.
  */
-type Note = { url: string; sourcePage?: string; checking?: true };
+type Note = { url: string; sourcePage?: string; checks?: number };
+
+/**
+ * How many checks of a downloaded book may begin. A check that the app's stopping cut off, such as by a swipe away
+ * while a large book is unzipped, runs once more at the next start; a book whose second check was cut off too is
+ * dropped, because the check itself may be what stops the app.
+ */
+const MAX_CHECKS = 2;
 
 /** The name of a download's note in its folder. */
 const NOTE_NAME = "note.json";
@@ -177,7 +184,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
                 // check refuses it.
                 await Promise.race([task.done, cancelled]);
                 const note = readNote(id);
-                if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checking: true }));
+                if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checks: (note.checks ?? 0) + 1 }));
                 await check(downloadedPath);
                 // A cancel while the check ran comes after the download has settled, so only this stops the move.
                 if (wasCancelled) throw new Error("Cancelled");
@@ -249,11 +256,12 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
             if (following.has(name)) continue;
             // The system lists a download until it hands the app the file, so a folder that it no longer lists, with a
             // note and a file, holds a file that the system finished with. `transferBook`'s check refuses one that is not a
-            // whole book, such as the page of an HTTP error on iOS. One whose check had begun is not checked again,
-            // because the check may be what stopped the app, and would then stop it at every start.
+            // whole book, such as the page of an HTTP error on iOS. One whose checks were cut off MAX_CHECKS times is
+            // dropped, because the check may be what stopped the app, and would then stop it at every start.
             const note = readNote(name);
-            if (note?.checking) console.warn(`[downloads] The app stopped while it checked ${name}, which is dropped.`);
-            if (note?.url && !note.checking && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
+            const checkedOut = (note?.checks ?? 0) >= MAX_CHECKS;
+            if (checkedOut) console.warn(`[downloads] The app stopped each time it checked ${name}, which is dropped.`);
+            if (note?.url && !checkedOut && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
                 claim(name, { url: note.url, sourcePage: note.sourcePage }, () => arrived);
             else d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
         }
