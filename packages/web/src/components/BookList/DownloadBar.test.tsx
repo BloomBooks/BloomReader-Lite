@@ -9,15 +9,16 @@ import { englishMessages } from "../../l10n/messages";
 import { DownloadBar } from "./DownloadBar";
 import { DOWNLOAD_FAILED_MS } from "./downloadStrip";
 
-const { listeners, cancelDownloads, showBookList, setDownloadStripShown } = vi.hoisted(() => ({
+const { listeners, cancelDownloads, listenToDownloads, showBookList, setDownloadStripShown } = vi.hoisted(() => ({
     listeners: new Map<string, (params: unknown) => void>(),
     cancelDownloads: vi.fn(async () => {}),
+    listenToDownloads: vi.fn(async () => {}),
     showBookList: vi.fn(async () => {}),
     setDownloadStripShown: vi.fn(async (_params: { shown: boolean }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { cancelDownloads, showBookList, setDownloadStripShown },
+        methods: { cancelDownloads, listenToDownloads, showBookList, setDownloadStripShown },
         on: (event: string, listener: (params: unknown) => void) => {
             listeners.set(event, listener);
             return () => listeners.delete(event);
@@ -32,6 +33,7 @@ vi.mock("../../api/backend", () => ({
 let container: HTMLDivElement;
 let root: Root;
 const onReadNow = vi.fn();
+const onAdded = vi.fn();
 
 function book(id: string, title: string): Book {
     return { id, title, allTitles: {}, features: [], hasThumbnail: false, modifiedAt: 1, tags: [] };
@@ -43,7 +45,9 @@ const none: Downloads = { titles: [], progress: 0 };
 beforeEach(() => {
     vi.useFakeTimers();
     listeners.clear();
-    [cancelDownloads, showBookList, setDownloadStripShown, onReadNow].forEach((fn) => fn.mockClear());
+    [cancelDownloads, listenToDownloads, showBookList, setDownloadStripShown, onReadNow, onAdded].forEach((fn) =>
+        fn.mockClear()
+    );
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -59,7 +63,7 @@ async function showBar() {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <DownloadBar onReadNow={onReadNow} reading={false} />
+                <DownloadBar onReadNow={onReadNow} onAdded={onAdded} reading={false} />
             </IntlProvider>
         )
     );
@@ -183,4 +187,15 @@ test("a download that is cancelled takes the strip away, with no complete bar, e
     expect(cancelDownloads).toHaveBeenCalledOnce();
     send(none);
     expect(container.innerHTML).toBe("");
+});
+
+test("the strip tells the backend that it listens once it does, so it hears what the backend held back, and passes on each item added", async () => {
+    listenToDownloads.mockImplementationOnce(async () => {
+        // A book that the system downloaded while the app was not running, which the backend sends as it is told.
+        listeners.get("downloadsChanged")!({ downloads: none, added: spider });
+    });
+    await showBar();
+    expect(listenToDownloads).toHaveBeenCalledOnce();
+    expect(text()).toBe("Spider added or updated");
+    expect(onAdded).toHaveBeenCalledWith(spider);
 });

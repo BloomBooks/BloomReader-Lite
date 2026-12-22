@@ -166,7 +166,7 @@ export const BookList: FunctionComponent = () => {
             .catch(warn("Could not ask for the book to open again."));
     });
 
-    const { highlightedKey, endHighlight, listRef, announce, openFileFromDevice, showLostBooks } =
+    const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
@@ -324,6 +324,7 @@ export const BookList: FunctionComponent = () => {
                     </Button>
                 </div>
                 <DownloadBar
+                    onAdded={downloadAdded}
                     onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item.id))}
                     reading={reader !== undefined}
                 />

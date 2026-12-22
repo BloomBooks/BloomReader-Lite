@@ -117,6 +117,11 @@ export function listFileNames(folderPath: string): string[] {
         .map((entry) => entry.name);
 }
 
+/** Returns the names, not URL-encoded, of the files and folders directly inside a folder. */
+export function listEntryNames(folderPath: string): string[] {
+    return new Directory(folderPath).list().map((entry) => entry.name);
+}
+
 /**
  * Finds the first HTM file in the book
  */

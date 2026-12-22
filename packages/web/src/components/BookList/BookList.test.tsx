@@ -18,6 +18,7 @@ const {
     openBook,
     takeBookToReopen,
     takeArrivals,
+    listenToDownloads,
     openFileFromDevice,
     setHandlesBack,
     showBookListRequest,
@@ -31,6 +32,7 @@ const {
     openBook: vi.fn(),
     takeBookToReopen: vi.fn(),
     takeArrivals: vi.fn(),
+    listenToDownloads: vi.fn(async () => {}),
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showBookListRequest: vi.fn(async () => {}),
@@ -56,6 +58,7 @@ vi.mock("../../api/backend", () => ({
             getStatsId: async () => ({ statsId: null }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
+            listenToDownloads,
             showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,
@@ -117,6 +120,7 @@ beforeEach(async () => {
     vi.stubGlobal("scrollTo", scrollTo);
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
     takeArrivals.mockReset().mockResolvedValue([]);
+    listenToDownloads.mockClear();
     openBook.mockReset();
     takeBookToReopen.mockReset().mockResolvedValue({ bookId: null });
     setHandlesBack.mockClear();
@@ -175,6 +179,21 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
     // The backend sends the collection again whenever the book list shows. That does not scroll the list again.
     send("collectionChanged", collection(moon, spider));
     expect(scrollTo).toHaveBeenCalledOnce();
+});
+
+test("a download that the backend held back until the list listened shows in the strip, with its sound and highlight", async () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    listenToDownloads.mockClear().mockImplementationOnce(async () => {
+        // A book that the system downloaded while the app was not running, which the backend sends as it is told.
+        send("downloadsChanged", { added: spider, downloads: noDownloads });
+    });
+    await showBookList();
+    expect(listenToDownloads).toHaveBeenCalledOnce();
+    expect(downloadStrip()).toContain("Spider added or updated");
+    expect(play).toHaveBeenCalledOnce();
+    send("collectionChanged", collection(moon, spider));
+    expect(highlighted("book-2")).toBe(true);
 });
 
 test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", () => {

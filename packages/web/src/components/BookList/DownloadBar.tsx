@@ -21,23 +21,35 @@ import { DOWNLOAD_FAILED_MS, emptyStrip, Notice, noticeText, stripReducer, strip
  * also leaves room for itself, so that it does not cover the last book. While it shows, the native host leaves it
  * showing below Bloom Library too.
  * @param onReadNow Shows the book list and opens the book or shelf, for READ NOW.
+ * @param onAdded Called for each book or shelf that a download added, which the book list highlights.
  * @param reading Whether a book covers the strip. A download's message then shows over the book in the strip's place,
  * as the existing Bloom Reader's toast shows over its reader.
  */
 export const DownloadBar: FunctionComponent<{
     onReadNow: (item: BookOrShelf) => void;
+    onAdded: (item: BookOrShelf) => void;
     reading: boolean;
-}> = ({ onReadNow, reading }) => {
+}> = ({ onReadNow, onAdded, reading }) => {
     const intl = useIntl();
     const [state, dispatch] = useReducer(stripReducer, emptyStrip);
     const { downloads, ready, notice } = state;
     const shown = stripShown(state);
 
-    // An effect, because the downloads run in the backend, outside React. The book list stays loaded for as long as
-    // the app runs, and downloads start only from it, so the strip hears of each from its start.
-    useMountEffect(() =>
-        backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params }))
+    // An effect, because the downloads run in the backend, outside React.
+    useEffect(
+        () =>
+            backend().on("downloadsChanged", (params) => {
+                dispatch({ type: "downloadsChanged", params });
+                if (params.added) onAdded(params.added);
+            }),
+        [onAdded]
     );
+    // An effect, because the backend, outside React, holds back the downloads' events until the strip listens (see the
+    // contract's `listenToDownloads`), such as for the downloads that ran on while the app was not running. It comes
+    // after the effect above, which therefore listens already.
+    useMountEffect(() => {
+        backend().methods.listenToDownloads().catch(warn("Could not listen for the downloads."));
+    });
     // While a book covers the strip, a download's message shows in the snackbar over the book in its place.
     const shownOverBook = useEffectEvent((shown: Notice) => {
         if (reading) showMessage(noticeText(intl, shown));

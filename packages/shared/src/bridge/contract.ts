@@ -204,6 +204,17 @@ export const contract = {
             result: z.void(),
         },
         /**
+         * Tells the backend that the book list listens for `downloadsChanged`. Until then the backend holds back those
+         * events, such as for the downloads that ran on while the app was not running, which it follows again as it
+         * starts. It now sends what it held back, oldest first: each download that ended, and then the downloads as
+         * they are. From then on it sends each event as it happens, until the page goes. With nothing held back, it
+         * sends the downloads as they are.
+         */
+        listenToDownloads: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
          * change through `collectionChanged`.
          */
