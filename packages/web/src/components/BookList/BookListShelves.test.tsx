@@ -188,6 +188,23 @@ describe("opening a shelf", () => {
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
+    test("Back shows each parent scrolled as it was when the shelf inside it opened", () => {
+        const scrollTo = window.scrollTo as ReturnType<typeof vi.fn>;
+        vi.stubGlobal("scrollY", 300);
+        tap(shelfRow("animals"));
+        vi.stubGlobal("scrollY", 120);
+        tap(shelfRow("birds"));
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
+
+        send("backPressed", {});
+        expect(rowNames()).toEqual(["Birds", "Elephant"]);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 120 });
+
+        send("backPressed", {});
+        expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 300 });
+    });
+
     test("the navigation drawer is in the page only at the top level with nothing selected, so a swipe from the edge cannot open it on a shelf or during a selection", () => {
         // SwipeableDrawer's strip along the edge, which a swipe opens the drawer from.
         const swipeArea = () => document.querySelector('[class*="SwipeArea"]');
