@@ -22,17 +22,18 @@ private const val MAX_HEAD_LINES = 100
 
 // How long the answer to Bloom Editor waits for the app to say whether it added the book. Bloom Editor sets no limit
 // on its wait for the answer, but it offers the book to no other phone until the answer comes.
-const val DEFAULT_VERDICT_TIMEOUT_MS = 60_000L
+private const val DEFAULT_VERDICT_TIMEOUT_MS = 60_000L
 
 /**
  * The phone's HTTP server, which takes one book at a time on a thread of its own. Bloom Editor POSTs the book to
  * `/putfile?path=<file name>`; as in the existing Bloom Reader, any request whose target contains `/putfile` is taken,
  * whatever its method, and the response is the text `success` or `failure`.
  *
- * A book that arrives whole goes to `onReceived` with a function that takes the verdict: whether the app added the
- * book. The response waits for that verdict, for at most `verdictTimeoutMs`, and says `success` only for a book that
- * was added. A book that does not arrive whole is answered `failure` at once, and `onReceived` then gets no file; the
- * function that it gets does nothing.
+ * A book that arrives whole goes to `onReceived`, and the response then waits for `answer` to give the verdict:
+ * whether the app added the book. It waits for at most `verdictTimeoutMs`, and says `success` only for a book that was
+ * added. A book that does not arrive whole is answered `failure` at once, and `onReceived` then gets no file.
+ *
+ * `onStopped` is called once, when the server has been stopped and has answered its last book.
  *
  * This class uses nothing of Android, so that its tests run on a computer.
  */
@@ -40,9 +41,10 @@ internal class BookFileServer(
   port: Int,
   private val folder: File,
   private val onReceiving: () -> Unit,
-  private val onReceived: (file: File?, answer: (added: Boolean) -> Unit) -> Unit,
+  private val onReceived: (file: File?) -> Unit,
   private val verdictTimeoutMs: Long = DEFAULT_VERDICT_TIMEOUT_MS,
-  private val warn: (message: String, cause: Exception?) -> Unit = { _, _ -> }
+  private val warn: (message: String, cause: Exception?) -> Unit = { _, _ -> },
+  private val onStopped: () -> Unit = {}
 ) {
   @Volatile private var running = true
   private val serverSocket = ServerSocket().apply {
@@ -80,20 +82,32 @@ internal class BookFileServer(
           activeClient = null
         }
       }
+      onStopped()
     }.apply {
       isDaemon = true
       start()
     }
   }
 
+  /** Gives the verdict on the book that `onReceived` got last: whether the app added it. */
+  fun answer(added: Boolean) {
+    pendingVerdict?.offer(added)
+  }
+
   /**
    * Stops taking books. A book that is still arriving fails. A book that has arrived whole, and whose verdict the
-   * response waits for, keeps its connection, because the app still adds that book and Bloom Editor should hear so.
+   * response waits for, keeps its connection. With `keepArrivedBook`, the response goes on waiting, because the app
+   * is adding that book and Bloom Editor should hear the result. Without it, nobody is adding the book, and the
+   * response is `failure` at once.
    */
-  fun stop() {
+  fun stop(keepArrivedBook: Boolean) {
     running = false
     serverSocket.close()
-    if (pendingVerdict != null) return
+    val verdict = pendingVerdict
+    if (verdict != null) {
+      if (!keepArrivedBook) verdict.offer(false)
+      return
+    }
     try {
       activeClient?.close()
     } catch (e: IOException) {
@@ -155,12 +169,12 @@ internal class BookFileServer(
       try {
         respond(output, "200 OK", "failure")
       } finally {
-        onReceived(null) {}
+        onReceived(null)
       }
       return
     }
     try {
-      onReceived(file) { added -> verdict.offer(added) }
+      onReceived(file)
       val added = verdict.poll(verdictTimeoutMs, TimeUnit.MILLISECONDS)
       if (added == null) warn("The app did not say whether it added the book.", null)
       respond(output, "200 OK", if (added == true) "success" else "failure")

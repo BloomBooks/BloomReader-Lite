@@ -415,16 +415,17 @@ describe("the device", () => {
     function fakeNative() {
         const listeners: Record<string, (event: { server: number; uri?: string | null }) => void> = {};
         const answerBook = vi.fn();
+        const stopFileServer = vi.fn();
         native.module = {
             startFileServer: () => 7,
-            stopFileServer: () => {},
+            stopFileServer,
             answerBook,
             addListener: (event: string, listener: (event: { server: number }) => void) => {
                 listeners[event] = listener;
                 return { remove: () => {} };
             },
         };
-        return { arrive: (uri: string | null) => listeners.onFileReceived({ server: 7, uri }), answerBook };
+        return { arrive: (uri: string | null) => listeners.onFileReceived({ server: 7, uri }), answerBook, stopFileServer };
     }
 
     afterEach(() => {
@@ -451,6 +452,8 @@ describe("the device", () => {
         device.startFileServer({ receiving: () => {}, received });
         fake.arrive("file:///cache/wifi/1/The%20Moon.bloompub");
         device.stopFileServer();
+        // The stopped server keeps the book's connection.
+        expect(fake.stopFileServer.mock.calls).toEqual([[true]]);
         received.mock.calls[0][0]?.answer(false);
         expect(fake.answerBook.mock.calls).toEqual([[7, false]]);
     });
@@ -465,5 +468,7 @@ describe("the device", () => {
         happen(fake);
         device.stopFileServer();
         expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/1");
+        // A book that arrives whole after this has nobody to add it, so the server does not wait for an answer.
+        expect(fake.stopFileServer.mock.calls).toEqual([[false]]);
     });
 });

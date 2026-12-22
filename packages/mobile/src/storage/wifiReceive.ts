@@ -78,8 +78,10 @@ type Run = {
  * Receives books from Bloom Editor over WiFi, as the existing Bloom Reader's NewBookListenerService does: it listens
  * for advertisements, asks for each book that the phone lacks or has in another version, and adds each one that
  * arrives to the collection. It answers Bloom Editor "success" only once the book is added, where the existing Bloom
- * Reader answers as soon as the file has arrived whole. It reports each step for the screen's progress text. It stops listening while the app is
- * in the background, and starts again, from the top, when the app returns.
+ * Reader answers as soon as the file has arrived whole.
+ *
+ * It reports each step for the screen's progress text. It stops listening while the app is in the background, and
+ * starts again, from the top, when the app returns.
  */
 export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgress) => void) {
     // Whether the screen wants books, and whether the app is in the background.
@@ -240,7 +242,7 @@ type NativeWifiBookTransfer = {
     sendBookRequest(address: string, message: string): Promise<void>;
     startFileServer(folderUri: string): number;
     answerBook(server: number, added: boolean): void;
-    stopFileServer(): void;
+    stopFileServer(keepArrivedBook: boolean): void;
 };
 
 // modules/wifi-book-transfer, which only Android has.
@@ -312,7 +314,9 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
         stopFileServer: () => {
             serverEvents.forEach((s) => s.remove());
             serverEvents = [];
-            nativeModule().stopFileServer();
+            // A server whose book the receiver got keeps that book's connection, for the receiver's answer. Any other book
+            // that arrived whole has nobody to add it, such as one whose event comes after this.
+            nativeModule().stopFileServer(serverFolder === undefined);
             // A server that took no book leaves nothing in the cache.
             if (serverFolder !== undefined) safeUnlink(serverFolder);
             serverFolder = undefined;

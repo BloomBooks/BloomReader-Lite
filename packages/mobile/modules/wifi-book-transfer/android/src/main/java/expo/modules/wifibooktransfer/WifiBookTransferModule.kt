@@ -40,9 +40,8 @@ class WifiBookTransferModule : Module() {
   // Numbers each server, so that JavaScript can tell an event of a server that it stopped from one of the server that
   // it started next.
   private var serverCount = 0
-  // For each server whose book waits for its verdict, the function that takes it. A stopped server stays here until
-  // its book is answered.
-  private val answers = ConcurrentHashMap<Int, (Boolean) -> Unit>()
+  // Each server by its number, until it has stopped and answered its last book.
+  private val servers = ConcurrentHashMap<Int, LockedFileServer>()
 
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "The app has no context." }.applicationContext
@@ -116,34 +115,36 @@ class WifiBookTransferModule : Module() {
     // answerBook.
     Function("startFileServer") { folderUri: String ->
       val folder = File(requireNotNull(Uri.parse(folderUri).path) { "Not a file URI: $folderUri" })
-      server?.stop()
+      server?.stop(keepArrivedBook = false)
       val id = ++serverCount
       server = LockedFileServer(
         wifiManager,
         folder,
         onReceiving = { sendEvent("onFileReceiving", mapOf("server" to id)) },
-        onReceived = { file, answer ->
-          if (file != null) answers[id] = answer
+        onReceived = { file ->
           sendEvent("onFileReceived", mapOf("server" to id, "uri" to file?.let { Uri.fromFile(it).toString() }))
-        }
-      )
+        },
+        onStopped = { servers.remove(id) }
+      ).also { servers[id] = it }
       id
     }
 
     // Says whether the app added the book that a server's last onFileReceived event gave, which is what Bloom Editor is
     // then answered: "success" or "failure".
     Function("answerBook") { serverId: Int, added: Boolean ->
-      answers.remove(serverId)?.invoke(added)
+      servers[serverId]?.answer(added)
     }
 
-    Function("stopFileServer") {
-      server?.stop()
+    // Stops the server. `keepArrivedBook` says that JavaScript got the server's last onFileReceived event with a URI
+    // and will call answerBook for it; without it, a book that waits for its verdict is answered "failure" at once.
+    Function("stopFileServer") { keepArrivedBook: Boolean ->
+      server?.stop(keepArrivedBook)
       server = null
     }
 
     OnDestroy {
       listener?.stop()
-      server?.stop()
+      server?.stop(keepArrivedBook = false)
     }
   }
 }
@@ -197,25 +198,33 @@ private class AdvertisementListener(wifi: WifiManager, onPacket: (String, String
   }
 }
 
-/** The server that takes the books, which keeps the phone's WiFi awake until it is stopped. */
+/** The server that takes the books, which keeps the phone's WiFi awake until it has stopped and answered its last book. */
 private class LockedFileServer(
   wifi: WifiManager,
   folder: File,
   onReceiving: () -> Unit,
-  onReceived: (File?, (Boolean) -> Unit) -> Unit
+  onReceived: (File?) -> Unit,
+  onStopped: () -> Unit
 ) {
-  private val server = BookFileServer(FILE_PORT, folder, onReceiving, onReceived) { message, cause ->
-    Log.w(TAG, message, cause)
-  }
-
   @Suppress("DEPRECATION")
   private val wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "file transfer lock").apply {
     setReferenceCounted(false)
     acquire()
   }
 
-  fun stop() {
-    server.stop()
-    if (wifiLock.isHeld) wifiLock.release()
-  }
+  private val server = BookFileServer(
+    FILE_PORT,
+    folder,
+    onReceiving,
+    onReceived,
+    warn = { message, cause -> Log.w(TAG, message, cause) },
+    onStopped = {
+      if (wifiLock.isHeld) wifiLock.release()
+      onStopped()
+    }
+  )
+
+  fun answer(added: Boolean) = server.answer(added)
+
+  fun stop(keepArrivedBook: Boolean) = server.stop(keepArrivedBook)
 }

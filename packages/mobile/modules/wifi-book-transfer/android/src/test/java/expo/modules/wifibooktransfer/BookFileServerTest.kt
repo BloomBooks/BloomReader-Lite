@@ -17,18 +17,18 @@ import org.junit.rules.TemporaryFolder
 class BookFileServerTest {
   @get:Rule val folder = TemporaryFolder()
 
-  /** What the server gave `onReceived`: the file, or null for a book that failed, and the function for the verdict. */
-  private class Received(val file: File?, val answer: (Boolean) -> Unit)
+  /** What the server gave `onReceived`: the file, or null for a book that failed. */
+  private class Received(val file: File?)
 
   private val received = LinkedBlockingQueue<Received>()
   private var server: BookFileServer? = null
 
   private fun start(verdictTimeoutMs: Long = 30_000): BookFileServer =
-    BookFileServer(0, folder.root, onReceiving = {}, onReceived = { file, answer -> received.add(Received(file, answer)) }, verdictTimeoutMs)
+    BookFileServer(0, folder.root, onReceiving = {}, onReceived = { file -> received.add(Received(file)) }, verdictTimeoutMs)
       .also { server = it }
 
   @After fun stopServer() {
-    server?.stop()
+    server?.stop(keepArrivedBook = false)
   }
 
   /**
@@ -38,9 +38,9 @@ class BookFileServerTest {
   private fun send(server: BookFileServer, path: String, bytes: ByteArray, length: Int = bytes.size): CompletableFuture<String> =
     CompletableFuture.supplyAsync {
       Socket("127.0.0.1", server.port).use { socket ->
+        // In one write, so that a server that refuses the book by its name has the whole request before it closes.
         socket.getOutputStream().apply {
-          write("POST /putfile?path=$path HTTP/1.1\r\nContent-Length: $length\r\n\r\n".toByteArray())
-          write(bytes)
+          write("POST /putfile?path=$path HTTP/1.1\r\nContent-Length: $length\r\n\r\n".toByteArray() + bytes)
           flush()
         }
         socket.getInputStream().readBytes().toString(Charsets.UTF_8).substringAfter("\r\n\r\n")
@@ -53,14 +53,15 @@ class BookFileServerTest {
 
   private fun answersOnlyAfterTheVerdict(added: Boolean, expected: String) {
     val book = "a book".toByteArray()
-    val response = send(start(), "The%20Moon.bloompub", book)
+    val server = start()
+    val response = send(server, "The%20Moon.bloompub", book)
     val arrived = nextReceived()
     assertEquals(File(folder.root, "The Moon.bloompub"), arrived.file)
     assertEquals("a book", arrived.file?.readText())
     // The whole book is on the phone, and Bloom Editor still waits for its answer.
     Thread.sleep(300)
     assertFalse(response.isDone)
-    arrived.answer(added)
+    server.answer(added)
     assertEquals(expected, response.body())
   }
 
@@ -83,20 +84,46 @@ class BookFileServerTest {
     assertFalse(File(folder.root, "The Moon.bloompub").exists())
   }
 
-  @Test fun `a book named with a folder is answered failure, and nothing is written`() {
-    val response = send(start(), "..%2FThe%20Moon.bloompub", "a book".toByteArray())
+  private fun refuses(path: String) {
+    val response = send(start(), path, "a book".toByteArray())
     assertNull(nextReceived().file)
     assertEquals("failure", response.body())
     assertTrue(folder.root.list().isNullOrEmpty())
   }
 
-  @Test fun `a server stopped while a book waits for its verdict still answers Bloom Editor`() {
+  @Test fun `a book named with a folder is answered failure, and nothing is written`() = refuses("..%2FThe%20Moon.bloompub")
+
+  @Test fun `a book whose name cannot be decoded is answered failure, and nothing is written`() = refuses("The%ZZMoon.bloompub")
+
+  @Test fun `a server stopped while the app adds a book still answers Bloom Editor`() {
     val server = start()
     val response = send(server, "The%20Moon.bloompub", "a book".toByteArray())
-    val arrived = nextReceived()
-    server.stop()
-    arrived.answer(true)
+    nextReceived()
+    server.stop(keepArrivedBook = true)
+    server.answer(true)
     assertEquals("success", response.body())
+  }
+
+  @Test fun `a server stopped with a book that nobody adds answers failure at once`() {
+    val server = start()
+    val response = send(server, "The%20Moon.bloompub", "a book".toByteArray())
+    nextReceived()
+    server.stop(keepArrivedBook = false)
+    assertEquals("failure", response.body())
+  }
+
+  @Test fun `a stopped server reports that it stopped only after it has answered its book`() {
+    val stopped = CompletableFuture<Unit>()
+    val server = BookFileServer(0, folder.root, onReceiving = {}, onReceived = { received.add(Received(it)) }, onStopped = { stopped.complete(Unit) })
+      .also { server = it }
+    val response = send(server, "The%20Moon.bloompub", "a book".toByteArray())
+    nextReceived()
+    server.stop(keepArrivedBook = true)
+    Thread.sleep(300)
+    assertFalse(stopped.isDone)
+    server.answer(true)
+    assertEquals("success", response.body())
+    stopped.get(10, TimeUnit.SECONDS)
   }
 
   @Test fun `a server stopped while a book arrives answers failure or drops the connection`() {
@@ -106,9 +133,10 @@ class BookFileServerTest {
     val file = File(folder.root, "The Moon.bloompub")
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
     while (!file.exists() && System.nanoTime() < deadline) Thread.sleep(10)
-    server.stop()
+    server.stop(keepArrivedBook = false)
+    // Sooner than the second without data after which the book would fail by itself.
     val body = try {
-      response.body()
+      response.get(700, TimeUnit.MILLISECONDS)
     } catch (e: java.util.concurrent.ExecutionException) {
       "dropped"
     }
