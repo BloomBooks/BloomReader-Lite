@@ -19,3 +19,8 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 - **Cut:** `vp run emulator` in `packages/mobile` sometimes never prints its "has booted" line: the emulator hangs while it loads the AVD's quick-boot snapshot, and adb shows it `offline`.
 - **Idea:** give the emulator script a `--cold` option, or pass `-no-snapshot-load` when the last boot did not finish.
 - **Context:** BL-17544-rest-serving; worked around with `vp run emulator --avd <name> -- -no-snapshot-load`.
+
+## 2026-12-21 — The first release build after `expo prebuild --clean` cannot delete a jar
+- **Cut:** `./gradlew assembleRelease` right after `npx expo prebuild --platform android --clean` failed three times in `:expo-modules-core:bundleLibCompileToJarRelease` with `Unable to delete file '...expo-modules-core\android\build\intermediates\compile_library_classes_jar\release\bundleLibCompileToJarRelease\classes.jar'`. The Gradle daemon of the previous build in the same checkout still held the file open. Stopping that daemon (its `~/.gradle/daemon/<version>/daemon-<pid>.out.log` names the checkout) and running Gradle again built the APK each time.
+- **Idea:** have the APK build script run `./gradlew --stop` (or pass `--no-daemon`) before `assembleRelease`, or build with `--no-daemon` on Windows.
+- **Context:** BL-17544-rest-serving, building release APKs from the scratch worktree `C:\w\rs`.
