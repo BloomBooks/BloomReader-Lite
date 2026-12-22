@@ -157,7 +157,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     }
 
     /** Downloads a book in the system, and puts it at `request.bookPath` (see `follow`). */
-    function download(request: DownloadRequest, callbacks: DownloadCallbacks): Promise<void> {
+    async function download(request: DownloadRequest, callbacks: DownloadCallbacks): Promise<void> {
         const id = `bl-${Date.now()}-${++downloadCount}`;
         following.add(id);
         d.ensureFolder(folderPath(id));

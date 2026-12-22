@@ -287,3 +287,14 @@ test("resume deletes what downloads left that will not end, and keeps the files 
     await downloader.resume();
     expect(leftInDownloads().sort()).toEqual(["bl-earlier", "bl-earlier.json", id, `${id}.json`].sort());
 });
+
+test("a download whose note cannot be written rejects, and hands nothing to the system", async () => {
+    const fullDisk = createBookDownloader({
+        ...fakeDevice,
+        writeText: () => {
+            throw new Error("The disk is full");
+        },
+    });
+    await expect(fullDisk.download({ url, bookPath }, callbacks())).rejects.toThrow("The disk is full");
+    expect(system.size).toBe(0);
+});

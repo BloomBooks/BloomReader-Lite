@@ -122,22 +122,29 @@ export function createDownloadService(
         let item: BookOrShelf | undefined;
         try {
             // Cancel stops this book until its check ends; once the book has its file in place, it is added.
-            await run({
-                onProgress: ({ bytesWritten, totalBytes }) => {
-                    // totalBytes is not positive until the server says how long the file is.
-                    if (totalBytes <= 0) return;
-                    const progress = Math.min(1, bytesWritten / totalBytes);
-                    // The bar shows whole percents, so a smaller step is not worth a message.
-                    if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
-                    entry.progress = progress;
-                    emit({ downloads: downloads() });
-                },
-                onTaskCreated: (task) => {
-                    entry.task = task;
-                    if (entry.cancelled) task.cancel();
-                },
-                check: (downloadedPath) => check(downloadedPath, kind),
-            }).finally(() => running.delete(entry));
+            let ran: Promise<void>;
+            try {
+                ran = run({
+                    onProgress: ({ bytesWritten, totalBytes }) => {
+                        // totalBytes is not positive until the server says how long the file is.
+                        if (totalBytes <= 0) return;
+                        const progress = Math.min(1, bytesWritten / totalBytes);
+                        // The bar shows whole percents, so a smaller step is not worth a message.
+                        if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
+                        entry.progress = progress;
+                        emit({ downloads: downloads() });
+                    },
+                    onTaskCreated: (task) => {
+                        entry.task = task;
+                        if (entry.cancelled) task.cancel();
+                    },
+                    check: (downloadedPath) => check(downloadedPath, kind),
+                });
+            } catch (e) {
+                // A device that throws at once, before it gives a promise, still takes the download off the bar.
+                ran = Promise.reject(e);
+            }
+            await ran.finally(() => running.delete(entry));
             const added = await add(filePath);
             // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
             if (added.meta) trackWithLocation(...downloadBook(added.meta, sourcePage ?? ""));

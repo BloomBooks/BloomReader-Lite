@@ -308,3 +308,22 @@ test("Cancel stops a download that ran on while the app was not following it, to
     expect(add).not.toHaveBeenCalled();
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 } });
 });
+
+test("a download that the device cannot even start sends that it failed and leaves the progress bar", async () => {
+    const throwing = createDownloadService(
+        (params) => {
+            events.push(params);
+        },
+        {
+            pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
+            download: () => {
+                throw new Error("The disk is full");
+            },
+            resume: async () => [],
+            check,
+            add,
+        }
+    );
+    await throwing.start("https://example.org/b/Spider.bloompub");
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
+});
