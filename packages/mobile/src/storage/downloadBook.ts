@@ -169,7 +169,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     ): BookTransfer {
         let task: Transfer | undefined;
         let wasCancelled = false;
-        let rejectCancelled: (reason: Error) => void = () => {};
+        let rejectCancelled!: (reason: Error) => void;
         // The cancel ends the wait below itself, in case the system's task is slow to say that it stopped.
         const cancelled = new Promise<never>((_, reject) => (rejectCancelled = reject));
         cancelled.catch(() => {});

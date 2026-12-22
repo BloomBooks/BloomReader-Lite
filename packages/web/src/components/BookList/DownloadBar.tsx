@@ -50,12 +50,14 @@ export const DownloadBar: FunctionComponent<{
     });
     // An effect, because the downloads run in the backend, outside React.
     useMountEffect(() => backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params })));
-    // An effect, because what ended waits in the backend. The strip takes it as it starts, because a download may have
-    // ended before the strip could hear of it, such as one that ran on while the app was not running. Not
-    // useMountEffect: an Effect Event may be called only from React's own effects.
-    useEffect(() => takeDownloads(), []);
-    // An effect, because the backend, outside React, says when a download ends.
-    useEffect(() => backend().on("downloadsEnded", () => takeDownloads()), []);
+    // An effect, because what ended waits in the backend, outside React. The strip takes it as it starts, because a
+    // download may have ended before the strip could hear of it, such as one that ran on while the app was not running,
+    // and then each time the backend says that a download ended. Not useMountEffect: an Effect Event may be called only
+    // from React's own effects.
+    useEffect(() => {
+        takeDownloads();
+        return backend().on("downloadsEnded", () => takeDownloads());
+    }, []);
     // While a book covers the strip, a download's message shows in the snackbar over the book in its place.
     const shownOverBook = useEffectEvent((shown: Notice) => {
         if (reading) showMessage(noticeText(intl, shown));

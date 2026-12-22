@@ -69,9 +69,7 @@ export function createBloomFolder(d: BloomFolderDevice) {
          */
         async fileUri(name: string): Promise<string | undefined> {
             const folder = await readableUri();
-            if (folder === OLD_BLOOM_FOLDER_TREE)
-                return `${OLD_BLOOM_FOLDER_TREE}/document/${encodeURIComponent(`primary:Bloom/${name}`)}`;
-            return folder && `${folder}/${name}`;
+            return folder && fileInBloomFolder(folder, name);
         },
 
         /** Whether the user chose the folder in the folder picker, whatever the storage permission. */
@@ -90,3 +88,13 @@ export function createBloomFolder(d: BloomFolderDevice) {
 }
 
 export type BloomFolder = ReturnType<typeof createBloomFolder>;
+
+/**
+ * The URI of a file directly in the folder, given the URI that `readableUri` gave. Through the folder picker's tree, it
+ * is a document of that tree.
+ */
+export function fileInBloomFolder(folderUri: string, name: string): string {
+    if (folderUri === OLD_BLOOM_FOLDER_TREE)
+        return `${OLD_BLOOM_FOLDER_TREE}/document/${encodeURIComponent(`primary:Bloom/${name}`)}`;
+    return `${folderUri}/${name}`;
+}

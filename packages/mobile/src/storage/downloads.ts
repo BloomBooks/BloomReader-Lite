@@ -92,9 +92,14 @@ export function createDownloadService(
     /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
     const ended: DownloadChange[] = [];
 
-    function send(change: DownloadChange): void {
-        if (!change.added && !change.failed) return events.changed({ downloads: change.downloads });
-        ended.push(change);
+    /** Tells the page of the downloads as they are, which it hears only while it is loaded. */
+    function changed(): void {
+        events.changed({ downloads: downloads() });
+    }
+
+    /** Keeps the end of a download until the page takes it, and tells the page that it waits. */
+    function end(change: Omit<DownloadChange, "downloads">): void {
+        ended.push({ downloads: downloads(), ...change });
         events.ended();
     }
 
@@ -132,7 +137,7 @@ export function createDownloadService(
     ): Promise<void> {
         const entry: Running = { title, progress: 0, cancelled: false };
         running.add(entry);
-        send({ downloads: downloads() });
+        changed();
 
         let item: BookOrShelf | undefined;
         try {
@@ -146,15 +151,16 @@ export function createDownloadService(
                         // The bar shows whole percents, so a smaller step is not worth a message.
                         if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
                         entry.progress = progress;
-                        send({ downloads: downloads() });
+                        changed();
                     },
                     check: (downloadedPath) => check(downloadedPath, kind),
                 });
                 ran = entry.transfer.done;
             } catch (e) {
-                // A device that throws at once, before it gives a promise, still takes the download off the bar.
+                // A device that throws at once, before it gives a transfer, still takes the download off the bar.
                 ran = Promise.reject(e);
             }
+            // Off the bar as soon as it settles, so that when Cancel stops several, each end shows none still running.
             await ran.finally(() => running.delete(entry));
             const added = await add(filePath);
             // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
@@ -166,9 +172,9 @@ export function createDownloadService(
             }
         }
 
-        if (item) send({ downloads: downloads(), added: item });
-        else if (entry.cancelled) send({ downloads: downloads() });
-        else send({ downloads: downloads(), failed: true });
+        if (item) end({ added: item });
+        else if (entry.cancelled) changed();
+        else end({ failed: true });
     }
 
     /**
@@ -179,7 +185,7 @@ export function createDownloadService(
         const target = targetFor(url);
         if (!target) {
             console.warn(`[downloads] ${url} names no file.`);
-            send({ downloads: downloads(), failed: true });
+            end({ failed: true });
             return;
         }
         await showAndAdd(url, target, sourcePage, (callbacks) =>

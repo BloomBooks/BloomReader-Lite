@@ -9,7 +9,7 @@ import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import type { Imported } from "./openFiles";
-import { BloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
+import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
@@ -32,10 +32,10 @@ export type LostBooksDevice = {
     /** Deletes a file that a search found. A file that cannot be deleted is logged and left. */
     deleteFile: (uri: string) => void;
     /**
-     * When the `Bloom` folder's USB_MARKER last changed, in milliseconds since 1970: 0 when it is not there or the
-     * device cannot tell, and undefined when the app may not read the folder.
+     * When USB_MARKER in the `Bloom` folder last changed, in milliseconds since 1970, or 0 when it is not there or the
+     * device cannot tell. `folderUri` is the folder's URI as `readableUri` gives it.
      */
-    markerModified: () => Promise<number | undefined>;
+    markerModified: (folderUri: string) => number;
 };
 
 /**
@@ -79,12 +79,10 @@ export const lostBooksDevice = (
             logError(`[lostBooks] Could not delete ${uri}: ${errorWithStack(e)}`);
         }
     },
-    markerModified: async () => {
-        const uri = await bloomFolder.fileUri(USB_MARKER);
-        if (!uri) return undefined;
+    markerModified: (folderUri) => {
+        // Only the time: on a tree from the folder picker, each property of the file is a query of its own.
         try {
-            const marker = new File(uri);
-            return marker.exists ? (marker.modificationTime ?? 0) : 0;
+            return new File(fileInBloomFolder(folderUri, USB_MARKER)).modificationTime ?? 0;
         } catch {
             return 0;
         }
@@ -117,12 +115,10 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     }
 
     // Adds the books in the `Bloom` folder that the books folder lacks or has older (see importArrived), and gives the
-    // newest that it added, if any. `marker` is when USB_MARKER last changed, when the caller has just read it.
-    async function importArrivedNow(marker?: number): Promise<BookOrShelf | undefined> {
-        const bloomUri = await d.bloomFolder.readableUri();
-        if (!bloomUri) return undefined;
-        // Read before the folder is listed, so that a book that arrives while it is listed is found at the next check.
-        markerSeen = marker ?? (await d.markerModified());
+    // newest that it added, if any. `marker` is when USB_MARKER last changed, read before the folder is listed, so
+    // that a book that arrives while it is listed is found at the next check.
+    async function importArrivedFrom(bloomUri: string, marker: number): Promise<BookOrShelf | undefined> {
+        markerSeen = marker;
         const { newest } = await importFrom(bloomUri);
         return newest;
     }
@@ -178,7 +174,12 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          * any. It does nothing when the app may not read the folder. In a build that keeps the folder's files, as in
          * the existing Bloom Reader's alpha and beta builds, a book that the user deleted is added again.
          */
-        importArrived: (): Promise<BookOrShelf | undefined> => oneAtATime(() => importArrivedNow()),
+        importArrived: (): Promise<BookOrShelf | undefined> =>
+            oneAtATime(async () => {
+                const bloomUri = await d.bloomFolder.readableUri();
+                if (!bloomUri) return undefined;
+                return importArrivedFrom(bloomUri, d.markerModified(bloomUri));
+            }),
 
         /**
          * As importArrived, but only when USB_MARKER has changed since the app last looked, as Bloom Editor changes it
@@ -188,8 +189,10 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importIfUsbArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                const marker = await d.markerModified();
-                return marker === undefined || marker === markerSeen ? undefined : importArrivedNow(marker);
+                const bloomUri = await d.bloomFolder.readableUri();
+                if (!bloomUri) return undefined;
+                const marker = d.markerModified(bloomUri);
+                return marker === markerSeen ? undefined : importArrivedFrom(bloomUri, marker);
             }),
     };
 }

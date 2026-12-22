@@ -74,7 +74,7 @@ function fakeDevice() {
         importFile,
         deletesFromBloomFolder: () => state.releaseBuild,
         deleteFile,
-        markerModified: vi.fn(async () => ((await readableUri()) ? state.marker : undefined)),
+        markerModified: () => state.marker,
     };
     return { device, folders, state, importFile, pickFolder, deleteFile };
 }
