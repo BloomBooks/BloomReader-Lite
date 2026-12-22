@@ -19,7 +19,7 @@ import {
 } from "../host/services";
 import * as Linking from "expo-linking";
 import * as MailComposer from "expo-mail-composer";
-import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
+import { deleteBookOrShelf, syncCollectionAndFetch, whenCollectionSettled } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { sdCardBooks } from "../storage/sdCard";
@@ -105,6 +105,8 @@ export function bridgeHandlers(
         getBookCollection: () => frontendCollection(getCollection()),
         takeBookToReopen: async () => {
             const path = await bookReopener.take();
+            // The page may ask before the sync at start-up has filled the collection.
+            await whenCollectionSettled();
             const inCollection = getCollection().books.some((book) => book.filepath === path);
             return { bookId: path && inCollection ? bookIdFor(path) : null };
         },

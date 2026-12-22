@@ -6,9 +6,10 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, whenCollectionSettled, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
+    whenCollectionSettled: vi.fn(async () => {}),
     openURL: vi.fn(async (_url: string) => {}),
     sharing: {
         shareBook: vi.fn((_path: string, _title: string) => {}),
@@ -57,7 +58,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("../util/appOriginModule", async () => ({
     pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
 }));
-vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
+vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf, whenCollectionSettled }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
@@ -285,6 +286,18 @@ test.each([
     services.bookReopener.take.mockResolvedValue(path);
     const { client } = hostAndPage();
     await expect(client.methods.takeBookToReopen()).resolves.toEqual({ bookId });
+});
+test("takeBookToReopen waits for the sync at start-up before it looks for the book in the collection", async () => {
+    let current: StoredCollection = { books: [], shelves: [] };
+    let settle = () => {};
+    whenCollectionSettled.mockReturnValueOnce(new Promise<void>((resolve) => (settle = resolve)));
+    services.bookReopener.take.mockResolvedValue("file:///books/a.bloompub");
+    const { client } = hostAndPage(vi.fn(), () => current);
+    const answer = client.methods.takeBookToReopen();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    current = storedCollection;
+    settle();
+    await expect(answer).resolves.toEqual({ bookId: bookA });
 });
 test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
     const { client } = hostAndPage();

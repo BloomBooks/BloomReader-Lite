@@ -100,6 +100,14 @@ export function deleteBookOrShelf(
 const changeCollection = serialQueue();
 
 /**
+ * Settles once the changes to the collection that have already started are done, such as the sync that WebviewHost
+ * starts as the app starts, so that getCurrentCollection then gives the collection as they left it.
+ */
+export function whenCollectionSettled(): Promise<void> {
+    return changeCollection(async () => {});
+}
+
+/**
  * Makes the stored collection agree with the books folders, which are the truth: it drops the items whose files are
  * gone, and reads the files that it lacks or that have changed.
  */

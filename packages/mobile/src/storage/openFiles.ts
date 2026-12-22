@@ -161,6 +161,12 @@ export function createFileOpener(d: ImportDevice = device) {
             try {
                 await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
             } catch (e) {
+                // A check that runs out of space says nothing about the book, so it and the items after it are
+                // left out, not renamed, and the bundle counts as failed for lack of space.
+                if (isOutOfSpace(e)) {
+                    failure = e;
+                    break;
+                }
                 logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
                 renamed.push(`${saveAs}-BAD`);
                 await d.moveToBooksFolder(path, `${saveAs}-BAD`);

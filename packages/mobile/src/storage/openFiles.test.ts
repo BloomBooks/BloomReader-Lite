@@ -323,6 +323,22 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test("whose check of a book runs out of space keeps the books checked before, renames none -BAD, and says the device is full", async () => {
+        fake.device.checkBook.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw new Error("write failed: ENOSPC (No space left on device)");
+            return undefined;
+        });
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "failed",
+            fileName: "Shared.bloombundle",
+            problem: "noSpace",
+        });
+        expect(fake.booksFolder()).toContain("First Book.bloompub");
+        expect(fake.booksFolder().filter((name) => name.startsWith("Big") || name.endsWith("-BAD"))).toEqual([]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
     test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader", async () => {
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle.subarray(0, gnuBundle.length - 200000));
         expect(await opener.importFile("content://chat/3")).toEqual({
