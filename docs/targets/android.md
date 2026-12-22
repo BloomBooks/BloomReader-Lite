@@ -273,6 +273,16 @@ Nobody has run these. An item leaves the list when someone has run it on a devic
 
 - Make "Share Bloom Reader app" work for installs from Google Play, or accept that it fails. [decisions.md](../decisions.md#app-sharing) has the open questions.
 - Run what the section above lists.
+- Do not leave out a newer version of a book that was made before the older one was added. When a user opens an old version of a book and then such a newer one, the old one stays, although the app highlights it as if it had been added, because the app compares the sent file's time with the time when its own copy was added. The fix keeps the sent file's time with the copy, in native code or in a stored record, because Expo's file API cannot set a file's time. [decisions.md](../decisions.md#android) has the open question.
+
+### The stored list of books, and receiving
+
+These came out of the reviews of [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76). None of them holds up a release.
+
+- Keep the list of books in memory after the app has started. Today each change to the list reads the stored list again. Keeping it in memory removes that read, and changes about ten tests.
+- Group the changes to the list of books by import, not for the whole app. Today a book that arrives while a long "Find lost books" search runs shows in the list only when the search ends, because `asOneChange` (`packages/mobile/src/storage/addToCollection.ts`) holds back every change until then.
+- Low priority: keep both updates when two files of the same shelf are imported at the same moment. Today one can be lost, because `moveToBooksFolder` (`packages/mobile/src/storage/openFiles.ts`) runs outside the queue that orders the changes to the list of books.
+- Low priority: end a WiFi upload that is too slow. Today a sender that keeps sending a little at a time can hold the receiver on "Downloading", because the only limit while a book arrives is one second without any data. The existing Bloom Reader behaves the same. The fix is a minimum transfer rate.
 
 ### Before release
 

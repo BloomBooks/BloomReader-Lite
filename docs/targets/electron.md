@@ -58,6 +58,7 @@ The smoke test runs the packaged app on Windows, by hand and on pull requests th
 - Keep every window's and view's `webPreferences` stated in full. `main.mjs` and `library.mjs` now state `contextIsolation`, `sandbox` and `nodeIntegration`, which are Electron's defaults; any setting added later should be stated there too.
 - Serve the frontend and the books from a custom scheme, registered with `protocol.handle`, instead of `file://`, so that a page can reach only the files that the app chooses to serve.
 - Give the library's view a session partition of its own, so that Bloom Library's cookies and storage stay apart from the app's, and a permission handler (`setPermissionRequestHandler`) that refuses what the site does not need.
+- Set up a routine that moves Electron to its newest patch release that is at least 7 days old. Electron brings its own Chromium, so users get Chromium's security fixes only through a new Electron, and Dependabot does not cover those fixes.
 
 ### Release
 
