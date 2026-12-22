@@ -26,6 +26,8 @@ const LONG_BOOK =
 
 const BOOKS = "file:///books";
 const bytes = (text: string) => new TextEncoder().encode(text);
+// The error that the device gives when it is full.
+const noSpace = () => new Error("write failed: ENOSPC (No space left on device)");
 
 /**
  * A device whose files are in memory. Any file whose content is "bad" fails its check, and a book whose content starts
@@ -329,7 +331,7 @@ describe("a bundle", () => {
 
     test("whose check of a book runs out of space keeps the books checked before, renames none -BAD, and says the device is full", async () => {
         fake.device.checkBook.mockImplementation(async (path: string) => {
-            if (path.endsWith("/Big.bloompub")) throw new Error("write failed: ENOSPC (No space left on device)");
+            if (path.endsWith("/Big.bloompub")) throw noSpace();
             return undefined;
         });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
@@ -348,7 +350,7 @@ describe("a bundle", () => {
         // The device fills up as the last book, after the shelf, is added.
         const add = fake.device.add.getMockImplementation()!;
         fake.device.add.mockImplementation(async (path: string) => {
-            if (path.endsWith("/Big.bloompub")) throw new Error("write failed: ENOSPC (No space left on device)");
+            if (path.endsWith("/Big.bloompub")) throw noSpace();
             return add(path);
         });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
@@ -407,7 +409,7 @@ describe("a bundle", () => {
 
     test("that does not fit on the device says so", async () => {
         fake.device.unpackBundle = async () => {
-            throw new Error("write failed: ENOSPC (No space left on device)");
+            throw noSpace();
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toMatchObject({ problem: "noSpace" });

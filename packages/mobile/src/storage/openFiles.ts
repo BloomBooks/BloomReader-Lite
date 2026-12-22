@@ -144,6 +144,19 @@ export function createFileOpener(d: ImportDevice = device) {
         return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
     }
 
+    // Whether the bundle's book or shelf `name`, unpacked at `path`, can be read. A check that runs out of space says
+    // nothing about the item, so it throws, and the item and the ones after it are left out, not renamed.
+    async function readable(name: string, path: string, folder: string, fileName: string): Promise<boolean> {
+        try {
+            await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
+            return true;
+        } catch (e) {
+            if (isOutOfSpace(e)) throw e;
+            logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
+            return false;
+        }
+    }
+
     // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener). Its items are not highlighted.
     async function importBundle(bundlePath: string, folder: string, fileName: string): Promise<Imported> {
         let names: string[] = [];
@@ -163,18 +176,12 @@ export function createFileOpener(d: ImportDevice = device) {
             for (const name of names) {
                 const path = fileIn(folder, name);
                 const saveAs = savedFileName(name);
-                try {
-                    await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
-                } catch (e) {
-                    // A check that runs out of space says nothing about the book, so it and the items after it are
-                    // left out, not renamed, and the bundle counts as failed for lack of space.
-                    if (isOutOfSpace(e)) throw e;
-                    logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
-                    await d.moveToBooksFolder(path, `${saveAs}-BAD`);
-                    renamed.push(`${saveAs}-BAD`);
+                if (await readable(name, path, folder, fileName)) {
+                    await d.add(await d.moveToBooksFolder(path, saveAs));
                     continue;
                 }
-                await d.add(await d.moveToBooksFolder(path, saveAs));
+                await d.moveToBooksFolder(path, `${saveAs}-BAD`);
+                renamed.push(`${saveAs}-BAD`);
             }
         } catch (e) {
             failure = e;
