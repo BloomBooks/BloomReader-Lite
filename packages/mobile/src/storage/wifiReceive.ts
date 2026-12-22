@@ -16,6 +16,14 @@ import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "../util/Path";
 
+/** A book that arrived whole over WiFi, which Bloom Editor has not yet been answered about. */
+export type ArrivedBook = {
+    /** The URI of the book's file. */
+    uri: string;
+    /** Answers Bloom Editor: "success" when the book was added to the collection, and "failure" when it was not. */
+    answer: (added: boolean) => void;
+};
+
 /** What the WiFi receiver needs from the device. Tests give it a fake. Paths and URIs are file:// URLs. */
 export type WifiDevice = {
     /** The name of the WiFi network that the phone is on, null when the phone is a hotspot, undefined for neither. */
@@ -28,13 +36,14 @@ export type WifiDevice = {
     /** The text of the `version.txt` entry in a book file, or undefined when it has none. Rejects for a damaged book. */
     versionOf: (bookPath: string) => Promise<string | undefined>;
     /**
-     * Starts the HTTP server that takes the book: `receiving` when a book starts to arrive, then `received` with the URI
-     * of the whole file, or undefined when it did not arrive whole.
+     * Starts the HTTP server that takes the book: `receiving` when a book starts to arrive, then `received` with the
+     * book, or with undefined when it did not arrive whole, which the server has then answered "failure".
      */
     startFileServer: (events: {
         receiving: () => void;
-        received: (uri: string | undefined) => void;
+        received: (book: ArrivedBook | undefined) => void;
     }) => void;
+    /** Stops taking books. A book that arrived whole can still be answered. */
     stopFileServer: () => void;
     /** The phone's address and name, for the request. */
     deviceAddress: () => string;
@@ -68,7 +77,8 @@ type Run = {
 /**
  * Receives books from Bloom Editor over WiFi, as the existing Bloom Reader's NewBookListenerService does: it listens
  * for advertisements, asks for each book that the phone lacks or has in another version, and adds each one that
- * arrives to the collection. It reports each step for the screen's progress text. It stops listening while the app is
+ * arrives to the collection. It answers Bloom Editor "success" only once the book is added, where the existing Bloom
+ * Reader answers as soon as the file has arrived whole. It reports each step for the screen's progress text. It stops listening while the app is
  * in the background, and starts again, from the top, when the app returns.
  */
 export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgress) => void) {
@@ -141,7 +151,7 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
             if (!r.serverRunning) {
                 d.startFileServer({
                     receiving: () => receiving(r),
-                    received: (uri) => void received(r, uri),
+                    received: (book) => void received(r, book),
                 });
                 r.serverRunning = true;
             }
@@ -160,17 +170,19 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
         report({ step: "downloading" });
     }
 
-    async function received(r: Run, uri: string | undefined) {
+    async function received(r: Run, book: ArrivedBook | undefined) {
         d.stopFileServer();
         r.serverRunning = false;
         let result: FileImport | undefined;
-        if (uri) {
+        if (book) {
             try {
-                result = await d.importBook(uri);
+                result = await d.importBook(book.uri);
             } catch (e) {
                 logError(`[wifiReceive] Could not add the book: ${errorWithStack(e)}`);
             } finally {
-                d.remove(uri);
+                // Also when the screen has closed: the book is added all the same, and Bloom Editor waits for the answer.
+                book.answer(result?.outcome === "added");
+                d.remove(book.uri);
             }
         }
         r.gettingBook = false;
@@ -227,6 +239,7 @@ type NativeWifiBookTransfer = {
     stopListening(): void;
     sendBookRequest(address: string, message: string): Promise<void>;
     startFileServer(folderUri: string): number;
+    answerBook(server: number, added: boolean): void;
     stopFileServer(): void;
 };
 
@@ -286,8 +299,13 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
                 }),
                 native.addListener("onFileReceived", (event) => {
                     if (event.server !== server) return;
-                    if (event.uri) serverFolder = undefined;
-                    received(event.uri ?? undefined);
+                    const uri = event.uri;
+                    if (!uri) {
+                        received(undefined);
+                        return;
+                    }
+                    serverFolder = undefined;
+                    received({ uri, answer: (added) => native.answerBook(server, added) });
                 }),
             ];
         },

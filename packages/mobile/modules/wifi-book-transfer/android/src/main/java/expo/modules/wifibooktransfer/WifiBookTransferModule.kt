@@ -5,21 +5,17 @@ import android.net.NetworkInfo
 import android.net.Uri
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
-import android.os.SystemClock
 import android.util.Log
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
-import java.net.ServerSocket
-import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 
 private const val TAG = "WifiBookTransfer"
 
@@ -32,26 +28,21 @@ private const val FILE_PORT = 5914
 // The existing Bloom Reader receives each advertisement into a buffer of this size.
 private const val ADVERTISEMENT_BUFFER_SIZE = 15000
 
-// As in the existing Bloom Reader, a transfer that waits longer than this for its next block of data has failed.
-private const val BLOCK_TIMEOUT_MS = 1000
-
-// A request's head (its first line and headers) that takes longer than this to arrive, or has more lines than this, is
-// refused, so that a sender that never finishes its head cannot keep Bloom Editor's books waiting behind it.
-private const val HEAD_TIMEOUT_MS = 10_000L
-private const val MAX_HEAD_LINES = 100
-
 /**
  * The sockets for receiving books from Bloom Editor over WiFi, as the existing Bloom Reader's NewBookListenerService,
  * SyncServer and AcceptFileHandler use them. The decisions (which advertisement to answer, what to report, what to do
- * with a book that arrives) are made in JavaScript, in src/storage/wifiReceive.ts. A book's bytes go straight to a file
- * and never cross to JavaScript.
+ * with a book that arrives, what to answer Bloom Editor about it) are made in JavaScript, in src/storage/wifiReceive.ts.
+ * A book's bytes go straight to a file and never cross to JavaScript.
  */
 class WifiBookTransferModule : Module() {
   private var listener: AdvertisementListener? = null
-  private var server: FileServer? = null
+  private var server: LockedFileServer? = null
   // Numbers each server, so that JavaScript can tell an event of a server that it stopped from one of the server that
   // it started next.
   private var serverCount = 0
+  // For each server whose book waits for its verdict, the function that takes it. A stopped server stays here until
+  // its book is answered.
+  private val answers = ConcurrentHashMap<Int, (Boolean) -> Unit>()
 
   private val context: Context
     get() = requireNotNull(appContext.reactContext) { "The app has no context." }.applicationContext
@@ -121,20 +112,28 @@ class WifiBookTransferModule : Module() {
     }
 
     // Accepts the books that Bloom Editor sends, into the folder at a file:// URI, and gives the server's number, which
-    // its events carry as `server`.
+    // its events carry as `server`. After an onFileReceived event with a URI, Bloom Editor's answer waits for
+    // answerBook.
     Function("startFileServer") { folderUri: String ->
       val folder = File(requireNotNull(Uri.parse(folderUri).path) { "Not a file URI: $folderUri" })
       server?.stop()
       val id = ++serverCount
-      server = FileServer(
+      server = LockedFileServer(
         wifiManager,
         folder,
         onReceiving = { sendEvent("onFileReceiving", mapOf("server" to id)) },
-        onReceived = { file ->
+        onReceived = { file, answer ->
+          if (file != null) answers[id] = answer
           sendEvent("onFileReceived", mapOf("server" to id, "uri" to file?.let { Uri.fromFile(it).toString() }))
         }
       )
       id
+    }
+
+    // Says whether the app added the book that a server's last onFileReceived event gave, which is what Bloom Editor is
+    // then answered: "success" or "failure".
+    Function("answerBook") { serverId: Int, added: Boolean ->
+      answers.remove(serverId)?.invoke(added)
     }
 
     Function("stopFileServer") {
@@ -198,21 +197,15 @@ private class AdvertisementListener(wifi: WifiManager, onPacket: (String, String
   }
 }
 
-/**
- * The phone's HTTP server, which takes one book at a time on a thread of its own. Bloom Editor POSTs the book to
- * `/putfile?path=<file name>`; as in the existing Bloom Reader, any request whose target contains `/putfile` is taken,
- * whatever its method, and the response is the text `success` or `failure`.
- */
-private class FileServer(
+/** The server that takes the books, which keeps the phone's WiFi awake until it is stopped. */
+private class LockedFileServer(
   wifi: WifiManager,
-  private val folder: File,
-  private val onReceiving: () -> Unit,
-  private val onReceived: (File?) -> Unit
+  folder: File,
+  onReceiving: () -> Unit,
+  onReceived: (File?, (Boolean) -> Unit) -> Unit
 ) {
-  @Volatile private var running = true
-  private val serverSocket = ServerSocket().apply {
-    reuseAddress = true
-    bind(InetSocketAddress(FILE_PORT))
+  private val server = BookFileServer(FILE_PORT, folder, onReceiving, onReceived) { message, cause ->
+    Log.w(TAG, message, cause)
   }
 
   @Suppress("DEPRECATION")
@@ -221,136 +214,8 @@ private class FileServer(
     acquire()
   }
 
-  init {
-    Thread {
-      while (running) {
-        val client = try {
-          serverSocket.accept()
-        } catch (e: IOException) {
-          // stop() closes the socket, which ends the wait.
-          if (running) Log.w(TAG, "Stopped accepting books.", e)
-          break
-        }
-        activeClient = client
-        // Any exception, since one left uncaught on this thread would stop the app: a request whose target Uri cannot
-        // read, for example.
-        try {
-          client.use { handle(it) }
-        } catch (e: Exception) {
-          Log.w(TAG, "A request failed.", e)
-        } finally {
-          activeClient = null
-        }
-      }
-    }.apply {
-      isDaemon = true
-      start()
-    }
-  }
-
-  // The connection of the book that is arriving, if one is. stop() closes it too, so that a book that is still arriving
-  // when the screen closes fails, and Bloom Editor hears so, rather than being saved where nothing adds it.
-  @Volatile private var activeClient: Socket? = null
-
   fun stop() {
-    running = false
-    serverSocket.close()
-    try {
-      activeClient?.close()
-    } catch (e: IOException) {
-      // Already closed.
-    }
+    server.stop()
     if (wifiLock.isHeld) wifiLock.release()
-  }
-
-  private fun handle(client: Socket) {
-    client.soTimeout = BLOCK_TIMEOUT_MS
-    val input = client.getInputStream().buffered()
-    val output = client.getOutputStream()
-    val headDeadline = SystemClock.elapsedRealtime() + HEAD_TIMEOUT_MS
-    val target = readLine(input, headDeadline)?.split(" ")?.getOrNull(1) ?: return
-    val headers = mutableMapOf<String, String>()
-    var lines = 0
-    while (true) {
-      if (++lines > MAX_HEAD_LINES) throw IOException("The request has too many headers.")
-      val line = readLine(input, headDeadline) ?: return
-      if (line.isEmpty()) break
-      val colon = line.indexOf(':')
-      if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
-    }
-    if (!target.contains("/putfile")) {
-      respond(output, "404 Not Found", "")
-      return
-    }
-    onReceiving()
-    var file: File? = null
-    var received = false
-    try {
-      val name = Uri.parse(target).getQueryParameter("path")
-      file = if (name != null && isPlainFileName(name)) File(folder, name) else null
-      if (file == null) Log.w(TAG, "Refused a book named \"$name\".")
-      if (headers["expect"].equals("100-continue", ignoreCase = true)) {
-        output.write("HTTP/1.1 100 Continue\r\n\r\n".toByteArray(Charsets.US_ASCII))
-        output.flush()
-      }
-      val length = headers["content-length"]?.toLongOrNull()
-      if (file != null && length != null) {
-        folder.mkdirs()
-        // A book bigger than the space left is refused before it is written, rather than filling the phone.
-        if (length > folder.usableSpace) throw IOException("There is no room for a book of $length bytes.")
-        received = file.outputStream().buffered().use { copy(input, it, length) } == length
-      }
-    } catch (e: Exception) {
-      // Any failure to read or save the book; the exception says which.
-      Log.w(TAG, "The book did not arrive whole.", e)
-    }
-    // A server that was stopped while the book arrived has nobody to add it.
-    if (!running) received = false
-    // A partial file is useless, as in the existing Bloom Reader.
-    if (!received) file?.delete()
-    try {
-      respond(output, "200 OK", if (received) "success" else "failure")
-    } finally {
-      onReceived(if (received) file else null)
-    }
-  }
-
-  // A name that writes into the folder itself, not above it or into a folder in it.
-  private fun isPlainFileName(name: String) =
-    name.isNotEmpty() && name != "." && name != ".." && !name.contains('/') && !name.contains('\\') && !name.contains('\u0000')
-
-  // Copies at most `length` bytes, and gives the number copied, which is less when the sender stops early.
-  private fun copy(input: InputStream, output: OutputStream, length: Long): Long {
-    val buffer = ByteArray(64 * 1024)
-    var copied = 0L
-    while (copied < length) {
-      val read = input.read(buffer, 0, minOf(buffer.size.toLong(), length - copied).toInt())
-      if (read < 0) break
-      output.write(buffer, 0, read)
-      copied += read
-    }
-    return copied
-  }
-
-  // One line of the request's head, without its line ending, or null at the end of the stream.
-  private fun readLine(input: InputStream, deadline: Long): String? {
-    val bytes = java.io.ByteArrayOutputStream()
-    while (true) {
-      if (SystemClock.elapsedRealtime() > deadline) throw IOException("The request's head took too long to arrive.")
-      val b = input.read()
-      if (b < 0) return if (bytes.size() == 0) null else bytes.toString("ISO-8859-1")
-      if (b == '\n'.code) break
-      if (bytes.size() >= 8192) throw IOException("A line of the request is too long.")
-      bytes.write(b)
-    }
-    return bytes.toString("ISO-8859-1").trimEnd('\r')
-  }
-
-  private fun respond(output: OutputStream, status: String, body: String) {
-    val bytes = body.toByteArray(Charsets.UTF_8)
-    val head = "HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
-    output.write(head.toByteArray(Charsets.US_ASCII))
-    output.write(bytes)
-    output.flush()
   }
 }

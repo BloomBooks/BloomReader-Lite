@@ -68,7 +68,7 @@ jobs:
                   RELEASE_CHANNEL: alpha
 
             - name: Run the modules' unit tests
-              run: ./gradlew :app-origin:testDebugUnitTest :bloom-reader-android:testDebugUnitTest
+              run: ./gradlew :app-origin:testDebugUnitTest :bloom-reader-android:testDebugUnitTest :wifi-book-transfer:testDebugUnitTest
               working-directory: packages/mobile/android
 
             - name: Upload the test reports

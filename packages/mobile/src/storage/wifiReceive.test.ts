@@ -37,6 +37,7 @@ function bookFor(title: string): Book {
 function fakeDevice(books: Record<string, string | undefined> = {}) {
     let onAdvertisement: ((message: string, senderAddress: string) => void) | undefined;
     let server: Parameters<WifiDevice["startFileServer"]>[0] | undefined;
+    const answer = vi.fn<(added: boolean) => void>();
     const d = {
         network: vi.fn<WifiDevice["network"]>(() => '"HomeNet"'),
         listen: vi.fn<WifiDevice["listen"]>((listener) => {
@@ -81,9 +82,11 @@ function fakeDevice(books: Record<string, string | undefined> = {}) {
             if (!server) throw new Error("No server is running.");
             const events = server;
             events.receiving();
-            events.received(uri);
+            events.received(uri === undefined ? undefined : { uri, answer });
             await new Promise((resolve) => setTimeout(resolve));
         },
+        /** What Bloom Editor was answered about each book that arrived whole: whether the book was added. */
+        answer,
         serverRunning: () => server !== undefined,
     };
 }
@@ -226,6 +229,36 @@ describe("a book that arrives", () => {
             { step: "done", item: bookFor("The Moon") },
         ]);
         expect(fake.serverRunning()).toBe(false);
+    });
+
+    test("is answered as added only once it has been added", async () => {
+        const { fake } = await requested();
+        let finishImport: (result: FileImport) => void = () => {};
+        fake.device.importBook.mockReturnValue(
+            new Promise((resolve) => {
+                finishImport = resolve;
+            })
+        );
+        await fake.sendBook("file:///cache/wifi/The%20Moon.bloompub");
+        expect(fake.answer).not.toHaveBeenCalled();
+        finishImport({ outcome: "added", item: bookFor("The Moon") });
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(fake.answer.mock.calls).toEqual([[true]]);
+    });
+
+    test.each([
+        ["is damaged", async (): Promise<FileImport> => ({ outcome: "failed", fileName: "The Moon.bloompub", problem: "unreadableBook" })],
+        [
+            "stops the import",
+            async (): Promise<FileImport> => {
+                throw new Error("The disk is full.");
+            },
+        ],
+    ])("that %s is answered as not added", async (_, importBook) => {
+        const { fake } = await requested();
+        fake.device.importBook.mockImplementation(importBook);
+        await fake.sendBook("file:///cache/wifi/The%20Moon.bloompub");
+        expect(fake.answer.mock.calls).toEqual([[false]]);
     });
 
     test("is not reported as up to date when it is advertised again", async () => {
@@ -372,6 +405,8 @@ describe("stopping", () => {
         finishImport({ outcome: "added", item: bookFor("The Moon") });
         await new Promise((resolve) => setTimeout(resolve));
         expect(progress).toHaveLength(reported);
+        // Bloom Editor still hears that the book was added.
+        expect(fake.answer.mock.calls).toEqual([[true]]);
     });
 });
 
@@ -379,15 +414,17 @@ describe("the device", () => {
     /** A native module whose file server reports the book given, or a failure, when `arrive` is called. */
     function fakeNative() {
         const listeners: Record<string, (event: { server: number; uri?: string | null }) => void> = {};
+        const answerBook = vi.fn();
         native.module = {
             startFileServer: () => 7,
             stopFileServer: () => {},
+            answerBook,
             addListener: (event: string, listener: (event: { server: number }) => void) => {
                 listeners[event] = listener;
                 return { remove: () => {} };
             },
         };
-        return { arrive: (uri: string | null) => listeners.onFileReceived({ server: 7, uri }) };
+        return { arrive: (uri: string | null) => listeners.onFileReceived({ server: 7, uri }), answerBook };
     }
 
     afterEach(() => {
@@ -405,6 +442,17 @@ describe("the device", () => {
         expect(safeUnlink).not.toHaveBeenCalled();
         device.remove("file:///cache/wifi/1/The%20Moon.bloompub");
         expect(safeUnlink).toHaveBeenCalledWith("file:///cache/wifi/1");
+    });
+
+    test("answers the server that took the book, also after that server stopped", () => {
+        const fake = fakeNative();
+        const device = wifiDevice(vi.fn());
+        const received = vi.fn<Parameters<WifiDevice["startFileServer"]>[0]["received"]>();
+        device.startFileServer({ receiving: () => {}, received });
+        fake.arrive("file:///cache/wifi/1/The%20Moon.bloompub");
+        device.stopFileServer();
+        received.mock.calls[0][0]?.answer(false);
+        expect(fake.answerBook.mock.calls).toEqual([[7, false]]);
     });
 
     test.each([
