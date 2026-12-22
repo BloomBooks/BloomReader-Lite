@@ -191,7 +191,7 @@ The book list stays loaded under the book, so it keeps its shelf and its place.
 ### Sharing books
 
 ```mermaid
-flowchart LR
+flowchart TD
   L["Book list"]:::ui -- "asks, when the reader shares a selection" --> Q{"One book, or more?"}:::question
   Q -- "one book" --> ONE["The book's own file"]:::files
   Q -- "several, or a shelf" --> B["One bundle, which the mobile host writes"]:::files
