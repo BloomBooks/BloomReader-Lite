@@ -214,6 +214,14 @@ test("the thumbnail of a book on an SD card is named without folders or percent 
     expect(thumbnailName(SD_BOOK)).toContain("The_Owl.bloompub");
 });
 
+test("the thumbnails of SD card books named in another script have names of their own", () => {
+    const sdBook = (name: string) => SD_BOOK.replace("The%20Owl", encodeURIComponent(name));
+    const crow = thumbnailName(sdBook("কাক"));
+    expect(crow).not.toBe(thumbnailName(sdBook("বাঘ")));
+    expect(crow).toContain("কাক.bloompub");
+    expect(crow).not.toMatch(/[/:%]/);
+});
+
 test("the books folder's files come first, then the SD card's", async () => {
     listings.set("file:///documents/Books", ["Moon.bloompub", "notes.txt"]);
     sdFiles.push(SD_BOOK);

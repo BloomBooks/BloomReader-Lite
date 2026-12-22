@@ -154,12 +154,15 @@ async function collectionFromFolderFiles(
             logError(`Could not read ${filePath}: ${errorWithStack(err)}`);
         }
     }
+    // The books folder's files are listed before the SD card's, so its copy of a shelf is merged first and keeps its
+    // place over the card's copy, at every start (see mergeIntoCollection).
     return mergeIntoCollection(
         withoutMissingFiles(
             collection,
             filePaths.filter((path) => !unreadable.has(path))
         ),
-        newItems
+        newItems,
+        isReadInPlace
     );
 }
 

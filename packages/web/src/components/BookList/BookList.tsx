@@ -184,12 +184,7 @@ export const BookList: FunctionComponent = () => {
         setFirstRunOffer("pending");
         backend()
             .methods.importLostBooks({ pickFolder: true })
-            .then((result) => {
-                showLostBooks(result);
-                // The backend reads the Stats ID from deviceId.json once it may read the folder, as after the
-                // request for the Stats ID, which this grant leaves with nothing to ask.
-                if (result.outcome === "searched") return backend().methods.getStatsId();
-            })
+            .then(showLostBooks)
             .catch(warn("Could not search for lost books."))
             .finally(endFirstRunOffer);
     };

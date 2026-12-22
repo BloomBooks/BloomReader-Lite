@@ -531,9 +531,9 @@ describe("a book open in Bloom Player's frame", () => {
         play.mockClear();
         await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
         expect(play).toHaveBeenCalledOnce();
-        expect(downloadStrip()).toContain("Spider added or updated");
-        // The strip is under the book, so the message shows over the book too.
-        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
+        // The strip is under the book, so the message shows over the book in its place, once.
+        expect(showMessage.mock.calls).toEqual([["Spider added or updated"]]);
+        expect(downloadStrip()).not.toContain("Spider added or updated");
         expect(frame()).not.toBeNull();
     });
 

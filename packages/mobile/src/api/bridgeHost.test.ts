@@ -23,7 +23,7 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErro
     hideKeyboard: vi.fn(async () => {}),
 }));
 
-const { services, readingReport } = vi.hoisted(() => ({
+const { services, readingReport, statsId } = vi.hoisted(() => ({
     services: {
         downloads: { cancelAll: vi.fn() },
         arrivals: { take: vi.fn(() => []) },
@@ -38,10 +38,11 @@ const { services, readingReport } = vi.hoisted(() => ({
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
+    statsId: { get: vi.fn(async () => undefined) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
-vi.mock("../analytics/appAnalytics", () => ({ readingReport }));
+vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
 vi.mock("expo-constants", async () => ({
@@ -175,6 +176,16 @@ test.each([true, false])("sendReadingStats sends the waiting analytics events an
     } finally {
         setAnalyticsClient(undefined);
     }
+});
+
+test.each([
+    [{ outcome: "searched", failed: [] }, 1],
+    [{ outcome: "cancelled" }, 0],
+])("importLostBooks gives the search's result, and reads the Stats ID once the folder may be read (%o)", async (result, reads) => {
+    services.lostBooks.importLostBooks.mockResolvedValue(result);
+    const { client } = hostAndPage();
+    await expect(client.methods.importLostBooks({ pickFolder: true })).resolves.toEqual(result);
+    expect(statsId.get).toHaveBeenCalledTimes(reads);
 });
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {

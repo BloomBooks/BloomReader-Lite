@@ -6,6 +6,7 @@ import {
     StoredShelf,
     asStoredPaths,
     collectionForFrontend,
+    emptyStoredCollection,
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
@@ -80,6 +81,16 @@ describe("parseShelfFile", () => {
 
 const paths = (collection: StoredCollection) =>
     collection.books.map((b) => b.filepath);
+
+test("mergeIntoCollection keeps a shelf that is not read in place over a new one with its id that is", () => {
+    const own = { id: "animals", label: [{ en: "Wildlife" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+    const onCard = { ...own, label: [{ en: "Animals" }], filepath: "content://sd/Animals.bloomshelf" };
+    const readInPlace = (path: string) => path.startsWith("content://");
+
+    expect(mergeIntoCollection({ books: [], shelves: [own] }, { books: [], shelves: [onCard] }, readInPlace).shelves).toEqual([own]);
+    expect(mergeIntoCollection({ books: [], shelves: [onCard] }, { books: [], shelves: [own] }, readInPlace).shelves).toEqual([own]);
+    expect(mergeIntoCollection(emptyStoredCollection(), { books: [], shelves: [own, onCard] }, readInPlace).shelves).toEqual([own]);
+});
 
 test("mergeIntoCollection replaces books by file and shelves by id, and adds the rest", () => {
     const collection = {

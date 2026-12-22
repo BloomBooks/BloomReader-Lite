@@ -30,10 +30,7 @@ export const StatsFolderRequest: FunctionComponent<{ onLostBooks: (result: LostB
         setAsking(false);
         backend()
             .methods.importLostBooks({ pickFolder: true })
-            .then((result) => {
-                onLostBooks(result);
-                if (result.outcome === "searched") return backend().methods.getStatsId();
-            })
+            .then(onLostBooks)
             .catch(warn("Could not read the Bloom folder."));
     };
     useBackHandler(asking, pick);

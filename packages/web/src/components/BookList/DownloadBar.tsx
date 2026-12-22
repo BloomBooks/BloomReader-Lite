@@ -21,8 +21,8 @@ import { DOWNLOAD_FAILED_MS, emptyStrip, Notice, noticeText, stripReducer, strip
  * also leaves room for itself, so that it does not cover the last book. While it shows, the native host leaves it
  * showing below Bloom Library too.
  * @param onReadNow Shows the book list and opens the book or shelf, for READ NOW.
- * @param reading Whether a book covers the strip. A download's message then shows over the book too, as the existing
- * Bloom Reader's toast shows over its reader.
+ * @param reading Whether a book covers the strip. A download's message then shows over the book in the strip's place,
+ * as the existing Bloom Reader's toast shows over its reader.
  */
 export const DownloadBar: FunctionComponent<{
     onReadNow: (item: BookOrShelf) => void;
@@ -38,14 +38,15 @@ export const DownloadBar: FunctionComponent<{
     useMountEffect(() =>
         backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params }))
     );
-    const showOverBook = useEffectEvent((shown: Notice) => {
+    // While a book covers the strip, a download's message shows in the snackbar over the book in its place.
+    const shownOverBook = useEffectEvent((shown: Notice) => {
         if (reading) showMessage(noticeText(intl, shown));
+        return reading;
     });
-    // An effect, because a message goes after a time, outside React's rendering, and one that shows over the book
-    // shows in the snackbar, which another component draws.
+    // An effect, because a message goes after a time, outside React's rendering.
     useEffect(() => {
         if (!notice) return;
-        showOverBook(notice);
+        if (shownOverBook(notice)) return dispatch({ type: "noticeDone", notice });
         const timer = setTimeout(
             () => dispatch({ type: "noticeDone", notice }),
             notice.failed ? DOWNLOAD_FAILED_MS : SNACKBAR_MS

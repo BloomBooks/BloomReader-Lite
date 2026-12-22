@@ -270,11 +270,13 @@ async function saveThumbnail(
 }
 
 /**
- * The name of a book's cached thumbnail, made from the book's path. A content:// URI is decoded, and every character
- * that is not plainly safe in a file's name becomes "_", because its encoded "/" and ":" would otherwise name folders.
+ * The name of a book's cached thumbnail, made from the book's path. A content:// URI is decoded, and every run of
+ * characters other than letters, marks and digits of any script, "_", "." and "-" becomes "_", because its encoded "/"
+ * and ":" would otherwise name folders. Letters of every script stay, so that books named in other scripts do not
+ * share a thumbnail.
  */
 export function thumbnailName(bookFilePath: string): string {
     return isContentUri(bookFilePath)
-        ? decodeIfEncoded(bookFilePath).replace(/[^\w.-]+/g, "_")
+        ? decodeIfEncoded(bookFilePath).replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "_")
         : nameifyPath(bookFilePath);
 }

@@ -54,8 +54,8 @@ vi.mock("../util/ErrorLog", () => ({
     logError: () => {},
 }));
 vi.mock("../util/FileUtil", () => ({
-    isBookFile: () => true,
-    isShelfFile: () => false,
+    isBookFile: (path: string) => !path.endsWith(".bloomshelf"),
+    isShelfFile: (path: string) => path.endsWith(".bloomshelf"),
     safeUnlink: (path: string) => unlinked.push(path),
 }));
 
@@ -291,6 +291,29 @@ describe("on start-up, the collection follows the books folder", () => {
         await syncCollectionAndFetch();
 
         expect(storedPaths()).toEqual(["file:///Books/A%20%26%20B.bloompub"]);
+    });
+
+    test("keeps the books folder's shelf, at every start, over a shelf with its id on an SD card", async () => {
+        const own = { id: "animals", label: [{ en: "Wildlife" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+        stored.set("bloomreader.books.shelves", JSON.stringify([own]));
+        folderFiles.set("file:///Books/Wildlife.bloomshelf", 1);
+        folderFiles.set("content://sd/Animals.bloomshelf", 1);
+        const storedShelves = () => JSON.parse(stored.get("bloomreader.books.shelves")!);
+
+        await syncCollectionAndFetch();
+        expect(storedShelves()).toEqual([own]);
+        await syncCollectionAndFetch();
+        expect(storedShelves()).toEqual([own]);
+    });
+
+    test("lists a shelf on an SD card once the books folder has no shelf with its id", async () => {
+        folderFiles.set("content://sd/Animals.bloomshelf", 1);
+
+        await syncCollectionAndFetch();
+
+        expect(JSON.parse(stored.get("bloomreader.books.shelves")!).map((s: { filepath: string }) => s.filepath)).toEqual([
+            "content://sd/Animals.bloomshelf",
+        ]);
     });
 
     test("leaves out a file that cannot be read, and keeps the others", async () => {

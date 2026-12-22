@@ -78,7 +78,14 @@ export function bridgeHandlers(
         stopWifiReceive: wifiReceiver.stop,
         getOldBloomFolder: lostBooks.getOldBloomFolder,
         takeFirstRunOffer: lostBooks.takeFirstRunOffer,
-        importLostBooks: lostBooks.importLostBooks,
+        // Once the app may read the `Bloom` folder, the Stats ID in its deviceId.json is read, as the existing Bloom
+        // Reader reads it once the folder is granted, whichever request granted it. The page does not wait for it.
+        importLostBooks: async (params) => {
+            const result = await lostBooks.importLostBooks(params);
+            if (result.outcome === "searched")
+                statsId.get().catch((e) => console.warn("Could not read the Stats ID.", e));
+            return result;
+        },
         getPageData: async ({ bookId }) => ({ pageData: await pageData.get(bookPathFor(bookId)) }),
         storePageData: async ({ bookId, key, value }) => pageData.store(bookPathFor(bookId), key, value),
         trackEvent: ({ event, params }) => readingReport.send(event, params),
