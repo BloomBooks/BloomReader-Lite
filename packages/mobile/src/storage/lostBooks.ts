@@ -106,6 +106,16 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     // When USB_MARKER had last changed as the app last looked in the `Bloom` folder for books that arrived.
     let markerSeen: number | undefined;
 
+    // Whether the app was not allowed to read the `Bloom` folder when it last asked. It asks each time that it comes to
+    // the front, which it also does after the user answers Android's folder picker or permission request.
+    let refused = false;
+
+    async function readableBloomFolder(): Promise<string | undefined> {
+        const bloomUri = await d.bloomFolder.readableUri();
+        refused = !bloomUri;
+        return bloomUri;
+    }
+
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {
         let listing: ReturnType<LostBooksDevice["list"]>;
@@ -168,9 +178,11 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             oneAtATime(async () => {
                 if (pickFolder) {
                     const folder = await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT);
-                    return folder ? importFrom(folder) : { outcome: "cancelled" };
+                    if (!folder) return { outcome: "cancelled" };
+                    if (d.bloomFolder.isBloomFolder(folder)) refused = false;
+                    return importFrom(folder);
                 }
-                const bloomUri = await d.bloomFolder.readableUri();
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) throw new Error("The app may not read the Bloom folder.");
                 return importFrom(bloomUri);
             }),
@@ -183,7 +195,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                const bloomUri = await d.bloomFolder.readableUri();
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) return undefined;
                 return importArrivedFrom(bloomUri, d.markerModified(bloomUri));
             }),
@@ -192,11 +204,13 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          * As importArrived, but only when USB_MARKER has changed since the app last looked, as Bloom Editor changes it
          * each time it copies a book into the folder over USB. Otherwise it lists nothing: it asks only whether the app
          * may read the folder and when the marker changed, so the book list can call it every second, as the existing
-         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver).
+         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver). While the app may not read the
+         * folder, it asks nothing, because each question is a query that Android refuses and logs.
          */
         importIfUsbArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                const bloomUri = await d.bloomFolder.readableUri();
+                if (refused) return undefined;
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) return undefined;
                 const marker = d.markerModified(bloomUri);
                 return marker === markerSeen ? undefined : importArrivedFrom(bloomUri, marker);

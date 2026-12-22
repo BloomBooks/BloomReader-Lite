@@ -271,6 +271,36 @@ describe("books that arrive over USB", () => {
         expect(await finder.importIfUsbArrived()).toBeUndefined();
         expect(list).not.toHaveBeenCalled();
     });
+
+    test.each([
+        ["the user chooses the folder in the picker", async () => void (await finder.importLostBooks({ pickFolder: true }))],
+        [
+            "the app comes to the front after the user has granted access",
+            async () => {
+                fake.state.canRead = true;
+                await finder.importArrived();
+            },
+        ],
+        [
+            "a search finds that the user has granted access",
+            async () => {
+                fake.state.canRead = true;
+                await finder.importLostBooks({ pickFolder: false });
+            },
+        ],
+    ])("without access, the checks do not even ask for the folder, until %s", async (_, grant) => {
+        fake.state.canRead = false;
+        fake.state.picked = OLD_BLOOM_FOLDER_TREE;
+        const readableUri = vi.spyOn(fake.device.bloomFolder, "readableUri");
+        await finder.importArrived();
+        await finder.importIfUsbArrived();
+        await finder.importIfUsbArrived();
+        expect(readableUri).toHaveBeenCalledOnce();
+
+        await grant();
+        usbBookArrives("A.bloompub", 600);
+        expect(await finder.importIfUsbArrived()).toEqual({ id: "A.bloompub", title: "A.bloompub" });
+    });
 });
 
 describe("deleting what was added from the Bloom folder", () => {

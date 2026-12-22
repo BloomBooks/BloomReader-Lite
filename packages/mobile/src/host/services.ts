@@ -65,10 +65,13 @@ export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, 
  */
 export const reader = { open: false };
 
+/** Whether Android made the app's activity again from the state that it saved, rather than starting it afresh. */
+export const activityRecreated = () => bloomReaderAndroid?.activityRecreated() ?? false;
+
 /** Brings back the book that was open when Android ended the app's process, or the WebView's page process. */
 export const bookReopener = createBookReopener({
     storage: AsyncStorage,
-    activityRecreated: () => bloomReaderAndroid?.activityRecreated() ?? false,
+    activityRecreated,
     exists: (path) => new File(path).exists,
 });
 

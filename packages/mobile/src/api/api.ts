@@ -142,7 +142,7 @@ export function bridgeHandlers(
         shareBook: async ({ bookId, dialogTitle }) => {
             const book = findBook(bookId);
             if (!book) throw new Error("The book is not in the collection.");
-            sharing.shareBook(book.filepath, dialogTitle);
+            await sharing.shareBook(book.filepath, dialogTitle);
         },
         shareBundle: async ({ bookIds, shelfIds, dialogTitle }) => {
             const paths = [

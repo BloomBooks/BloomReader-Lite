@@ -19,6 +19,7 @@ import { LibraryBar } from "./components/LibraryBar";
 import { libraryTitle } from "./util/libraryTitle";
 import { Locations } from "./constants/Locations";
 import {
+    activityRecreated,
     arrivals,
     consoleErrors,
     downloads,
@@ -191,6 +192,7 @@ export const WebviewHost: FunctionComponent = () => {
         const sentFiles = createSentFiles({
             importFile: fileOpener.importFile,
             fileSent: arrivals.fileSent,
+            activityRecreated,
             showBookList: () => {
                 showBookList();
                 sendEvent(transport, "closeBook", {});

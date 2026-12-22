@@ -14,6 +14,11 @@ export type SentFilesDevice = {
     importFile: (url: string) => Promise<Arrival>;
     /** Keeps what became of the file for the book list (see the contract's `takeArrivals`). */
     fileSent: (arrival: Arrival) => void;
+    /**
+     * Whether Android made the app's activity again from the state that it saved. The activity then still has the URL
+     * that first started it, whose file was added then.
+     */
+    activityRecreated: () => boolean;
     /** Brings the book list to the front: closes Bloom Library and the book that is open. */
     showBookList: () => void;
 };
@@ -29,9 +34,12 @@ export function createSentFiles(d: SentFilesDevice) {
             .then(d.fileSent)
             .catch((e) => console.warn("Could not add a file that another app sent.", e));
     return {
-        /** The URL that started the app, if any. */
+        /**
+         * The URL that started the app, if any. As the existing Bloom Reader (alreadyOpenedFileFromIntent), it does not
+         * add the file again when Android recreates the activity.
+         */
         appStarted: async (url: string | null): Promise<void> => {
-            if (url && isSentFile(url)) await add(url);
+            if (url && isSentFile(url) && !d.activityRecreated()) await add(url);
         },
         /** A URL that opened the app while it ran. As in the existing Bloom Reader, the book list comes to the front. */
         received: async (url: string): Promise<void> => {

@@ -7,6 +7,7 @@ let device: {
     importFile: ReturnType<typeof vi.fn<(url: string) => Promise<Arrival>>>;
     fileSent: ReturnType<typeof vi.fn<(arrival: Arrival) => void>>;
     showBookList: ReturnType<typeof vi.fn<() => void>>;
+    activityRecreated: () => boolean;
 };
 
 beforeEach(() => {
@@ -14,6 +15,7 @@ beforeEach(() => {
         importFile: vi.fn(async () => added),
         fileSent: vi.fn(),
         showBookList: vi.fn(),
+        activityRecreated: () => false,
     };
 });
 
@@ -22,6 +24,16 @@ test("the file that started the app is added and kept for the book list, which i
     expect(device.importFile.mock.calls).toEqual([["content://chat/1"]]);
     expect(device.fileSent.mock.calls).toEqual([[added]]);
     expect(device.showBookList).not.toHaveBeenCalled();
+});
+
+test("the file that started the app is not added again when Android recreates the activity, but a file sent then is", async () => {
+    device.activityRecreated = () => true;
+    const files = createSentFiles(device);
+    await files.appStarted("content://chat/1");
+    expect(device.importFile).not.toHaveBeenCalled();
+    expect(device.fileSent).not.toHaveBeenCalled();
+    await files.received("content://chat/2");
+    expect(device.importFile.mock.calls).toEqual([["content://chat/2"]]);
 });
 
 test("a file sent while the app runs brings the book list to the front, and is added and kept for it", async () => {

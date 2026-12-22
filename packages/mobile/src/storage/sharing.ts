@@ -7,12 +7,19 @@ import { Share } from "react-native";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { bundleDeviceName } from "../util/deviceDetails";
+import { errorWithStack, logError } from "../util/ErrorLog";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "./openFiles";
 
-/** What sharing needs from the device. Tests give it a fake. Paths are file:// URLs. */
+/**
+ * What sharing needs from the device. Tests give it a fake. Paths are file:// URLs, or content:// URIs for books on an
+ * SD card.
+ */
 export type ShareDevice = {
-    /** Shows the system's share sheet for a file, and resolves when the user has left it. */
+    /**
+     * Shows the system's share sheet for a file at a file:// URL, the only kind that expo-sharing takes, and resolves
+     * when the user has left it.
+     */
     shareFile: (path: string, options: { mimeType: string; dialogTitle: string }) => Promise<void>;
     /** Shows the system's share sheet for text. */
     shareText: (options: { text: string; subject: string; dialogTitle: string }) => Promise<void>;
@@ -87,14 +94,27 @@ export function createSharing(d: ShareDevice = device) {
 
     function showShareSheet(path: string, mimeType: string, dialogTitle: string) {
         d.shareFile(path, { mimeType, dialogTitle }).catch((e) =>
-            console.warn(`Could not share ${path}.`, e)
+            logError(`[sharing] Could not share ${path}: ${errorWithStack(e)}`)
         );
     }
 
     return {
-        /** Shares a book's own file, as the existing Bloom Reader shares one book. */
-        shareBook(bookPath: string, dialogTitle: string): void {
-            showShareSheet(bookPath, "application/zip", dialogTitle);
+        /**
+         * Shares a book's own file, as the existing Bloom Reader shares one book, or a copy of it when the book is read
+         * in place on an SD card through a content:// URI.
+         */
+        async shareBook(bookPath: string, dialogTitle: string): Promise<void> {
+            let path = bookPath;
+            if (bookPath.startsWith("content:")) {
+                path = shareFilePath(fileName(bookPath));
+                try {
+                    await d.copy(bookPath, path);
+                } catch (e) {
+                    logError(`[sharing] Could not copy ${bookPath} to share it: ${errorWithStack(e)}`);
+                    throw e;
+                }
+            }
+            showShareSheet(path, "application/zip", dialogTitle);
         },
 
         /**
@@ -134,7 +154,7 @@ export function createSharing(d: ShareDevice = device) {
         // A bundle cancelled while it waited for the one before writes nothing.
         if (run.cancelled) return { cancelled: true };
         const entries = paths.map((path) => ({
-            name: decodeIfEncoded(nameFromPath(path)),
+            name: fileName(path),
             size: d.size(path),
             open: () => d.open(path),
         }));
@@ -161,6 +181,11 @@ export function createSharing(d: ShareDevice = device) {
         showShareSheet(bundlePath, "application/zip", dialogTitle);
         return { cancelled: false };
     }
+}
+
+/** The name of the file at a path. A content:// URI holds the file's whole path as one encoded segment. */
+function fileName(path: string): string {
+    return nameFromPath(decodeIfEncoded(path));
 }
 
 /** A device name with the characters that a file name cannot hold replaced, as a user may type any name. */
