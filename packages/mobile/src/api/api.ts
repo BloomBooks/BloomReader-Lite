@@ -77,7 +77,11 @@ export function bridgeHandlers(
         startWifiReceive: wifiReceiver.start,
         stopWifiReceive: wifiReceiver.stop,
         getOldBloomFolder: lostBooks.getOldBloomFolder,
-        takeFirstRunOffer: lostBooks.takeFirstRunOffer,
+        // The first-run offer first: a folder that it grants leaves the Stats ID nothing to ask.
+        takeStartFolderRequest: async () => {
+            if (await lostBooks.takeFirstRunOffer()) return { request: "lostBooks" };
+            return { request: statsId.needsBloomFolder() ? "statsId" : "none" };
+        },
         // Once the app may read the `Bloom` folder, the Stats ID in its deviceId.json is read, as the existing Bloom
         // Reader reads it once the folder is granted, whichever request granted it. The page does not wait for it.
         importLostBooks: async (params) => {
@@ -100,12 +104,10 @@ export function bridgeHandlers(
         getSdCardOffer: sdCardBooks.getOffer,
         // The collection's listeners send the frontend the collection with the card's books.
         showBooksOnSdCard: () => sdCardBooks.showBooks(syncCollectionAndFetch),
-        getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
+        getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS, showsLocationCheck()) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
         getStatsId: async () => ({ statsId: (await statsId.get()) ?? null }),
         setStatsId: (id) => statsId.set(id),
-        takeStatsFolderRequest: () => statsId.takeFolderRequest(),
-        showsLocationCheck: () => ({ shown: showsLocationCheck() }),
         checkLocationAnalytics: () => checkLocationAnalytics(),
         // As in the existing Bloom Reader, a link that no app can open does nothing.
         openExternally: async ({ url }) => {

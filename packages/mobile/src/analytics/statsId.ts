@@ -107,9 +107,7 @@ export function createStatsId(d: StatsIdDevice) {
          * Whether the book list asks, as it starts, for the `Bloom` folder, to read `deviceId.json`: when the app may
          * not read the folder and the file is there, as the existing Bloom Reader asks at each start.
          */
-        takeFolderRequest: (): { ask: boolean } => ({
-            ask: !d.canReadBloomFolder() && d.deviceIdFileVisible(),
-        }),
+        needsBloomFolder: (): boolean => !d.canReadBloomFolder() && d.deviceIdFileVisible(),
     };
 }
 

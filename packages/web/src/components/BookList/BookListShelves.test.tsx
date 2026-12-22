@@ -31,11 +31,9 @@ vi.mock("../../api/backend", () => ({
             takeArrivals: async () => [],
             bookClosed: async () => {},
             getPageData: async () => ({ pageData: {} }),
-            takeFirstRunOffer: async () => ({ offer: false }),
+            takeStartFolderRequest: async () => ({ request: "none" as const }),
             getSdCardOffer: async () => ({ offer: false }),
-            takeStatsFolderRequest: async () => ({ ask: false }),
             getStatsId: async () => ({ statsId: null }),
-            showsLocationCheck: async () => ({ shown: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

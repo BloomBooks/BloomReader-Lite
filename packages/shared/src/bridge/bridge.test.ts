@@ -52,7 +52,7 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         emailErrorLog: async () => {},
         sendReadingStats: async () => ({ allSent: true }),
         getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
-        takeFirstRunOffer: async () => ({ offer: false }),
+        takeStartFolderRequest: async () => ({ request: "none" as const }),
         importLostBooks: async () => ({ outcome: "cancelled" }),
         getPageData: async () => ({ pageData: {} }),
         storePageData: async () => {},
@@ -61,8 +61,6 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         bookClosed: async () => {},
         getStatsId: async () => ({ statsId: null }),
         setStatsId: async () => {},
-        takeStatsFolderRequest: async () => ({ ask: false }),
-        showsLocationCheck: async () => ({ shown: false }),
         checkLocationAnalytics: async () => {},
         // Reader and storage (BL-17544)
         setBookOrientation: async () => {},

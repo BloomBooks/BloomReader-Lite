@@ -43,6 +43,10 @@ function fakeDevice() {
     const check = async (path: string) => {
         if (new TextDecoder().decode(files.get(path)) === "bad") throw new Error("unreadable");
     };
+    const idOf = (path: string) => {
+        const text = new TextDecoder().decode(files.get(path));
+        return text.startsWith("id:") ? text.slice(3) : undefined;
+    };
     const d = {
         nameOf: (uri: string) => sent.get(uri)?.name ?? "",
         pickFile: vi.fn<ImportDevice["pickFile"]>(),
@@ -56,10 +60,7 @@ function fakeDevice() {
             const path = `${BOOKS}/${encodeURIComponent(name)}`;
             return files.has(path) ? { path, modified: modified.get(path) ?? 1 } : undefined;
         },
-        bookIdOf: async (path: string) => {
-            const text = new TextDecoder().decode(files.get(path));
-            return text.startsWith("id:") ? text.slice(3) : undefined;
-        },
+        bookIdOf: vi.fn(async (path: string) => idOf(path)),
         copy: async (uri: string, toPath: string) => {
             const file = sent.get(uri);
             if (!file) throw new Error("The other app took the file back.");
@@ -83,7 +84,10 @@ function fakeDevice() {
                 }
             );
         },
-        checkBook: vi.fn(check),
+        checkBook: vi.fn(async (path: string) => {
+            await check(path);
+            return idOf(path);
+        }),
         checkShelf: vi.fn(check),
         moveToBooksFolder: async (path: string, name: string) => {
             const saved = `${BOOKS}/${encodeURIComponent(name)}`;
@@ -222,6 +226,10 @@ describe("a file that another app sends", () => {
         });
         expect(fake.booksFolder()).toEqual([original]);
         expect(fake.leftovers()).toEqual([]);
+        // The sent book's id comes from its check, so only the kept book is unzipped for its id.
+        expect(fake.device.bookIdOf.mock.calls.map(([path]) => path)).toEqual([
+            `${BOOKS}/${encodeURIComponent(original)}`,
+        ]);
     });
 
     test("named as a browser's repeated download of the same book, leaves that book when it is newer, as the existing Bloom Reader means to", async () => {

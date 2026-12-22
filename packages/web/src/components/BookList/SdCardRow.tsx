@@ -6,10 +6,8 @@ import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
-import { MessageDialog } from "../MessageDialog";
-import { UseThisFolderPicture } from "../UseThisFolderPicture";
+import { FolderAlert } from "../FolderAlert";
 import { rowStyles } from "./rowStyles";
 
 /**
@@ -36,7 +34,6 @@ export const SdCardRow: FunctionComponent = () => {
             .then((result) => setOffer(result.offer))
             .catch(warn("Could not show the books on the SD card."));
     };
-    useBackHandler(asking, pick);
     if (!offer) return null;
     return (
         <>
@@ -73,13 +70,11 @@ export const SdCardRow: FunctionComponent = () => {
                 </span>
             </div>
             {asking && (
-                <MessageDialog
+                <FolderAlert
                     title={intl.formatMessage({ id: "show_books_on_sd_card" })}
                     message={intl.formatMessage({ id: "please_click_use_this_folder" })}
                     onOk={pick}
-                >
-                    <UseThisFolderPicture />
-                </MessageDialog>
+                />
             )}
         </>
     );

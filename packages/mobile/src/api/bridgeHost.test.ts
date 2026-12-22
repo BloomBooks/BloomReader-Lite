@@ -38,11 +38,11 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
-    statsId: { get: vi.fn(async () => undefined) },
+    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(() => false) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
-vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId }));
+vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId, showsLocationCheck: () => false }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
 vi.mock("expo-constants", async () => ({
@@ -187,6 +187,21 @@ test.each([
     await expect(client.methods.importLostBooks({ pickFolder: true })).resolves.toEqual(result);
     expect(statsId.get).toHaveBeenCalledTimes(reads);
 });
+
+test.each([
+    [true, true, "lostBooks"],
+    [true, false, "lostBooks"],
+    [false, true, "statsId"],
+    [false, false, "none"],
+] as const)(
+    "takeStartFolderRequest, with the first-run offer %s and the Stats ID's need of the folder %s, gives %s",
+    async (offer, needsFolder, request) => {
+        services.lostBooks.takeFirstRunOffer.mockResolvedValue(offer);
+        statsId.needsBloomFolder.mockReturnValue(needsFolder);
+        const { client } = hostAndPage();
+        await expect(client.methods.takeStartFolderRequest()).resolves.toEqual({ request });
+    }
+);
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
@@ -392,7 +407,7 @@ test("getAppVersion gives the version in app.config.js, and on Android every fea
     expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
     await expect(client.methods.getAppVersion()).resolves.toEqual({
         version: appConfig.version,
-        ...appCapabilities("android"),
+        ...appCapabilities("android", false),
     });
 });
 

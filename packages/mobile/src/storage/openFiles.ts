@@ -30,8 +30,11 @@ export type ImportDevice = {
     copy: (uri: string, toPath: string) => Promise<void>;
     /** Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does. */
     unpackBundle: (bundlePath: string, folder: string) => Promise<string[]>;
-    /** Throws unless the file is a book that the app can read. It may use a new folder in `folder`, and deletes it. */
-    checkBook: (path: string, folder: string) => Promise<void>;
+    /**
+     * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
+     * undefined when it has none. It may use a new folder in `folder`, and deletes it.
+     */
+    checkBook: (path: string, folder: string) => Promise<string | undefined>;
     /** Throws unless the file is a shelf that the app can read. */
     checkShelf: (path: string) => Promise<void>;
     /** Moves a file into the books folder under a name, in place of any file of that name, and gives its new path. */
@@ -125,14 +128,13 @@ function isOutOfSpace(error: unknown): boolean {
  * `bookInstanceId` (see repeatedDownloadOf).
  */
 export function createFileOpener(d: ImportDevice = device) {
-    // The name of the book that the book at `path`, named `name`, repeats as a browser's repeated download, when both
-    // have the same bookInstanceId; otherwise `name`.
-    async function nameToSave(path: string, name: string, folder: string): Promise<string> {
+    // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
+    // repeated download and both have the same bookInstanceId; otherwise `name`.
+    async function nameToSave(name: string, id: string | undefined, folder: string): Promise<string> {
         const original = repeatedDownloadOf(name);
         const kept = original && d.inBooksFolder(original);
-        if (!original || !kept) return name;
-        const id = await d.bookIdOf(path, folder);
-        return id && id === (await d.bookIdOf(kept.path, folder)) ? original : name;
+        if (!original || !kept || !id) return name;
+        return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
     }
 
     async function importFile(uri: string): Promise<Imported> {
@@ -164,14 +166,17 @@ export function createFileOpener(d: ImportDevice = device) {
                 if (names.length === 0) throw new Error("The bundle holds no books or shelves.");
             }
             const isShelf = (name: string) => openedFileKind(name) === "shelf";
+            // The bookInstanceId of a single book, which its check reads.
+            let bookId: string | undefined;
             for (const name of names) {
                 const path = fileIn(folder, name);
-                await (isShelf(name) ? d.checkShelf(path) : d.checkBook(path, folder));
+                if (isShelf(name)) await d.checkShelf(path);
+                else bookId = await d.checkBook(path, folder);
             }
 
             const items: BookOrShelf[] = [];
             // A single book may be saved under the name of the book that it repeats.
-            const bookName = kind === "book" ? await nameToSave(copyPath, copy, folder) : undefined;
+            const bookName = kind === "book" ? await nameToSave(copy, bookId, folder) : undefined;
             const keptOriginal = bookName && bookName !== copy ? await keepNewer(bookName) : undefined;
             if (keptOriginal) return keptOriginal;
             for (const name of names) {

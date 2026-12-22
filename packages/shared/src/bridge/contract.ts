@@ -116,7 +116,10 @@ const externalUrlSchema = z.string().refine((url) => {
  * - `receiveOverUsb`: "Receive books via USB", into the `Bloom` folder (`getOldBloomFolder`, `importLostBooks`).
  * - `shareApp`: "Share Bloom Reader app", which sends the app's installer (`shareApp`) and its store page.
  * - `findLostBooks`: "Find lost books" (`importLostBooks`).
- * - `readingStats`: the line "Attempting to send reading stats..." (`sendReadingStats`).
+ * - `readingStats`: the analytics, and with them the line "Attempting to send reading stats..." (`sendReadingStats`)
+ *   and the Stats ID's line and dialog (`getStatsId`, `setStatsId`).
+ * - `checkLocationAnalytics`: "Check Location Analytics" (`checkLocationAnalytics`), which the existing Bloom Reader
+ *   has only in its debug builds and alpha flavor: in the builds whose analytics go to the test source.
  */
 export const appFeatureSchema = z.enum([
     "receiveOverWifi",
@@ -124,6 +127,7 @@ export const appFeatureSchema = z.enum([
     "shareApp",
     "findLostBooks",
     "readingStats",
+    "checkLocationAnalytics",
 ]);
 export type AppFeature = z.output<typeof appFeatureSchema>;
 
@@ -330,12 +334,15 @@ export const contract = {
             result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
         },
         /**
-         * Whether the book list offers, as it starts, to import the books in the `Bloom` folder: true once, on the
-         * app's first run, when that folder exists and the app may not read it yet.
+         * Which request for the `Bloom` folder the book list shows as it starts: `lostBooks`, the offer to import the
+         * books in the folder, once, on the app's first run, when the folder exists and the app may not read it yet;
+         * otherwise `statsId`, the request for the folder so that the backend can read `deviceId.json`, when the app may
+         * not read the folder and the file is there, as the existing Bloom Reader asks at each start; otherwise `none`.
+         * The book list asks again once the first-run offer is done. A backend without such a folder says `none`.
          */
-        takeFirstRunOffer: {
+        takeStartFolderRequest: {
             params: z.void(),
-            result: z.object({ offer: z.boolean() }),
+            result: z.object({ request: z.enum(["lostBooks", "statsId", "none"]) }),
         },
         /**
          * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at
@@ -473,23 +480,6 @@ export const contract = {
         setStatsId: {
             params: statsIdSchema,
             result: z.void(),
-        },
-        /**
-         * Whether the book list asks, as it starts, for the `Bloom` folder so that the backend can read `deviceId.json`:
-         * true when the app may not read the folder and the file is there, as the existing Bloom Reader asks at each
-         * start. A backend without such a folder says false.
-         */
-        takeStatsFolderRequest: {
-            params: z.void(),
-            result: z.object({ ask: z.boolean() }),
-        },
-        /**
-         * Whether the drawer has "Check Location Analytics", as the existing Bloom Reader has it only in its debug
-         * builds and alpha flavor: true in the builds whose analytics go to the test source.
-         */
-        showsLocationCheck: {
-            params: z.void(),
-            result: z.object({ shown: z.boolean() }),
         },
         /**
          * The drawer's "Check Location Analytics": the backend shows the location that analytics events carry, or asks

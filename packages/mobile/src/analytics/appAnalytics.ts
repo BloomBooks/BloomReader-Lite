@@ -38,8 +38,6 @@ export const statsId = createStatsId(statsIdDevice());
 
 /** The location in analytics events, and the requests for it; set as analytics starts on Android. */
 let location: LocationAnalytics | undefined;
-/** The Segment source that events go to; set as analytics starts on Android. */
-let writeKey: string | undefined;
 
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the Stats ID's identify and group calls,
@@ -50,9 +48,7 @@ let writeKey: string | undefined;
 export function startAnalytics(): void {
     if (Platform.OS !== "android") return;
     const current: AppBuild = { version: appVersion(), build: bloomReaderAndroid?.versionCode() ?? "" };
-    const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
-    const key = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
-    writeKey = key;
+    const key = writeKey();
     const anonymousId = loadAnonymousId();
     const contextFor = analyticsContext();
     const queue = createEventQueue({
@@ -92,6 +88,12 @@ export function startAnalytics(): void {
 
 const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
 
+/** The Segment source that this build's events go to. */
+function writeKey(): string {
+    const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
+    return writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
+}
+
 /**
  * What the existing Bloom Reader does about location as its book list starts: it keeps the location current, and once
  * per installation asks for the permission or for the location service to be turned on (see location.ts). It shows
@@ -107,7 +109,7 @@ export function requestLocationAccess(): void {
  * Android, where analytics run.
  */
 export function showsLocationCheck(): boolean {
-    return location !== undefined && writeKey === WRITE_KEYS.test;
+    return location !== undefined && writeKey() === WRITE_KEYS.test;
 }
 
 /** The drawer's "Check Location Analytics" (see location.ts). */

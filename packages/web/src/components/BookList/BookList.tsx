@@ -25,10 +25,8 @@ import { showMessage } from "../../api/userMessages";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
-import { MessageDialog } from "../MessageDialog";
-import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { SdCardRow } from "./SdCardRow";
-import { StatsFolderRequest } from "./StatsFolderRequest";
+import { StartFolderRequest } from "./StartFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -162,33 +160,6 @@ export const BookList: FunctionComponent = () => {
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
-    // The offer to add the books in the existing Bloom Reader's Bloom folder, which shows once, on the app's first run,
-    // when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`). The request for
-    // the folder for the Stats ID waits until the offer is done, so that the two never show together and the folder
-    // picker opens once; a folder granted here leaves that request nothing to ask.
-    // "pending" while the backend is asked whether to offer, and while the search that the offer started runs.
-    const [firstRunOffer, setFirstRunOffer] = useState<"pending" | "offering" | "done">("pending");
-    // An effect, because the backend keeps whether the app has run before.
-    useMountEffect(() => {
-        backend()
-            .methods.takeFirstRunOffer()
-            .then(({ offer }) => setFirstRunOffer(offer ? "offering" : "done"))
-            .catch((e) => {
-                setFirstRunOffer("done");
-                warn("Could not check for the Bloom folder.")(e);
-            });
-    });
-    const offeringBloomFolder = firstRunOffer === "offering";
-    const endFirstRunOffer = () => setFirstRunOffer("done");
-    const acceptBloomFolderOffer = () => {
-        setFirstRunOffer("pending");
-        backend()
-            .methods.importLostBooks({ pickFolder: true })
-            .then(showLostBooks)
-            .catch(warn("Could not search for lost books."))
-            .finally(endFirstRunOffer);
-    };
-
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
     const startSelection = (key: string) => {
@@ -223,7 +194,6 @@ export const BookList: FunctionComponent = () => {
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(offeringBloomFolder, endFirstRunOffer);
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);
@@ -355,19 +325,7 @@ export const BookList: FunctionComponent = () => {
 
             {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
-            {offeringBloomFolder && (
-                // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this
-                // text when it is tapped.
-                <MessageDialog
-                    title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
-                    message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
-                    onOk={acceptBloomFolderOffer}
-                    onCancel={endFirstRunOffer}
-                >
-                    <UseThisFolderPicture />
-                </MessageDialog>
-            )}
-            {firstRunOffer === "done" && <StatsFolderRequest onLostBooks={showLostBooks} />}
+            <StartFolderRequest onLostBooks={showLostBooks} />
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}
