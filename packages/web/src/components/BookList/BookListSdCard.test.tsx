@@ -125,7 +125,7 @@ test("a tap shows the dialog, and OK asks the backend for the card's books; the 
     act(() => sdRow()!.click());
     expect(dialog()!.textContent).toContain("Show Books on SD Card");
     expect(dialog()!.textContent).toContain("Touch the button that looks like this:");
-    expect(dialog()!.textContent).toContain("USE THIS FOLDER");
+    expect(dialog()!.querySelector("[data-testid=use-this-folder]")).not.toBeNull();
     expect(showBooksOnSdCard).not.toHaveBeenCalled();
 
     await act(async () => textButton("OK")!.click());
