@@ -35,7 +35,7 @@ vi.mock("../../api/backend", () => ({
             getBookCollection: async () => ({ books: [], shelves: [] }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            listenToDownloads: async () => {},
+            takeDownloads: async () => [],
             getAppVersion: async () => androidAppVersion("1.0.0"),
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,

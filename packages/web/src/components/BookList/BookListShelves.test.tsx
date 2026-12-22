@@ -9,8 +9,9 @@ import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
-const { listeners, getBookCollection, setHandlesBack, deleteShelf, deleteBook, openBook, takeBookToReopen } =
+const { listeners, takeDownloads, getBookCollection, setHandlesBack, deleteShelf, deleteBook, openBook, takeBookToReopen } =
     vi.hoisted(() => ({
+        takeDownloads: vi.fn(async (): Promise<object[]> => []),
         listeners: new Map<string, Set<(params: unknown) => void>>(),
         getBookCollection: vi.fn(),
         setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
@@ -27,7 +28,7 @@ vi.mock("../../api/backend", () => ({
             openBook,
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            listenToDownloads: async () => {},
+            takeDownloads,
             deleteShelf,
             deleteBook,
             takeArrivals: async () => [],
@@ -145,6 +146,12 @@ const tap = (element: Element) => press(element, 50);
 
 function send(event: BackendEventName, params: unknown) {
     act(() => listeners.get(event)?.forEach((listener) => listener(params)));
+}
+
+/** A download ends: the backend says so, and the download strip takes it. */
+async function downloadEnded(change: object) {
+    takeDownloads.mockResolvedValueOnce([change]);
+    await act(async () => listeners.get("downloadsEnded")?.forEach((listener) => listener({})));
 }
 
 describe("the top level", () => {
@@ -349,8 +356,8 @@ test("a shelf is named in the device's language, though the UI shows another, an
     expect(appBar()!.textContent).toContain("Etikett");
 });
 
-test("a shelf that is downloaded is highlighted", () => {
-    send("downloadsChanged", {
+test("a shelf that is downloaded is highlighted", async () => {
+    await downloadEnded({
         added: shelf("animals", "Animals", "ffcc00"),
         downloads: { titles: [], progress: 0 },
     });
@@ -358,8 +365,8 @@ test("a shelf that is downloaded is highlighted", () => {
     expect(getComputedStyle(row).backgroundColor).toBe("#80D8FF");
 });
 
-test("a book downloaded onto a shelf scrolls into view when that shelf is opened", () => {
-    send("downloadsChanged", {
+test("a book downloaded onto a shelf scrolls into view when that shelf is opened", async () => {
+    await downloadEnded({
         added: book("book-elephant", "Elephant", ["bookshelf:animals"]),
         downloads: { titles: [], progress: 0 },
     });

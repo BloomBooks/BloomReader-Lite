@@ -1,3 +1,4 @@
+import type { DownloadChange } from "@shared/bridge/contract";
 import type { Book, Shelf } from "@shared/models/BookOrShelf";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
@@ -16,12 +17,8 @@ const { trackWithLocation: track } = vi.hoisted(() => ({ trackWithLocation: vi.f
 vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
 
 import { downloadBook } from "../analytics/events";
-import type { DownloadCallbacks, FoundDownload } from "./downloadBook";
-import {
-    createDownloadService,
-    DownloadDevice,
-    EmitDownloadsChanged,
-} from "./downloads";
+import type { BookTransfer, DownloadCallbacks, FoundDownload } from "./downloadBook";
+import { createDownloadService, DownloadDevice, DownloadEvents } from "./downloads";
 
 /** A download that the test finishes, fails or reports progress for. */
 type FakeDownload = {
@@ -33,7 +30,8 @@ type FakeDownload = {
 };
 
 let running: FakeDownload[];
-let events: Parameters<EmitDownloadsChanged>[0][];
+/** What the page has heard: each change of the running downloads, and each download that ended, as it took it. */
+let events: DownloadChange[];
 let add: ReturnType<typeof vi.fn<DownloadDevice["add"]>>;
 let check: ReturnType<typeof vi.fn<DownloadDevice["check"]>>;
 let service: ReturnType<typeof createDownloadService>;
@@ -55,11 +53,9 @@ function book(bookPath: string): Book {
 const meta = { title: "Spider", allTitles: {}, bloomdVersion: 1, bookInstanceId: "spider-1" };
 
 /** Runs a download that the test finishes, fails or reports progress for, as createBookDownloader's would. */
-function fakeDownload(
-    bookPath: string,
-    { onProgress, onTaskCreated, check: checkDownload }: DownloadCallbacks
-): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
+function fakeDownload(bookPath: string, { onProgress, check: checkDownload }: DownloadCallbacks): BookTransfer {
+    let cancel = () => {};
+    const done = new Promise<void>((resolve, reject) => {
         const download: FakeDownload = {
             bookPath,
             progress: onProgress,
@@ -69,15 +65,20 @@ function fakeDownload(
             cancelled: false,
         };
         // Like the system's, a cancelled task rejects.
-        onTaskCreated({
-            cancel: () => {
-                download.cancelled = true;
-                reject(new Error("Cancelled"));
-            },
-        });
+        cancel = () => {
+            download.cancelled = true;
+            reject(new Error("Cancelled"));
+        };
         running.push(download);
     });
+    return { done, cancel };
 }
+
+/** A page that hears each change, and takes the downloads that ended as soon as it hears that one did. */
+const pageThatTakes = (service: () => ReturnType<typeof createDownloadService>): DownloadEvents => ({
+    changed: (params) => void events.push(params),
+    ended: () => void events.push(...service().take().slice(0, -1)),
+});
 
 /** The downloads that the device's resume finds, which ran on while the app was not following them. */
 let found: FoundDownload[];
@@ -91,20 +92,17 @@ beforeEach(() => {
     add = vi.fn(async (path: string) =>
         path.endsWith(".bloomshelf") ? { item: shelf(path) } : { item: book(path), meta }
     );
-    const emit: EmitDownloadsChanged = (params) => {
-        events.push(params);
-    };
     device = {
         pathFor: (fileName, extension) => `file:///books/${encodeURIComponent(fileName)}${extension}`,
         download: ({ bookPath }, callbacks) => fakeDownload(bookPath, callbacks),
-        resume: async () => found,
+        findDownloads: async () => found,
         check,
         add,
     };
-    service = createDownloadService(emit, device);
-    // The page listens from the start, except in the tests of what waits for it.
-    service.listen();
-    events.length = 0;
+    service = createDownloadService(
+        pageThatTakes(() => service),
+        device
+    );
 });
 
 function shelf(shelfPath: string): Shelf {
@@ -323,53 +321,39 @@ test("Cancel stops a download that ran on while the app was not following it, to
 });
 
 test("a download that the device cannot even start sends that it failed and leaves the progress bar", async () => {
-    const throwing = createDownloadService((params) => void events.push(params), {
-        ...device,
-        download: () => {
-            throw new Error("The disk is full");
-        },
-    });
-    throwing.listen();
+    const throwing: ReturnType<typeof createDownloadService> = createDownloadService(
+        pageThatTakes(() => throwing),
+        {
+            ...device,
+            download: () => {
+                throw new Error("The disk is full");
+            },
+        }
+    );
     await throwing.start("https://example.org/b/Spider.bloompub");
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
 });
 
-test("until the page listens, the events wait; then it hears each download that ended and the downloads as they are, not each step", async () => {
-    const late = createDownloadService((params) => void events.push(params), device);
-    const spider = late.start("https://example.org/b/Spider.bloompub");
+test("a download that ended waits until the page takes it, such as while no page hears that it ended; the page then gets each that ended and the downloads as they are, and each only once", async () => {
+    const ended = vi.fn();
+    const noPage = createDownloadService({ changed: () => {}, ended }, device);
+    const spider = noPage.start("https://example.org/b/Spider.bloompub");
     running[0].progress(30, 100);
     running[0].finish();
     await spider;
-    void late.start("https://example.org/b/Moon.bloompub");
+    void noPage.start("https://example.org/b/Moon.bloompub");
     running[1].progress(40, 100);
-    expect(events).toEqual([]);
+    expect(ended).toHaveBeenCalledOnce();
 
-    late.listen();
-    expect(events).toEqual([
+    expect(noPage.take()).toEqual([
         { downloads: { titles: [], progress: 0 }, added: book("file:///books/Spider.bloompub") },
         { downloads: { titles: ["Moon"], progress: 0.4 } },
     ]);
-    running[1].progress(50, 100);
-    expect(events.at(-1)).toEqual({ downloads: { titles: ["Moon"], progress: 0.5 } });
+    expect(noPage.take()).toEqual([{ downloads: { titles: ["Moon"], progress: 0.4 } }]);
 });
 
-test("a page that listens when nothing waited hears the downloads as they are", () => {
-    service.listen();
-    expect(events).toEqual([{ downloads: { titles: [], progress: 0 } }]);
-});
-
-test("once the page is gone, the events wait for the next page to listen", async () => {
-    const spider = service.start("https://example.org/b/Spider.bloompub");
-    events.length = 0;
-    service.pageGone();
-    running[0].finish();
-    await spider;
-    expect(events).toEqual([]);
-    service.listen();
-    expect(events).toEqual([
-        { downloads: { titles: [], progress: 0 }, added: book("file:///books/Spider.bloompub") },
-        { downloads: { titles: [], progress: 0 } },
-    ]);
+test("a page that takes when nothing ended gets the downloads as they are", () => {
+    expect(service.take()).toEqual([{ downloads: { titles: [], progress: 0 } }]);
 });
 
 test("a download that failed while the app was not running sends that it failed once it is followed", async () => {

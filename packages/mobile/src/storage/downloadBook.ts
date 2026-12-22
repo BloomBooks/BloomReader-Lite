@@ -82,18 +82,24 @@ export type DownloadRequest = {
 export type DownloadCallbacks = {
     /** `total` is not positive until the server says how long the file is. */
     onProgress: (written: number, total: number) => void;
-    /** Gives the download's Cancel. */
-    onTaskCreated: (task: { cancel: () => void }) => void;
     /** Throws unless the downloaded file, at the path that it is given, can be read. */
     check: (downloadedPath: string) => Promise<void>;
 };
 
-/** A download that the system ran on while the app was not following it, as `resume` finds it. */
+/** A download that the app follows. */
+export type BookTransfer = {
+    /** Resolves once the book is in place; rejects when the download fails, is cancelled or cannot be read. */
+    done: Promise<void>;
+    /** Stops the download, and makes the system forget it. */
+    cancel: () => void;
+};
+
+/** A download that the system ran on while the app was not following it, as `findDownloads` finds it. */
 export type FoundDownload = {
     url: string;
     sourcePage?: string;
     /** Follows the download to its end, as `download` does, and puts the book at `bookPath`. */
-    follow: (bookPath: string, callbacks: DownloadCallbacks) => Promise<void>;
+    follow: (bookPath: string, callbacks: DownloadCallbacks) => BookTransfer;
     /** Stops the download, makes the system forget it, and deletes what it left, without following it. */
     discard: () => void;
 };
@@ -116,14 +122,14 @@ const arrived: Transfer = { done: Promise.resolve(), onProgress: () => {}, cance
  * Downloads books in the system, as the existing Bloom Reader does with Android's DownloadManager: on Android
  * react-native-blob-util hands each download to the DownloadManager, and on iOS to a background URLSession. So a
  * download goes on while the app is in the background or not running, and one that ended while the app was not running
- * is found by `resume` at its next start.
+ * is found by `findDownloads` at its next start.
  *
  * Each download has an id and a folder `bl-downloads/<id>/`, which receives the file under the book's own name (the
  * DownloadManager's notification shows that name) and holds a note, `note.json` (see `Note`).
  */
 export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     let downloadCount = 0;
-    /** The ids of the downloads that this run of the app follows, so that `resume` does not follow one twice. */
+    /** The ids of the downloads that this run of the app follows, so that `findDownloads` does not give one twice. */
     const following = new Set<string>();
 
     const folderPath = (id: string) => Path.join(Locations.DownloadsFolder, id);
@@ -148,50 +154,57 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
      * Reader moves the file without a check. Whatever happens, the download's folder goes once it ends.
      * @param start Starts the download, or attaches to it, and gives its transfer.
      */
-    async function follow(
+    function transferBook(
         id: string,
         start: () => Transfer,
         bookPath: string,
-        { onProgress, onTaskCreated, check }: DownloadCallbacks
-    ): Promise<void> {
-        const downloadedPath = stagingPath(id, bookPath);
-        try {
-            const task = start();
-            task.onProgress(onProgress);
-            let wasCancelled = false;
-            // The cancel ends the wait here itself, in case the system's task is slow to say that it stopped.
-            const cancelled = new Promise<never>((_, reject) =>
-                onTaskCreated({
-                    cancel: () => {
-                        wasCancelled = true;
-                        // Without its note, a download that the app stops before it has ended is not found again.
-                        d.remove(notePath(id));
-                        task.cancel();
-                        reject(new Error("Cancelled"));
-                    },
-                })
-            );
-            // Rejects when the connection fails, the download is cancelled, or (on Android only) the server answers with
-            // an error status. On iOS the body of such an answer arrives as the file, and only the check refuses it.
-            await Promise.race([task.done, cancelled]);
-            const note = readNote(id);
-            if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checking: true }));
-            await check(downloadedPath);
-            // A cancel while the check ran comes after the download has settled, so only this stops the move.
-            if (wasCancelled) throw new Error("Cancelled");
-            await d.move(downloadedPath, bookPath);
-        } finally {
-            following.delete(id);
-            d.remove(folderPath(id));
-        }
+        { onProgress, check }: DownloadCallbacks
+    ): BookTransfer {
+        let task: Transfer | undefined;
+        let wasCancelled = false;
+        let rejectCancelled: (reason: Error) => void = () => {};
+        // The cancel ends the wait below itself, in case the system's task is slow to say that it stopped.
+        const cancelled = new Promise<never>((_, reject) => (rejectCancelled = reject));
+        cancelled.catch(() => {});
+        // It runs at once up to its first wait, so the task is there for Cancel as soon as this returns.
+        const done = (async () => {
+            const downloadedPath = stagingPath(id, bookPath);
+            try {
+                task = start();
+                task.onProgress(onProgress);
+                // Rejects when the connection fails, the download is cancelled, or (on Android only) the server
+                // answers with an error status. On iOS the body of such an answer arrives as the file, and only the
+                // check refuses it.
+                await Promise.race([task.done, cancelled]);
+                const note = readNote(id);
+                if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checking: true }));
+                await check(downloadedPath);
+                // A cancel while the check ran comes after the download has settled, so only this stops the move.
+                if (wasCancelled) throw new Error("Cancelled");
+                await d.move(downloadedPath, bookPath);
+            } finally {
+                following.delete(id);
+                d.remove(folderPath(id));
+            }
+        })();
+        return {
+            done,
+            cancel: () => {
+                wasCancelled = true;
+                // Without its note, a download that the app stops before it has ended is not found again.
+                d.remove(notePath(id));
+                task?.cancel();
+                rejectCancelled(new Error("Cancelled"));
+            },
+        };
     }
 
-    /** Downloads a book in the system, and puts it at `request.bookPath` (see `follow`). */
-    async function download(request: DownloadRequest, callbacks: DownloadCallbacks): Promise<void> {
+    /** Downloads a book in the system, and puts it at `request.bookPath` (see `transferBook`). */
+    function download(request: DownloadRequest, callbacks: DownloadCallbacks): BookTransfer {
         const id = `bl-${Date.now()}-${++downloadCount}`;
         following.add(id);
         const note: Note = { url: request.url, sourcePage: request.sourcePage };
-        return follow(
+        return transferBook(
             id,
             () => {
                 d.ensureFolder(folderPath(id));
@@ -209,7 +222,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
      * follows. One that failed meanwhile ends in failure as it is followed; the existing Bloom Reader ignores such a
      * download. It deletes everything else in the downloads folder, which a download left that will not end.
      */
-    async function resume(): Promise<FoundDownload[]> {
+    async function findDownloads(): Promise<FoundDownload[]> {
         d.ensureFolder(Locations.DownloadsFolder);
         const found: FoundDownload[] = [];
         // Each is claimed as it is found, before anything else can run, so that a second call does not follow it too.
@@ -218,7 +231,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
             found.push({
                 url: note.url,
                 sourcePage: note.sourcePage,
-                follow: (bookPath, callbacks) => follow(id, start, bookPath, callbacks),
+                follow: (bookPath, callbacks) => transferBook(id, start, bookPath, callbacks),
                 discard: () => {
                     const task = start();
                     task.done.catch(() => {});
@@ -235,7 +248,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         for (const name of d.entryNames(Locations.DownloadsFolder)) {
             if (following.has(name)) continue;
             // The system lists a download until it hands the app the file, so a folder that it no longer lists, with a
-            // note and a file, holds a file that the system finished with. `follow`'s check refuses one that is not a
+            // note and a file, holds a file that the system finished with. `transferBook`'s check refuses one that is not a
             // whole book, such as the page of an HTTP error on iOS. One whose check had begun is not checked again,
             // because the check may be what stopped the app, and would then stop it at every start.
             const note = readNote(name);
@@ -247,7 +260,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         return found;
     }
 
-    return { download, resume };
+    return { download, findDownloads };
 }
 
 export type BookDownloader = ReturnType<typeof createBookDownloader>;

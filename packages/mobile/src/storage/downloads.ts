@@ -3,7 +3,7 @@ import {
     isShelfDownload,
     titleFromFileName,
 } from "@shared/books/downloadNames";
-import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
+import type { BackendEventParams, DownloadChange, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookMeta } from "@shared/books/bookMeta";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
@@ -15,12 +15,15 @@ import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
 import { fileIn } from "./openFiles";
-import { BookDownloader, createBookDownloader, DownloadCallbacks } from "./downloadBook";
+import { BookDownloader, BookTransfer, createBookDownloader, DownloadCallbacks } from "./downloadBook";
 
-type DownloadsChanged = BackendEventParams<"downloadsChanged">;
-
-/** Sends the contract's `downloadsChanged` event to the frontend. */
-export type EmitDownloadsChanged = (params: DownloadsChanged) => void;
+/** Sends the contract's events about downloads to the frontend. */
+export type DownloadEvents = {
+    /** Sends `downloadsChanged`. */
+    changed: (params: BackendEventParams<"downloadsChanged">) => void;
+    /** Sends `downloadsEnded`. */
+    ended: () => void;
+};
 
 /** What the download service needs from the device. Tests give it a fake. */
 export type DownloadDevice = {
@@ -32,7 +35,7 @@ export type DownloadDevice = {
     /** Downloads the file to the path given, in the system (see createBookDownloader). */
     download: BookDownloader["download"];
     /** The downloads that the system ran on, or that failed, while the app was not following them (see createBookDownloader). */
-    resume: BookDownloader["resume"];
+    findDownloads: BookDownloader["findDownloads"];
     /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
     check: (path: string, kind: "book" | "shelf") => Promise<void>;
     /** Puts the downloaded book or shelf into the collection, as addFile does. */
@@ -47,7 +50,7 @@ const device: DownloadDevice = {
         return fileIn(Locations.BooksFolder, `${fileName}${extension}`);
     },
     download: bookDownloader.download,
-    resume: bookDownloader.resume,
+    findDownloads: bookDownloader.findDownloads,
     check: async (path, kind) => {
         if (kind === "shelf") return checkShelfFile(path);
         const folder = newCacheFolder("download-check");
@@ -63,7 +66,7 @@ const device: DownloadDevice = {
 type Running = {
     title: string;
     progress: number;
-    task?: { cancel: () => void };
+    transfer?: BookTransfer;
     cancelled: boolean;
 };
 
@@ -78,20 +81,21 @@ type Target = { title: string; kind: "book" | "shelf"; filePath: string };
  * can read, leaves no file behind and any earlier copy as it was (see createBookDownloader). The system runs each
  * download, so it goes on while the app is not running, and `resume` follows it again.
  *
- * The events wait until the page listens (see `listen`), because the page hears nothing that is sent before then.
+ * The end of a download that added a book or failed waits until the page takes it (see `take`), because a page that is
+ * not loaded, such as while the app starts, hears nothing.
  */
 export function createDownloadService(
-    emit: EmitDownloadsChanged,
-    { pathFor, download, resume: findDownloads, check, add }: DownloadDevice = device
+    events: DownloadEvents,
+    { pathFor, download, findDownloads, check, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
-    /** The events of the downloads that ended while the page did not listen, or undefined while it listens. */
-    let held: DownloadsChanged[] | undefined = [];
+    /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
+    const ended: DownloadChange[] = [];
 
-    function send(params: DownloadsChanged): void {
-        if (!held) emit(params);
-        // While the page does not listen, only the end of a download says anything that `listen` cannot.
-        else if (params.added || params.failed) held.push(params);
+    function send(change: DownloadChange): void {
+        if (!change.added && !change.failed) return events.changed({ downloads: change.downloads });
+        ended.push(change);
+        events.ended();
     }
 
     const downloads = (): Downloads => {
@@ -120,11 +124,11 @@ export function createDownloadService(
      * Shows a download in the progress bar until it ends, then adds its book or shelf and tells the frontend.
      * @param run Runs the download with the callbacks given, and puts the file at the target's path.
      */
-    async function follow(
+    async function showAndAdd(
         url: string,
         { title, kind, filePath }: Target,
         sourcePage: string | undefined,
-        run: (callbacks: DownloadCallbacks) => Promise<void>
+        run: (callbacks: DownloadCallbacks) => BookTransfer
     ): Promise<void> {
         const entry: Running = { title, progress: 0, cancelled: false };
         running.add(entry);
@@ -135,7 +139,7 @@ export function createDownloadService(
             // Cancel stops this book until its check ends; once the book has its file in place, it is added.
             let ran: Promise<void>;
             try {
-                ran = run({
+                entry.transfer = run({
                     onProgress: (written, total) => {
                         if (total <= 0) return;
                         const progress = Math.min(1, written / total);
@@ -144,12 +148,9 @@ export function createDownloadService(
                         entry.progress = progress;
                         send({ downloads: downloads() });
                     },
-                    onTaskCreated: (task) => {
-                        entry.task = task;
-                        if (entry.cancelled) task.cancel();
-                    },
                     check: (downloadedPath) => check(downloadedPath, kind),
                 });
+                ran = entry.transfer.done;
             } catch (e) {
                 // A device that throws at once, before it gives a promise, still takes the download off the bar.
                 ran = Promise.reject(e);
@@ -181,7 +182,7 @@ export function createDownloadService(
             send({ downloads: downloads(), failed: true });
             return;
         }
-        await follow(url, target, sourcePage, (callbacks) =>
+        await showAndAdd(url, target, sourcePage, (callbacks) =>
             download({ url, bookPath: target.filePath, sourcePage }, callbacks)
         );
     }
@@ -199,36 +200,29 @@ export function createDownloadService(
                 found.discard();
                 continue;
             }
-            void follow(found.url, target, found.sourcePage, (callbacks) =>
+            void showAndAdd(found.url, target, found.sourcePage, (callbacks) =>
                 found.follow(target.filePath, callbacks)
             );
         }
     }
 
     /**
-     * The page listens: it gets the end of each download that ended while it did not, then the downloads as they are,
-     * and from then on each event as it happens (see the contract's `listenToDownloads`).
+     * Each download that ended since the page last took them, then the downloads as they are (see the contract's
+     * `takeDownloads`).
      */
-    function listen(): void {
-        const waiting = [...(held ?? []), { downloads: downloads() }];
-        held = undefined;
-        waiting.forEach(emit);
-    }
-
-    /** The page is gone, so the events wait for the next one to listen. */
-    function pageGone(): void {
-        held ??= [];
+    function take(): DownloadChange[] {
+        return [...ended.splice(0), { downloads: downloads() }];
     }
 
     /** Stops every download that is running. */
     function cancelAll(): void {
         for (const entry of running) {
             entry.cancelled = true;
-            entry.task?.cancel();
+            entry.transfer?.cancel();
         }
     }
 
-    return { start, resume, listen, pageGone, cancelAll };
+    return { start, resume, take, cancelAll };
 }
 
 export type DownloadService = ReturnType<typeof createDownloadService>;

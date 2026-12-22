@@ -24,9 +24,10 @@ import { writeToErrorLog } from "../util/ErrorLog";
 export const transport = createWebViewHostTransport();
 
 /** The downloads from Bloom Library. */
-export const downloads = createDownloadService((params) =>
-    sendEvent(transport, "downloadsChanged", params)
-);
+export const downloads = createDownloadService({
+    changed: (params) => sendEvent(transport, "downloadsChanged", params),
+    ended: () => sendEvent(transport, "downloadsEnded", {}),
+});
 
 /** Adds the files that other apps send and that the user picks. */
 export const fileOpener = createFileOpener();

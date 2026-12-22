@@ -1,8 +1,4 @@
-import {
-    BackendEventParams,
-    Downloads,
-    noDownloads,
-} from "bloom-reader-shared/dist/bridge/contract";
+import { DownloadChange, Downloads, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { BookOrShelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
 import type { IntlShape } from "react-intl";
 
@@ -31,7 +27,7 @@ export interface StripState {
 export const emptyStrip: StripState = { downloads: noDownloads, run: { several: false } };
 
 export type StripEvent =
-    | { type: "downloadsChanged"; params: BackendEventParams<"downloadsChanged"> }
+    | { type: "downloadsChanged"; params: DownloadChange }
     | { type: "cancelled" }
     | { type: "readyDone" }
     | { type: "noticeDone"; notice: Notice };

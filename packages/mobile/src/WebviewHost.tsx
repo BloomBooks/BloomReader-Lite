@@ -163,8 +163,8 @@ export const WebviewHost: FunctionComponent = () => {
         };
     });
     // An effect, because the system runs the downloads, outside React. As the app starts, it follows again the downloads
-    // that ran on while it was not running; the book list hears of them once it listens (see the contract's
-    // `listenToDownloads`). While the app runs, it follows each download that it starts to its end.
+    // that ran on while it was not running; the book list takes those that ended (see the contract's `takeDownloads`).
+    // While the app runs, it follows each download that it starts to its end.
     useMountEffect(() => {
         downloads.resume().catch((e) => console.warn("Could not follow the downloads that ran on.", e));
     });
@@ -220,7 +220,6 @@ export const WebviewHost: FunctionComponent = () => {
         (webView: WebView<object> | null) => {
             webviewRef.current = webView;
             transport.setWebView(webView);
-            if (!webView) downloads.pageGone();
         },
         [webviewRef]
     );
