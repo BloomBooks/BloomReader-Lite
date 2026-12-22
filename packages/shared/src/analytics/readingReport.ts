@@ -1,4 +1,4 @@
-import type { KeyValueStorage } from "../reader/pageData";
+import type { KeyValueStorage } from "../util/keyValueStorage";
 import { serialQueue } from "../util/serialQueue";
 
 /** Where the report that has not been sent yet is kept. React Native's AsyncStorage has this shape. */

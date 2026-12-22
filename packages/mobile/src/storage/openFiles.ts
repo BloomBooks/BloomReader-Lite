@@ -28,8 +28,11 @@ export type ImportDevice = {
     bookIdOf: (path: string, folder: string) => Promise<string | undefined>;
     /** Copies the file at a URI to a path. */
     copy: (uri: string, toPath: string) => Promise<void>;
-    /** Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does. */
-    unpackBundle: (bundlePath: string, folder: string) => Promise<string[]>;
+    /**
+     * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and tells `onUnpacked`
+     * of each file once it is whole.
+     */
+    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => Promise<string[]>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
      * undefined when it has none. It may use a new folder in `folder`, and deletes it.
@@ -71,7 +74,7 @@ const device: ImportDevice = {
     },
     bookIdOf: (path, folder) => bookInstanceIdOf(path, Path.join(folder, "id/")),
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
-    unpackBundle: async (bundlePath, folder) => {
+    unpackBundle: async (bundlePath, folder, onUnpacked) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
         try {
             return await unpackBundle(
@@ -84,7 +87,8 @@ const device: ImportDevice = {
                         write: (bytes) => handle.writeBytes(bytes),
                         close: () => handle.close(),
                     };
-                }
+                },
+                onUnpacked
             );
         } finally {
             bundle.close();
@@ -117,9 +121,10 @@ function isOutOfSpace(error: unknown): boolean {
 /**
  * Adds the files that other apps send and that the user picks, as the existing Bloom Reader does: a book or shelf is
  * copied into the books folder, in place of a file of the same name, and added to the collection; a bundle's books and
- * shelves are all added. Every file is checked before any is moved into the books folder, so one that cannot be read,
- * or a bundle with any book or shelf that cannot, leaves nothing behind and no copy replaced. A failure after the
- * check, such as a device that fills up while a bundle's books are added, keeps the items added before it. The name
+ * shelves are all added. A single book or shelf is checked before it is moved into the books folder, so one that
+ * cannot be read leaves nothing behind and no copy replaced. As in the existing Bloom Reader, a bundle's book or shelf
+ * that cannot be read is put in the books folder with `-BAD` after its name, where the book list does not show it, and
+ * a bundle that fails partway, such as on a device that fills up, keeps the items unpacked before it failed. The name
  * of the file chooses what to do with it (see openedFileKind).
  *
  * Two more rules of the existing Bloom Reader apply to a single book or shelf, not to a bundle's. A copy in the books
@@ -135,6 +140,39 @@ export function createFileOpener(d: ImportDevice = device) {
         const kept = original && d.inBooksFolder(original);
         if (!original || !kept || !id) return name;
         return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
+    }
+
+    // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener). Its items are not highlighted.
+    async function importBundle(bundlePath: string, folder: string, fileName: string): Promise<Imported> {
+        const names: string[] = [];
+        let failure: unknown;
+        try {
+            await d.unpackBundle(bundlePath, folder, (name) => {
+                if (!names.includes(name)) names.push(name);
+            });
+            if (names.length === 0) failure = new Error("The bundle holds no books or shelves.");
+        } catch (e) {
+            failure = e;
+        }
+        const renamed: string[] = [];
+        for (const name of names) {
+            const path = fileIn(folder, name);
+            const saveAs = savedFileName(name);
+            try {
+                await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
+            } catch (e) {
+                logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
+                renamed.push(`${saveAs}-BAD`);
+                await d.moveToBooksFolder(path, `${saveAs}-BAD`);
+                continue;
+            }
+            await d.add(await d.moveToBooksFolder(path, saveAs));
+        }
+        const withRenamed = renamed.length ? { renamed } : {};
+        if (failure === undefined) return { outcome: "bundleAdded", ...withRenamed };
+        logError(`[openFiles] Could not add all of ${fileName}: ${errorWithStack(failure)}`);
+        const problem = isOutOfSpace(failure) ? "noSpace" : "unreadableBundle";
+        return { outcome: "failed", fileName, problem, ...withRenamed };
     }
 
     async function importFile(uri: string): Promise<Imported> {
@@ -159,34 +197,15 @@ export function createFileOpener(d: ImportDevice = device) {
             if (keptCopy) return keptCopy;
             const copyPath = fileIn(folder, copy);
             await d.copy(uri, copyPath);
-            // The names of the books and shelves in the folder.
-            let names = [copy];
-            if (kind === "bundle") {
-                names = await d.unpackBundle(copyPath, folder);
-                if (names.length === 0) throw new Error("The bundle holds no books or shelves.");
-            }
-            const isShelf = (name: string) => openedFileKind(name) === "shelf";
-            // The bookInstanceId of a single book, which its check reads.
-            let bookId: string | undefined;
-            for (const name of names) {
-                const path = fileIn(folder, name);
-                if (isShelf(name)) await d.checkShelf(path);
-                else bookId = await d.checkBook(path, folder);
-            }
-
-            const items: BookOrShelf[] = [];
-            // A single book may be saved under the name of the book that it repeats.
-            const bookName = kind === "book" ? await nameToSave(copy, bookId, folder) : undefined;
-            const keptOriginal = bookName && bookName !== copy ? await keepNewer(bookName) : undefined;
+            if (kind === "bundle") return await importBundle(copyPath, folder, fileName);
+            const path = fileIn(folder, copy);
+            // The bookInstanceId of a book, which its check reads.
+            const bookId = kind === "shelf" ? (await d.checkShelf(path), undefined) : await d.checkBook(path, folder);
+            // A book may be saved under the name of the book that it repeats.
+            const name = kind === "book" ? await nameToSave(copy, bookId, folder) : copy;
+            const keptOriginal = name !== copy ? await keepNewer(name) : undefined;
             if (keptOriginal) return keptOriginal;
-            for (const name of names) {
-                const saved = await d.moveToBooksFolder(fileIn(folder, name), bookName ?? savedFileName(name));
-                items.push(await d.add(saved));
-            }
-            // A single book or shelf is the only item; a bundle's items are not highlighted.
-            return kind === "bundle"
-                ? { outcome: "bundleAdded" }
-                : { outcome: "added", item: items[0] };
+            return { outcome: "added", item: await d.add(await d.moveToBooksFolder(path, name)) };
         } catch (e) {
             logError(`[openFiles] Could not add ${fileName}: ${errorWithStack(e)}`);
             let problem: "unreadableBook" | "noSpace" | "unreadableBundle" = "unreadableBook";

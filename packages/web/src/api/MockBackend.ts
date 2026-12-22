@@ -140,9 +140,7 @@ const mockHandlers: Handlers = {
         console.info("The mock backend finds no lost books.");
         return { outcome: "cancelled" };
     },
-    // The mock backend keeps no page data and sends no analytics, so a book opens each time as new.
-    getPageData: () => ({ pageData: {} }),
-    storePageData: ({ key }) => console.info(`The mock backend does not keep page data: ${key}`),
+    // The mock backend sends no analytics.
     trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
     updateReadingReport: () => {},
     bookClosed: () => {},

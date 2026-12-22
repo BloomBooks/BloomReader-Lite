@@ -1,17 +1,26 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
 
-const { platform, addEventListener, stored } = vi.hoisted(() => ({
+const { platform, addEventListener, stored, showToast, native } = vi.hoisted(() => ({
     platform: { OS: "android", Version: 33, constants: { Manufacturer: "Google", Model: "Pixel", Release: "13" } },
     addEventListener: vi.fn(),
     stored: new Map<string, string>(),
+    showToast: vi.fn(),
+    // modules/bloom-reader-android, which the tests have only where they give it.
+    native: { module: null as null | Record<string, () => unknown> },
 }));
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("../util/bloomReaderAndroid", () => ({
+    get bloomReaderAndroid() {
+        return native.module;
+    },
+}));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { name: "Bloom Reader", extra: {} } } }));
 vi.mock("expo-modules-core", () => ({ uuid: { v4: () => Math.random().toString(36).slice(2) } }));
 vi.mock("react-native", () => ({
     Platform: platform,
     AppState: { currentState: "active", addEventListener },
+    ToastAndroid: { show: showToast, SHORT: 0 },
     Dimensions: { get: () => ({ width: 400, height: 800, scale: 2 }) },
 }));
 vi.mock("@react-native-async-storage/async-storage", () => ({
@@ -65,6 +74,8 @@ const { readingReport, showsLocationCheck, startAnalytics } = await import("./ap
 const { sendAllEvents, setAnalyticsClient } = await import("./analytics");
 
 afterEach(() => {
+    native.module = null;
+    showToast.mockReset();
     setAnalyticsClient(undefined);
     stored.clear();
     addEventListener.mockReset();
@@ -197,3 +208,50 @@ test.each([
         }
     }
 );
+
+test.each([
+    [true, undefined, true],
+    [false, "alpha", true],
+    [false, "release", false],
+])(
+    "a build whose bundle is a development bundle (%s), of channel %s, shows Using Test Analytics as it starts: %s",
+    async (dev, channel, shown) => {
+        platform.OS = "android";
+        vi.stubGlobal("__DEV__", dev);
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+        const extra = (await import("expo-constants")).default.expoConfig!.extra!;
+        extra.releaseChannel = channel;
+        try {
+            startAnalytics();
+            expect(showToast.mock.calls).toEqual(shown ? [["Using Test Analytics", 0]] : []);
+        } finally {
+            delete extra.releaseChannel;
+        }
+    }
+);
+
+test("in Firebase Test Lab, a release build says Using Test Analytics and sends nothing, as the existing Bloom Reader opts out", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    native.module = {
+        inFirebaseTestLab: () => true,
+        oldBloomFolderFileExists: () => false,
+        versionCode: () => "",
+        installer: () => undefined,
+        packageName: () => "org.sil.bloom.reader.preview",
+    };
+    const fetch = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetch);
+    const extra = (await import("expo-constants")).default.expoConfig!.extra!;
+    extra.releaseChannel = "release";
+    try {
+        startAnalytics();
+        readingReport.send("BookOrShelf opened", { title: "Moon" });
+        expect(showToast).toHaveBeenCalledWith("Using Test Analytics", 0);
+        expect(await sendAllEvents()).toBe(true);
+        expect(fetch).not.toHaveBeenCalled();
+        expect(stored.has("bloomreader.analytics.lastRun")).toBe(false);
+    } finally {
+        delete extra.releaseChannel;
+    }
+});

@@ -17,6 +17,8 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     oldBloomFolderExists(): boolean;
     /** Whether a file in the "Bloom" folder can be seen without permission to read the folder. */
     oldBloomFolderFileExists(name: string): boolean;
+    /** Whether the app runs in Firebase Test Lab, as the system setting "firebase.test.lab" says. */
+    inFirebaseTestLab(): boolean;
     /**
      * Where the books on a removable SD card are: the file:// URL of the folder "Books" in the app's own folder there,
      * or else the card's volume id when it has a folder "BloomExternal" at its root (see storage/sdCard.ts).

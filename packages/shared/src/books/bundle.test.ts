@@ -101,19 +101,27 @@ describe("unpackBundle", () => {
         // Cut off in the middle of Big.bloompub, the last entry.
         const bundle = fixture("gnu-long-names.bloombundle");
         const files = new Map<string, boolean>();
+        const unpacked: string[] = [];
         const truncated = bundle.subarray(0, bundle.length - 30000);
         await expect(
-            unpackBundle(reader(truncated), (name) => {
-                files.set(name, false);
-                return {
-                    write: async () => {},
-                    close: () => {
-                        files.set(name, true);
-                    },
-                };
-            })
+            unpackBundle(
+                reader(truncated),
+                (name) => {
+                    files.set(name, false);
+                    return {
+                        write: async () => {},
+                        close: () => {
+                            files.set(name, true);
+                        },
+                    };
+                },
+                (name) => unpacked.push(name)
+            )
         ).rejects.toThrow("middle of an entry");
         expect(files.get("Big.bloompub")).toBe(true);
+        // Each whole file is reported as it is written, and the one cut off is not.
+        expect(unpacked).not.toContain("Big.bloompub");
+        expect(unpacked).toContain("First Book.bloompub");
     });
 
     test.each(["L", "x"])(

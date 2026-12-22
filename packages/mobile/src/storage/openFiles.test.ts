@@ -66,7 +66,7 @@ function fakeDevice() {
             if (!file) throw new Error("The other app took the file back.");
             files.set(toPath, file.content);
         },
-        unpackBundle: (bundlePath: string, folder: string) => {
+        unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => {
             const bundle = files.get(bundlePath)!;
             let offset = 0;
             return unpackBundle(
@@ -81,7 +81,8 @@ function fakeDevice() {
                             files.set(`${folder}/${encodeURIComponent(name)}`, Buffer.concat(chunks));
                         },
                     };
-                }
+                },
+                onUnpacked
             );
         },
         checkBook: vi.fn(async (path: string) => {
@@ -304,15 +305,32 @@ describe("a bundle", () => {
         expect(fake.text("First Book.bloompub")).not.toBe("newer");
     });
 
-    test("with a book that cannot be read adds none of its books", async () => {
+    test("adds its other books, and renames a book or shelf that cannot be read with -BAD, as in the existing Bloom Reader", async () => {
         fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
+        fake.device.checkBook.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw new Error("unreadable");
+            return undefined;
+        });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "bundleAdded",
+            renamed: ["animals.bloomshelf-BAD", "Big.bloompub-BAD"],
+        });
+        expect(fake.booksFolder()).toEqual(
+            [`${LONG_BOOK}.bloompub`, "Big.bloompub-BAD", "First Book.bloompub", "animals.bloomshelf-BAD"].sort()
+        );
+        expect(fake.device.add).toHaveBeenCalledTimes(2);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader", async () => {
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle.subarray(0, gnuBundle.length - 200000));
         expect(await opener.importFile("content://chat/3")).toEqual({
             outcome: "failed",
             fileName: "Shared.bloombundle",
             problem: "unreadableBundle",
         });
-        expect(fake.booksFolder()).toEqual([]);
+        expect(fake.booksFolder()).toEqual([`${LONG_BOOK}.bloompub`, "First Book.bloompub", "animals.bloomshelf"].sort());
         expect(fake.leftovers()).toEqual([]);
     });
 

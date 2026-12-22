@@ -13,9 +13,15 @@ export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
 /**
+ * The names, each ending in `-BAD`, that a bundle's books and shelves that cannot be read were given in the books
+ * folder, as the existing Bloom Reader renames them. They are not in the collection.
+ */
+const renamedSchema = z.array(z.string()).optional();
+/**
  * What became of a file that another app sent or that the user picked: a book or shelf that is now in the collection,
- * in place of any copy that it had; a bundle whose books and shelves now are; a file that could not be added, which
- * left nothing behind; or no file at all.
+ * in place of any copy that it had; a bundle whose books and shelves now are, but for those that cannot be read; a
+ * file that could not be added, which left nothing behind, but for a bundle's items that were added before it failed;
+ * or no file at all.
  */
 const failedImportSchema = z.object({
     outcome: z.literal("failed"),
@@ -24,17 +30,18 @@ const failedImportSchema = z.object({
     /**
      * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
      * - `unreadableBook`: a book or shelf that cannot be read.
-     * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
+     * - `unreadableBundle`: a bundle that cannot be read, or that holds no books or shelves.
      * - `noSpace`: the device has no room for the bundle's books.
      */
     problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
+    renamed: renamedSchema,
 });
 const arrivalSchema = z.discriminatedUnion("outcome", [
     z.object({
         outcome: z.literal("added"),
         item: z.union([bookSchema, shelfSchema]),
     }),
-    z.object({ outcome: z.literal("bundleAdded") }),
+    z.object({ outcome: z.literal("bundleAdded"), renamed: renamedSchema }),
     failedImportSchema,
 ]);
 const fileImportSchema = z.union([arrivalSchema, z.object({ outcome: z.literal("none") })]);
@@ -356,20 +363,6 @@ export const contract = {
             params: z.object({ pickFolder: z.boolean() }),
             result: lostBooksSchema,
             timeoutMs: 60 * 60_000,
-        },
-        /**
-         * What the activities in the book stored for its pages (see `storePageData`), which the book list gives Bloom
-         * Player as `restorePageData` when the book opens, so that a reader's answers survive closing the book and the
-         * app.
-         */
-        getPageData: {
-            params: z.object({ bookId: z.string() }),
-            result: z.object({ pageData: z.record(z.string(), z.unknown()) }),
-        },
-        /** Keeps a value that an activity in the book, such as a quiz, stored for its page with Bloom Player's `storePageData`. */
-        storePageData: {
-            params: z.object({ bookId: z.string(), key: z.string(), value: z.unknown() }),
-            result: z.void(),
         },
         /** Sends an analytics event now, for Bloom Player's `sendAnalytics`. A backend without analytics ignores it. */
         trackEvent: {

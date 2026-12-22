@@ -32,10 +32,6 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
         readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
-        pageData: {
-            get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
-            store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
-        },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
     statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(() => false) },
@@ -278,26 +274,6 @@ test("Bloom Player's analytics events and reading progress reach the reading rep
     await client.methods.updateReadingReport({ event: "Pages Read", params: { pages: 2 } });
     expect(readingReport.send.mock.calls).toEqual([["BookOrShelf opened", { title: "A" }]]);
     expect(readingReport.updateProgress.mock.calls).toEqual([["Pages Read", { pages: 2 }]]);
-});
-
-test("a book's page data is kept and given back by the book's file", async () => {
-    services.pageData.get.mockResolvedValue({ "p2.answer": "B" });
-    const { client } = hostAndPage();
-    await client.methods.storePageData({ bookId: bookA, key: "p2.answer", value: "B" });
-    await expect(client.methods.getPageData({ bookId: bookA })).resolves.toEqual({
-        pageData: { "p2.answer": "B" },
-    });
-    expect(services.pageData.store.mock.calls).toEqual([["file:///books/a.bloompub", "p2.answer", "B"]]);
-    expect(services.pageData.get.mock.calls).toEqual([["file:///books/a.bloompub"]]);
-});
-
-test("page data for an id that the page was never given gets an error and keeps nothing", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { client } = hostAndPage();
-    await expect(
-        client.methods.storePageData({ bookId: "file:///books/a.bloompub", key: "k", value: 1 })
-    ).rejects.toMatchObject({ code: "handler-error" });
-    expect(services.pageData.store).not.toHaveBeenCalled();
 });
 
 test("takeArrivals gives what arrived", async () => {

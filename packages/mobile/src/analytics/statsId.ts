@@ -1,4 +1,4 @@
-import type { KeyValueStorage } from "@shared/reader/pageData";
+import type { KeyValueStorage } from "@shared/util/keyValueStorage";
 
 /** The project and device that a project ties this phone's analytics to, the existing Bloom Reader's "Stats ID". */
 export type StatsId = { project: string; device: string };

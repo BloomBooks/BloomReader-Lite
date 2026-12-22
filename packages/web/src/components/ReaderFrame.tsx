@@ -44,11 +44,6 @@ export const ReaderFrame: FunctionComponent<{
                 case "backButtonClicked":
                     close();
                     break;
-                case "storePageData":
-                    methods
-                        .storePageData({ bookId, key: message.key, value: message.value })
-                        .catch(warn("Could not keep the book's page data."));
-                    break;
                 case "sendAnalytics":
                     methods
                         .trackEvent({ event: message.event, params: message.params })
@@ -104,15 +99,11 @@ export const ReaderFrame: FunctionComponent<{
         };
     }, [bookId]);
 
-    // Bloom Player listens once its page has loaded: it gets back what the book's pages stored the last time it was
-    // open, and its console's errors go to the app's log, as the book list's own do.
-    // Reaching into the frame's console needs the frame to be this page's origin, which it is in the app's WebView; the
-    // book's answers come back even where it is not.
+    // Once Bloom Player's page has loaded, its console's errors go to the app's log, as the book list's own do. As in
+    // the existing Bloom Reader, what the book's activities store for their pages (`storePageData`, such as a quiz's
+    // answers) is not kept, so each opening of the book starts them empty.
+    // Reaching into the frame's console needs the frame to be this page's origin, which it is in the app's WebView.
     const loaded = () => {
-        backend()
-            .methods.getPageData({ bookId })
-            .then(({ pageData }) => postTo(frameRef.current, { messageType: "restorePageData", pageData }))
-            .catch(warn("Could not get the book's page data."));
         // A keyboard starts in the book, not in the list that it covers.
         frameRef.current?.focus();
         const frameWindow = frameRef.current?.contentWindow;

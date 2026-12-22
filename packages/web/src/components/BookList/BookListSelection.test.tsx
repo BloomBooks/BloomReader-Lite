@@ -186,8 +186,15 @@ describe("selecting", () => {
         expect(selected("book-2")).toBe(true);
     });
 
+    test("a tap outside the rows leaves the selection, as in the existing Bloom Reader", () => {
+        longPress(row("book-1"));
+        act(() => container.firstElementChild!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+
+        expect(selected("book-1")).toBe(true);
+        expect(button("Delete")).not.toBeNull();
+    });
+
     test.each([
-        ["a tap outside the rows", () => act(() => container.firstElementChild!.dispatchEvent(new MouseEvent("click", { bubbles: true })))],
         ["the bar's back arrow", () => act(() => button("Close")!.click())],
         ["Android's Back button", () => send("backPressed", {})],
     ])("%s ends the selection", (_, endIt) => {

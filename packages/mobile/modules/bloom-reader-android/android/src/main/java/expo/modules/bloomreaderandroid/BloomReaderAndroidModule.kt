@@ -95,6 +95,17 @@ class BloomReaderAndroidModule : Module() {
       File(File(Environment.getExternalStorageDirectory(), "Bloom"), name).exists()
     }
 
+    // Whether the app runs in Firebase Test Lab, as Google Play's pre-launch report runs it. Test Lab says so in the
+    // system setting "firebase.test.lab", which the existing Bloom Reader reads the same way
+    // (BloomReaderApplication.IsRunningInFirebaseTestLab). No other module reads Android's system settings.
+    Function("inFirebaseTestLab") {
+      try {
+        Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"
+      } catch (e: Exception) {
+        false
+      }
+    }
+
     // Where the books on a removable SD card are, as the existing Bloom Reader looks for them
     // (BookCollection.getLocalAndRemovableBooksDirectories): `privateBooksFolder` is the file:// URL of the folder
     // "Books" in the app's own folder on the card, which the app reads without permission, when it exists; otherwise

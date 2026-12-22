@@ -12,7 +12,6 @@ import {
     downloads,
     fileOpener,
     lostBooks,
-    pageData,
     reader,
     readerScreen,
     wifiReceiver,
@@ -90,8 +89,6 @@ export function bridgeHandlers(
                 statsId.get().catch((e) => console.warn("Could not read the Stats ID.", e));
             return result;
         },
-        getPageData: async ({ bookId }) => ({ pageData: await pageData.get(bookPathFor(bookId)) }),
-        storePageData: async ({ bookId, key, value }) => pageData.store(bookPathFor(bookId), key, value),
         trackEvent: ({ event, params }) => readingReport.send(event, params),
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,

@@ -34,8 +34,6 @@ const {
     showBookListRequest: vi.fn(async () => {}),
     // What the reader tells the backend.
     reading: {
-        getPageData: vi.fn(),
-        storePageData: vi.fn(async (_params: unknown) => {}),
         trackEvent: vi.fn(async (_params: unknown) => {}),
         updateReadingReport: vi.fn(async (_params: unknown) => {}),
         bookClosed: vi.fn(async () => {}),
@@ -119,7 +117,6 @@ beforeEach(async () => {
     openBook.mockReset();
     setHandlesBack.mockClear();
     Object.values(reading).forEach((method) => method.mockClear());
-    reading.getPageData.mockResolvedValue({ pageData: {} });
     openFileFromDevice.mockReset();
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -259,6 +256,19 @@ test("a bundle that is added shows only in the list, with no message or highligh
     expect(showMessage).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
     expect(highlighted("book-1")).toBe(false);
+});
+
+test("each book of a bundle that cannot be read is named as it is renamed, as in the existing Bloom Reader, also when the bundle then failed", async () => {
+    takeArrivals.mockResolvedValue([
+        { outcome: "bundleAdded", renamed: ["Spider.bloompub-BAD"] },
+        { outcome: "failed", problem: "noSpace", fileName: "Mine.bloombundle", renamed: ["Owl.bloompub-BAD"] },
+    ]);
+    await act(async () => send("arrivalsWaiting", {}));
+    expect(showMessage.mock.calls).toEqual([
+        ["Renaming invalid book to Spider.bloompub-BAD"],
+        ["Renaming invalid book to Owl.bloompub-BAD"],
+    ]);
+    expect(showProblem.mock.calls).toEqual([["Not enough space on the device for all the books in this bundle."]]);
 });
 
 test.each([
@@ -404,15 +414,13 @@ describe("a book open in Bloom Player's frame", () => {
         expect(frame()).not.toBeNull();
     });
 
-    test("Bloom Player's page data, analytics events and reading progress go to the backend with the book, and its logError to the log", async () => {
+    test("Bloom Player's analytics events and reading progress go to the backend, and its logError to the log", async () => {
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         await openMoon();
-        postToList({ messageType: "storePageData", key: "p2.answer", value: "B" });
         postToList({ messageType: "sendAnalytics", event: "BookOrShelf opened", params: { title: "Moon" } });
         postToList({ messageType: "updateBookProgressReport", event: "Pages Read", params: { pages: 2 } });
         postToList({ messageType: "logError", message: "oops" });
         postToList({ messageType: "hideNavBar" });
-        expect(reading.storePageData).toHaveBeenCalledWith({ bookId: "book-1", key: "p2.answer", value: "B" });
         expect(reading.trackEvent).toHaveBeenCalledWith({ event: "BookOrShelf opened", params: { title: "Moon" } });
         expect(reading.updateReadingReport).toHaveBeenCalledWith({ event: "Pages Read", params: { pages: 2 } });
         expect(error).toHaveBeenCalledWith("[Bloom Player] oops");
@@ -433,16 +441,13 @@ describe("a book open in Bloom Player's frame", () => {
         expect(reading.setNavBarShowing.mock.calls).toEqual([[{ showing: true }], [{ showing: false }]]);
     });
 
-    test("once Bloom Player has loaded, it gets back what the book's pages stored, and its console errors go to the log", async () => {
-        reading.getPageData.mockResolvedValue({ pageData: { "p2.answer": "B" } });
+    test("once Bloom Player has loaded, it gets no page data back, as in the existing Bloom Reader, and its console errors go to the log", async () => {
         await openMoon();
+        postToList({ messageType: "storePageData", key: "p2.answer", value: "B" });
         await act(async () => frame()!.dispatchEvent(new Event("load")));
-        expect(reading.getPageData).toHaveBeenCalledWith({ bookId: "book-1" });
         // A keyboard starts in the book.
         expect(document.activeElement).toBe(frame());
-        expect(postedToBloomPlayer()).toEqual([
-            { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
-        ]);
+        expect(postedToBloomPlayer()).toEqual([]);
 
         const error = vi.spyOn(console, "error").mockImplementation(() => {});
         frameWindow.console.error("Audio failed");
@@ -453,8 +458,7 @@ describe("a book open in Bloom Player's frame", () => {
         error.mockRestore();
     });
 
-    test("Bloom Player gets back what the book's pages stored even when its window's console is out of reach", async () => {
-        reading.getPageData.mockResolvedValue({ pageData: { "p2.answer": "B" } });
+    test("a window whose console is out of reach is only warned about", async () => {
         Object.defineProperty(frameWindow, "console", {
             get: () => {
                 throw new DOMException("Blocked a frame from accessing a cross-origin frame.", "SecurityError");
@@ -465,9 +469,7 @@ describe("a book open in Bloom Player's frame", () => {
         await act(async () => frame()!.dispatchEvent(new Event("load")));
         expect(warn).toHaveBeenCalledOnce();
         warn.mockRestore();
-        expect(postedToBloomPlayer()).toEqual([
-            { messageType: "restorePageData", pageData: { "p2.answer": "B" } },
-        ]);
+        expect(frame()).not.toBeNull();
     });
 
     test("Bloom Player pauses when the app goes to the background, which hides the page, and resumes when it returns", async () => {

@@ -1,10 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "@shared/books/arrivals";
 import { sendEvent } from "@shared/bridge/server";
-import { createPageDataStore } from "@shared/reader/pageData";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
-import { Locations } from "../constants/Locations";
 import { createReaderScreen } from "../reader/readerScreen";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
@@ -38,9 +35,6 @@ export const lostBooks = createLostBooksFinder(lostBooksDevice(fileOpener.import
 
 /** The files that arrived without the book list asking, until it takes them. */
 export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
-
-/** What the activities in each book keep for their pages, such as a quiz's answers. */
-export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder);
 
 /** Shows a short message in the book list, where the existing Bloom Reader shows a toast. */
 export const showMessage = (text: string) => sendEvent(transport, "showMessage", { text });

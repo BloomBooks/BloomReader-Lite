@@ -22,14 +22,16 @@ const MAX_NAME_ENTRY = 64 * 1024;
  * Unpacks the books and shelves of a Bloom bundle, a tar archive such as the existing Bloom Reader makes and reads, and
  * gives the names of the files written, in the order of the archive. Each file is named by its entry's own name,
  * without any folder, so that no entry can reach outside the folder it is unpacked into. An entry that is not a book or
- * shelf file is skipped. A name that comes again is written again; `createFile` must replace the file.
+ * shelf file is skipped. A name that comes again is written again; `createFile` must replace the file. `onUnpacked`
+ * hears of each file once it is whole, so that a caller keeps the files written before the archive failed.
  *
  * It reads ustar headers, GNU long names, which the existing Bloom Reader writes, and pax paths. It throws when the
  * archive is not a tar archive or ends in the middle of an entry.
  */
 export async function unpackBundle(
     read: ReadBytes,
-    createFile: (name: string) => FileSink | Promise<FileSink>
+    createFile: (name: string) => FileSink | Promise<FileSink>,
+    onUnpacked?: (name: string) => void
 ): Promise<string[]> {
     const readExactly = async (length: number) => {
         const bytes = await read(length);
@@ -80,6 +82,7 @@ export async function unpackBundle(
         }
         await skip(padding);
         if (!names.includes(name)) names.push(name);
+        onUnpacked?.(name);
     }
     return names;
 }
