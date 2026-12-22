@@ -330,7 +330,6 @@ export const BookList: FunctionComponent = () => {
                             window.location.href = libraryUrl;
                         }}
                         css={css`
-                            text-transform: unset; // Prevent MUI from making it all caps
                             // The existing Bloom Reader's red_border drawable, and its padding.
                             &,
                             &:hover {

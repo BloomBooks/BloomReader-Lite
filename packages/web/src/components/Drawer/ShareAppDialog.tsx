@@ -77,7 +77,6 @@ export function ShareAppDialog(props: { storeUrl?: string; onClose: () => void }
                     border-radius: 5px;
                     background-color: ${Color.bloomRed};
                     color: white;
-                    text-transform: none;
                     &:hover {
                         background-color: ${Color.bloomRed};
                     }
@@ -101,7 +100,6 @@ export function ShareAppDialog(props: { storeUrl?: string; onClose: () => void }
                             padding: 12px;
                             color: ${Color.bloomRed};
                             text-decoration: underline;
-                            text-transform: none;
                         `}
                     >
                         {intl.formatMessage({ id: "share_app_link" })}
