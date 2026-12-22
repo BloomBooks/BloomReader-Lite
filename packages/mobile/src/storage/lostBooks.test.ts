@@ -120,6 +120,14 @@ describe("finding books in a folder", () => {
         });
     });
 
+    test("a folder with no book or shelf in it leaves the books folder unread", async () => {
+        fake.state.canRead = true;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["deviceId.json", 100]], folders: [] });
+        const localFiles = vi.spyOn(fake.device, "localFiles");
+        expect(await finder.importArrived()).toBeUndefined();
+        expect(localFiles).not.toHaveBeenCalled();
+    });
+
     test("picking no folder adds nothing", async () => {
         fake.state.picked = undefined;
         expect(await finder.importLostBooks({ pickFolder: true })).toEqual({ outcome: "cancelled" });

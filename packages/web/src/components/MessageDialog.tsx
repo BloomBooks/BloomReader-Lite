@@ -8,7 +8,7 @@ import { FunctionComponent, ReactNode } from "react";
 import { useIntl } from "react-intl";
 
 /**
- * An alert with a message and OK, and a title when `title` is given,, as the existing Bloom Reader's AlertDialogs, and Cancel when `onCancel` is
+ * An alert with a message and OK, and a title when `title` is given, as the existing Bloom Reader's AlertDialogs, and Cancel when `onCancel` is
  * given. Closing it in any other way, such as by touching outside it, cancels it when it has Cancel, and otherwise
  * counts as OK, as the existing Bloom Reader's "Select Bloom directory" opens the folder picker however it is closed.
  * `children`, such as a picture, show below the message.

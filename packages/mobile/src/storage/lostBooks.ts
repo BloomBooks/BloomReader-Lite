@@ -1,8 +1,7 @@
 import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { booksToImport, FoundFile } from "@shared/books/lostBooks";
+import { booksAndShelves, booksToImport, FoundFile } from "@shared/books/lostBooks";
 import type { FileImport, LostBooks } from "@shared/bridge/contract";
-import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { decodeIfEncoded } from "@shared/util/FileUtil";
 import Constants from "expo-constants";
@@ -11,6 +10,7 @@ import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+import { canReadTree, listFolder, pickFolder } from "./safFolders";
 
 /**
  * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
@@ -51,45 +51,19 @@ export type LostBooksDevice = {
 /** Set once the app has started for the first time. */
 const STARTED_KEY = "lostBooks.started";
 
-function isPickerCancelled(error: unknown): boolean {
-    return (
-        (error as { code?: unknown })?.code === "ERR_PICKER_CANCELLED" ||
-        /cancel/i.test(describeError(error))
-    );
-}
-
-/** Shows the system's folder picker at a folder, and gives the URI of the folder picked, or undefined for none. */
-export async function pickFolder(initialUri: string): Promise<string | undefined> {
-    try {
-        return (await Directory.pickDirectoryAsync(initialUri)).uri;
-    } catch (e) {
-        if (isPickerCancelled(e)) return undefined;
-        throw e;
-    }
-}
-
 export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>): LostBooksDevice => ({
     oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
-    // Without the user's permission, Android answers that the folder is not there.
-    canReadOldBloomFolder: () => {
-        try {
-            return new Directory(OLD_BLOOM_FOLDER_TREE).exists;
-        } catch {
-            return false;
-        }
-    },
+    canReadOldBloomFolder: () => canReadTree(OLD_BLOOM_FOLDER_TREE),
     pickFolder,
     list: (folderUri) => {
-        const entries = new Directory(folderUri).list();
+        const { folders, files } = listFolder(folderUri);
         return {
-            folders: entries.filter((e) => e instanceof Directory).map((e) => e.uri),
-            files: entries
-                .filter((e): e is File => e instanceof File)
-                .map((file) => ({
-                    uri: file.uri,
-                    name: fileDisplayName(file.uri),
-                    modified: file.modificationTime ?? 0,
-                })),
+            folders,
+            files: files.map((file) => ({
+                uri: file.uri,
+                name: fileDisplayName(file.uri),
+                modified: file.modificationTime ?? 0,
+            })),
         };
     },
     localFiles: () => {
@@ -142,8 +116,12 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         const deleteAdded = folderUri === OLD_BLOOM_FOLDER_TREE && d.deletesFromBloomFolder();
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
+        // The books folder is listed only when there is something that it might lack, which is seldom, since the app
+        // looks here each time that it comes back to the front.
+        const found = booksAndShelves(filesIn(folderUri));
+        const toImport = found.length ? booksToImport(found, d.localFiles()) : [];
         // Oldest first, so the last added is the newest.
-        for (const file of booksToImport(filesIn(folderUri), d.localFiles())) {
+        for (const file of toImport) {
             const result = await d.importFile(file.uri);
             if (result.outcome === "added") {
                 // A file whose newer copy the books folder already has is not new, so the list does not announce it

@@ -77,8 +77,9 @@ export const WebviewHost: FunctionComponent = () => {
     // A new key makes React replace a WebView, whose page process has ended (see replaceWhenProcessEnds).
     const [appWebViewKey, replaceAppWebView] = useReducer(nextKey, 0);
     const [libraryWebViewKey, replaceLibraryWebView] = useReducer(nextKey, 0);
-    const screen = library ? "library" : "book-list";
-    const coveredByLibrary = library !== undefined && !downloadStripShown;
+    const libraryOpen = library !== undefined;
+    const screen = libraryOpen ? "library" : "book-list";
+    const coveredByLibrary = libraryOpen && !downloadStripShown;
 
     if (!webviewRef) {
         throw new Error(
@@ -147,7 +148,6 @@ export const WebviewHost: FunctionComponent = () => {
     });
     // An effect, because the arrivals wait outside React: a book found in the Bloom folder while Bloom Library covers
     // the book list is announced once the list shows (see holdBloomFolderBook).
-    const libraryOpen = library !== undefined;
     useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
@@ -345,11 +345,11 @@ export const WebviewHost: FunctionComponent = () => {
                         }}
                         // On Android each new title of the page comes as progress (see the patch to
                         // react-native-webview in patches/), also when the site changes it without a navigation.
-                        onLoadProgress={({ nativeEvent }: WebViewProgressEvent) =>
-                            setLibrary(
-                                (open) => open && { ...open, title: libraryTitle(nativeEvent.title, nativeEvent.url) }
-                            )
-                        }
+                        onLoadProgress={({ nativeEvent }: WebViewProgressEvent) => {
+                            const title = libraryTitle(nativeEvent.title, nativeEvent.url);
+                            // Most progress leaves the title as it was, and then the host need not draw again.
+                            setLibrary((open) => (open && open.title !== title ? { ...open, title } : open));
+                        }}
                         onMessage={onMessageFrom("library")}
                         {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
                         onShouldStartLoadWithRequest={(

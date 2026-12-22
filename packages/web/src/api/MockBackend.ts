@@ -1,4 +1,4 @@
-import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { ANDROID_STORE_URL, appFeatureSchema, Handlers } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 import { version as webVersion } from "../../package.json";
@@ -109,8 +109,8 @@ const mockHandlers: Handlers = {
     // so it has every feature that the drawer offers, each of which it only logs, and the Android app's store page.
     getAppVersion: () => ({
         version: webVersion,
-        features: ["receiveOverWifi", "receiveOverUsb", "shareApp", "findLostBooks", "readingStats"],
-        storeUrl: "https://play.google.com/store/apps/details?id=org.sil.bloom.reader",
+        features: [...appFeatureSchema.options],
+        storeUrl: ANDROID_STORE_URL,
     }),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");

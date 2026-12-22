@@ -1,10 +1,9 @@
 import { decodeIfEncoded } from "@shared/util/FileUtil";
-import { Directory } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile } from "../util/FileUtil";
-import { pickFolder } from "./lostBooks";
+import { canReadTree, listFolder, pickFolder } from "./safFolders";
 
 /**
  * The folder "BloomExternal" at the root of an SD card, as Android's Storage Access Framework names it: the tree that
@@ -33,19 +32,10 @@ export type SdCardDevice = {
 
 export const sdCardDevice: SdCardDevice = {
     sdCardBooks: () => bloomReaderAndroid?.sdCardBooks() ?? { privateBooksFolder: null, bloomExternalVolume: null },
-    canRead: (treeUri) => {
-        try {
-            return new Directory(treeUri).exists;
-        } catch {
-            return false;
-        }
-    },
+    canRead: canReadTree,
     list: (folderUri) => {
-        const entries = new Directory(folderUri).list();
-        return {
-            folders: entries.filter((e) => e instanceof Directory).map((e) => e.uri),
-            files: entries.filter((e) => !(e instanceof Directory)).map((e) => e.uri),
-        };
+        const { folders, files } = listFolder(folderUri);
+        return { folders, files: files.map((file) => file.uri) };
     },
     pickFolder,
 };
@@ -57,9 +47,10 @@ export const sdCardDevice: SdCardDevice = {
  * then the book list offers "Show Books on SD Card".
  */
 export function createSdCardBooks(d: SdCardDevice) {
+    type Card = ReturnType<SdCardDevice["sdCardBooks"]>;
+
     // The folder to read, if the app may read one.
-    function folder(): string | undefined {
-        const { privateBooksFolder, bloomExternalVolume } = d.sdCardBooks();
+    function folder({ privateBooksFolder, bloomExternalVolume }: Card): string | undefined {
         if (privateBooksFolder) return privateBooksFolder;
         if (!bloomExternalVolume) return undefined;
         const tree = bloomExternalTree(bloomExternalVolume);
@@ -78,29 +69,28 @@ export function createSdCardBooks(d: SdCardDevice) {
         }
     }
 
-    function offer(): boolean {
-        const { privateBooksFolder, bloomExternalVolume } = d.sdCardBooks();
+    function offer({ privateBooksFolder, bloomExternalVolume }: Card): boolean {
         return !privateBooksFolder && !!bloomExternalVolume && !d.canRead(bloomExternalTree(bloomExternalVolume));
     }
 
     return {
         /** The book and shelf files on the card that the app may read. */
         files(): string[] {
-            const root = folder();
+            const root = folder(d.sdCardBooks());
             return root ? filesIn(root).filter((uri) => isBookFile(uri) || isShelfFile(uri)) : [];
         },
 
         /** Whether the book list offers "Show Books on SD Card" (see the contract's `getSdCardOffer`). */
-        getOffer: async () => ({ offer: offer() }),
+        getOffer: async () => ({ offer: offer(d.sdCardBooks()) }),
 
         /**
          * Shows the folder picker at the card's "BloomExternal" folder, then calls `listBooks` if the app may now read
          * it, and gives whether the offer still stands (see the contract's `showBooksOnSdCard`).
          */
         async showBooks(listBooks: () => Promise<unknown>): Promise<{ offer: boolean }> {
-            const volume = d.sdCardBooks().bloomExternalVolume;
-            if (volume) await d.pickFolder(bloomExternalDocument(volume));
-            const stillOffered = offer();
+            const card = d.sdCardBooks();
+            if (card.bloomExternalVolume) await d.pickFolder(bloomExternalDocument(card.bloomExternalVolume));
+            const stillOffered = offer(card);
             if (!stillOffered) await listBooks();
             return { offer: stillOffered };
         },

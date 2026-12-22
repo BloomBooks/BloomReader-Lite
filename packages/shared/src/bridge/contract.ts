@@ -112,7 +112,6 @@ const externalUrlSchema = z.string().refine((url) => {
     }
 }, "Only http, https and mailto links open outside the app.");
 
-// Messages to the user (BL-17544).
 /**
  * The features that a backend may lack, each of which the navigation drawer offers only when its backend has it:
  * - `receiveOverWifi`: "Receive books via WiFi" (`startWifiReceive`).
@@ -129,6 +128,12 @@ export const appFeatureSchema = z.enum([
     "readingStats",
 ]);
 export type AppFeature = z.output<typeof appFeatureSchema>;
+
+/**
+ * The store page that "Share Bloom Reader app" sends as a link on Android. The existing Bloom Reader sends the page of
+ * its production app in every flavor, and so does this app.
+ */
+export const ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=org.sil.bloom.reader";
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
@@ -389,7 +394,6 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
-        // Reader and storage (BL-17544): Bloom Library's close_keyboard.
         /**
          * Hides the on-screen keyboard, for Bloom Library's `close_keyboard` message, which the native host's script
          * turns into this request, as the existing Bloom Reader hides it. A backend without an on-screen keyboard
@@ -399,7 +403,6 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
-        // Reader and storage (BL-17544): the open book's orientation.
         /**
          * Locks the screen's orientation for the open book, for Bloom Player's `reportBookProperties`, as the existing
          * Bloom Reader does: a book that cannot rotate stays in its own orientation, landscape or portrait, turning only
@@ -410,7 +413,6 @@ export const contract = {
             params: z.object({ canRotate: z.boolean(), landscape: z.boolean() }),
             result: z.void(),
         },
-        // Reader and storage (BL-17544): the system bars while a book is open.
         /**
          * Shows or hides the device's navigation bar while a book is open, for Bloom Player's `showNavBar` and
          * `hideNavBar`, as the existing Bloom Reader does. The status bar stays hidden while a book is open, and both
@@ -431,7 +433,6 @@ export const contract = {
             result: z.void(),
         },
 
-        // Messages to the user (BL-17544).
         /**
          * Tells the backend whether the book list's download strip shows: the progress of the downloads from Bloom
          * Library, the bar that says that they are complete, or a download's message. While it does, Bloom Library
@@ -442,7 +443,6 @@ export const contract = {
             result: z.void(),
         },
 
-        // Serving the book (BL-17544): the books on an SD card.
         /**
          * Whether the book list shows the existing Bloom Reader's "Show Books on SD Card" row: true when a removable SD
          * card has a folder "BloomExternal" at its root that the app may not read yet. A backend without SD cards says
@@ -463,7 +463,7 @@ export const contract = {
             timeoutMs: 60 * 60_000,
         },
 
-        // ---- Analytics: the Stats ID and the location (BL-17544) ----
+        // ---- Analytics: the Stats ID and the location ----
 
         /**
          * The project and device that analytics events name, the existing Bloom Reader's "Stats ID", for the drawer's

@@ -1,4 +1,5 @@
 import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
+import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
 
 /** The `nativeID` of the WebView that shows the book list and Bloom Player, by which modules/app-origin knows it. */
 export const APP_WEBVIEW_ID = "bloom-reader-app";
@@ -39,9 +40,8 @@ export function appPages(origin: string | undefined, webRootFolder: string): App
         webRoot: `${origin}/www`,
         openBookFileUrl: (_folder, fileName) => `${ANDROID_BOOK_ORIGIN}/${encodeURIComponent(fileName)}`,
         thumbnailUrl: (thumbPath) => {
-            const name = thumbPath.slice(thumbPath.lastIndexOf("/") + 1);
             // A file:// URL holds the name percent-encoded, which must not be encoded twice.
-            return `${origin}/thumbs/${encodeURIComponent(decodeURIComponent(name))}`;
+            return `${origin}/thumbs/${encodeURIComponent(decodeIfEncoded(nameFromPath(thumbPath)))}`;
         },
     };
 }

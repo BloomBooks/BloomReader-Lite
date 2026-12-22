@@ -59,6 +59,7 @@ async function loadBloomPlayerAsync() {
  */
 async function copyHostFontsAsync(folder: string) {
     const copies = hostFonts().map(([name, asset]) => ({ asset, to: `${folder}/${encodeURIComponent(name)}` }));
+    if (!copies.length) return;
     await oncePerAppVersion(
         "bloomreader.hostFontsAppVersion",
         async () => {
