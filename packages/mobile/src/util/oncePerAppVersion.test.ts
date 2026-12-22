@@ -49,3 +49,10 @@ test("a task that fails runs again on the next launch", async () => {
     await oncePerAppVersion("key", task);
     expect(task).toHaveBeenCalledTimes(2);
 });
+
+test("a run of the same version runs the task again when what it made is gone", async () => {
+    await oncePerAppVersion("key", task, () => true);
+    await oncePerAppVersion("key", task, () => true);
+    await oncePerAppVersion("key", task, () => false);
+    expect(task).toHaveBeenCalledTimes(2);
+});

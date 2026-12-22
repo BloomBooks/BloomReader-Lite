@@ -8,7 +8,7 @@ import { hostFonts } from "../reader/hostFonts";
 import { emptyDownloadsFolder } from "../storage/downloadBook";
 import { importSampleBooks } from "../storage/SampleBooks";
 import { allFinished } from "./allFinished";
-import { copyAssetAsync, ensureFolder, safeUnlink } from "./FileUtil";
+import { copyAssetAsync, emptyFolderExcept, ensureFolder, pathExists, safeUnlink } from "./FileUtil";
 import { oncePerAppVersion } from "./oncePerAppVersion";
 import { Path } from "./Path";
 
@@ -43,7 +43,8 @@ async function loadWebBundleAsync() {
 
 async function loadBloomPlayerAsync() {
     const folder = Path.join(Locations.WebRootFolder, "bloom-player");
-    await copyAssetsToFolderAsync(folder, bloomPlayerAssets);
+    // The fonts in host/ stay, because they are copied only once per app version.
+    await copyAssetsToFolderAsync(folder, bloomPlayerAssets, "host");
     await copyHostFontsAsync(Path.join(folder, "host", "fonts")).catch((e) =>
         console.warn("Could not copy the Andika fonts.", e)
     );
@@ -51,22 +52,28 @@ async function loadBloomPlayerAsync() {
 
 /**
  * Bloom Player asks for the Andika fonts at `host/fonts/<name>` beside its page. On iOS the WebView cannot answer a
- * request from code, so each font is a file there, under each name that the player asks for. On Android the app origin
- * serves them (hostFonts.android.ts gives no font to copy).
+ * request from code, so each font is a file there, under each name that the player asks for. They are copied once per
+ * app version, and again if the system has emptied the cache that holds them. On Android the app origin serves them
+ * (hostFonts.android.ts gives no font to copy).
  */
 async function copyHostFontsAsync(folder: string) {
-    ensureFolder(folder);
-    await Promise.all(
-        hostFonts().map(([name, asset]) =>
-            copyAssetAsync({ asset, to: `${folder}/${encodeURIComponent(name)}` })
-        )
+    const copies = hostFonts().map(([name, asset]) => ({ asset, to: `${folder}/${encodeURIComponent(name)}` }));
+    await oncePerAppVersion(
+        "bloomreader.hostFontsAppVersion",
+        async () => {
+            ensureFolder(folder);
+            await Promise.all(copies.map(copyAssetAsync));
+        },
+        () => copies.every(({ to }) => pathExists(to))
     );
 }
 
-async function copyAssetsToFolderAsync(destFolder: string, assets: Asset[]) {
+/** Copies the assets into the folder, after deleting everything in it but the file or folder named `keep`. */
+async function copyAssetsToFolderAsync(destFolder: string, assets: Asset[], keep?: string) {
     // Clearing the folder is optional in production,
     // but useful in development to ensure we're starting from a clean folder.
-    safeUnlink(destFolder);
+    if (keep) emptyFolderExcept(destFolder, keep);
+    else safeUnlink(destFolder);
     ensureFolder(destFolder);
     const copyPromises = assets.map(async (asset) => {
         // Precondition: Right now we assume that the assets are all in a single flat folder

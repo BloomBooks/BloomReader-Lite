@@ -90,6 +90,20 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     await new File(asset.localUri).copy(new File(to), { overwrite: true });
 }
 
+/** Whether a file or folder is at the path. */
+export function pathExists(path: string): boolean {
+    return Paths.info(path).exists;
+}
+
+/** Deletes everything in a folder but the file or folder named `keep`. */
+export function emptyFolderExcept(folderPath: string, keep: string): void {
+    const folder = new Directory(folderPath);
+    if (!folder.exists) return;
+    for (const entry of folder.list()) {
+        if (entry.name !== keep) safeUnlink(entry.uri);
+    }
+}
+
 export function ensureFolder(folderPath: string): void {
     new Directory(folderPath).create({
         intermediates: true,

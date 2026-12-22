@@ -25,6 +25,8 @@ vi.mock("./FileUtil", () => ({
     copyAssetAsync: async () => {},
     ensureFolder: () => {},
     safeUnlink,
+    emptyFolderExcept: () => {},
+    pathExists: () => true,
 }));
 vi.mock("expo-asset", () => ({ Asset: {} }));
 vi.mock("../reader/hostFonts", () => ({ hostFonts: () => [] }));
