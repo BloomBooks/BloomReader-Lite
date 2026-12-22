@@ -23,7 +23,6 @@ import { createStatsId } from "./statsId";
 import { statsIdDevice } from "./statsIdDevice";
 import { analyticsTestMode, TEST_MODE_MESSAGE } from "./testMode";
 
-const QUEUE_KEY = "bloomreader.analytics.queue";
 const ANONYMOUS_ID_KEY = "bloomreader.analytics.anonymousId";
 // The version and build of the last start, from which the lifecycle events tell an install or an update.
 const LAST_RUN_KEY = "bloomreader.analytics.lastRun";
@@ -50,7 +49,7 @@ let location: LocationAnalytics | undefined;
  */
 export function startAnalytics(): void {
     if (Platform.OS !== "android") return;
-    const { writeKey: key, testMode, optedOut } = analyticsTestMode(writeKey(), {
+    const { writeKey: key, testMode, optedOut, queueKey } = analyticsTestMode(writeKey(), {
         inFirebaseTestLab: () => bloomReaderAndroid?.inFirebaseTestLab() ?? false,
         bloomFolderFileExists: (name) => bloomReaderAndroid?.oldBloomFolderFileExists(name) ?? false,
     });
@@ -64,7 +63,7 @@ export function startAnalytics(): void {
     const contextFor = analyticsContext();
     const queue = createEventQueue({
         storage: AsyncStorage,
-        storageKey: QUEUE_KEY,
+        storageKey: queueKey,
         send: async (batch) =>
             postBatch(fetch, key, segmentBatch(batch, await anonymousId, contextFor, new Date())),
     });

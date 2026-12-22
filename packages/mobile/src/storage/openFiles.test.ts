@@ -72,13 +72,17 @@ function fakeDevice() {
             return unpackBundle(
                 async (length) => bundle.subarray(offset, (offset += length)),
                 (name) => {
+                    const path = `${folder}/${encodeURIComponent(name)}`;
                     const chunks: Uint8Array[] = [];
                     return {
                         write: async (chunk) => {
                             chunks.push(chunk);
                         },
                         close: () => {
-                            files.set(`${folder}/${encodeURIComponent(name)}`, Buffer.concat(chunks));
+                            files.set(path, Buffer.concat(chunks));
+                        },
+                        remove: () => {
+                            files.delete(path);
                         },
                     };
                 },
@@ -339,7 +343,13 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
-    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader", async () => {
+    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader, and checks them without the part of the book it was unpacking", async () => {
+        // On a full device, checking a book needs the space that the part of the book cut off would take.
+        const partLeft = () => [...fake.files.keys()].some((path) => path.startsWith("file:///cache/") && path.endsWith("/Big.bloompub"));
+        fake.device.checkBook.mockImplementation(async () => {
+            expect(partLeft()).toBe(false);
+            return undefined;
+        });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle.subarray(0, gnuBundle.length - 200000));
         expect(await opener.importFile("content://chat/3")).toEqual({
             outcome: "failed",

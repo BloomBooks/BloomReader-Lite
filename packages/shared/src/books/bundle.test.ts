@@ -44,6 +44,9 @@ async function unpack(bytes: Uint8Array) {
             close: () => {
                 file.closed = true;
             },
+            remove: () => {
+                files.delete(name);
+            },
         };
     };
     const names = await unpackBundle(reader(bytes), createFile);
@@ -97,10 +100,11 @@ describe("unpackBundle", () => {
         );
     });
 
-    test("refuses a bundle that ends in the middle of an entry, after closing the file it was writing", async () => {
+    test("refuses a bundle that ends in the middle of an entry, after closing and removing the file it was writing", async () => {
         // Cut off in the middle of Big.bloompub, the last entry.
         const bundle = fixture("gnu-long-names.bloombundle");
         const files = new Map<string, boolean>();
+        const removed: string[] = [];
         const unpacked: string[] = [];
         const truncated = bundle.subarray(0, bundle.length - 30000);
         await expect(
@@ -113,12 +117,18 @@ describe("unpackBundle", () => {
                         close: () => {
                             files.set(name, true);
                         },
+                        remove: () => {
+                            expect(files.get(name)).toBe(true);
+                            removed.push(name);
+                        },
                     };
                 },
                 (name) => unpacked.push(name)
             )
         ).rejects.toThrow("middle of an entry");
         expect(files.get("Big.bloompub")).toBe(true);
+        // Only the file cut off is removed, after it is closed, so that it takes no space from the files before it.
+        expect(removed).toEqual(["Big.bloompub"]);
         // Each whole file is reported as it is written, and the one cut off is not.
         expect(unpacked).not.toContain("Big.bloompub");
         expect(unpacked).toContain("First Book.bloompub");
@@ -142,7 +152,7 @@ describe("unpackBundle", () => {
                 lengths.push(length);
                 return lengths.length === 1 ? block : new Uint8Array(length);
             };
-            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {} }))).rejects.toThrow(
+            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {}, remove: () => {} }))).rejects.toThrow(
                 "too large"
             );
             expect(lengths).toEqual([512]);

@@ -10,6 +10,8 @@ export type ReadBytes = (length: number) => Promise<Uint8Array>;
 export type FileSink = {
     write(bytes: Uint8Array): Promise<void>;
     close(): void | Promise<void>;
+    /** Deletes the file, once closed, when its entry could not be written whole. */
+    remove(): void | Promise<void>;
 };
 
 const BLOCK = 512;
@@ -23,7 +25,8 @@ const MAX_NAME_ENTRY = 64 * 1024;
  * gives the names of the files written, in the order of the archive. Each file is named by its entry's own name,
  * without any folder, so that no entry can reach outside the folder it is unpacked into. An entry that is not a book or
  * shelf file is skipped. A name that comes again is written again; `createFile` must replace the file. `onUnpacked`
- * hears of each file once it is whole, so that a caller keeps the files written before the archive failed.
+ * hears of each file once it is whole, so that a caller keeps the files written before the archive failed; the file
+ * being written when it failed is removed.
  *
  * It reads ustar headers, GNU long names, which the existing Bloom Reader writes, and pax paths. It throws when the
  * archive is not a tar archive or ends in the middle of an entry.
@@ -74,11 +77,16 @@ export async function unpackBundle(
             continue;
         }
         const sink = await createFile(name);
+        let whole = false;
         try {
             for (let left = header.size; left > 0; left -= CHUNK)
                 await sink.write(await readExactly(Math.min(CHUNK, left)));
+            whole = true;
         } finally {
             await sink.close();
+            // A part of a file, as on a device that fills up, would take the space that checking the files before
+            // it needs.
+            if (!whole) await sink.remove();
         }
         await skip(padding);
         if (!names.includes(name)) names.push(name);

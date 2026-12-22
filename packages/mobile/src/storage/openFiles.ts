@@ -80,12 +80,14 @@ const device: ImportDevice = {
             await unpackBundle(
                 (length) => bundle.readBytes(length),
                 (name) => {
-                    const file = new File(fileIn(folder, name));
+                    const path = fileIn(folder, name);
+                    const file = new File(path);
                     file.create({ overwrite: true });
                     const handle = file.open();
                     return {
                         write: (bytes) => handle.writeBytes(bytes),
                         close: () => handle.close(),
+                        remove: () => safeUnlink(path),
                     };
                 },
                 onUnpacked

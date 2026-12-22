@@ -80,7 +80,7 @@ async function namesIn(bundle: Uint8Array): Promise<string[]> {
             offset += chunk.length;
             return chunk;
         },
-        () => ({ write: async () => {}, close: () => {} })
+        () => ({ write: async () => {}, close: () => {}, remove: () => {} })
     );
 }
 
