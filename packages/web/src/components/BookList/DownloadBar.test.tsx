@@ -1,18 +1,23 @@
 import type { Downloads } from "bloom-reader-shared/dist/bridge/contract";
+import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { SNACKBAR_MS } from "../../api/userMessages";
 import { englishMessages } from "../../l10n/messages";
 import { DownloadBar } from "./DownloadBar";
+import { DOWNLOAD_FAILED_MS } from "./downloadStrip";
 
-const { listeners, cancelDownloads } = vi.hoisted(() => ({
+const { listeners, cancelDownloads, showBookList, setDownloadStripShown } = vi.hoisted(() => ({
     listeners: new Map<string, (params: unknown) => void>(),
     cancelDownloads: vi.fn(async () => {}),
+    showBookList: vi.fn(async () => {}),
+    setDownloadStripShown: vi.fn(async (_params: { shown: boolean }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { cancelDownloads },
+        methods: { cancelDownloads, showBookList, setDownloadStripShown },
         on: (event: string, listener: (params: unknown) => void) => {
             listeners.set(event, listener);
             return () => listeners.delete(event);
@@ -26,10 +31,19 @@ vi.mock("../../api/backend", () => ({
 
 let container: HTMLDivElement;
 let root: Root;
+const onReadNow = vi.fn();
+
+function book(id: string, title: string): Book {
+    return { id, title, allTitles: {}, features: [], hasThumbnail: false, modifiedAt: 1, tags: [] };
+}
+const spider = book("book-1", "Spider");
+const moon = book("book-2", "Moon");
+const none: Downloads = { titles: [], progress: 0 };
 
 beforeEach(() => {
+    vi.useFakeTimers();
     listeners.clear();
-    cancelDownloads.mockClear();
+    [cancelDownloads, showBookList, setDownloadStripShown, onReadNow].forEach((fn) => fn.mockClear());
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -38,13 +52,14 @@ beforeEach(() => {
 afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.useRealTimers();
 });
 
 async function showBar() {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <DownloadBar />
+                <DownloadBar onReadNow={onReadNow} reading={false} />
             </IntlProvider>
         )
     );
@@ -55,47 +70,117 @@ function send(downloads: Downloads, ended: object = {}) {
 }
 
 const progressBar = () => container.querySelector('[role="progressbar"]');
+const text = () => container.querySelector('[role="status"] > div')?.textContent;
+const button = (label: string) =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === label);
+const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
-test("with no download running, there is no bar", async () => {
+test("with no download running, there is no strip, and the host leaves no room for it", async () => {
     await showBar();
     expect(container.innerHTML).toBe("");
+    expect(setDownloadStripShown.mock.calls).toEqual([[{ shown: false }]]);
 });
 
-test("one download shows its title and its progress in whole percents", async () => {
+test("one download shows its title and its progress in whole percents, and the host leaves room for the strip", async () => {
     await showBar();
     send({ titles: ["Spider Book"], progress: 0.426 });
-    expect(container.textContent).toContain("Downloading Spider Book");
+    expect(text()).toBe("Downloading Spider Book");
     expect(progressBar()?.getAttribute("aria-valuenow")).toBe("42");
+    expect(setDownloadStripShown).toHaveBeenLastCalledWith({ shown: true });
 });
 
 test("several downloads show one bar for them all", async () => {
     await showBar();
     send({ titles: ["Spider", "Moon"], progress: 0.5 });
-    expect(container.textContent).toContain("Downloading books");
-    expect(container.textContent).not.toContain("Spider");
+    expect(text()).toBe("Downloading books");
     expect(progressBar()?.getAttribute("aria-valuenow")).toBe("50");
 });
 
-test.each([
-    ["added its book", { added: { id: "book-1", title: "Spider" } }],
-    ["failed", { failed: true }],
-    ["was cancelled", {}],
-])(
-    "the bar goes when a download that %s leaves no download running",
-    async (_, ended) => {
-        await showBar();
-        send({ titles: ["Spider"], progress: 0.3 });
-        send({ titles: [], progress: 0 }, ended);
-        expect(container.innerHTML).toBe("");
-    }
-);
-
-test("Cancel asks the backend to cancel the downloads", async () => {
+test("a download that adds its book says so for as long as a short toast, then says that it is complete, with READ NOW", async () => {
     await showBar();
+    send({ titles: ["Spider"], progress: 0.3 });
+    send(none, { added: spider });
+    expect(text()).toBe("Spider added or updated");
+    expect(progressBar()).toBeNull();
+    expect(button("Read Now")).toBeDefined();
+    pass(SNACKBAR_MS);
+    expect(text()).toBe("Book download is complete");
+    // It has no timeout, as in the existing Bloom Reader.
+    pass(60_000);
+    expect(text()).toBe("Book download is complete");
+});
+
+test("READ NOW leaves Bloom Library, opens the book and takes the strip away at once, with its message", async () => {
+    await showBar();
+    send({ titles: ["Spider"], progress: 0.3 });
+    send(none, { added: spider });
+    act(() => button("Read Now")!.click());
+    expect(showBookList).toHaveBeenCalledOnce();
+    expect(onReadNow).toHaveBeenCalledWith(spider);
+    expect(container.innerHTML).toBe("");
+    expect(setDownloadStripShown).toHaveBeenLastCalledWith({ shown: false });
+});
+
+test("several downloads at once end with Book downloads are complete and VIEW BOOKS, which leaves Bloom Library", async () => {
+    await showBar();
+    send({ titles: ["Spider", "Moon"], progress: 0.3 });
+    send({ titles: ["Moon"], progress: 0.6 }, { added: spider });
+    // The bar stays while a download runs, with the message of the one that ended in place of its text.
+    expect(text()).toBe("Spider added or updated");
+    expect(progressBar()).not.toBeNull();
+    pass(SNACKBAR_MS);
+    expect(text()).toBe("Downloading Moon");
+
+    send(none, { added: moon });
+    pass(SNACKBAR_MS);
+    expect(text()).toBe("Book downloads are complete");
+    act(() => button("View books")!.click());
+    expect(showBookList).toHaveBeenCalledOnce();
+    expect(onReadNow).not.toHaveBeenCalled();
+    expect(container.innerHTML).toBe("");
+});
+
+test("after several downloads, a later single one is reported as a single one", async () => {
+    await showBar();
+    send({ titles: ["Spider", "Moon"], progress: 0.3 });
+    send({ titles: ["Moon"], progress: 0.6 }, { added: spider });
+    send(none, { added: moon });
     send({ titles: ["Spider"], progress: 0.1 });
-    const cancel = [...container.querySelectorAll("button")].find(
-        (button) => button.textContent === "Cancel"
-    );
-    act(() => cancel?.click());
+    send(none, { added: spider });
+    pass(SNACKBAR_MS);
+    expect(text()).toBe("Book download is complete");
+});
+
+test("a download that starts takes the place of the complete bar", async () => {
+    await showBar();
+    send({ titles: ["Spider"], progress: 0.3 });
+    send(none, { added: spider });
+    send({ titles: ["Moon"], progress: 0.1 });
+    pass(SNACKBAR_MS);
+    expect(text()).toBe("Downloading Moon");
+    expect(button("Read Now")).toBeUndefined();
+});
+
+test("a download that fails says so for as long as a long toast, and the strip then goes", async () => {
+    await showBar();
+    send({ titles: ["Spider"], progress: 0.3 });
+    send(none, { failed: true });
+    expect(text()).toBe("A problem occurred while downloading that book.");
+    expect(button("Read Now")).toBeUndefined();
+    pass(DOWNLOAD_FAILED_MS - 100);
+    expect(text()).toBe("A problem occurred while downloading that book.");
+    pass(200);
+    expect(container.innerHTML).toBe("");
+    expect(setDownloadStripShown).toHaveBeenLastCalledWith({ shown: false });
+});
+
+test("a download that is cancelled takes the strip away, with no complete bar, even after another download added its book", async () => {
+    await showBar();
+    send({ titles: ["Spider", "Moon"], progress: 0.3 });
+    send({ titles: ["Moon"], progress: 0.6 }, { added: spider });
+    pass(SNACKBAR_MS);
+    act(() => button("Cancel")!.click());
     expect(cancelDownloads).toHaveBeenCalledOnce();
+    send(none);
+    expect(container.innerHTML).toBe("");
 });

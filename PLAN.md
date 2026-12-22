@@ -39,7 +39,6 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 ### Features that are stubbed or missing on every target
 
 - Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.
-- The "Book download is complete" bar with Read Now, or "Book downloads are complete" with View books, which the existing Bloom Reader shows when a download from Bloom Library finishes.
 - Drawer: it does not close, and its menu items do nothing.
 - Opening a `.bloompub` file sent to the app.
 - Book list styling to match Bloom Reader, and a talking-book icon in place of the text "Talking Book".
@@ -52,15 +51,15 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - New strings live in this repo as ICU messages in `packages/web/src/l10n/strings.en.json`, English only, and are not uploaded anywhere.
 - Close to publishing, the app gets a Crowdin file of its own. That cutover means: a Crowdin manager creates the file (such as `BloomReader/strings.json`); the strings that the app uses from file 67 move, with their ids, into `strings.en.json` beside the new strings, which then becomes the one English source file uploaded to Crowdin; its translations are seeded from file 67 by translation-memory pre-translation; the download writes `strings.<language>.json` beside it; upload and download scripts replace the export script and the converter; and the shipped languages and the approved-only question are decided again from the translators' progress.
 - MUI does not mirror its own components for Dari and Pashto yet (in the "Get more books" button the icon touches the text, because MUI puts the icon's margin on its left side). That needs MUI's right-to-left setup, a theme direction and an Emotion cache with `stylis-plugin-rtl`.
-- The app name is not translated per language, as the existing Bloom Reader does for bn, hi, my, pbu and prs. It is "BR Preview" until the release.
 
 ### Behind the scenes
 
-- Analytics: location (the existing Bloom Reader's "Share location" request and the coordinates in each event), and the device and project id ("Stats ID", `deviceId.json` and its dialog). The events themselves are sent on Android (`packages/mobile/src/analytics`).
-- Refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does. react-native-webview gives no hook for the requests of a page's images, scripts and fonts, so this needs a native change.
-- The existing Bloom Reader's toast for a console error from a book's activity ("There might be a problem with an activity on this page or the next: ..."). Activities run in frames, and react-native-webview injects scripts only into a page's main frame and gives no hook for a frame's console, so this needs a native change.
+- On iOS, refusing the reader's requests for files outside the book and Bloom Player, as the existing Bloom Reader does and as the Android app does through its app origin. It needs the same scheme handler as the app origin on iOS.
+- On iOS, the existing Bloom Reader's message for a console error from a book's activity ("There might be a problem with an activity on this page or the next: ..."), which Android shows. Activities run in frames, and react-native-webview on iOS reaches only a page's main frame, so this needs a native change there too.
 - The WebView version check (`WebViewVersionCheck` in `packages/mobile/src/components/NativeScreens.tsx`) mounts a hidden 1-pixel WebView at each start only to read the WebView's user agent. `Constants.getWebViewUserAgentAsync()` from expo-constants cannot stand in for it: on Android (expo-constants 58) it returns `System.getProperty("http.agent")`, the Dalvik HTTP agent, which has neither `; wv)` nor a Chrome version, so every phone would fail the check. Revisit when expo-constants returns the WebView's own user agent on Android (`WebSettings.getDefaultUserAgent`), or when the app drops the check.
-- The WebView's `originWhitelist` is `*`. The app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether the book list is the page shown (`bridgeAccess.ts`), and checks each message against the bridge's contract (`packages/shared/src/bridge`). Bloom Player shows in a frame of the same origin as the book list, so a book's script can reach the book list's objects and the bridge. Serving the app's pages from an origin that the app owns, with a separate origin for the book, will close that.
+- The WebView's `originWhitelist` is `*`. The app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether the book list is the page shown (`bridgeAccess.ts`), and checks each message against the bridge's contract (`packages/shared/src/bridge`). On Android the app's pages come from an origin that the app owns, and the open book from one of its own (`packages/mobile/modules/app-origin`, through a request hook in the patch to react-native-webview), so a book's script cannot reach the book list or the bridge there. iOS still loads the app's pages and the book as `file://` pages, where a book's script can reach the book list's objects and the bridge; it needs the same origins, through a `WKURLSchemeHandler` registered by a patch to react-native-webview, with a custom scheme such as `bloomreader://`, since WebKit refuses handlers for `https`.
+- Analytics on iOS, desktop and web. The app sends analytics only on Android. The other targets are to send them too, but what they send, and where, is not decided.
+- Crash reports. The app sends none of its own, so its crashes and their stack traces reach the team only through Google Play's crash reports. Consider Sentry, which would report them from every phone, with its DSN in the app config.
 
 ### Testing
 
@@ -75,6 +74,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - Google Play: the whole submission.
 - App Store: screenshots and remaining metadata. `store.config.json` has the temporary name "BR Preview". `eas.json` must get an `ascAppId` in its iOS submit section once the App Store record for the current bundle identifier, `org.sil.bloom.reader.preview`, exists.
 - Android adaptive icon. The current icon is cropped.
+- Rename the app: set `baseAppName` in `packages/mobile/app.config.js` to `RELEASE_APP_NAME`. Android then shows the existing Bloom Reader's translations of the name for bn, hi, my, pbu, prs, ru and zh (`getAppNameLocales`); until then the app is "BR Preview" in every language. iOS shows no translated name; it would need `CFBundleDisplayName` in the same locales.
 - Windows signing: the installer is not signed, so Windows SmartScreen warns whoever runs it. Signing needs the shared SIL action `sillsdev/codesign/trusted-signing-action` and the repo secret `TRUSTED_SIGNING_CREDENTIALS`, as in bloompub-viewer's `main.yml`, in a job that runs only on the branches that publish. The signer renames the installer, so the steps after it must look for the new name.
 - Before a Windows installer is signed or published:
   - Take the smoke test out of the installer. `electron-builder.json5` packages everything under `src/**`, so `src/smokeTestHarness.mjs` ships with the app, and setting `BRL_SMOKE_TEST_SCREENSHOT` switches it on. The smoke test runs the packaged app, so it then needs a build of its own that includes the harness, made before the build that is signed.
@@ -85,7 +85,9 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
+- Choose the bloom-player that beta and release ship. Alpha, developer and local builds take bloom-player's newest alpha; a beta or release build installs the version in `bloomPlayerForBetaAndRelease` in `packages/web/package.json`, as the existing Bloom Reader's production builds ship the release that its lockfile pins. When a beta is cut, set it to the newest bloom-player release that the alpha app has run with, and keep it there for that release's builds. It must pass the web build's `check-browser-support`: no release does yet (2.22.0 does not parse in Chrome 54), so it names the alpha that the app has been tested with, 2.23.0-alpha.9, until bloom-player 2.23.0 is released.
 
 ### Open decision
 
 - Whether to ship updates over the air with `expo-updates`. It is configured, and [TODO.md](TODO.md) links it to asset errors on Android.
+- On iOS: whether "Share Bloom Reader app" becomes a link to the App Store, and whether "Receive books via USB" and "Find lost books" exist there at all. The backend says which drawer items it has (`getAppVersion`), so the drawer leaves out what is decided against.

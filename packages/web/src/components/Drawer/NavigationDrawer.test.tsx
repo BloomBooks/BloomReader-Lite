@@ -2,6 +2,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import aboutBloom from "../../about/about_bloom.txt?raw";
 import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
@@ -10,15 +11,23 @@ import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 import { formatVersionText } from "./versionText";
 
-const { listeners, setHandlesBack, getAppVersion, openExternally } = vi.hoisted(() => ({
+const { listeners, setHandlesBack, getAppVersion, openExternally, getStatsId } = vi.hoisted(() => ({
     listeners: new Map<string, Set<(params: unknown) => void>>(),
+    getStatsId: async () => ({ statsId: null }),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
-    getAppVersion: vi.fn(async () => ({ version: "3.4.0" })),
+    getAppVersion: vi.fn(async () => androidAppVersion("3.4.0")),
     openExternally: vi.fn(async (_params: { url: string }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { setHandlesBack, getAppVersion, openExternally, sendReadingStats: async () => ({ allSent: true }) },
+        methods: {
+            setHandlesBack,
+            getAppVersion,
+            openExternally,
+            sendReadingStats: async () => ({ allSent: true }),
+            getStatsId,
+            showsLocationCheck: async () => ({ shown: false }),
+        },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
             listeners.set(event, set.add(listener));
@@ -86,6 +95,42 @@ async function openDrawer() {
     );
     await until(drawerOpen);
 }
+
+describe("the backend's features", () => {
+    const gated = [
+        ["receiveOverWifi", "Receive books via WiFi"],
+        ["receiveOverUsb", "Receive books via USB"],
+        ["shareApp", "Share Bloom Reader app"],
+        ["findLostBooks", "Find lost books"],
+    ] as const;
+    const readingStatsLine = () => drawer().textContent?.includes("reading stats");
+
+    test("with every feature, as on Android, every item and the reading stats line show", async () => {
+        await openDrawer();
+        await until(() => item("Find lost books") !== undefined);
+        gated.forEach(([, label]) => expect(item(label)).toBeDefined());
+        expect(readingStatsLine()).toBe(true);
+    });
+
+    test.each(gated)("without %s, its item %s is left out, and the rest show", async (feature, label) => {
+        const all = androidAppVersion("3.4.0");
+        getAppVersion.mockResolvedValueOnce({ ...all, features: all.features.filter((f) => f !== feature) });
+        await openDrawer();
+        await until(() => item("Open BloomPUB file") !== undefined && readingStatsLine() === true);
+        expect(item(label)).toBeUndefined();
+        gated.filter(([f]) => f !== feature).forEach(([, other]) => expect(item(other)).toBeDefined());
+    });
+
+    test("with no features, only the items that every backend has show, without the reading stats line", async () => {
+        getAppVersion.mockResolvedValueOnce({ version: "3.4.0", features: [] });
+        await openDrawer();
+        await until(() => drawer().textContent?.includes("3.4.0") === true);
+        gated.forEach(([, label]) => expect(item(label)).toBeUndefined());
+        expect(item("Open BloomPUB file")).toBeDefined();
+        expect(item("About Bloom Reader")).toBeDefined();
+        expect(readingStatsLine()).toBe(false);
+    });
+});
 
 describe("opening and closing", () => {
     test("the menu button opens the drawer and tells the backend", async () => {

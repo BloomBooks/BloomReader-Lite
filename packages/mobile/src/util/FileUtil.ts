@@ -45,11 +45,6 @@ export function safeUnlink(path: string): void {
 export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
-export function nameifyPath(filepath: string): string {
-    // REVIEW: Hmm... would calling encodeURIComponent work instead? [JS]
-    return filepath.replace(/[/:]/g, "--");
-}
-
 export function extension(filepath: string): string {
     return filepath.slice(filepath.lastIndexOf(".") + 1).toLocaleLowerCase();
 }
@@ -88,6 +83,20 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     }
 
     await new File(asset.localUri).copy(new File(to), { overwrite: true });
+}
+
+/** Whether a file or folder is at the path. */
+export function pathExists(path: string): boolean {
+    return Paths.info(path).exists;
+}
+
+/** Deletes everything in a folder but the file or folder named `keep`. */
+export function emptyFolderExcept(folderPath: string, keep: string): void {
+    const folder = new Directory(folderPath);
+    if (!folder.exists) return;
+    for (const entry of folder.list()) {
+        if (entry.name !== keep) safeUnlink(entry.uri);
+    }
 }
 
 export function ensureFolder(folderPath: string): void {

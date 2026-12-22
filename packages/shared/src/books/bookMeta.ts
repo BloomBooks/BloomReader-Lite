@@ -25,27 +25,42 @@ function textField(meta: Record<string, unknown>, name: string): string | undefi
 }
 
 /**
- * Reads the text of a book's meta.json. Its `allTitles` is itself a string of JSON, which may hold newlines that
- * JSON does not allow in a string; each newline is read as a space. Throws when either is not JSON, or when meta.json
- * has no `allTitles`.
+ * Reads the text of a book's meta.json, or `undefined` when the book has none. Its `allTitles` is itself a string of
+ * JSON, which may hold newlines that JSON does not allow in a string; each newline is read as a space. As in the
+ * existing Bloom Reader, a book is never refused for its meta.json: what cannot be read is left out, so a book whose
+ * meta.json is missing, is not JSON or has no `title` is named by its file (see bookTitle).
  */
-export function parseBookMeta(metaJson: string): BookMeta {
-    const meta = JSON.parse(metaJson);
-    if (typeof meta?.allTitles !== "string") {
-        throw new Error("The book's meta.json has no allTitles.");
-    }
+export function parseBookMeta(metaJson: string | undefined): BookMeta {
+    const meta = parseObject(metaJson);
     return {
-        title: meta.title,
-        allTitles: JSON.parse(meta.allTitles.replace(/\n/g, " ")),
-        tags: meta.tags,
-        features: meta.features,
-        bloomdVersion: meta.bloomdVersion ? meta.bloomdVersion : 0,
-        brandingProjectName: meta.brandingProjectName,
+        title: textField(meta, "title") ?? "",
+        allTitles: parseAllTitles(meta.allTitles),
+        tags: meta.tags as string[] | undefined,
+        features: meta.features as string[] | undefined,
+        bloomdVersion: typeof meta.bloomdVersion === "number" ? meta.bloomdVersion : 0,
+        brandingProjectName: textField(meta, "brandingProjectName"),
         bookInstanceId: textField(meta, "bookInstanceId"),
         originalTitle: textField(meta, "originalTitle"),
         publisher: textField(meta, "publisher"),
         originalPublisher: textField(meta, "originalPublisher"),
     };
+}
+
+function parseObject(json: string | undefined): Record<string, unknown> {
+    try {
+        const value = JSON.parse(json ?? "");
+        return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    } catch {
+        return {};
+    }
+}
+
+function parseAllTitles(allTitles: unknown): Record<string, string> {
+    if (typeof allTitles !== "string") return {};
+    const titles = parseObject(allTitles.replace(/\n/g, " "));
+    return Object.fromEntries(
+        Object.entries(titles).filter((entry): entry is [string, string] => typeof entry[1] === "string")
+    );
 }
 
 /**

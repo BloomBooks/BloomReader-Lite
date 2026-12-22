@@ -1,8 +1,12 @@
 import { expect, test, vi } from "vite-plus/test";
 
-const { copies, unzipped, extracted, deleted, texts, listings, brokenZips } = vi.hoisted(() => ({
+const { copies, unzipped, unzippedAssets, extracted, deleted, texts, listings, brokenZips, sdFiles } = vi.hoisted(() => ({
     copies: [] as string[],
     unzipped: [] as string[],
+    // The content:// files unzipped through Android's content resolver.
+    unzippedAssets: [] as string[],
+    // The book and shelf files on an SD card.
+    sdFiles: [] as string[],
     extracted: [] as string[],
     deleted: [] as string[],
     texts: new Map<string, string>(),
@@ -27,6 +31,9 @@ vi.mock("expo-file-system", () => {
         async base64() {
             return `base64 of ${this.uri}`;
         }
+        get exists() {
+            return texts.has(this.uri);
+        }
         async text() {
             return texts.get(this.uri) ?? "";
         }
@@ -45,6 +52,9 @@ vi.mock("expo-file-system", () => {
         }
         delete() {
             deleted.push(this.uri);
+        }
+        get exists() {
+            return listings.has(this.uri);
         }
         list() {
             return (listings.get(this.uri) ?? []).map((name) =>
@@ -76,15 +86,24 @@ vi.mock("react-native-zip-archive", () => ({
         // Like react-native-zip-archive, gives the folder as a path, not a URL.
         return to.replace(/^file:\/\//, "");
     },
+    unzipAssets: async (from: string, to: string) => {
+        unzippedAssets.push(from);
+        extracted.push(to);
+        return to.replace(/^file:\/\//, "");
+    },
 }));
+vi.mock("./sdCard", () => ({ sdCardBooks: { files: () => sdFiles } }));
 
 const {
+    bookInstanceIdOf,
     checkBookFile,
     deleteBooksAndShelves,
+    getBookFolderFiles,
     importBookFile,
     importShelfFile,
     OPEN_BOOK_DIR,
     safeOpenBookForReading,
+    thumbnailName,
     thumbnailUrl,
 } = await import(
     "./BookStorage"
@@ -107,14 +126,18 @@ test("a thumbnail's URL is a data: URL of the file, with the type from its exten
     );
 });
 
-test("a book that cannot be read is not imported, and leaves no unzipped copy in the cache", async () => {
-    const folder = "file:///cache/Broken.bloompub_FILES/";
-    texts.set(`${folder}/meta.json`, JSON.stringify({ title: "No allTitles" }));
+test.each([
+    ["has no allTitles", JSON.stringify({ tags: [] })],
+    ["is not JSON", "{"],
+    ["is missing", undefined],
+])("a book whose meta.json %s is imported, named by its file, and leaves no unzipped copy in the cache", async (_, json) => {
+    const folder = "file:///cache/No_Titles.bloompub_FILES/";
+    texts.delete(`${folder}/meta.json`);
+    if (json !== undefined) texts.set(`${folder}/meta.json`, json);
 
-    await expect(
-        importBookFile("file:///documents/Books/Broken.bloompub")
-    ).rejects.toThrow("allTitles");
+    const { book } = await importBookFile("file:///documents/Books/No_Titles.bloompub");
 
+    expect(book).toMatchObject({ title: "No_Titles", allTitles: {} });
     expect(extracted).toContain(folder);
     expect(deleted).toContain(folder);
 });
@@ -153,10 +176,9 @@ test.each([
     expect(deleted).toContain(folder);
 });
 
-test("a book with the .htm file that opening a book looks for is accepted, and is unzipped only into the folder given", async () => {
+test("a book with the .htm file that opening a book looks for is accepted, even with no meta.json, and is unzipped only into the folder given", async () => {
     const folder = "file:///cache/import/2/unzipped/";
-    texts.set(`${folder}/meta.json`, JSON.stringify({ allTitles: JSON.stringify({ en: "T" }) }));
-    listings.set(folder, ["meta.json", "book.htm"]);
+    listings.set(folder, ["book.htm"]);
     extracted.length = 0;
     await expect(checkBookFile("file:///cache/import/2/Good.bloompub", folder)).resolves.toBeUndefined();
     expect(extracted).toEqual([folder]);
@@ -168,4 +190,51 @@ test("a book that fails partway through unzipping leaves none of its files in th
     brokenZips.add(book);
     await expect(importBookFile(book)).rejects.toThrow("damaged");
     expect(deleted).toContain("file:///cache/Damaged.bloompub_FILES/");
+});
+
+const SD_BOOK =
+    "content://com.android.externalstorage.documents/tree/1DE5-2C02%3ABloomExternal/document/1DE5-2C02%3ABloomExternal%2FBirds%2FThe%20Owl.bloompub";
+
+test("a book on an SD card is unzipped from where it lies, through its content:// URI, without a copy", async () => {
+    copies.length = 0;
+    await safeOpenBookForReading(SD_BOOK);
+    expect(unzippedAssets).toContain(SD_BOOK);
+    expect(copies).toEqual([]);
+});
+
+test("a book on an SD card is read into a folder of the cache whose name has no percent signs", async () => {
+    extracted.length = 0;
+    await importBookFile(SD_BOOK).catch(() => {});
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0]).toMatch(/^file:\/\/\/cache\/[^%/]+\/$/);
+});
+
+test.each([
+    ["on an SD card", (name: string) => SD_BOOK.replace("The%20Owl", encodeURIComponent(name))],
+    ["in the books folder", (name: string) => `file:///data/user/0/org.sil.bloom.reader/files/Books/${name}.bloompub`],
+])("the thumbnail of a book %s has a short name of its own, without folders", (_where, book) => {
+    const long = "গ্রামের ছোট ছেলেমেয়েদের জন্য রঙিন ছবিসহ বনের পশুপাখির গল্প";
+    expect(thumbnailName(book(long))).toMatch(/^\w+$/);
+    expect(new TextEncoder().encode(thumbnailName(book(long))).length).toBeLessThan(40);
+    expect(thumbnailName(book("কাক"))).not.toBe(thumbnailName(book("বাঘ")));
+});
+
+test("the books folder's files come first, then the SD card's", async () => {
+    listings.set("file:///documents/Books", ["Moon.bloompub", "notes.txt"]);
+    sdFiles.push(SD_BOOK);
+    await expect(getBookFolderFiles()).resolves.toEqual(["file:///documents/Books/Moon.bloompub", SD_BOOK]);
+    sdFiles.length = 0;
+});
+
+test("a book's bookInstanceId is read from its meta.json, and is none when the book has none or cannot be unzipped", async () => {
+    const folder = "file:///cache/import/9/id/";
+    texts.set(`${folder}/meta.json`, JSON.stringify({ bookInstanceId: "owl-1" }));
+    await expect(bookInstanceIdOf("file:///documents/Books/Owl.bloompub", folder)).resolves.toBe("owl-1");
+    expect(deleted).toContain(folder);
+
+    texts.delete(`${folder}/meta.json`);
+    await expect(bookInstanceIdOf("file:///documents/Books/Owl.bloompub", folder)).resolves.toBeUndefined();
+
+    brokenZips.add("file:///documents/Books/Broken.bloompub");
+    await expect(bookInstanceIdOf("file:///documents/Books/Broken.bloompub", folder)).resolves.toBeUndefined();
 });

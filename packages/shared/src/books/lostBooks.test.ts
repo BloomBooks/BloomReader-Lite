@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { booksToImport, FoundFile, foundKey } from "./lostBooks";
+import { booksToImport, FoundFile } from "./lostBooks";
 
 const file = (name: string, modified = 100, folder = "Bloom"): FoundFile => ({
     uri: `content://docs/${folder}/${encodeURIComponent(name)}`,
@@ -49,14 +49,6 @@ describe("booksToImport", () => {
             file("Moon.bloompub", 200, "Bloom/old"),
         ];
         expect(booksToImport(found, new Map())).toEqual([file("Moon.bloomd", 300)]);
-    });
-
-    test("skips a file found before, but not a later version of it", () => {
-        const before = file("Moon.bloompub", 100);
-        const foundBefore = new Set([foundKey(before)]);
-        expect(booksToImport([before], new Map(), foundBefore)).toEqual([]);
-        const changed = file("Moon.bloompub", 200);
-        expect(booksToImport([changed], new Map(), foundBefore)).toEqual([changed]);
     });
 
     test("gives the books oldest first, so that the newest is added last", () => {

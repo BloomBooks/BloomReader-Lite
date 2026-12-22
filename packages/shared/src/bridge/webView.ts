@@ -3,7 +3,7 @@ import { Listeners, Transport } from "./transport";
 /**
  * The two halves of the transport between the frontend in a React Native WebView and the native host.
  *
- * Page to native: in the app's own (file://) pages, the host's bridge script puts a function on the window,
+ * Page to native: in the app's own pages (IS_APP_PAGE), the host's bridge script puts a function on the window,
  * `bloomReaderPostToNative`, which passes a message to `ReactNativeWebView.postMessage` together with the per-launch
  * token (packages/mobile/src/util/WebviewUtil.ts). The page's transport takes that function off the window and posts
  * with it. The window's own `postMessage` stays the browser's, so that what Bloom Player posts from its frame to the
@@ -13,6 +13,22 @@ import { Listeners, Transport } from "./transport";
  *
  * Native to page: the host injects webViewDeliveryScript(message), which calls `window.bloomReader.receive`.
  */
+
+/**
+ * The origin from which the Android app serves its own pages, the book list and Bloom Player (modules/app-origin in
+ * packages/mobile). It is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real server. iOS
+ * still loads the app's pages as file:// URLs.
+ */
+export const ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net";
+
+/**
+ * The origin from which the Android app serves the open book, apart from its own pages, so that a book's script, such
+ * as an activity's, can reach neither the book list nor the bridge's script.
+ */
+export const ANDROID_BOOK_ORIGIN = "https://book.appassets.androidplatform.net";
+
+/** A script expression: whether the page is one of the app's own, a file:// page or one of the Android app origin. */
+export const IS_APP_PAGE = `(window.location.protocol === "file:" || window.location.origin === ${JSON.stringify(ANDROID_APP_ORIGIN)})`;
 
 /** The last line of every script that the native host injects into the WebView. */
 export const SCRIPT_LAST_LINE =
@@ -74,12 +90,12 @@ export function createWebViewPageTransport(
 /**
  * The script with which the native host delivers one message to the page. It is a single call whose one argument is
  * the message as a JavaScript string literal, so nothing in the message, such as a book title, can end the call and
- * run as script. It does nothing unless the page is one of the app's own (file://), because the WebView may be showing
+ * run as script. It does nothing unless the page is one of the app's own (IS_APP_PAGE), because the WebView may be showing
  * a remote page by the time a message goes, and such a page could define `bloomReader` to catch it. A page cannot
  * redefine `location`. It is ES2016, which the oldest Android System WebView that the app supports (Chrome 54) parses.
  */
 export function webViewDeliveryScript(message: string): string {
-    return `if (window.location.protocol === "file:" && window.bloomReader && typeof window.bloomReader.receive === "function") { window.bloomReader.receive(${scriptStringLiteral(message)}); }
+    return `if (${IS_APP_PAGE} && window.bloomReader && typeof window.bloomReader.receive === "function") { window.bloomReader.receive(${scriptStringLiteral(message)}); }
 ${SCRIPT_LAST_LINE}`;
 }
 

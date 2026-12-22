@@ -13,7 +13,7 @@ const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/w
 const bookList = (webRoot: string) => `${webRoot}/index.html?booksUrlRoot=x`;
 const bloomPlayer = (webRoot: string) => `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
-describe("bridgeAccess with what Android gives", () => {
+describe("bridgeAccess with what Android gives for file:// pages", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
         // What a current WebView gives for the app's own pages, and also for a sandboxed iframe or a data: page.
         ["null", true, "full"],
@@ -44,6 +44,44 @@ describe("bridgeAccess with what Android gives", () => {
         expect(
             bridgeAccess(url, hasToken, androidWebRoot, bookList(androidWebRoot))
         ).toBe(expected);
+    });
+});
+
+describe("bridgeAccess with what Android gives for the app origin", () => {
+    const appWebRoot = "https://appassets.androidplatform.net/www";
+    test.each<[string | null | undefined, boolean, BridgeAccess]>([
+        // What a current WebView gives for the app's own pages.
+        ["https://appassets.androidplatform.net", true, "full"],
+        ["https://appassets.androidplatform.net", false, "none"],
+        // A book's frames, on the book's own origin, even with the token.
+        ["https://book.appassets.androidplatform.net", true, "none"],
+        // A sandboxed iframe or a data: page, which no longer shares an origin with the app's pages.
+        ["null", true, "none"],
+        // What an old WebView gives: the top page's URL.
+        [`${appWebRoot}/index.html`, true, "full"],
+        [`${appWebRoot}/index.html`, false, "none"],
+        [`${appWebRoot}/bloom-player/bloomplayer.htm`, true, "none"],
+        ["https://book.appassets.androidplatform.net/index.html", true, "none"],
+        ["http://appassets.androidplatform.net", true, "none"],
+        ["https://appassets.androidplatform.net:8443", true, "none"],
+        ["file:///data/user/0/org.sil.bloom.reader.preview/cache/www/index.html", true, "none"],
+        ["https://alpha.bloomlibrary.org", false, "library"],
+    ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
+        expect(bridgeAccess(url, hasToken, appWebRoot, bookList(appWebRoot))).toBe(expected);
+    });
+
+    test("the app's pages get no access while the top page is not the book list", () => {
+        expect(
+            bridgeAccess("https://appassets.androidplatform.net", true, appWebRoot, bloomPlayer(appWebRoot))
+        ).toBe("none");
+        expect(
+            bridgeAccess(
+                "https://appassets.androidplatform.net",
+                true,
+                appWebRoot,
+                "https://book.appassets.androidplatform.net/index.html"
+            )
+        ).toBe("none");
     });
 });
 
@@ -117,6 +155,8 @@ describe("mayHandle", () => {
         ["full", "getBookCollection", true],
         ["full", "openBook", true],
         ["library", "showBookList", true],
+        ["library", "closeKeyboard", true],
+        ["none", "closeKeyboard", false],
         ["library", "go_home", false],
         ["library", "getThumbnail", false],
         ["library", "getBookCollection", false],

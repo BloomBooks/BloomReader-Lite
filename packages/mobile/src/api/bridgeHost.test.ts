@@ -4,8 +4,9 @@ import { createClient } from "@shared/bridge/client";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
@@ -19,9 +20,10 @@ const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErro
     composeAsync: vi.fn(async (_options: unknown) => ({ status: "sent" })),
     emailErrorLog: vi.fn(async (_compose: unknown, _file: unknown) => {}),
     writeToErrorLog: vi.fn((_message: string) => {}),
+    hideKeyboard: vi.fn(async () => {}),
 }));
 
-const { services, readingReport } = vi.hoisted(() => ({
+const { services, readingReport, statsId } = vi.hoisted(() => ({
     services: {
         downloads: { cancelAll: vi.fn() },
         arrivals: { take: vi.fn(() => []) },
@@ -29,22 +31,31 @@ const { services, readingReport } = vi.hoisted(() => ({
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
+        readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
         pageData: {
             get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
             store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
+    statsId: { get: vi.fn(async () => undefined) },
 }));
+vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
-vi.mock("../analytics/appAnalytics", () => ({ readingReport }));
+vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
 vi.mock("expo-constants", async () => ({
     default: { expoConfig: (await import("../../app.config.js")).default },
 }));
 vi.mock("expo-linking", () => ({ openURL }));
+// The host answers as it does on Android.
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
+// Here the app's pages are file:// pages, as on iOS; appOrigin.test.ts covers the URLs of the Android app origin.
+vi.mock("../util/appOriginModule", async () => ({
+    pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
+}));
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
@@ -54,6 +65,7 @@ vi.mock("../storage/BookStorage", () => ({
 vi.mock("../storage/sharing", () => ({ sharing }));
 vi.mock("expo-mail-composer", () => ({ composeAsync }));
 vi.mock("../util/emailErrorLog", () => ({ emailErrorLog }));
+vi.mock("../util/bloomReaderAndroid", () => ({ bloomReaderAndroid: { hideKeyboard } }));
 vi.mock("../util/ErrorLog", () => ({
     errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
     writeToErrorLog,
@@ -143,8 +155,8 @@ function hostAndPage(
         hostTransport,
         bridgeHandlers(getCollection, {
             showBookList,
-            showToast: vi.fn(),
             setHandlesBack: vi.fn(),
+            setDownloadStripShown: vi.fn(),
         })
     );
     const client = createClient(createWebViewPageTransport(window), {
@@ -156,7 +168,7 @@ function hostAndPage(
 test.each([true, false])("sendReadingStats sends the waiting analytics events and says whether all went (%s)", async (allSent) => {
     const { setAnalyticsClient } = await import("../analytics/analytics");
     const sendAll = vi.fn(async () => allSent);
-    setAnalyticsClient({ track: vi.fn(), sendAll });
+    setAnalyticsClient({ track: vi.fn(), trackWithLocation: vi.fn(), identify: vi.fn(), sendAll });
     try {
         const { client } = hostAndPage();
         await expect(client.methods.sendReadingStats()).resolves.toEqual({ allSent });
@@ -164,6 +176,16 @@ test.each([true, false])("sendReadingStats sends the waiting analytics events an
     } finally {
         setAnalyticsClient(undefined);
     }
+});
+
+test.each([
+    [{ outcome: "searched", failed: [] }, 1],
+    [{ outcome: "cancelled" }, 0],
+])("importLostBooks gives the search's result, and reads the Stats ID once the folder may be read (%o)", async (result, reads) => {
+    services.lostBooks.importLostBooks.mockResolvedValue(result);
+    const { client } = hostAndPage();
+    await expect(client.methods.importLostBooks({ pickFolder: true })).resolves.toEqual(result);
+    expect(statsId.get).toHaveBeenCalledTimes(reads);
 });
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
@@ -213,6 +235,26 @@ test("when the app's page process ends with a book open, the book's reading repo
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
+});
+
+test("the reader's screen hears of the book opening, of its properties and of its closing, also when the page process ends", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    expect(services.readerScreen.bookOpened).toHaveBeenCalledOnce();
+    await client.methods.setBookOrientation({ canRotate: false, landscape: true });
+    expect(services.readerScreen.bookProperties).toHaveBeenCalledWith({ canRotate: false, landscape: true });
+    await client.methods.setNavBarShowing({ showing: true });
+    expect(services.readerScreen.navBar).toHaveBeenCalledWith(true);
+    await client.methods.bookClosed();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
+    appPageEnded();
+    expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
+});
+
+test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
+    const { client } = hostAndPage();
+    await client.methods.closeKeyboard();
+    expect(hideKeyboard).toHaveBeenCalledOnce();
 });
 
 test("Bloom Player's analytics events and reading progress reach the reading report", async () => {
@@ -344,12 +386,13 @@ test("a message to a WebView that is not ready is logged, not thrown", () => {
     expect(warn.mock.calls[0][0]).toContain("not ready");
 });
 
-test("getAppVersion gives the version in app.config.js", async () => {
+test("getAppVersion gives the version in app.config.js, and on Android every feature of the drawer and the store page", async () => {
     const appConfig = (await import("../../app.config.js")).default;
     const { client } = hostAndPage();
     expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
     await expect(client.methods.getAppVersion()).resolves.toEqual({
         version: appConfig.version,
+        ...appCapabilities("android"),
     });
 });
 

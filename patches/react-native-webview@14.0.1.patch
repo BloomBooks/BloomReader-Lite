@@ -1,3 +1,45 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+index 1b5c4c9f83159f15f710851e52558944b592d113..5e569b3905ce9f1fb7452a2e3777b2e08260b6e9 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
+@@ -111,8 +111,24 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+         return true;
+     }
+ 
++    /** Hears what every frame of a WebView logs to its console, including frames of other origins. */
++    public interface ConsoleListener {
++        void onConsoleMessage(WebView webView, ConsoleMessage message);
++    }
++
++    private static volatile @androidx.annotation.Nullable ConsoleListener sConsoleListener = null;
++
++    /** Sets the listener to every WebView's console, or removes it with null. */
++    public static void setConsoleListener(@androidx.annotation.Nullable ConsoleListener listener) {
++        sConsoleListener = listener;
++    }
++
+     @Override
+     public boolean onConsoleMessage(ConsoleMessage message) {
++        ConsoleListener listener = sConsoleListener;
++        if (listener != null && mWebView != null) {
++            listener.onConsoleMessage(mWebView, message);
++        }
+         if (ReactBuildConfig.DEBUG) {
+             return super.onConsoleMessage(message);
+         }
+@@ -121,5 +137,12 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+     }
+ 
++    /** A page's title can change without a navigation, as in a single-page site, so each change goes out as progress. */
++    @Override
++    public void onReceivedTitle(WebView webView, String title) {
++        super.onReceivedTitle(webView, title);
++        onProgressChanged(webView, webView.getProgress());
++    }
++
+     @Override
+     public void onProgressChanged(WebView webView, int newProgress) {
+         super.onProgressChanged(webView, newProgress);
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 index 80c68034b193a47bedb56ca527352de9548e8ac6..f59f48e0359dd134e40bf8d85c76a86b3832f3db 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
@@ -25,6 +67,43 @@ index 80c68034b193a47bedb56ca527352de9548e8ac6..f59f48e0359dd134e40bf8d85c76a86b
      public void setNestedScrollEnabled(boolean nestedScrollEnabled) {
          this.nestedScrollEnabled = nestedScrollEnabled;
      }
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+index 209b85525f0ceadae168b7575de00eafe4dba1d0..f00352047672ec154c90a0f73e157f2960436f97 100644
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+@@ -248,6 +248,32 @@ public class RNCWebViewClient extends WebViewClient {
+         UIManagerHelper.getEventDispatcherForReactTag((ReactContext) webView.getContext(), reactTag).dispatchEvent(new TopLoadingErrorEvent(reactTag, eventData));
+     }
+ 
++    /**
++     * Answers a request that a WebView makes, or returns null to let the WebView make it as usual. An app sets one
++     * with setRequestInterceptor to serve pages of its own, such as from an origin that it owns.
++     */
++    public interface RequestInterceptor {
++        @Nullable
++        WebResourceResponse intercept(WebView webView, WebResourceRequest request);
++    }
++
++    private static volatile @Nullable RequestInterceptor sRequestInterceptor = null;
++
++    /** Sets the interceptor of every WebView's requests, or removes it with null. */
++    public static void setRequestInterceptor(@Nullable RequestInterceptor interceptor) {
++        sRequestInterceptor = interceptor;
++    }
++
++    @Override
++    public WebResourceResponse shouldInterceptRequest(WebView webView, WebResourceRequest request) {
++        RequestInterceptor interceptor = sRequestInterceptor;
++        if (interceptor != null) {
++            WebResourceResponse response = interceptor.intercept(webView, request);
++            if (response != null) return response;
++        }
++        return super.shouldInterceptRequest(webView, request);
++    }
++
+     @Override
+     public void onReceivedHttpError(
+             WebView webView,
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
 index f83033b3597a425da159555233bacce250ccfce0..76461bf15af816c4c66e8d8036582dc2ee0704a3 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt

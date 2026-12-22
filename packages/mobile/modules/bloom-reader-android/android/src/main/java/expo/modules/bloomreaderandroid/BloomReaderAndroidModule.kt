@@ -1,12 +1,18 @@
 package expo.modules.bloomreaderandroid
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import expo.modules.kotlin.exception.Exceptions
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
@@ -82,6 +88,28 @@ class BloomReaderAndroidModule : Module() {
       File(Environment.getExternalStorageDirectory(), "Bloom").isDirectory
     }
 
+    // Whether a file in the folder "Bloom" can be seen without permission to read the folder, as the existing Bloom
+    // Reader looks for deviceId.json there at each start (MainActivity.requestPermissionToReadDeviceIdJsonIfNeeded).
+    Function("oldBloomFolderFileExists") { name: String ->
+      @Suppress("DEPRECATION")
+      File(File(Environment.getExternalStorageDirectory(), "Bloom"), name).exists()
+    }
+
+    // Where the books on a removable SD card are, as the existing Bloom Reader looks for them
+    // (BookCollection.getLocalAndRemovableBooksDirectories): `privateBooksFolder` is the file:// URL of the folder
+    // "Books" in the app's own folder on the card, which the app reads without permission, when it exists; otherwise
+    // `bloomExternalVolume` is the card's volume id, such as "1DE5-2C02", when the card has a folder "BloomExternal"
+    // at its root, which the app reads only through the Storage Access Framework, once the user has chosen it.
+    Function("sdCardBooks") {
+      val appFolders = context.getExternalFilesDirs("")
+      val privateBooks = appFolders.getOrNull(1)?.let { File(it, "Books") }?.takeIf { it.exists() }
+      val removableRoot = if (privateBooks == null) removableStorageRoot(appFolders) else null
+      mapOf(
+        "privateBooksFolder" to privateBooks?.let { Uri.fromFile(it).toString() },
+        "bloomExternalVolume" to removableRoot?.takeIf { File(it, "BloomExternal").exists() }?.name
+      )
+    }
+
     // The name of a file that another app shares through a content:// URI, such as "The Moon.bloompub": the
     // DISPLAY_NAME that the app owning the URI gives, or null when it gives none or refuses to be asked. The URI itself
     // seldom holds the name, and the existing Bloom Reader chooses what to do with a file by the end of its name.
@@ -98,5 +126,64 @@ class BloomReaderAndroidModule : Module() {
       }
       name
     }
+
+    // The last location that each of the device's location providers knows, leaving out those that know none, as the
+    // existing Bloom Reader reads them for each analytics event (ReportAnalyticsTask.setLocations). Empty without the
+    // permission. `provider` is the provider asked; `source` is the one that found the location, which may differ for
+    // "passive".
+    Function("lastKnownLocations") {
+      val manager = locationManager() ?: return@Function emptyList<Map<String, Any>>()
+      if (!hasFineLocationPermission()) return@Function emptyList<Map<String, Any>>()
+      manager.allProviders.mapNotNull { provider ->
+        try {
+          manager.getLastKnownLocation(provider)?.let { location ->
+            mapOf(
+              "provider" to provider,
+              "source" to (location.provider ?: provider),
+              "latitude" to location.latitude,
+              "longitude" to location.longitude,
+              "accuracy" to location.accuracy.toDouble(),
+              "time" to location.time.toDouble(),
+              "ageMs" to ((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000).toDouble()
+            )
+          }
+        } catch (e: SecurityException) {
+          null
+        }
+      }
+    }
+
+    // Hides the on-screen keyboard, as the existing Bloom Reader's BloomLibraryActivity does for Bloom Library's
+    // close_keyboard message. Any view's window token names the window; the focused view is the library's WebView.
+    AsyncFunction("hideKeyboard") {
+      val activity = appContext.throwingActivity
+      val view = activity.currentFocus ?: activity.window.decorView
+      val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+      inputMethodManager.hideSoftInputFromWindow(view.windowToken, 0)
+    }.runOnQueue(Queues.MAIN)
   }
+
+  // The root of the removable storage, such as /storage/1DE5-2C02, as the existing Bloom Reader finds it
+  // (IOUtilities.removablePublicStorageRoot): the primary shared storage when that is removable, or else the volume of
+  // one of the app's folders that is.
+  private fun removableStorageRoot(appFolders: Array<File?>): File? {
+    @Suppress("DEPRECATION")
+    if (Environment.isExternalStorageRemovable()) return Environment.getExternalStorageDirectory()
+    return appFolders.filterNotNull().firstNotNullOfOrNull { folder ->
+      val androidFolder = folder.path.indexOf("/Android/")
+      if (androidFolder <= 0) return@firstNotNullOfOrNull null
+      File(folder.path.substring(0, androidFolder)).takeIf {
+        try {
+          Environment.isExternalStorageRemovable(it)
+        } catch (e: IllegalArgumentException) {
+          false
+        }
+      }
+    }
+  }
+
+  private fun locationManager() = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+
+  private fun hasFineLocationPermission() =
+    context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 }

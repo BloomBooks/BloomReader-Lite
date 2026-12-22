@@ -1,4 +1,4 @@
-import { SCRIPT_LAST_LINE } from "@shared/bridge/webView";
+import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "@shared/bridge/webView";
 
 export class WebviewUtil {
     // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
@@ -36,21 +36,25 @@ window.bloomReaderPostToNative = postToNative;`,
         window.addEventListener("unhandledrejection", (event) =>
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
         // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
-        // becomes a bridge request for showBookList, whose response the page never gets (see webViewDeliveryScript).
-        // Any other message goes as it came, and the app drops it.
+        // becomes a bridge request for showBookList, and its close_keyboard one for closeKeyboard, whose responses the
+        // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it.
         BloomLibraryMessages: `
         window.ParentProxy = {
-            postMessage: (messageType) =>
-                window.ReactNativeWebView.postMessage(JSON.stringify(messageType === "go_home"
-                    ? { kind: "request", id: "library-" + Date.now(), method: "showBookList" }
-                    : { messageType })),
+            postMessage: (messageType) => {
+                const method = messageType === "go_home" ? "showBookList"
+                    : messageType === "close_keyboard" ? "closeKeyboard"
+                    : undefined;
+                window.ReactNativeWebView.postMessage(JSON.stringify(method
+                    ? { kind: "request", id: "library-" + Date.now(), method }
+                    : { messageType }));
+            },
         };`,
     };
 
     /**
      * The script that goes into each page of the app's WebView, which shows the book list, before its content loads.
      * react-native-webview puts it only into the page's main frame, not into the frame in which the book list shows
-     * Bloom Player. The app's own pages (file://) get the bridge, which sends each message wrapped with the app's token
+     * Bloom Player. The app's own pages (IS_APP_PAGE: file://, or the Android app origin) get the bridge, which sends each message wrapped with the app's token
      * as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's closure, so
      * the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own console, and
      * never sees the token.
@@ -66,7 +70,7 @@ window.bloomReaderPostToNative = postToNative;`,
         return `
 if (!window.bloomReaderBridgeReady) {
 window.bloomReaderBridgeReady = true;
-if (window.location.protocol === "file:") {
+if (${IS_APP_PAGE}) {
 const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
 ${WebviewUtil.JavaScriptInjections.GivePageItsPost}

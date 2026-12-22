@@ -9,7 +9,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
+import type { AppFeature, LostBooks, MethodResult } from "bloom-reader-shared/dist/bridge/contract";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import {
@@ -26,15 +26,17 @@ import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";
 import releaseNotes from "../../about/release_notes.txt?raw";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
-import { ReadingStatsStatus } from "./ReadingStatsStatus";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
 import { ShareAppDialog } from "./ShareAppDialog";
+import { StatsIdDialog } from "./StatsIdDialog";
+import { StatsLines } from "./StatsLines";
 import { formatVersionText } from "./versionText";
 
 /** Opens an email app with the error log, for the Bloom team, or says that it could not. */
@@ -43,7 +45,7 @@ function emailErrorLog(failedMessage: string) {
         .methods.emailErrorLog()
         .catch((e) => {
             console.warn("Could not email the error log.", e);
-            showToast(failedMessage);
+            showMessage(failedMessage);
         });
 }
 
@@ -51,17 +53,20 @@ function emailErrorLog(failedMessage: string) {
  * The dialog that an item opened: an About or Release Notes text; the alert before the folder picker, for "Receive
  * books via USB" or "Find lost books", which as in the existing Bloom Reader opens the picker however it is dismissed
  * (OK, a touch outside it, or Back); the screen that receives books over WiFi; the dialog that shares the app; or the
- * one that says that books may come over USB.
+ * one that says that books may come over USB; or the analytics' Stats ID dialog.
  */
 type DrawerDialog =
     | { kind: "text"; title: string; text: string }
     | { kind: "folderAlert"; message: string; pick: () => void }
     | { kind: "wifi" }
     | { kind: "shareApp" }
-    | { kind: "usbReady" };
+    | { kind: "usbReady" }
+    | { kind: "statsId" };
 
 interface DrawerItem {
     label: string;
+    /** The feature that the item needs, which it is left out without (see the contract's `getAppVersion`). */
+    feature?: AppFeature;
     icon?: ReactNode;
     /** The About or Release Notes text that the item shows. */
     text?: string;
@@ -71,7 +76,8 @@ interface DrawerItem {
 
 /**
  * The navigation drawer, as in the existing Bloom Reader: its header, and its items in the same order. The items whose
- * features this app does not have yet are disabled.
+ * features this app does not have yet are disabled. The items whose features the backend lacks are left out, as is the
+ * line about the reading stats; until the backend has said which it has, they are left out too.
  *
  * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
  * closes the dialog that an item opened.
@@ -88,8 +94,11 @@ export const NavigationDrawer: FunctionComponent<{
     onLostBooks: (result: LostBooks) => void;
 }> = ({ open, onOpen, onClose, onOpenFile, onWifiBookReceived, onLostBooks }) => {
     const intl = useIntl();
-    // The app's version, once the backend has said it. If the backend cannot say it, the header shows "Bloom Reader".
-    const [appVersion, setAppVersion] = useState<string>();
+    // The app's version, its features and its store page, once the backend has said them. If the backend cannot say
+    // them, the header shows "Bloom Reader".
+    const [appInfo, setAppInfo] = useState<MethodResult<"getAppVersion">>();
+    const appVersion = appInfo?.version;
+    const has = (feature: AppFeature) => appInfo?.features.includes(feature) ?? false;
     const askedForVersion = useRef(false);
     // An effect, because the version is in the backend, outside React. The drawer asks for it the first time it opens.
     useEffect(() => {
@@ -97,8 +106,20 @@ export const NavigationDrawer: FunctionComponent<{
         askedForVersion.current = true;
         backend()
             .methods.getAppVersion()
-            .then((result) => setAppVersion(result.version))
+            .then(setAppInfo)
             .catch(warn("Could not get the app's version."));
+    }, [open]);
+    // Whether the build has "Check Location Analytics", once the backend has said.
+    const [showsLocationCheck, setShowsLocationCheck] = useState(false);
+    const askedForLocationCheck = useRef(false);
+    // An effect, because the build's kind is in the backend, outside React. The drawer asks the first time it opens.
+    useEffect(() => {
+        if (!open || askedForLocationCheck.current) return;
+        askedForLocationCheck.current = true;
+        backend()
+            .methods.showsLocationCheck()
+            .then((result) => setShowsLocationCheck(result.shown))
+            .catch(warn("Could not ask whether the drawer has Check Location Analytics."));
     }, [open]);
     const versionText =
         appVersion &&
@@ -141,7 +162,7 @@ export const NavigationDrawer: FunctionComponent<{
             .methods.getOldBloomFolder()
             .then(({ exists, hasAccess }) => {
                 if (hasAccess) setDialog({ kind: "usbReady" });
-                else if (!exists) showToast(intl.formatMessage({ id: "please_send_book" }));
+                else if (!exists) showProblem(intl.formatMessage({ id: "please_send_book" }));
                 else
                     setDialog({
                         kind: "folderAlert",
@@ -165,7 +186,7 @@ export const NavigationDrawer: FunctionComponent<{
         importLostBooks(pickFolder)
             .then((result) => {
                 if (result.outcome === "searched" && !result.newest && result.failed.length === 0)
-                    showToast(intl.formatMessage({ id: "no_lost_books_found" }));
+                    showMessage(intl.formatMessage({ id: "no_lost_books_found" }));
             })
             .catch(warnSearchFailed);
     const findLostBooks = () =>
@@ -185,16 +206,19 @@ export const NavigationDrawer: FunctionComponent<{
     const getBooks: DrawerItem[] = [
         {
             label: intl.formatMessage({ id: "receive_books_over_wifi" }),
+            feature: "receiveOverWifi",
             icon: <WifiIcon />,
             action: () => setDialog({ kind: "wifi" }),
         },
         {
             label: intl.formatMessage({ id: "receive_books_over_usb" }),
+            feature: "receiveOverUsb",
             icon: <UsbIcon />,
             action: receiveOverUsb,
         },
         {
             label: intl.formatMessage({ id: "share_app" }),
+            feature: "shareApp",
             icon: <ShareIcon />,
             action: () => setDialog({ kind: "shareApp" }),
         },
@@ -211,9 +235,22 @@ export const NavigationDrawer: FunctionComponent<{
         },
         {
             label: intl.formatMessage({ id: "find_lost_books" }),
+            feature: "findLostBooks",
             icon: <LibraryBooksIcon />,
             action: findLostBooks,
         },
+        // In English and without an icon, as in the existing Bloom Reader, which has it only in debug and alpha builds.
+        ...(showsLocationCheck
+            ? [
+                  {
+                      label: "Check Location Analytics",
+                      action: () =>
+                          backend()
+                              .methods.checkLocationAnalytics()
+                              .catch(warn("Could not check the location analytics.")),
+                  },
+              ]
+            : []),
     ];
     const about: DrawerItem[] = [
         {
@@ -238,7 +275,9 @@ export const NavigationDrawer: FunctionComponent<{
     ];
 
     const itemsJsx = (items: DrawerItem[]) =>
-        items.map((item) => (
+        items
+            .filter((item) => !item.feature || has(item.feature))
+            .map((item) => (
             <ListItemButton
                 key={item.label}
                 disabled={!item.text && !item.action}
@@ -283,7 +322,13 @@ export const NavigationDrawer: FunctionComponent<{
                 <List>{itemsJsx(about)}</List>
                 <Divider />
                 <List>
-                    <ReadingStatsStatus />
+                    <StatsLines
+                        readingStats={has("readingStats")}
+                        onTripleTap={() => {
+                            onClose();
+                            setDialog({ kind: "statsId" });
+                        }}
+                    />
                 </List>
             </SwipeableDrawer>
             {dialog?.kind === "wifi" ? (
@@ -294,7 +339,9 @@ export const NavigationDrawer: FunctionComponent<{
                     onClose={closeDialog}
                 />
             ) : dialog?.kind === "shareApp" ? (
-                <ShareAppDialog onClose={closeDialog} />
+                <ShareAppDialog storeUrl={appInfo?.storeUrl} onClose={closeDialog} />
+            ) : dialog?.kind === "statsId" ? (
+                <StatsIdDialog onClose={closeDialog} />
             ) : dialog?.kind === "usbReady" ? (
                 <MessageDialog
                     title={intl.formatMessage({ id: "receive_books_over_usb" })}
@@ -306,7 +353,9 @@ export const NavigationDrawer: FunctionComponent<{
                     title={intl.formatMessage({ id: "select_bloom_directory" })}
                     message={dialog.message}
                     onOk={dismissDialog}
-                />
+                >
+                    <UseThisFolderPicture />
+                </MessageDialog>
             ) : (
                 dialog?.kind === "text" && (
                     <AboutDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />

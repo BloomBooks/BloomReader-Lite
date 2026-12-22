@@ -39,6 +39,12 @@ test.each([
 test.each([
     ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", false, "load"],
     ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", true, "load"],
+    // The app's pages and the open book on the Android app's origins.
+    ["https://appassets.androidplatform.net/www/index.html", false, "load"],
+    ["https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=x", true, "load"],
+    ["https://book.appassets.androidplatform.net/activities/Unit%201/index.html", true, "load"],
+    // Another subdomain is not the app's.
+    ["https://other.appassets.androidplatform.net/x", true, "device-browser"],
     ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "library"],
     // A link in the book that is open.
     ["https://example.org/more", true, "device-browser"],

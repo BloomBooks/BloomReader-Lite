@@ -78,24 +78,42 @@ import { downloadBookFile, emptyDownloadsFolder } from "./downloadBook";
 
 const bookPath = "file:///documents/Books/Spider.bloompub";
 
+/** What the download's check saw, and whether it passes the file. */
+let checked: string[];
+let readable: boolean;
+const check = async (downloadedPath: string) => {
+    checked.push(files.get(downloadedPath)!);
+    if (!readable) throw new Error("Not a book");
+};
+
 async function download(result: typeof outcome.of) {
     outcome.of = result;
     return downloadBookFile(
         "https://example.org/Spider.bloompub",
         bookPath,
         () => {},
-        () => {}
+        () => {},
+        check
     );
 }
 
 beforeEach(() => {
+    checked = [];
+    readable = true;
     files.clear();
     files.set(bookPath, "the old book");
 });
 
-test("a finished download replaces the book, and leaves no other file", async () => {
+test("a finished download is checked, then replaces the book, and leaves no other file", async () => {
     expect(await download("complete")).toBe(true);
+    expect(checked).toEqual(["the new book"]);
     expect([...files]).toEqual([[bookPath, "the new book"]]);
+});
+
+test("a finished download that the check finds cannot be read leaves the earlier copy of the book as it was, and no part of the new one", async () => {
+    readable = false;
+    await expect(download("complete")).rejects.toThrow("Not a book");
+    expect([...files]).toEqual([[bookPath, "the old book"]]);
 });
 
 test("a download that fails part way leaves the earlier copy of the book as it was", async () => {
@@ -111,12 +129,30 @@ test.each(["cancel", "cancel unsettled"] as const)(
             "https://example.org/Spider.bloompub",
             bookPath,
             () => {},
-            (task) => setTimeout(() => task.cancel(), 0)
+            (task) => setTimeout(() => task.cancel(), 0),
+            check
         );
         await expect(done).rejects.toThrow("Cancelled");
         expect([...files]).toEqual([[bookPath, "the old book"]]);
     }
 );
+
+test("a download cancelled while its check runs leaves the earlier copy of the book as it was", async () => {
+    let cancel = () => {};
+    outcome.of = "complete";
+    const done = downloadBookFile(
+        "https://example.org/Spider.bloompub",
+        bookPath,
+        () => {},
+        (task) => (cancel = task.cancel),
+        async (downloadedPath) => {
+            cancel();
+            await check(downloadedPath);
+        }
+    );
+    await expect(done).rejects.toThrow("Cancelled");
+    expect([...files]).toEqual([[bookPath, "the old book"]]);
+});
 
 test("a paused download leaves the book as it was", async () => {
     expect(await download("pause")).toBe(false);

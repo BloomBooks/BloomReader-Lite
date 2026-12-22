@@ -18,13 +18,17 @@ import {
 import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage } from "../../api/userMessages";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
+import { SdCardRow } from "./SdCardRow";
+import { StatsFolderRequest } from "./StatsFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -98,7 +102,7 @@ export const BookList: FunctionComponent = () => {
         } catch (e) {
             // The book list stays, with one message.
             console.warn("Could not open the book.", e);
-            showToast(intl.formatMessage({ id: "failed_to_open_book" }));
+            showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
         }
 
@@ -108,11 +112,11 @@ export const BookList: FunctionComponent = () => {
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
     // The ids of the shelf shown and of the shelves that hold it, as the existing Bloom Reader stacks a ShelfActivity
-    // for each.
-    const [shelfPath, setShelfPath] = useState<string[]>([]);
+    // for each, and where the list was scrolled when each opened, so that Back shows its parent as it was left.
+    const [shelfPath, setShelfPath] = useState<{ id: string; parentScrollY: number }[]>([]);
     const openShelves = useMemo(() => {
         const shelves: Shelf[] = [];
-        for (const id of shelfPath) {
+        for (const { id } of shelfPath) {
             const shelf = bookCollection.shelves.find((s) => s.id === id);
             if (!shelf) break;
             shelves.push(shelf);
@@ -122,14 +126,16 @@ export const BookList: FunctionComponent = () => {
     const currentShelf = openShelves[openShelves.length - 1];
 
     const openShelf = (shelf: Shelf) => {
-        setShelfPath([...openShelves.map((s) => s.id), shelf.id]);
+        setShelfPath([...shelfPath.slice(0, openShelves.length), { id: shelf.id, parentScrollY: window.scrollY }]);
         window.scrollTo({ top: 0 });
     };
-    // Goes to the parent of the shelf shown: the shelf that holds it, or the top level.
+    // Goes to the parent of the shelf shown: the shelf that holds it, or the top level, scrolled as it was left.
     const closeShelf = useCallback(() => {
-        setShelfPath(openShelves.slice(0, -1).map((s) => s.id));
-        window.scrollTo({ top: 0 });
-    }, [openShelves, setShelfPath]);
+        const shown = shelfPath[openShelves.length - 1];
+        // The parent's rows must be in the page before it can scroll back to them.
+        flushSync(() => setShelfPath(shelfPath.slice(0, openShelves.length - 1)));
+        window.scrollTo({ top: shown?.parentScrollY ?? 0 });
+    }, [shelfPath, openShelves.length]);
 
     const list = useMemo(
         () => sortedListForShelf(currentShelf, bookCollection),
@@ -156,22 +162,31 @@ export const BookList: FunctionComponent = () => {
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
-    // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
-    // app's first run, when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`).
-    const [offeringBloomFolder, setOfferingBloomFolder] = useState(false);
+    // The offer to add the books in the existing Bloom Reader's Bloom folder, which shows once, on the app's first run,
+    // when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`). The request for
+    // the folder for the Stats ID waits until the offer is done, so that the two never show together and the folder
+    // picker opens once; a folder granted here leaves that request nothing to ask.
+    // "pending" while the backend is asked whether to offer, and while the search that the offer started runs.
+    const [firstRunOffer, setFirstRunOffer] = useState<"pending" | "offering" | "done">("pending");
     // An effect, because the backend keeps whether the app has run before.
     useMountEffect(() => {
         backend()
             .methods.takeFirstRunOffer()
-            .then(({ offer }) => setOfferingBloomFolder(offer))
-            .catch(warn("Could not check for the Bloom folder."));
+            .then(({ offer }) => setFirstRunOffer(offer ? "offering" : "done"))
+            .catch((e) => {
+                setFirstRunOffer("done");
+                warn("Could not check for the Bloom folder.")(e);
+            });
     });
+    const offeringBloomFolder = firstRunOffer === "offering";
+    const endFirstRunOffer = () => setFirstRunOffer("done");
     const acceptBloomFolderOffer = () => {
-        setOfferingBloomFolder(false);
+        setFirstRunOffer("pending");
         backend()
             .methods.importLostBooks({ pickFolder: true })
             .then(showLostBooks)
-            .catch(warn("Could not search for lost books."));
+            .catch(warn("Could not search for lost books."))
+            .finally(endFirstRunOffer);
     };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
@@ -208,7 +223,7 @@ export const BookList: FunctionComponent = () => {
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(offeringBloomFolder, () => setOfferingBloomFolder(false));
+    useBackHandler(offeringBloomFolder, endFirstRunOffer);
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);
@@ -285,9 +300,10 @@ export const BookList: FunctionComponent = () => {
                             endSelection();
                             share(selectedItems);
                         }}
-                        // As in the existing Bloom Reader, Delete is offered only while one item is selected.
+                        // As in the existing Bloom Reader, Delete is offered only while one item is selected, and not for
+                        // one on an SD card.
                         onDelete={
-                            selectedItem
+                            selectedItem && !selectedItem.readInPlace
                                 ? () => setItemToDelete(selectedItem)
                                 : undefined
                         }
@@ -303,6 +319,8 @@ export const BookList: FunctionComponent = () => {
                         onLostBooks={showLostBooks}
                     />
                 )}
+                {/* As in the existing Bloom Reader, first in the list, and at the top level only. */}
+                {!currentShelf && <SdCardRow />}
                 {booksJsx}
                 <div
                     css={css`
@@ -316,14 +334,23 @@ export const BookList: FunctionComponent = () => {
                             window.location.href = libraryUrl;
                         }}
                         css={css`
-                            text-transform: unset; // Prevent MUI from making it all caps
+                            // The existing Bloom Reader's red_border drawable, and its padding.
+                            &,
+                            &:hover {
+                                border: 1px solid #d65649;
+                            }
+                            border-radius: 7px;
+                            padding: 6px 6px 6px 12px;
                         `}
                         startIcon={<SearchIcon />}
                     >
                         <FormattedMessage id="get_more_books" />
                     </Button>
                 </div>
-                <DownloadBar />
+                <DownloadBar
+                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                    reading={reader !== undefined}
+                />
             </div>
 
             {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}
@@ -335,9 +362,12 @@ export const BookList: FunctionComponent = () => {
                     title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
                     message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
                     onOk={acceptBloomFolderOffer}
-                    onCancel={() => setOfferingBloomFolder(false)}
-                />
+                    onCancel={endFirstRunOffer}
+                >
+                    <UseThisFolderPicture />
+                </MessageDialog>
             )}
+            {firstRunOffer === "done" && <StatsFolderRequest onLostBooks={showLostBooks} />}
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

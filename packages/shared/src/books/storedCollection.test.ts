@@ -6,6 +6,7 @@ import {
     StoredShelf,
     asStoredPaths,
     collectionForFrontend,
+    emptyStoredCollection,
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
@@ -80,6 +81,19 @@ describe("parseShelfFile", () => {
 
 const paths = (collection: StoredCollection) =>
     collection.books.map((b) => b.filepath);
+
+test("mergeIntoCollection keeps a shelf that is not read in place over a new one with its id that is", () => {
+    const own = { id: "animals", label: [{ en: "Wildlife" }], color: "000000", filepath: "file:///Books/Wildlife.bloomshelf", modifiedAt: 1 };
+    const onCard = { ...own, label: [{ en: "Animals" }], filepath: "content://sd/Animals.bloomshelf" };
+    const readInPlace = (path: string) => path.startsWith("content://");
+
+    expect(mergeIntoCollection({ books: [], shelves: [own] }, { books: [], shelves: [onCard] }, readInPlace).shelves).toEqual([own]);
+    expect(mergeIntoCollection({ books: [], shelves: [onCard] }, { books: [], shelves: [own] }, readInPlace).shelves).toEqual([own]);
+    expect(mergeIntoCollection(emptyStoredCollection(), { books: [], shelves: [own, onCard] }, readInPlace).shelves).toEqual([own]);
+    // The card's file, listed before under another id, now has the books folder's shelf's id: its old entry goes.
+    const before = { ...onCard, id: "birds", label: [{ en: "Birds" }] };
+    expect(mergeIntoCollection({ books: [], shelves: [own, before] }, { books: [], shelves: [onCard] }, readInPlace).shelves).toEqual([own]);
+});
 
 test("mergeIntoCollection replaces books by file and shelves by id, and adds the rest", () => {
     const collection = {
@@ -201,6 +215,17 @@ describe("isUpToDate", () => {
 });
 
 describe("collectionForFrontend", () => {
+    test("marks the books and shelves that are read in place, and no others", () => {
+        const sd = "content://com.android.externalstorage.documents/tree/1DE5-2C02%3ABloomExternal/document/";
+        const collection = {
+            books: [book(`${sd}1DE5-2C02%3ABloomExternal%2FMoon.bloompub`), book("file:///Books/Sun.bloompub")],
+            shelves: [shelf("s1", { filepath: `${sd}1DE5-2C02%3ABloomExternal%2Fs1.bloomshelf` }), shelf("s2")],
+        };
+        const frontend = collectionForFrontend(collection, (b) => b.filepath, (path) => path.startsWith(sd));
+        expect(frontend.books.map((b) => b.readInPlace)).toEqual([true, undefined]);
+        expect(frontend.shelves.map((s) => s.readInPlace)).toEqual([true, undefined]);
+    });
+
     test("keeps two books with the same title, or with the same file name in different folders", () => {
         const collection = {
             books: [

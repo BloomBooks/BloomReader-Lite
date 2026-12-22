@@ -53,11 +53,21 @@ describe("parseBookMeta", () => {
     });
 
     test.each([
-        ["not JSON", "{"],
-        ["no allTitles", JSON.stringify({ title: "x" })],
-        ["allTitles that is not JSON", JSON.stringify({ allTitles: "{" })],
-    ])("throws for meta.json with %s", (_, json) => {
-        expect(() => parseBookMeta(json)).toThrow();
+        ["is missing", undefined],
+        ["is not JSON", "{"],
+        ["is not an object", "[1]"],
+        ["has no allTitles", JSON.stringify({ tags: ["bookshelf:x"] })],
+        ["has allTitles that is not JSON", JSON.stringify({ allTitles: "{" })],
+    ])("reads a book whose meta.json %s, as the existing Bloom Reader does, with no title and no titles", (_, json) => {
+        const meta = parseBookMeta(json);
+        expect(meta.title).toBe("");
+        expect(meta.allTitles).toEqual({});
+        expect(meta.bloomdVersion).toBe(0);
+    });
+
+    test("keeps the title of a meta.json that has no allTitles, and only the titles in allTitles that are text", () => {
+        expect(parseBookMeta(JSON.stringify({ title: "Owl" }))).toMatchObject({ title: "Owl", allTitles: {} });
+        expect(parseBookMeta(JSON.stringify({ allTitles: '{"en":"Owl","fr":5}' })).allTitles).toEqual({ en: "Owl" });
     });
 });
 
@@ -122,11 +132,12 @@ test("storedBook takes the fields of meta.json and what the backend found", () =
 test.each([
     ["no title", {}],
     ["an empty title", { title: "" }],
+    ["no meta.json", undefined],
 ])("storedBook names a book whose meta.json has %s by its file name, decoded and without the extension", (_, title) => {
     const titleOf = (filepath: string) =>
         storedBook({
             filepath,
-            meta: parseBookMeta(JSON.stringify({ allTitles: "{}", ...title })),
+            meta: parseBookMeta(title && JSON.stringify({ allTitles: "{}", ...title })),
             features: [],
             thumbPath: undefined,
             modifiedAt: 1,

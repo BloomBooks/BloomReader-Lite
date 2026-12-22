@@ -3,6 +3,7 @@ import type { DownloadProgress, DownloadTask } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
+vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
 vi.mock("../models/BookCollection", () => ({
     importBookToCollection: () => {},
@@ -10,8 +11,10 @@ vi.mock("../models/BookCollection", () => ({
 }));
 vi.mock("../util/FileUtil", () => ({}));
 vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
-const { track } = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock("../analytics/analytics", () => ({ track }));
+vi.mock("./BookStorage", () => ({}));
+vi.mock("./openFiles", () => ({}));
+const { trackWithLocation: track } = vi.hoisted(() => ({ trackWithLocation: vi.fn() }));
+vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
 
 import { downloadBook } from "../analytics/events";
 import {
@@ -32,6 +35,7 @@ type FakeDownload = {
 let running: FakeDownload[];
 let events: Parameters<EmitDownloadsChanged>[0][];
 let add: ReturnType<typeof vi.fn<DownloadDevice["add"]>>;
+let check: ReturnType<typeof vi.fn<DownloadDevice["check"]>>;
 let service: ReturnType<typeof createDownloadService>;
 
 function book(bookPath: string): Book {
@@ -52,6 +56,7 @@ beforeEach(() => {
     running = [];
     events = [];
     track.mockClear();
+    check = vi.fn(async () => {});
     add = vi.fn(async (path: string) =>
         path.endsWith(".bloomshelf") ? { item: shelf(path) } : { item: book(path), meta }
     );
@@ -59,14 +64,15 @@ beforeEach(() => {
         events.push(params);
     };
     service = createDownloadService(emit, {
-        pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
-        download: (_url, bookPath, onProgress, onTaskCreated) =>
+        pathFor: (fileName, extension) => `file:///books/${encodeURIComponent(fileName)}${extension}`,
+        download: (_url, bookPath, onProgress, onTaskCreated, checkDownload) =>
             new Promise<boolean>((resolve, reject) => {
                 const download: FakeDownload = {
                     bookPath,
                     progress: (bytesWritten, totalBytes) =>
                         onProgress({ bytesWritten, totalBytes } as DownloadProgress),
-                    finish: () => resolve(true),
+                    // Like downloadBookFile, the downloaded file is checked before it takes the book's place.
+                    finish: () => checkDownload("file:///downloads/1.bloompub").then(() => resolve(true), reject),
                     fail: () => reject(new Error("The connection was lost")),
                     cancelled: false,
                 };
@@ -79,6 +85,7 @@ beforeEach(() => {
                 } as DownloadTask);
                 running.push(download);
             }),
+        check,
         add,
     });
 });
@@ -113,12 +120,19 @@ test("a download reports its progress in whole percents, then puts the book in t
 
     running[0].finish();
     await done;
-    expect(running[0].bookPath).toBe("file:///books/Spider+Book.bloompub");
-    expect(add).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
+    expect(running[0].bookPath).toBe("file:///books/Spider%2BBook.bloompub");
+    expect(add).toHaveBeenCalledWith("file:///books/Spider%2BBook.bloompub");
     expect(events.at(-1)).toEqual({
-            added: book("file:///books/Spider+Book.bloompub"),
+            added: book("file:///books/Spider%2BBook.bloompub"),
             downloads: { titles: [], progress: 0 },
         });
+});
+
+test("a book is saved under its decoded name, which may hold % and #", async () => {
+    const done = service.start("https://s3.example.org/bloom/abc/100%25%20sure%23.bloompub");
+    running[0].finish();
+    await done;
+    expect(running[0].bookPath).toBe("file:///books/100%25%20sure%23.bloompub");
 });
 
 test("a download that fails sends that it failed and adds no book", async () => {
@@ -126,6 +140,29 @@ test("a download that fails sends that it failed and adds no book", async () => 
     running[0].fail();
     await done;
     expect(add).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
+});
+
+test("a download is checked as a book, or as a shelf, as its URL says, before it takes the place of any copy", async () => {
+    const bookDone = service.start("https://example.org/b/Spider.bloompub");
+    running[0].finish();
+    await bookDone;
+    const shelfDone = service.start("https://example.org/b/Animals.bloomshelf");
+    running[1].finish();
+    await shelfDone;
+    expect(check.mock.calls).toEqual([
+        ["file:///downloads/1.bloompub", "book"],
+        ["file:///downloads/1.bloompub", "shelf"],
+    ]);
+});
+
+test("a download that is not a book that the app can read sends that it failed and adds nothing", async () => {
+    check.mockRejectedValueOnce(new Error("The book has no HTML file."));
+    const done = service.start("https://example.org/b/Spider.bloompub");
+    running[0].finish();
+    await done;
+    expect(add).not.toHaveBeenCalled();
+    expect(track).not.toHaveBeenCalled();
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
 });
 

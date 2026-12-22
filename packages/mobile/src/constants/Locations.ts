@@ -6,6 +6,9 @@ export class Locations {
 
     public static WebRootFolder = Path.join(Paths.cache.uri, "www");
 
+    // The book that is open, unpacked. The existing Bloom Reader uses the same name.
+    public static OpenBookFolder = Path.join(Paths.cache.uri, "currentbook");
+
     public static BooksFolder = Path.join(Paths.document.uri, "Books");
 
     public static ThumbsFolder = Path.join(Paths.document.uri, "thumbs");

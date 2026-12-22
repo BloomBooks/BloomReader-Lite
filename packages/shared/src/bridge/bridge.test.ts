@@ -34,11 +34,11 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
         showBookList: async () => {},
         cancelDownloads: async () => {},
-        showToast: async () => {},
         deleteBook: async () => {},
         deleteShelf: async () => {},
         setHandlesBack: async () => {},
-        getAppVersion: async () => ({ version: "1.0.0" }),
+        setDownloadStripShown: async () => {},
+        getAppVersion: async () => ({ version: "1.0.0", features: [] }),
         openExternally: async () => {},
         takeArrivals: async () => [],
         openFileFromDevice: async () => ({ outcome: "none" }),
@@ -59,6 +59,17 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         trackEvent: async () => {},
         updateReadingReport: async () => {},
         bookClosed: async () => {},
+        getStatsId: async () => ({ statsId: null }),
+        setStatsId: async () => {},
+        takeStatsFolderRequest: async () => ({ ask: false }),
+        showsLocationCheck: async () => ({ shown: false }),
+        checkLocationAnalytics: async () => {},
+        // Reader and storage (BL-17544)
+        setBookOrientation: async () => {},
+        setNavBarShowing: async () => {},
+        closeKeyboard: async () => {},
+        getSdCardOffer: async () => ({ offer: false }),
+        showBooksOnSdCard: async () => ({ offer: false }),
         ...overrides,
     };
 }
@@ -137,6 +148,18 @@ describe("a request", () => {
             })
         ).rejects.toMatchObject({ code: "invalid-params" });
         expect(openBook).not.toHaveBeenCalled();
+    });
+
+    test("setStatsId gets the project and device trimmed, and refuses either blank", async () => {
+        quietWarnings();
+        const setStatsId = vi.fn(async () => {});
+        const { client } = connect(handlers({ setStatsId }));
+        await client.methods.setStatsId({ project: " Ghana ", device: "tab-7 " });
+        expect(setStatsId.mock.calls).toEqual([[{ project: "Ghana", device: "tab-7" }]]);
+        await expect(client.methods.setStatsId({ project: "Ghana", device: "  " })).rejects.toMatchObject({
+            code: "invalid-params",
+        });
+        expect(setStatsId).toHaveBeenCalledOnce();
     });
 
     test("whose handler's result does not fit the contract gets an error", async () => {

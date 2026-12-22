@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 
@@ -19,8 +20,10 @@ vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
             setHandlesBack,
-            getAppVersion: async () => ({ version: "3.4.0" }),
+            getAppVersion: async () => androidAppVersion("3.4.0"),
             sendReadingStats: async () => ({ allSent: true }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
             startWifiReceive,
             stopWifiReceive,
         },

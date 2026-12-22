@@ -4,7 +4,7 @@ import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { showToast } from "../../api/showToast";
+import { showMessage } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 
@@ -51,7 +51,7 @@ export function useShareSelection(bookCollection: BookCollection) {
             .catch((e) => {
                 console.warn("Could not share the books.", e);
                 if (bundleRequest.current !== request) return;
-                showToast(intl.formatMessage({ id: "failed_to_share_books" }));
+                showMessage(intl.formatMessage({ id: "failed_to_share_books" }));
                 // A request that timed out leaves the backend writing, so it is stopped, lest the share sheet show later.
                 stopBundle();
             })

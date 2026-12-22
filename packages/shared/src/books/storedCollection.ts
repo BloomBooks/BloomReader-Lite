@@ -88,10 +88,14 @@ export function emptyStoredCollection(): StoredCollection {
 /**
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
  * each new shelf the place of a shelf with the same id or from the same file, since that file now holds only the new shelf.
+ * A shelf whose file `readInPlace` picks (one on an SD card) never takes the place of a shelf with its id that is not,
+ * so that the books folder's copy of a shelf stays listed while the card's copy is there too; the card file's earlier
+ * entry still goes.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
-    newItems: StoredCollection
+    newItems: StoredCollection,
+    readInPlace: (filepath: string) => boolean = () => false
 ): StoredCollection {
     const books = newItems.books.reduce(
         (combinedBooks, newBook) => [
@@ -100,15 +104,12 @@ export function mergeIntoCollection(
         ],
         collection.books
     );
-    const shelves = newItems.shelves.reduce(
-        (combinedShelves, newShelf) => [
-            ...combinedShelves.filter(
-                (s) => s.id !== newShelf.id && s.filepath !== newShelf.filepath
-            ),
-            newShelf,
-        ],
-        collection.shelves
-    );
+    const shelves = newItems.shelves.reduce((combinedShelves, newShelf) => {
+        const others = combinedShelves.filter((s) => s.filepath !== newShelf.filepath);
+        if (readInPlace(newShelf.filepath) && others.some((s) => s.id === newShelf.id && !readInPlace(s.filepath)))
+            return others;
+        return [...others.filter((s) => s.id !== newShelf.id), newShelf];
+    }, collection.shelves);
     return { books, shelves };
 }
 
@@ -184,17 +185,18 @@ export function isUpToDate(
 
 /**
  * The collection as the frontend sees it: no paths, and each book named by the id that `bookId` gives it. Two books
- * with the same title both appear, as in the existing Bloom Reader.
+ * with the same title both appear, as in the existing Bloom Reader. The items whose files `readInPlace` picks are
+ * marked `readInPlace`.
  */
 export function collectionForFrontend(
     collection: StoredCollection,
-    bookId: (book: StoredBook) => string
+    bookId: (book: StoredBook) => string,
+    readInPlace: (filepath: string) => boolean = () => false
 ): BookCollection {
+    const marked = <T>(item: T, filepath: string): T => (readInPlace(filepath) ? { ...item, readInPlace: true } : item);
     return {
-        books: collection.books.map((book) =>
-            bookForFrontend(book, bookId(book))
-        ),
-        shelves: collection.shelves.map(shelfForFrontend),
+        books: collection.books.map((book) => marked(bookForFrontend(book, bookId(book)), book.filepath)),
+        shelves: collection.shelves.map((shelf) => marked(shelfForFrontend(shelf), shelf.filepath)),
     };
 }
 

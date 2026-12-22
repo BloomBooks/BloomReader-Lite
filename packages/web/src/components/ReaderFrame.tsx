@@ -15,7 +15,9 @@ import { warn } from "../api/warn";
  * passes them on to the backend, and closes the book on Bloom Player's Back. Android's Back closes it too, and so does
  * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`.
  *
- * Bloom Player's frame is the same origin as the book list, so a book's own script could reach the book list's objects.
+ * Bloom Player's frame is the same origin as the book list. On Android the book's files, and the frames of its
+ * activities, come from an origin of their own, so a book's script cannot reach the book list's objects; on iOS the book
+ * is a file:// page, and it can.
  */
 export const ReaderFrame: FunctionComponent<{
     /** The book that the backend's openBook unpacked. */
@@ -60,23 +62,44 @@ export const ReaderFrame: FunctionComponent<{
                 case "logError":
                     console.error(`[Bloom Player] ${message.message}`);
                     break;
+                case "reportBookProperties":
+                    methods
+                        .setBookOrientation({ canRotate: message.canRotate, landscape: message.landscape })
+                        .catch(warn("Could not set the book's orientation."));
+                    break;
+                case "showNavBar":
+                case "hideNavBar":
+                    methods
+                        .setNavBarShowing({ showing: message.messageType === "showNavBar" })
+                        .catch(warn("Could not show or hide the navigation bar."));
+                    break;
             }
         };
         window.addEventListener("message", receive);
-        // As in the existing Bloom Reader, Bloom Player pauses when the app goes to the background and resumes when it
-        // returns. The page is hidden then.
-        const visibilityChanged = () =>
+        // As in the existing Bloom Reader, Bloom Player pauses while the app is not in front and resumes when it
+        // returns: while the page is hidden, and while a backend says that the app is not active, which it can be with
+        // the page showing (split screen, a dialog over the app). Each change is posted once.
+        let appActive = true;
+        let paused = false;
+        const updatePaused = () => {
+            const pause = document.visibilityState === "hidden" || !appActive;
+            if (pause === paused) return;
+            paused = pause;
             postTo(
                 frameRef.current,
-                document.visibilityState === "hidden"
-                    ? { messageType: "control", pause: true }
-                    : { messageType: "control", resume: true }
+                pause ? { messageType: "control", pause: true } : { messageType: "control", resume: true }
             );
-        document.addEventListener("visibilitychange", visibilityChanged);
+        };
+        document.addEventListener("visibilitychange", updatePaused);
+        const stopActive = backend().on("appActive", ({ active }) => {
+            appActive = active;
+            updatePaused();
+        });
         const stopClosing = backend().on("closeBook", () => close());
         return () => {
             window.removeEventListener("message", receive);
-            document.removeEventListener("visibilitychange", visibilityChanged);
+            document.removeEventListener("visibilitychange", updatePaused);
+            stopActive();
             stopClosing();
         };
     }, [bookId]);
@@ -114,7 +137,9 @@ export const ReaderFrame: FunctionComponent<{
                 width: 100vw;
                 height: 100vh;
                 border: none;
-                z-index: 2000;
+                /* Over MUI's app bar and drawer (1100, 1200) and under its dialogs and snackbars (1300, 1400), so that the
+                   app's messages show over the book, as the existing Bloom Reader's toasts do. */
+                z-index: 1250;
                 background: black;
             `}
         />

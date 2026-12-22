@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import {
     createAnalyticsClient,
+    identify,
     FLUSH_AFTER_MS,
     FLUSH_AT_EVENTS,
     sendAllEvents,
     setAnalyticsClient,
     track,
+    trackWithLocation,
 } from "./analytics";
 import { createEventQueue, QueuedEvent } from "./eventQueue";
 
@@ -131,4 +133,54 @@ test("before analytics starts, track does nothing and sendAll says that nothing 
     track("Application Opened");
     expect(await sendAllEvents()).toBe(true);
     expect(sent).toEqual([]);
+});
+
+test("trackWithLocation adds the location properties as the event is queued; track adds none", async () => {
+    let id = 0;
+    const queue = createEventQueue({
+        storage: {
+            getItem: async (key) => stored.get(key) ?? null,
+            setItem: async (key, value) => {
+                stored.set(key, value);
+            },
+        },
+        storageKey: "queue",
+        send: async (batch) => {
+            sent.push(...batch);
+        },
+    });
+    setAnalyticsClient(
+        createAnalyticsClient({
+            queue,
+            newId: () => `id-${++id}`,
+            build: { version: "0.2.0", build: "7" },
+            locationProperties: async () => ({ locationSource: "gps", latitude: 1 }),
+        })
+    );
+    await trackWithLocation("Download Book", { title: "Moon" });
+    await track("Application Opened");
+    expect(await sendAllEvents()).toBe(true);
+    expect(sent.map((e) => [e.event, e.properties])).toEqual([
+        ["Download Book", { title: "Moon", locationSource: "gps", latitude: 1 }],
+        ["Application Opened", {}],
+    ]);
+});
+
+test("before analytics starts, trackWithLocation does nothing", async () => {
+    await trackWithLocation("Download Book");
+    expect(sent).toEqual([]);
+});
+
+test("identify sends Segment's identify and group calls, and names the user in every later event, as the existing Bloom Reader's Stats ID does", async () => {
+    setAnalyticsClient(client());
+    await track("Before");
+    await identify("Ghana", "tab-7");
+    await track("After");
+    expect(await sendAllEvents()).toBe(true);
+    expect(sent.map(({ event, type, userId, groupId }) => ({ event, type, userId, groupId }))).toEqual([
+        { event: "Before", type: undefined, userId: undefined, groupId: undefined },
+        { event: "identify", type: "identify", userId: "Ghana-tab-7", groupId: undefined },
+        { event: "group", type: "group", userId: "Ghana-tab-7", groupId: "Ghana" },
+        { event: "After", type: undefined, userId: "Ghana-tab-7", groupId: undefined },
+    ]);
 });

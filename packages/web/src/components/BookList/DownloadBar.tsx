@@ -3,65 +3,126 @@ import { warn } from "../../api/warn";
 import { css } from "@emotion/react";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
-import {
-    Downloads,
-    noDownloads,
-} from "bloom-reader-shared/dist/bridge/contract";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/dist/constants/Size";
+import { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useState } from "react";
-import { FormattedMessage } from "react-intl";
+import { FunctionComponent, useEffect, useEffectEvent, useReducer } from "react";
+import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
+import { SNACKBAR_MS, showMessage } from "../../api/userMessages";
+import { DOWNLOAD_FAILED_MS, emptyStrip, Notice, noticeText, stripReducer, stripShown } from "./downloadStrip";
 
 /**
- * The bar at the bottom of the screen while books download from Bloom Library, as in the existing Bloom Reader: what
- * is downloading, how far it has got, and Cancel, which stops every download. It shows nothing when none runs. It
- * goes at the end of the book list, where it also leaves room for itself, so that it does not cover the last book.
+ * The strip at the bottom of the screen for the downloads from Bloom Library, as the existing Bloom Reader's
+ * DownloadsView: while books download, what is downloading, how far it has got, and Cancel, which stops every download;
+ * then "Book download is complete" with READ NOW, or "Book downloads are complete" with VIEW BOOKS; and the messages of
+ * each download that ends. It shows nothing when it has none of these. It goes at the end of the book list, where it
+ * also leaves room for itself, so that it does not cover the last book. While it shows, the native host leaves it
+ * showing below Bloom Library too.
+ * @param onReadNow Shows the book list and opens the book or shelf, for READ NOW.
+ * @param reading Whether a book covers the strip. A download's message then shows over the book in the strip's place,
+ * as the existing Bloom Reader's toast shows over its reader.
  */
-export const DownloadBar: FunctionComponent = () => {
-    const [{ titles, progress }, setDownloads] =
-        useState<Downloads>(noDownloads);
+export const DownloadBar: FunctionComponent<{
+    onReadNow: (item: BookOrShelf) => void;
+    reading: boolean;
+}> = ({ onReadNow, reading }) => {
+    const intl = useIntl();
+    const [state, dispatch] = useReducer(stripReducer, emptyStrip);
+    const { downloads, ready, notice } = state;
+    const shown = stripShown(state);
 
     // An effect, because the downloads run in the backend, outside React. The book list stays loaded for as long as
-    // the app runs, and downloads start only from it, so the bar hears of each from its start.
+    // the app runs, and downloads start only from it, so the strip hears of each from its start.
     useMountEffect(() =>
-        backend().on("downloadsChanged", ({ downloads }) => setDownloads(downloads))
+        backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params }))
     );
+    // While a book covers the strip, a download's message shows in the snackbar over the book in its place.
+    const shownOverBook = useEffectEvent((shown: Notice) => {
+        if (reading) showMessage(noticeText(intl, shown));
+        return reading;
+    });
+    // An effect, because a message goes after a time, outside React's rendering.
+    useEffect(() => {
+        if (!notice) return;
+        if (shownOverBook(notice)) return dispatch({ type: "noticeDone", notice });
+        const timer = setTimeout(
+            () => dispatch({ type: "noticeDone", notice }),
+            notice.failed ? DOWNLOAD_FAILED_MS : SNACKBAR_MS
+        );
+        return () => clearTimeout(timer);
+    }, [notice]);
+    // An effect, because the native host, outside React, leaves room for the strip below Bloom Library, and the
+    // snackbar, which another component draws, goes above it.
+    useEffect(() => {
+        backend()
+            .methods.setDownloadStripShown({ shown })
+            .catch(warn("Could not report whether the download strip shows."));
+        document.documentElement.style.setProperty(
+            "--download-strip-height",
+            `${shown ? DOWNLOAD_BAR_HEIGHT : 0}px`
+        );
+    }, [shown]);
 
-    if (titles.length === 0) return null;
+    if (!shown) return null;
+    const showBookList = () =>
+        backend().methods.showBookList().catch(warn("Could not show the book list."));
+    const message = notice
+        ? noticeText(intl, notice)
+        : downloads.titles.length === 1
+          ? intl.formatMessage({ id: "downloading_file" }, { 1: downloads.titles[0] })
+          : downloads.titles.length > 1
+            ? intl.formatMessage({ id: "downloading_books" })
+            : ready?.item
+              ? intl.formatMessage({ id: "download_is_complete" })
+              : ready
+                ? intl.formatMessage({ id: "downloads_are_complete" })
+                : "";
     return (
         <>
             <div css={styles.room} />
             <div css={styles.bar} role="status">
-            <div css={styles.message}>
-                {titles.length === 1 ? (
-                    <FormattedMessage
-                        id="downloading_file"
-                        values={{ 1: titles[0] }}
-                    />
-                ) : (
-                    <FormattedMessage id="downloading_books" />
-                )}
-            </div>
-            <div css={styles.bottomRow}>
-                <LinearProgress
-                    variant="determinate"
-                    // Whole percents, as the existing Bloom Reader shows.
-                    value={Math.floor(progress * 100)}
-                    css={styles.progress}
-                />
-                <Button
-                    css={styles.cancel}
-                    onClick={() =>
-                        backend()
-                            .methods.cancelDownloads()
-                            .catch(warn("Could not cancel the downloads."))
-                    }
-                >
-                    <FormattedMessage id="cancel" />
-                </Button>
-            </div>
+                <div css={styles.message}>{message}</div>
+                <div css={styles.bottomRow}>
+                    {downloads.titles.length > 0 ? (
+                        <>
+                            <LinearProgress
+                                variant="determinate"
+                                // Whole percents, as the existing Bloom Reader shows.
+                                value={Math.floor(downloads.progress * 100)}
+                                css={styles.progress}
+                            />
+                            <Button
+                                css={styles.button}
+                                onClick={() => {
+                                    dispatch({ type: "cancelled" });
+                                    backend()
+                                        .methods.cancelDownloads()
+                                        .catch(warn("Could not cancel the downloads."));
+                                }}
+                            >
+                                <FormattedMessage id="cancel" />
+                            </Button>
+                        </>
+                    ) : (
+                        ready && (
+                            <Button
+                                css={[styles.button, styles.readyButton]}
+                                onClick={() => {
+                                    dispatch({ type: "readyDone" });
+                                    // As in the existing Bloom Reader, VIEW BOOKS leaves Bloom Library for the book
+                                    // list, and READ NOW opens the book. The book shows over the book list, so READ NOW
+                                    // leaves Bloom Library too.
+                                    showBookList();
+                                    if (ready.item) onReadNow(ready.item);
+                                }}
+                            >
+                                <FormattedMessage id={ready.item ? "read_now" : "view_books"} />
+                            </Button>
+                        )
+                    )}
+                </div>
             </div>
         </>
     );
@@ -95,6 +156,7 @@ const styles = {
         flex: 1;
         display: flex;
         align-items: center;
+        justify-content: flex-end;
     `,
     progress: css`
         flex: 1;
@@ -107,9 +169,13 @@ const styles = {
             background-color: ${Color.downloadButtons};
         }
     `,
-    cancel: css`
+    button: css`
         margin-right: 8px;
         color: ${Color.downloadButtons};
         text-transform: uppercase;
+    `,
+    // The existing Bloom Reader's READ NOW has a 16dp end margin, where Cancel has 8dp.
+    readyButton: css`
+        margin-right: 16px;
     `,
 };

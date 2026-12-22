@@ -11,9 +11,10 @@ export type BridgeAccess = "full" | "library" | "none";
 
 /**
  * The bridge methods that Bloom Library calls when it is shown in the app. Its `go_home` message becomes a call to
- * showBookList in the script of Bloom Library's WebView (WebviewUtil.libraryScript).
+ * showBookList, and its `close_keyboard` one to closeKeyboard, in the script of Bloom Library's WebView
+ * (WebviewUtil.libraryScript).
  */
-const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList"]);
+const LIBRARY_METHODS: ReadonlySet<string> = new Set(["showBookList", "closeKeyboard"]);
 
 /** The book list's page in the web root folder. */
 const BOOK_LIST_PAGE = "index.html";
@@ -23,23 +24,26 @@ const BOOK_LIST_PAGE = "index.html";
  * including an empty or missing url, gets "none". receiveMessage then allows only "full" from the app's WebView and
  * only "library" from Bloom Library's.
  *
- * Full access needs the token that only the bridge script in the app's `file://` pages holds (see bridgeToken.ts),
- * and a sender URL that fits those pages. `url` is the `nativeEvent.url` that react-native-webview gives with the
- * message, and it differs by platform (react-native-webview 14.0.1; read again at each upgrade of it):
- * - Android, on a current system WebView, gives the origin of the posting frame. For the app's `file://` pages that
- *   is the string "null" (checked on Android 11, 14 and 16), the same as for a sandboxed iframe or a `data:` page,
- *   so there only the token tells them apart. On an old WebView without WEB_MESSAGE_LISTENER it gives the URL of
- *   the top page instead, whichever frame posted.
+ * Full access needs the token that only the bridge script in the app's own pages holds (see bridgeToken.ts), and a
+ * sender URL that fits those pages. `url` is the `nativeEvent.url` that react-native-webview gives with the message,
+ * and it differs by platform (react-native-webview 14.0.1; read again at each upgrade of it):
+ * - Android, on a current system WebView, gives the origin of the posting frame. The app's pages come from the app
+ *   origin (modules/app-origin), so for them it is "https://appassets.androidplatform.net", which Chromium fills in and
+ *   no page can change. A book's frames have an origin of their own, so their messages get "none". Were the app's
+ *   pages `file://` pages, their origin would be "null", the same as for a sandboxed iframe or a `data:` page, and only
+ *   the token would tell them apart. On an old WebView without WEB_MESSAGE_LISTENER it gives the URL of the top page
+ *   instead, whichever frame posted.
  * - iOS gives the full URL of the posting frame (checked on iOS 26).
  * Where there is a full URL, it must be in the folder that holds the app's pages.
  *
- * Because Android cannot tell one of the app's pages from another by the sender URL, the app's own pages get full
- * access only while the top page is the book list (`index.html` in the web root folder), and only when a full sender
- * URL is that page too. A book's script, in Bloom Player's frame, could send the WebView to another `file://` page,
- * where the bridge script would give it the token; such a page gets "none".
+ * Because an origin cannot tell one of the app's pages from another, the app's own pages get full access only while
+ * the top page is the book list (`index.html` in the web root folder), and only when a full sender URL is that page
+ * too. A book's script could send the WebView to another of the app's pages, where the bridge script would give it the
+ * token; such a page gets "none".
  *
  * @param hasBridgeToken Whether the message came with the app's token.
- * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
+ * @param webRootFolder The URL of the folder that holds the book list and Bloom Player: on the app origin, or a
+ * `file://` URL.
  * @param topPageUrl The URL of the page that the WebView shows, as its last navigation gave it.
  */
 export function bridgeAccess(
@@ -49,13 +53,13 @@ export function bridgeAccess(
     topPageUrl: string
 ): BridgeAccess {
     if (!url) return "none";
-    // The origin that a current Android WebView gives for every one of the app's pages (see above).
-    const isNullOrigin = url === "null";
-    const senderPath = isNullOrigin ? undefined : pathInFolder(url, webRootFolder);
-    if (hasBridgeToken && (isNullOrigin || senderPath !== undefined)) {
+    // What a current Android WebView gives for every one of the app's pages (see above).
+    const isPagesOrigin = url === parse(webRootFolder)?.origin;
+    const senderPath = isPagesOrigin ? undefined : pathInFolder(url, webRootFolder);
+    if (hasBridgeToken && (isPagesOrigin || senderPath !== undefined)) {
         const onBookList =
             pathInFolder(topPageUrl, webRootFolder) === BOOK_LIST_PAGE &&
-            (isNullOrigin || senderPath === BOOK_LIST_PAGE);
+            (isPagesOrigin || senderPath === BOOK_LIST_PAGE);
         return onBookList ? "full" : "none";
     }
     return isBloomLibrary(url) ? "library" : "none";
@@ -85,9 +89,9 @@ export function mayHandle(access: BridgeAccess, method: unknown): boolean {
 }
 
 /**
- * The path of a `file://` URL inside the folder, such as "index.html" or "bloom-player/bloomplayer.htm", or undefined
- * when the URL is not a `file://` URL in that folder. Parsing removes "." and ".." segments, so a path that climbs out
- * of the folder is not in it.
+ * The path of a URL inside the folder, such as "index.html" or "bloom-player/bloomplayer.htm", or undefined when the
+ * URL is not in that folder. The folder is a `file://` URL or one on the app origin. Parsing removes "." and ".."
+ * segments, so a path that climbs out of the folder is not in it.
  */
 function pathInFolder(url: string, folder: string): string | undefined {
     const parsedUrl = parse(url);
@@ -95,8 +99,8 @@ function pathInFolder(url: string, folder: string): string | undefined {
     if (
         !parsedUrl ||
         !parsedFolder ||
-        parsedUrl.protocol !== "file:" ||
-        parsedFolder.protocol !== "file:" ||
+        (parsedFolder.protocol !== "file:" && parsedFolder.protocol !== "https:") ||
+        parsedUrl.protocol !== parsedFolder.protocol ||
         parsedUrl.host !== parsedFolder.host ||
         !parsedUrl.pathname.startsWith(parsedFolder.pathname)
     ) {

@@ -20,12 +20,16 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection: async () => ({ books: [moon, spider], shelves: [] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast: async () => {},
             openBook,
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             deleteBook,
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
+            getSdCardOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();

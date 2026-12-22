@@ -1,10 +1,9 @@
-import { foundKey } from "@shared/books/lostBooks";
-import type { FileImport } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("expo-constants", () => ({ default: {} }));
 vi.mock("expo-file-system", () => ({ Directory: class {}, File: class {} }));
 vi.mock("../util/ErrorLog", () => ({
     logError: vi.fn(),
@@ -15,6 +14,7 @@ vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///bo
 
 const { createLostBooksFinder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./lostBooks");
 type LostBooksDevice = import("./lostBooks").LostBooksDevice;
+type Imported = import("./openFiles").Imported;
 
 const PICKED = "content://docs/tree/sdcard%3ABooks";
 
@@ -28,8 +28,14 @@ function fakeDevice() {
         picked: PICKED as string | undefined,
         local: new Map<string, number>(),
         unreadable: new Set<string>(),
+        releaseBuild: false,
     };
-    const importFile = vi.fn(async (uri: string): Promise<FileImport> => {
+    const deleteFile = vi.fn((uri: string) => {
+        const slash = uri.lastIndexOf("/");
+        const folder = folders.get(uri.slice(0, slash));
+        if (folder) folder.files = folder.files.filter(([name]) => name !== uri.slice(slash + 1));
+    });
+    const importFile = vi.fn(async (uri: string): Promise<Imported> => {
         const name = uri.slice(uri.lastIndexOf("/") + 1);
         if (state.unreadable.has(name)) return { outcome: "failed", fileName: name, problem: "unreadableBook" };
         // The copy in the books folder is newer than the file found.
@@ -54,12 +60,14 @@ function fakeDevice() {
         },
         localFiles: () => new Map(state.local),
         importFile,
+        deletesFromBloomFolder: () => state.releaseBuild,
+        deleteFile,
         getItem: async (key) => stored.get(key) ?? null,
         setItem: async (key, value) => {
             stored.set(key, value);
         },
     };
-    return { device, folders, stored, state, importFile, pickFolder };
+    return { device, folders, stored, state, importFile, pickFolder, deleteFile };
 }
 
 let fake: ReturnType<typeof fakeDevice>;
@@ -112,6 +120,14 @@ describe("finding books in a folder", () => {
         });
     });
 
+    test("a folder with no book or shelf in it leaves the books folder unread", async () => {
+        fake.state.canRead = true;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["deviceId.json", 100]], folders: [] });
+        const localFiles = vi.spyOn(fake.device, "localFiles");
+        expect(await finder.importArrived()).toBeUndefined();
+        expect(localFiles).not.toHaveBeenCalled();
+    });
+
     test("picking no folder adds nothing", async () => {
         fake.state.picked = undefined;
         expect(await finder.importLostBooks({ pickFolder: true })).toEqual({ outcome: "cancelled" });
@@ -158,31 +174,8 @@ describe("skipping duplicates", () => {
         expect(imported()).toEqual(["A.bloompub"]);
     });
 
-    test("a deleted book stays deleted when the app comes to the front, but Find lost books adds it again", async () => {
-        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
-        expect(await finder.importArrived()).toBeDefined();
-        fake.state.local.delete("A.bloompub");
-
-        expect(await finder.importArrived()).toBeUndefined();
-        await finder.importLostBooks({ pickFolder: false });
-        expect(imported()).toEqual(["A.bloompub", "A.bloompub"]);
-    });
-
-    test("a book that the collection already had stays deleted when the app comes to the front", async () => {
-        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
-        // The user opened the book from elsewhere before the app could read the Bloom folder.
-        fake.state.local.set("A.bloompub", 100);
-        expect(await finder.importArrived()).toBeUndefined();
-        fake.state.local.delete("A.bloompub");
-
-        expect(await finder.importArrived()).toBeUndefined();
-        expect(fake.importFile).not.toHaveBeenCalled();
-        await finder.importLostBooks({ pickFolder: false });
-        expect(imported()).toEqual(["A.bloompub"]);
-    });
-
     test("a book that changed in the Bloom folder is added again when the app comes to the front", async () => {
-        fake.stored.set("lostBooks.found", JSON.stringify([foundKey({ uri: `${OLD_BLOOM_FOLDER_TREE}/A.bloompub`, name: "A.bloompub", modified: 100 })]));
+        fake.state.local.set("A.bloompub", 100);
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 200]], folders: [] });
         await finder.importArrived();
         expect(imported()).toEqual(["A.bloompub"]);
@@ -200,10 +193,62 @@ describe("skipping duplicates", () => {
         expect(await finder.importArrived()).toEqual({ id: "New.bloompub", title: "New.bloompub" });
     });
 
+    test("does not give a file whose newer copy the books folder kept, so it is not announced each time", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Book (1).bloompub", 100]], folders: [] });
+        fake.importFile.mockResolvedValueOnce({
+            outcome: "added",
+            item: { id: "Book.bloompub", title: "Book" } as Book,
+            keptNewer: true,
+        });
+        expect(await finder.importArrived()).toBeUndefined();
+    });
+
     test("searches that overlap run one after the other, so a book is added once", async () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
         await Promise.all([finder.importArrived(), finder.importLostBooks({ pickFolder: false })]);
         expect(imported()).toEqual(["A.bloompub"]);
+    });
+});
+
+describe("deleting what was added from the Bloom folder", () => {
+    beforeEach(() => {
+        fake.state.canRead = true;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, {
+            files: [["A.bloompub", 100], ["Bad.bloompub", 100], ["Kept.bloompub", 100]],
+            folders: [`${OLD_BLOOM_FOLDER_TREE}/sub`],
+        });
+        fake.folders.set(`${OLD_BLOOM_FOLDER_TREE}/sub`, { files: [["Shelf.bloomshelf", 100]], folders: [] });
+        fake.state.unreadable.add("Bad.bloompub");
+        // The books folder has this one as new already.
+        fake.state.local.set("Kept.bloompub", 100);
+    });
+
+    test.each([
+        ["coming to the front", () => finder.importArrived()],
+        ["Find lost books", () => finder.importLostBooks({ pickFolder: false })],
+    ])("a release build deletes each book and shelf that %s adds, and leaves the rest", async (_, search) => {
+        fake.state.releaseBuild = true;
+        await search();
+        expect(fake.deleteFile.mock.calls.map(([uri]) => uri)).toEqual([
+            `${OLD_BLOOM_FOLDER_TREE}/A.bloompub`,
+            `${OLD_BLOOM_FOLDER_TREE}/sub/Shelf.bloomshelf`,
+        ]);
+    });
+
+    test("a release build deletes nothing from a folder that the user picks other than the Bloom folder", async () => {
+        fake.state.releaseBuild = true;
+        fake.folders.set(PICKED, { files: [["A.bloompub", 100]], folders: [] });
+        await finder.importLostBooks({ pickFolder: true });
+        expect(imported()).toEqual(["A.bloompub"]);
+        expect(fake.deleteFile).not.toHaveBeenCalled();
+    });
+
+    test("another build leaves the files, so a book that the user deleted is added again, as in the existing Bloom Reader's alpha and beta", async () => {
+        expect(await finder.importArrived()).toBeDefined();
+        expect(fake.deleteFile).not.toHaveBeenCalled();
+        fake.state.local.delete("A.bloompub");
+        await finder.importArrived();
+        expect(imported().filter((name) => name === "A.bloompub")).toHaveLength(2);
     });
 });
 

@@ -30,7 +30,10 @@ const failedImportSchema = z.object({
     problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
 });
 const arrivalSchema = z.discriminatedUnion("outcome", [
-    z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
+    z.object({
+        outcome: z.literal("added"),
+        item: z.union([bookSchema, shelfSchema]),
+    }),
     z.object({ outcome: z.literal("bundleAdded") }),
     failedImportSchema,
 ]);
@@ -91,6 +94,13 @@ const wifiProgressSchema = z.discriminatedUnion("step", [
 ]);
 export type WifiProgress = z.output<typeof wifiProgressSchema>;
 
+/** The analytics' project and device (see `getStatsId`). Both have text, without space at either end. */
+const statsIdSchema = z.object({
+    project: z.string().trim().min(1),
+    device: z.string().trim().min(1),
+});
+export type StatsId = z.output<typeof statsIdSchema>;
+
 /** A URL that `openExternally` may open: http, https or mailto. */
 const externalUrlSchema = z.string().refine((url) => {
     try {
@@ -99,6 +109,23 @@ const externalUrlSchema = z.string().refine((url) => {
         return false;
     }
 }, "Only http, https and mailto links open outside the app.");
+
+/**
+ * The features that a backend may lack, each of which the navigation drawer offers only when its backend has it:
+ * - `receiveOverWifi`: "Receive books via WiFi" (`startWifiReceive`).
+ * - `receiveOverUsb`: "Receive books via USB", into the `Bloom` folder (`getOldBloomFolder`, `importLostBooks`).
+ * - `shareApp`: "Share Bloom Reader app", which sends the app's installer (`shareApp`) and its store page.
+ * - `findLostBooks`: "Find lost books" (`importLostBooks`).
+ * - `readingStats`: the line "Attempting to send reading stats..." (`sendReadingStats`).
+ */
+export const appFeatureSchema = z.enum([
+    "receiveOverWifi",
+    "receiveOverUsb",
+    "shareApp",
+    "findLostBooks",
+    "readingStats",
+]);
+export type AppFeature = z.output<typeof appFeatureSchema>;
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the
@@ -154,14 +181,6 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Shows a short message on top of whatever is on the screen, as an Android toast does, so that it is seen even
-         * when Bloom Library covers the book list. The frontend gives the text, already in the UI language.
-         */
-        showToast: {
-            params: z.object({ message: z.string() }),
-            result: z.void(),
-        },
-        /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
          * change through `collectionChanged`.
          */
@@ -186,10 +205,18 @@ export const contract = {
             params: z.object({ handles: z.boolean() }),
             result: z.void(),
         },
-        /** The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog. */
+        /**
+         * The app's version, such as "3.4.0", for the drawer's header and the About Bloom Reader dialog; the features
+         * that the backend has (see `appFeatureSchema`); and the address of the app's page in its store, which "Share
+         * Bloom Reader app" sends, when it has one.
+         */
         getAppVersion: {
             params: z.void(),
-            result: z.object({ version: z.string() }),
+            result: z.object({
+                version: z.string(),
+                features: z.array(appFeatureSchema),
+                storeUrl: z.string().optional(),
+            }),
         },
         /**
          * Opens a link outside the app: a web address in the device's browser, a mailto: address in its email app.
@@ -359,6 +386,35 @@ export const contract = {
             params: z.void(),
             result: z.void(),
         },
+        /**
+         * Hides the on-screen keyboard, for Bloom Library's `close_keyboard` message, which the native host's script
+         * turns into this request, as the existing Bloom Reader hides it. A backend without an on-screen keyboard
+         * ignores it.
+         */
+        closeKeyboard: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
+         * Locks the screen's orientation for the open book, for Bloom Player's `reportBookProperties`, as the existing
+         * Bloom Reader does: a book that cannot rotate stays in its own orientation, landscape or portrait, turning only
+         * between that orientation and its reverse; one that can rotate follows the device. The lock ends when the book
+         * closes (see `bookClosed`). A backend whose screen does not rotate ignores it.
+         */
+        setBookOrientation: {
+            params: z.object({ canRotate: z.boolean(), landscape: z.boolean() }),
+            result: z.void(),
+        },
+        /**
+         * Shows or hides the device's navigation bar while a book is open, for Bloom Player's `showNavBar` and
+         * `hideNavBar`, as the existing Bloom Reader does. The status bar stays hidden while a book is open, and both
+         * bars show again when it closes (see `bookClosed`). The choice carries over to the next book that opens while
+         * the app runs. A backend without system bars ignores it.
+         */
+        setNavBarShowing: {
+            params: z.object({ showing: z.boolean() }),
+            result: z.void(),
+        },
         /** Sends text, such as a link to the app's store page, through the system's share sheet. */
         shareText: {
             params: z.object({
@@ -367,6 +423,82 @@ export const contract = {
                 dialogTitle: z.string(),
             }),
             result: z.void(),
+        },
+
+        /**
+         * Tells the backend whether the book list's download strip shows: the progress of the downloads from Bloom
+         * Library, the bar that says that they are complete, or a download's message. While it does, Bloom Library
+         * stops short of the bottom of the screen, so that the strip shows below it.
+         */
+        setDownloadStripShown: {
+            params: z.object({ shown: z.boolean() }),
+            result: z.void(),
+        },
+
+        /**
+         * Whether the book list shows the existing Bloom Reader's "Show Books on SD Card" row: true when a removable SD
+         * card has a folder "BloomExternal" at its root that the app may not read yet. A backend without SD cards says
+         * false.
+         */
+        getSdCardOffer: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+        },
+        /**
+         * The row's tap, after its dialog: shows the system's folder picker at the card's "BloomExternal" folder, and,
+         * once the user has chosen it, lists the books in it, which stay where they are. Gives whether the row still
+         * shows, which it does when the user chose no folder or another one. Waits for the user.
+         */
+        showBooksOnSdCard: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+            timeoutMs: 60 * 60_000,
+        },
+
+        // ---- Analytics: the Stats ID and the location ----
+
+        /**
+         * The project and device that analytics events name, the existing Bloom Reader's "Stats ID", for the drawer's
+         * line "Stats ID: <device> (<project>)" and its dialog, or null when there is none. Until one is stored, the
+         * backend looks for `deviceId.json` in the `Bloom` folder each time, and stores the one it finds, with a toast.
+         */
+        getStatsId: {
+            params: z.void(),
+            result: z.object({ statsId: statsIdSchema.nullable() }),
+        },
+        /**
+         * Stores the Stats ID that the user typed in its dialog, shows the existing Bloom Reader's toast "Device
+         * Metadata Loaded", and names it in this and every later analytics event. It cannot be cleared.
+         */
+        setStatsId: {
+            params: statsIdSchema,
+            result: z.void(),
+        },
+        /**
+         * Whether the book list asks, as it starts, for the `Bloom` folder so that the backend can read `deviceId.json`:
+         * true when the app may not read the folder and the file is there, as the existing Bloom Reader asks at each
+         * start. A backend without such a folder says false.
+         */
+        takeStatsFolderRequest: {
+            params: z.void(),
+            result: z.object({ ask: z.boolean() }),
+        },
+        /**
+         * Whether the drawer has "Check Location Analytics", as the existing Bloom Reader has it only in its debug
+         * builds and alpha flavor: true in the builds whose analytics go to the test source.
+         */
+        showsLocationCheck: {
+            params: z.void(),
+            result: z.object({ shown: z.boolean() }),
+        },
+        /**
+         * The drawer's "Check Location Analytics": the backend shows the location that analytics events carry, or asks
+         * for the location permission, or opens the location settings, as the existing Bloom Reader does.
+         */
+        checkLocationAnalytics: {
+            params: z.void(),
+            result: z.void(),
+            timeoutMs: 60 * 60_000,
         },
     },
     backendEvents: {
@@ -394,8 +526,21 @@ export const contract = {
          * closes the book that it shows, if any.
          */
         closeBook: z.object({}),
+        /**
+         * The app came to the front (`active`) or left it, as the existing Bloom Reader's `onResume` and `onPause`
+         * report: also when another app's window in split screen, or a system dialog, takes the front. The open book
+         * pauses while the app is not active.
+         */
+        appActive: z.object({ active: z.boolean() }),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
+
+        /**
+         * A short message from the backend, which the frontend shows as it shows its own, where the existing Bloom
+         * Reader shows a toast: the Stats ID's toasts, and the message for an error in one of the open book's
+         * activities. The text is already in the UI language, or in English where the existing Bloom Reader's is.
+         */
+        showMessage: z.object({ text: z.string() }),
     },
     frontendEvents: {
         /**

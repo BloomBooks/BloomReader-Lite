@@ -50,3 +50,9 @@ test("Android plurals become an ICU plural on the first argument", () => {
     expect(format("books", { 1: 1, 2: "x" })).toBe("1 book in #x");
     expect(format("books", { 1: 5, 2: "x" })).toBe("5 books in #x");
 });
+
+test("drops a link's markup, or with keepLinks keeps it as the rich-text tag <a> without its href", () => {
+    const xml = `<resources><string name="x">Update the <a href="https://example.org/?a=1&amp;b={2}">WebView\\'s app</a>, {now}.</string></resources>`;
+    expect(androidStringsToIcu(xml)).toEqual({ x: "Update the WebView''s app, '{'now'}'." });
+    expect(androidStringsToIcu(xml, { keepLinks: true })).toEqual({ x: "Update the <a>WebView''s app</a>, '{'now'}'." });
+});

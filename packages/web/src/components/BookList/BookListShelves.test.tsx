@@ -23,15 +23,19 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
-            showToast: async () => {},
             openBook,
             setHandlesBack,
+            setDownloadStripShown: async () => {},
             deleteShelf,
             deleteBook,
             takeArrivals: async () => [],
             bookClosed: async () => {},
             getPageData: async () => ({ pageData: {} }),
             takeFirstRunOffer: async () => ({ offer: false }),
+            getSdCardOffer: async () => ({ offer: false }),
+            takeStatsFolderRequest: async () => ({ ask: false }),
+            getStatsId: async () => ({ statsId: null }),
+            showsLocationCheck: async () => ({ shown: false }),
         },
         on: (event: string, listener: (params: unknown) => void) => {
             const set = listeners.get(event) ?? new Set();
@@ -182,6 +186,23 @@ describe("opening a shelf", () => {
         expect(appBar()).toBeNull();
         expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
+    });
+
+    test("Back shows each parent scrolled as it was when the shelf inside it opened", () => {
+        const scrollTo = window.scrollTo as ReturnType<typeof vi.fn>;
+        vi.stubGlobal("scrollY", 300);
+        tap(shelfRow("animals"));
+        vi.stubGlobal("scrollY", 120);
+        tap(shelfRow("birds"));
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
+
+        send("backPressed", {});
+        expect(rowNames()).toEqual(["Birds", "Elephant"]);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 120 });
+
+        send("backPressed", {});
+        expect(rowNames()).toEqual(["Animals", "Empty", "The Moon and the Cap", "Zebra"]);
+        expect(scrollTo).toHaveBeenLastCalledWith({ top: 300 });
     });
 
     test("the navigation drawer is in the page only at the top level with nothing selected, so a swipe from the edge cannot open it on a shelf or during a selection", () => {

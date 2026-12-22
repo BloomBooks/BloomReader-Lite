@@ -20,6 +20,11 @@ export const bookSchema = z.object({
     modifiedAt: z.number(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
+    /**
+     * True for a file that the backend reads where it lies, outside the app's own books folder, such as a book on an SD
+     * card. The user may not delete it, as the existing Bloom Reader lets no one delete a book outside its own folder.
+     */
+    readInPlace: z.boolean().optional(),
 });
 export type Book = z.infer<typeof bookSchema>;
 
@@ -35,6 +40,11 @@ export const shelfSchema = z.object({
     color: z.string(),
     // A book's meta.json and a shelf's file may have no tags.
     tags: z.array(z.string()).default([]),
+    /**
+     * True for a file that the backend reads where it lies, outside the app's own books folder, such as a book on an SD
+     * card. The user may not delete it, as the existing Bloom Reader lets no one delete a book outside its own folder.
+     */
+    readInPlace: z.boolean().optional(),
 });
 export type Shelf = z.infer<typeof shelfSchema>;
 

@@ -58,6 +58,13 @@ export const lightTheme = createTheme({
                 },
             },
         },
+        // As the existing Bloom Reader's AppTheme sets android:textAllCaps to false, no button is put in capitals
+        // unless it asks for them, as the download strip's buttons do.
+        MuiButton: {
+            styleOverrides: {
+                root: { textTransform: "none" },
+            },
+        },
         MuiDialogTitle: {
             styleOverrides: {
                 root: {

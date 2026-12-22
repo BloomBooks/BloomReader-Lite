@@ -1,7 +1,12 @@
 import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
 import type { StoredCollection } from "@shared/books/storedCollection";
 import { sendAllEvents } from "../analytics/analytics";
-import { readingReport } from "../analytics/appAnalytics";
+import {
+    checkLocationAnalytics,
+    readingReport,
+    showsLocationCheck,
+    statsId,
+} from "../analytics/appAnalytics";
 import {
     arrivals,
     downloads,
@@ -9,27 +14,34 @@ import {
     lostBooks,
     pageData,
     reader,
+    readerScreen,
     wifiReceiver,
 } from "../host/services";
 import * as Linking from "expo-linking";
 import * as MailComposer from "expo-mail-composer";
-import { deleteBookOrShelf } from "../models/BookCollection";
+import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
+import { sdCardBooks } from "../storage/sdCard";
 import { sharing } from "../storage/sharing";
+import { Platform } from "react-native";
+import { appCapabilities } from "../util/appCapabilities";
 import { appVersion } from "../util/appVersion";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
 import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
+import { pages } from "../util/appOriginModule";
 import { bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
-type HostHandlers = Pick<Handlers, "showBookList" | "showToast" | "setHandlesBack">;
+type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
 
-/** Sends the open book's reading report, and marks no book open. */
+/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
 function closeBook() {
     readingReport.bookClosed();
+    readerScreen.bookClosed();
     reader.open = false;
 }
 
@@ -66,15 +78,35 @@ export function bridgeHandlers(
         stopWifiReceive: wifiReceiver.stop,
         getOldBloomFolder: lostBooks.getOldBloomFolder,
         takeFirstRunOffer: lostBooks.takeFirstRunOffer,
-        importLostBooks: lostBooks.importLostBooks,
+        // Once the app may read the `Bloom` folder, the Stats ID in its deviceId.json is read, as the existing Bloom
+        // Reader reads it once the folder is granted, whichever request granted it. The page does not wait for it.
+        importLostBooks: async (params) => {
+            const result = await lostBooks.importLostBooks(params);
+            if (result.outcome === "searched")
+                statsId.get().catch((e) => console.warn("Could not read the Stats ID.", e));
+            return result;
+        },
         getPageData: async ({ bookId }) => ({ pageData: await pageData.get(bookPathFor(bookId)) }),
         storePageData: async ({ bookId, key, value }) => pageData.store(bookPathFor(bookId), key, value),
         trackEvent: ({ event, params }) => readingReport.send(event, params),
         updateReadingReport: ({ event, params }) => readingReport.updateProgress(event, params),
         bookClosed: closeBook,
+        setBookOrientation: (properties) => readerScreen.bookProperties(properties),
+        setNavBarShowing: ({ showing }) => readerScreen.navBar(showing),
+        closeKeyboard: async () => {
+            await bloomReaderAndroid?.hideKeyboard();
+        },
         getBookCollection: () => frontendCollection(getCollection()),
-        getAppVersion: () => ({ version: appVersion() }),
+        getSdCardOffer: sdCardBooks.getOffer,
+        // The collection's listeners send the frontend the collection with the card's books.
+        showBooksOnSdCard: () => sdCardBooks.showBooks(syncCollectionAndFetch),
+        getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
+        getStatsId: async () => ({ statsId: (await statsId.get()) ?? null }),
+        setStatsId: (id) => statsId.set(id),
+        takeStatsFolderRequest: () => statsId.takeFolderRequest(),
+        showsLocationCheck: () => ({ shown: showsLocationCheck() }),
+        checkLocationAnalytics: () => checkLocationAnalytics(),
         // As in the existing Bloom Reader, a link that no app can open does nothing.
         openExternally: async ({ url }) => {
             try {
@@ -86,7 +118,7 @@ export function bridgeHandlers(
         getThumbnail: async ({ bookId }) => {
             const thumbPath = findBook(bookId)?.thumbPath;
             if (!thumbPath) throw new Error("The book has no thumbnail.");
-            return { url: await BookStorage.thumbnailUrl(thumbPath) };
+            return { url: pages.thumbnailUrl(thumbPath) ?? (await BookStorage.thumbnailUrl(thumbPath)) };
         },
         // The collection's listeners send the frontend the collection without the book.
         deleteBook: async ({ bookId }) => {
@@ -129,11 +161,9 @@ export function bridgeHandlers(
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
             readingReport.bookOpened();
+            readerScreen.bookOpened();
             reader.open = true;
-            // When it didn't have the file:// protocol, it generated "network error"
-            return {
-                url: `${unzippedBookFolder}/${encodeURIComponent(htmFilename)}`,
-            };
+            return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
         },
     };
 }

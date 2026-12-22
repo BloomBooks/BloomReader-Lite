@@ -75,7 +75,11 @@ const NeedNewerWebView: FunctionComponent = () => {
                     )
                 }
             >
-                {intl.formatMessage({ id: "need_newer_webview" })}
+                {intl.formatMessage(
+                    { id: "need_newer_webview" },
+                    // As in the existing Bloom Reader, the whole text opens the Play Store, and its link shows as one.
+                    { a: (chunks) => <Text style={styles.link}>{chunks}</Text> }
+                )}
             </Text>
             <View style={[styles.space, styles.centered]}>
                 <Button
@@ -112,6 +116,11 @@ const styles = StyleSheet.create({
         fontSize: 18,
         padding: 12,
         textAlign: "center",
+    },
+    // The existing Bloom Reader's setLinkTextColor, and Android's underline for a link.
+    link: {
+        color: "#0000EE",
+        textDecorationLine: "underline",
     },
     probe: {
         position: "absolute",

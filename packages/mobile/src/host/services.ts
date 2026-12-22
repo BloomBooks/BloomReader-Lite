@@ -2,36 +2,28 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "@shared/books/arrivals";
 import { sendEvent } from "@shared/bridge/server";
 import { createPageDataStore } from "@shared/reader/pageData";
+import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { Locations } from "../constants/Locations";
+import { createReaderScreen } from "../reader/readerScreen";
 import { createDownloadService } from "../storage/downloads";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "../storage/wifiReceive";
+import { writeToErrorLog } from "../util/ErrorLog";
 
 /**
  * The native host's services, one of each for the app's life, as `sharing` is. Each is made by a `create…(device)`
- * factory, so that a desktop or browser backend can make the same service with a device of its own. None needs React;
- * WebviewHost, which does, uses `watchDownloading`.
+ * factory, so that a desktop or browser backend can make the same service with a device of its own. None needs React.
  */
 
 /** Carries the bridge's messages to and from the book list's page. WebviewHost gives it the WebView. */
 export const transport = createWebViewHostTransport();
 
-const downloadWatchers = new Set<(downloading: boolean) => void>();
-
-/** Calls `watcher` with whether any download runs, each time the downloads change. Returns a function that stops it. */
-export function watchDownloading(watcher: (downloading: boolean) => void): () => void {
-    downloadWatchers.add(watcher);
-    return () => downloadWatchers.delete(watcher);
-}
-
 /** The downloads from Bloom Library. */
-export const downloads = createDownloadService((params) => {
-    sendEvent(transport, "downloadsChanged", params);
-    const downloading = params.downloads.titles.length > 0;
-    downloadWatchers.forEach((watcher) => watcher(downloading));
-});
+export const downloads = createDownloadService((params) =>
+    sendEvent(transport, "downloadsChanged", params)
+);
 
 /** Adds the files that other apps send and that the user picks. */
 export const fileOpener = createFileOpener();
@@ -50,8 +42,17 @@ export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiti
 /** What the activities in each book keep for their pages, such as a quiz's answers. */
 export const pageData = createPageDataStore(AsyncStorage, Locations.BooksFolder);
 
+/** Shows a short message in the book list, where the existing Bloom Reader shows a toast. */
+export const showMessage = (text: string) => sendEvent(transport, "showMessage", { text });
+
+/** Logs the console errors of the book's frames, and shows a message for those of its activities. */
+export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, showMessage });
+
 /**
  * Whether a book is open in Bloom Player's frame, from openBook until bookClosed. WebviewHost opens a link that leaves
  * the page in the device's browser while one is.
  */
 export const reader = { open: false };
+
+/** How the screen behaves while a book is open: its orientation and system bars. */
+export const readerScreen = createReaderScreen();

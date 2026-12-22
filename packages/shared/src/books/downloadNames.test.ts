@@ -3,7 +3,11 @@ import { downloadFileName, isShelfDownload, titleFromFileName } from "./download
 
 test.each([
     ["https://s3.amazonaws.com/bloomharvest/abc/My+Book.bloompub", "My+Book"],
-    ["https://example.org/books/Caf%C3%A9.bloompub?version=2", "Caf%C3%A9"],
+    ["https://example.org/books/Caf%C3%A9.bloompub?version=2", "Café"],
+    ["https://example.org/books/My%20Book.bloompub", "My Book"],
+    ["https://example.org/books/100%25%20sure%23.bloompub", "100% sure#"],
+    ["https://example.org/books/folder%2FInside.bloompub", "Inside"],
+    ["https://example.org/books/Bad%E0.bloompub", ""],
     ["https://example.org/a/Old.Book.bloomd", "Old.Book"],
     ["https://example.org/a/NoExtension", "NoExtension"],
     ["https://example.org/a/", ""],
@@ -15,7 +19,7 @@ test.each([
 test.each([
     ["My+Book", "My Book"],
     ["Bɔ++++kuu", "Bɔ kuu"],
-    ["Caf%C3%A9", "Café"],
+    ["Café", "Café"],
     ["100%+sure", "100% sure"],
 ])("the title of %j is %j", (name, title) => {
     expect(titleFromFileName(name)).toBe(title);

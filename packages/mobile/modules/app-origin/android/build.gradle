@@ -1,0 +1,33 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.apporigin'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.apporigin"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // The request and console hooks that the app's patch adds (patches/react-native-webview@14.0.1.patch).
+  implementation project(':react-native-webview')
+  // The WebView clients extend React Native classes, and the app's WebView is found by React Native's nativeID tag.
+  implementation 'com.facebook.react:react-android'
+  testImplementation 'junit:junit:4.13.2'
+}
+
+// The Andika fonts go into the module's assets, under fonts/Andika/, from which AppOriginModule serves them to Bloom
+// Player. iOS copies the same files from assets/fonts/Andika as the app starts (src/reader/hostFonts.ts).
+def generatedAssets = layout.buildDirectory.dir("generated/app-origin-assets").get().asFile
+def copyFonts = tasks.register("copyAndikaFontsToAssets", Sync) {
+  from(file("${projectDir}/../../../assets/fonts/Andika")) { include "*.ttf" }
+  into(new File(generatedAssets, "fonts/Andika"))
+}
+android.sourceSets.main.assets.srcDir(generatedAssets)
+tasks.named("preBuild") { dependsOn(copyFonts) }
