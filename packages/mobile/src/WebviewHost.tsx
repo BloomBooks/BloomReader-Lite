@@ -146,6 +146,12 @@ export const WebviewHost: FunctionComponent = () => {
         });
         return () => subscription.remove();
     });
+    // An effect, because the system runs the downloads, outside React. As the app starts, it follows again the downloads
+    // that ran on while it was not running; the book list hears of them once it listens (see the contract's
+    // `listenToDownloads`). While the app runs, it follows each download that it starts to its end.
+    useMountEffect(() => {
+        downloads.resume().catch((e) => console.warn("Could not follow the downloads that ran on.", e));
+    });
     // An effect, because the arrivals wait outside React: a book found in the Bloom folder while Bloom Library covers
     // the book list is announced once the list shows (see holdBloomFolderBook).
     useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
@@ -197,6 +203,7 @@ export const WebviewHost: FunctionComponent = () => {
         (webView: WebView<object> | null) => {
             webviewRef.current = webView;
             transport.setWebView(webView);
+            if (!webView) downloads.pageGone();
         },
         [webviewRef]
     );

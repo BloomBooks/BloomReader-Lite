@@ -17,8 +17,10 @@ import { checkBookFile, checkShelfFile } from "./BookStorage";
 import { fileIn } from "./openFiles";
 import { BookDownloader, createBookDownloader, DownloadCallbacks } from "./downloadBook";
 
+type DownloadsChanged = BackendEventParams<"downloadsChanged">;
+
 /** Sends the contract's `downloadsChanged` event to the frontend. */
-export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged">) => void;
+export type EmitDownloadsChanged = (params: DownloadsChanged) => void;
 
 /** What the download service needs from the device. Tests give it a fake. */
 export type DownloadDevice = {
@@ -29,7 +31,7 @@ export type DownloadDevice = {
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
     /** Downloads the file to the path given, in the system (see createBookDownloader). */
     download: BookDownloader["download"];
-    /** The downloads that the system ran on while the app was not following them (see createBookDownloader). */
+    /** The downloads that the system ran on, or that failed, while the app was not following them (see createBookDownloader). */
     resume: BookDownloader["resume"];
     /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
     check: (path: string, kind: "book" | "shelf") => Promise<void>;
@@ -75,12 +77,24 @@ type Target = { title: string; kind: "book" | "shelf"; filePath: string };
  * starts, as bytes arrive and as it ends. A download that does not finish, or that is not a book or shelf that the app
  * can read, leaves no file behind and any earlier copy as it was (see createBookDownloader). The system runs each
  * download, so it goes on while the app is not running, and `resume` follows it again.
+ *
+ * The events wait until the page listens (see `listen`), because the page hears nothing that is sent before then.
  */
 export function createDownloadService(
     emit: EmitDownloadsChanged,
     { pathFor, download, resume: findDownloads, check, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
+    /** The events that wait until the page listens, or undefined while it listens. */
+    let held: DownloadsChanged[] | undefined = [];
+
+    function send(params: DownloadsChanged): void {
+        if (!held) return emit(params);
+        // Of the events that end no download, only the newest says anything that the page needs.
+        const last = held.at(-1);
+        if (last && !last.added && !last.failed) held.pop();
+        held.push(params);
+    }
 
     const downloads = (): Downloads => {
         const all = [...running];
@@ -116,7 +130,7 @@ export function createDownloadService(
     ): Promise<void> {
         const entry: Running = { title, progress: 0, cancelled: false };
         running.add(entry);
-        emit({ downloads: downloads() });
+        send({ downloads: downloads() });
 
         let item: BookOrShelf | undefined;
         try {
@@ -130,7 +144,7 @@ export function createDownloadService(
                         // The bar shows whole percents, so a smaller step is not worth a message.
                         if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
                         entry.progress = progress;
-                        emit({ downloads: downloads() });
+                        send({ downloads: downloads() });
                     },
                     onTaskCreated: (task) => {
                         entry.task = task;
@@ -153,9 +167,9 @@ export function createDownloadService(
             }
         }
 
-        if (item) emit({ downloads: downloads(), added: item });
-        else if (entry.cancelled) emit({ downloads: downloads() });
-        else emit({ downloads: downloads(), failed: true });
+        if (item) send({ downloads: downloads(), added: item });
+        else if (entry.cancelled) send({ downloads: downloads() });
+        else send({ downloads: downloads(), failed: true });
     }
 
     /**
@@ -166,7 +180,7 @@ export function createDownloadService(
         const target = targetFor(url);
         if (!target) {
             console.warn(`[downloads] ${url} names no file.`);
-            emit({ downloads: downloads(), failed: true });
+            send({ downloads: downloads(), failed: true });
             return;
         }
         await follow(url, target, sourcePage, (callbacks) =>
@@ -176,9 +190,9 @@ export function createDownloadService(
 
     /**
      * Follows the downloads that the system ran on while the app was not following them, as the existing Bloom Reader
-     * does each time its screen comes back: one that still runs shows in the progress bar, and one that ended while the
-     * app was not running is added now. A download that this run of the app already follows is not followed twice.
-     * It returns once it has found them, without waiting for them to end.
+     * does each time its screen comes back: one that still runs shows in the progress bar, one that ended while the
+     * app was not running is added now, and one that failed meanwhile says so. A download that this run of the app
+     * already follows is not followed twice. It returns once it has found them, without waiting for them to end.
      */
     async function resume(): Promise<void> {
         for (const found of await findDownloads()) {
@@ -191,6 +205,18 @@ export function createDownloadService(
         }
     }
 
+    /** The page listens: it gets what waited for it (see the contract's `listenToDownloads`), then each event as it happens. */
+    function listen(): void {
+        const waiting = held?.length ? held : [{ downloads: downloads() }];
+        held = undefined;
+        waiting.forEach(emit);
+    }
+
+    /** The page is gone, so the events wait for the next one to listen. */
+    function pageGone(): void {
+        held ??= [];
+    }
+
     /** Stops every download that is running. */
     function cancelAll(): void {
         for (const entry of running) {
@@ -199,7 +225,7 @@ export function createDownloadService(
         }
     }
 
-    return { start, resume, cancelAll };
+    return { start, resume, listen, pageGone, cancelAll };
 }
 
 export type DownloadService = ReturnType<typeof createDownloadService>;

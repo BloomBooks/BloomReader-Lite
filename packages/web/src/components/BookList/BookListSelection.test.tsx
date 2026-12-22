@@ -23,7 +23,7 @@ vi.mock("../../api/backend", () => ({
             openBook,
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            resumeDownloads: async () => {},
+            listenToDownloads: async () => {},
             deleteBook,
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),

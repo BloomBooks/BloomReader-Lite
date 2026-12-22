@@ -9,16 +9,15 @@ import { englishMessages } from "../../l10n/messages";
 import { DownloadBar } from "./DownloadBar";
 import { DOWNLOAD_FAILED_MS } from "./downloadStrip";
 
-const { listeners, cancelDownloads, resumeDownloads, showBookList, setDownloadStripShown } = vi.hoisted(() => ({
+const { listeners, cancelDownloads, showBookList, setDownloadStripShown } = vi.hoisted(() => ({
     listeners: new Map<string, (params: unknown) => void>(),
     cancelDownloads: vi.fn(async () => {}),
-    resumeDownloads: vi.fn(async () => {}),
     showBookList: vi.fn(async () => {}),
     setDownloadStripShown: vi.fn(async (_params: { shown: boolean }) => {}),
 }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
-        methods: { cancelDownloads, resumeDownloads, showBookList, setDownloadStripShown },
+        methods: { cancelDownloads, showBookList, setDownloadStripShown },
         on: (event: string, listener: (params: unknown) => void) => {
             listeners.set(event, listener);
             return () => listeners.delete(event);
@@ -44,7 +43,7 @@ const none: Downloads = { titles: [], progress: 0 };
 beforeEach(() => {
     vi.useFakeTimers();
     listeners.clear();
-    [cancelDownloads, resumeDownloads, showBookList, setDownloadStripShown, onReadNow].forEach((fn) =>
+    [cancelDownloads, showBookList, setDownloadStripShown, onReadNow].forEach((fn) =>
         fn.mockClear()
     );
     container = document.createElement("div");
@@ -186,14 +185,4 @@ test("a download that is cancelled takes the strip away, with no complete bar, e
     expect(cancelDownloads).toHaveBeenCalledOnce();
     send(none);
     expect(container.innerHTML).toBe("");
-});
-
-test("the strip asks for the downloads that ran on while the app was not following them once it listens for downloads, and shows them", async () => {
-    resumeDownloads.mockImplementationOnce(async () => {
-        // The backend sends a download that it found as it answers, which the strip must already hear.
-        listeners.get("downloadsChanged")!({ downloads: { titles: ["Spider"], progress: 0.4 } });
-    });
-    await showBar();
-    expect(resumeDownloads).toHaveBeenCalledOnce();
-    expect(text()).toBe("Downloading Spider");
 });

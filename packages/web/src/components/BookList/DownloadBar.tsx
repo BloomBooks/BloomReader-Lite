@@ -33,15 +33,11 @@ export const DownloadBar: FunctionComponent<{
     const { downloads, ready, notice } = state;
     const shown = stripShown(state);
 
-    // An effect, because the downloads run in the backend, outside React. Once the strip listens, it asks for the
-    // downloads that ran on while the app was not following them, which it could not hear of before.
-    useMountEffect(() => {
-        const stopListening = backend().on("downloadsChanged", (params) =>
-            dispatch({ type: "downloadsChanged", params })
-        );
-        backend().methods.resumeDownloads().catch(warn("Could not follow the downloads that ran on."));
-        return stopListening;
-    });
+    // An effect, because the downloads run in the backend, outside React. BookList tells the backend once the strip
+    // listens (see the contract's `listenToDownloads`).
+    useMountEffect(() =>
+        backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params }))
+    );
     // While a book covers the strip, a download's message shows in the snackbar over the book in its place.
     const shownOverBook = useEffectEvent((shown: Notice) => {
         if (reading) showMessage(noticeText(intl, shown));

@@ -183,6 +183,16 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         }
     }
 
+    /** The transfer of a download that failed while the app was not following it, which the system then forgets. */
+    function failedWhileAway(id: string): Transfer {
+        d.forget(id).catch((e) => console.warn(`[downloads] Could not forget ${id}.`, e));
+        return {
+            done: Promise.reject(new Error("The download failed while the app was not running.")),
+            onProgress: () => {},
+            cancel: () => {},
+        };
+    }
+
     /** Downloads a book in the system, and puts it at `request.bookPath` (see `follow`). */
     async function download(request: DownloadRequest, callbacks: DownloadCallbacks): Promise<void> {
         const id = `bl-${Date.now()}-${++downloadCount}`;
@@ -204,8 +214,9 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     /**
      * The downloads that the system still runs, or that ended while the app was not following them, and the files that
      * arrived whole but were not put in place before the app stopped; but not one that this run of the app already
-     * follows. It forgets those that failed, as the existing Bloom Reader ignores them. It deletes everything else in the
-     * downloads folder, which a download left that will not end.
+     * follows. One that failed meanwhile ends in failure as it is followed, and the system forgets it; the existing Bloom
+     * Reader ignores such a download. It deletes everything else in the downloads folder, which a download left that
+     * will not end.
      */
     async function resume(): Promise<FoundDownload[]> {
         d.ensureFolder(Locations.DownloadsFolder);
@@ -221,12 +232,9 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         };
         for (const { id, url, state } of await d.list()) {
             if (following.has(id)) continue;
-            if (state !== "failed") {
-                claim(id, { url, sourcePage: readNote(id)?.sourcePage }, () => d.attach(id));
-                continue;
-            }
-            console.warn(`[downloads] A download (${id}) failed while the app was not running.`);
-            d.forget(id).catch((e) => console.warn(`[downloads] Could not forget ${id}.`, e));
+            claim(id, { url, sourcePage: readNote(id)?.sourcePage }, () =>
+                state === "failed" ? failedWhileAway(id) : d.attach(id)
+            );
         }
         for (const name of d.entryNames(Locations.DownloadsFolder)) {
             if (following.has(name)) continue;

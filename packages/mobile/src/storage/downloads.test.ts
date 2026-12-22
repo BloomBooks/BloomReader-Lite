@@ -102,6 +102,9 @@ beforeEach(() => {
         add,
     };
     service = createDownloadService(emit, device);
+    // The page listens from the start, except in the tests of what waits for it.
+    service.listen();
+    events.length = 0;
 });
 
 function shelf(shelfPath: string): Shelf {
@@ -318,6 +321,59 @@ test("a download that the device cannot even start sends that it failed and leav
             throw new Error("The disk is full");
         },
     });
+    throwing.listen();
     await throwing.start("https://example.org/b/Spider.bloompub");
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
+});
+
+test("until the page listens, the events wait; then it hears each download that ended and the downloads as they are, not each step", async () => {
+    const late = createDownloadService((params) => void events.push(params), device);
+    const spider = late.start("https://example.org/b/Spider.bloompub");
+    running[0].progress(30, 100);
+    running[0].finish();
+    await spider;
+    void late.start("https://example.org/b/Moon.bloompub");
+    running[1].progress(40, 100);
+    expect(events).toEqual([]);
+
+    late.listen();
+    expect(events).toEqual([
+        { downloads: { titles: [], progress: 0 }, added: book("file:///books/Spider.bloompub") },
+        { downloads: { titles: ["Moon"], progress: 0.4 } },
+    ]);
+    running[1].progress(50, 100);
+    expect(events.at(-1)).toEqual({ downloads: { titles: ["Moon"], progress: 0.5 } });
+});
+
+test("a page that listens when nothing waited hears the downloads as they are", () => {
+    service.listen();
+    expect(events).toEqual([{ downloads: { titles: [], progress: 0 } }]);
+});
+
+test("once the page is gone, the events wait for the next page to listen", async () => {
+    const spider = service.start("https://example.org/b/Spider.bloompub");
+    events.length = 0;
+    service.pageGone();
+    running[0].finish();
+    await spider;
+    expect(events).toEqual([]);
+    service.listen();
+    expect(events).toEqual([
+        { downloads: { titles: [], progress: 0 }, added: book("file:///books/Spider.bloompub") },
+    ]);
+});
+
+test("a download that failed while the app was not running sends that it failed once it is followed", async () => {
+    found = [
+        {
+            url: "https://example.org/b/Spider.bloompub",
+            follow: async () => {
+                throw new Error("The download failed while the app was not running.");
+            },
+        },
+    ];
+    await service.resume();
+    await settle();
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
+    expect(add).not.toHaveBeenCalled();
 });

@@ -279,10 +279,15 @@ test("a download whose note is lost is still found, without a page", async () =>
     expect((await downloader.resume()).map(({ sourcePage }) => sourcePage)).toEqual([undefined]);
 });
 
-test("a download that failed while the app was not running is forgotten and not followed", async () => {
+test("a download that failed while the app was not running is found, fails as it is followed, and is forgotten, leaving the earlier copy of the book as it was", async () => {
     fromEarlierRun("bl-1", "https://bloomlibrary.org/book/1").fail();
-    expect(await downloader.resume()).toEqual([]);
+    const found = await downloader.resume();
+    expect(found.map(({ url, sourcePage }) => ({ url, sourcePage }))).toEqual([
+        { url, sourcePage: "https://bloomlibrary.org/book/1" },
+    ]);
+    await expect(found[0].follow(bookPath, callbacks())).rejects.toThrow();
     expect(forgotten).toEqual(["bl-1"]);
+    expect([...files]).toEqual([[bookPath, "the old book"]]);
     expect(leftInDownloads()).toEqual([]);
 });
 

@@ -72,7 +72,7 @@ export function bridgeHandlers(
     return {
         ...hostMethods,
         cancelDownloads: downloads.cancelAll,
-        resumeDownloads: downloads.resume,
+        listenToDownloads: downloads.listen,
         takeArrivals: arrivals.take,
         openFileFromDevice: fileOpener.pickAndImport,
         startWifiReceive: wifiReceiver.start,

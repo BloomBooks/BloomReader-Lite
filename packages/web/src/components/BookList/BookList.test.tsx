@@ -17,6 +17,7 @@ const {
     getBookCollection,
     openBook,
     takeArrivals,
+    listenToDownloads,
     openFileFromDevice,
     setHandlesBack,
     showBookListRequest,
@@ -29,6 +30,7 @@ const {
     getBookCollection: vi.fn(),
     openBook: vi.fn(),
     takeArrivals: vi.fn(),
+    listenToDownloads: vi.fn(async () => {}),
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showBookListRequest: vi.fn(async () => {}),
@@ -57,7 +59,7 @@ vi.mock("../../api/backend", () => ({
             showsLocationCheck: async () => ({ shown: false }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            resumeDownloads: async () => {},
+            listenToDownloads,
             showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,
@@ -119,6 +121,7 @@ beforeEach(async () => {
     vi.stubGlobal("scrollTo", scrollTo);
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
     takeArrivals.mockReset().mockResolvedValue([]);
+    listenToDownloads.mockClear();
     openBook.mockReset();
     setHandlesBack.mockClear();
     Object.values(reading).forEach((method) => method.mockClear());
@@ -177,6 +180,21 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
     // The backend sends the collection again whenever the book list shows. That does not scroll the list again.
     send("collectionChanged", collection(moon, spider));
     expect(scrollTo).toHaveBeenCalledOnce();
+});
+
+test("the list tells the backend that it listens for downloads once the strip and the highlight both listen, so both hear what the backend held back", async () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    listenToDownloads.mockClear().mockImplementationOnce(async () => {
+        // A book that the system downloaded while the app was not running, which the backend sends as it is told.
+        send("downloadsChanged", { added: spider, downloads: noDownloads });
+    });
+    await showBookList();
+    expect(listenToDownloads).toHaveBeenCalledOnce();
+    expect(downloadStrip()).toContain("Spider added or updated");
+    expect(play).toHaveBeenCalledOnce();
+    send("collectionChanged", collection(moon, spider));
+    expect(highlighted("book-2")).toBe(true);
 });
 
 test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", () => {
