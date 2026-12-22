@@ -60,7 +60,8 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
         >
             {/* Until the thumbnail comes, and for a book without one, the Bloom icon, as in the existing Bloom Reader. */}
             {thumbnailUrl ? (
-                <img src={thumbnailUrl} css={styles.thumbnail} />
+                // Decorative: the title is beside it. Without alt, a screen reader reads the file's name.
+                <img src={thumbnailUrl} alt="" css={styles.thumbnail} />
             ) : (
                 <LocalFloristOutlinedIcon
                     data-testid="no-thumbnail-icon"

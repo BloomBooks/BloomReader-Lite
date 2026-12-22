@@ -11,6 +11,14 @@ export function decodeIfEncoded(text: string): string {
     }
 }
 
+/**
+ * The name of the file at a path or URL, decoded. A content:// URI holds the file's whole path as one encoded segment,
+ * such as `1DE5-2C02%3ABloomExternal%2FMoon.bloompub`.
+ */
+export function decodedFileName(path: string): string {
+    return nameFromPath(decodeIfEncoded(path));
+}
+
 export function isBookFile(filePath: string): boolean {
     const lower = filePath.toLowerCase();
     return lower.endsWith(".bloomd") || lower.endsWith(".bloompub");

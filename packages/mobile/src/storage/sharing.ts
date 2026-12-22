@@ -1,6 +1,6 @@
 import { serialQueue } from "bloom-reader-shared/util/serialQueue";
 import { FileSource, packBundle } from "bloom-reader-shared/books/bundle";
-import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
+import { decodedFileName } from "bloom-reader-shared/util/FileUtil";
 import { File, FileMode } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Share } from "react-native";
@@ -106,7 +106,7 @@ export function createSharing(d: ShareDevice = device) {
         async shareBook(bookPath: string, dialogTitle: string): Promise<void> {
             let path = bookPath;
             if (bookPath.startsWith("content:")) {
-                path = shareFilePath(fileName(bookPath));
+                path = shareFilePath(decodedFileName(bookPath));
                 try {
                     await d.copy(bookPath, path);
                 } catch (e) {
@@ -154,7 +154,7 @@ export function createSharing(d: ShareDevice = device) {
         // A bundle cancelled while it waited for the one before writes nothing.
         if (run.cancelled) return { cancelled: true };
         const entries = paths.map((path) => ({
-            name: fileName(path),
+            name: decodedFileName(path),
             size: d.size(path),
             open: () => d.open(path),
         }));
@@ -181,11 +181,6 @@ export function createSharing(d: ShareDevice = device) {
         showShareSheet(bundlePath, "application/zip", dialogTitle);
         return { cancelled: false };
     }
-}
-
-/** The name of the file at a path. A content:// URI holds the file's whole path as one encoded segment. */
-function fileName(path: string): string {
-    return nameFromPath(decodeIfEncoded(path));
 }
 
 /** A device name with the characters that a file name cannot hold replaced, as a user may type any name. */

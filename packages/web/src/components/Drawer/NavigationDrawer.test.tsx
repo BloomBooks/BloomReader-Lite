@@ -285,7 +285,7 @@ describe("header", () => {
         expect(getAppVersion).toHaveBeenCalledOnce();
     });
 
-    test("bloomlibrary.org opens in the device's browser", async () => {
+    test("bloomlibrary.org opens in the device's browser and closes the drawer", async () => {
         await openDrawer();
         const link = [...drawer().querySelectorAll("a")].find(
             (a) => a.textContent === "bloomlibrary.org"
@@ -294,5 +294,6 @@ describe("header", () => {
         expect(openExternally.mock.calls).toEqual([
             [{ url: "https://bloomlibrary.org" }],
         ]);
+        await until(() => !drawerOpen());
     });
 });

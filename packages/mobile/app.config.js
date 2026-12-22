@@ -43,7 +43,12 @@ export default {
         intentFilters: getSentFileIntentFilters(),
         // react-native-blob-util asks for this for its downloads without a notification. The app's downloads show the
         // DownloadManager's notification, as the existing Bloom Reader's do, so the app does not need it.
-        blockedPermissions: ["android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"],
+        // Expo's template asks for SYSTEM_ALERT_WINDOW in every build, but only React Native's developer tools use it. The
+        // debug build's own manifest still asks for it.
+        blockedPermissions: [
+            "android.permission.DOWNLOAD_WITHOUT_NOTIFICATION",
+            "android.permission.SYSTEM_ALERT_WINDOW",
+        ],
 
         // ENHANCE: Create the adaptive icon. See instructions here: https://docs.expo.dev/develop/user-interface/app-icons/#android. It's not hard.
         // "adaptiveIcon": {
@@ -63,8 +68,10 @@ export default {
         "./plugins/withShortObjectPaths",
         // Adds the AppDelegate method with which iOS hands the app a download that ended while it was not running.
         "react-native-blob-util",
-        "./plugins/withActivityRecreated",
+        "./plugins/withActivityStart",
         "./plugins/withLegacyStorage",
+        // Dark navigation buttons, because the app is white behind them.
+        ["expo-navigation-bar", { style: "dark" }],
         [
             "expo-splash-screen",
             {

@@ -8,7 +8,7 @@ import {
     recursiveListForShelf,
     tagsOf,
 } from "../models/BookOrShelf";
-import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
+import { decodedFileName, decodeIfEncoded } from "../util/FileUtil";
 import { bookTitle } from "./bookMeta";
 import { naturalCompare } from "./naturalCompare";
 
@@ -229,10 +229,7 @@ export function shelfForFrontend(shelf: StoredShelf): Shelf {
     return {
         id: shelf.id,
         label: shelf.label,
-        name: decodeIfEncoded(nameFromPath(shelf.filepath)).replace(
-            /\.bloomshelf$/i,
-            ""
-        ),
+        name: decodedFileName(shelf.filepath).replace(/\.bloomshelf$/i, ""),
         color: shelf.color,
         tags: tagsOf(shelf.tags),
         title: shelf.title,

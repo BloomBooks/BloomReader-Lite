@@ -9,6 +9,7 @@ let device: {
     fileSent: ReturnType<typeof vi.fn<(arrival: Arrival) => void>>;
     showBookList: ReturnType<typeof vi.fn<() => void>>;
     activityRecreated: () => boolean;
+    takeSentUrls: () => string[] | undefined;
     storage: RemovableKeyValueStorage;
 };
 
@@ -19,6 +20,7 @@ beforeEach(() => {
         fileSent: vi.fn(),
         showBookList: vi.fn(),
         activityRecreated: () => false,
+        takeSentUrls: () => undefined,
         storage: {
             getItem: async (key) => stored.get(key) ?? null,
             setItem: async (key, value) => void stored.set(key, value),
@@ -74,6 +76,36 @@ test("a file sent while the app runs brings the book list to the front, and is a
     expect(device.showBookList).toHaveBeenCalledOnce();
     expect(device.importFile.mock.calls).toEqual([["file:///sdcard/Download/Moon.bloompub"]]);
     expect(device.fileSent.mock.calls).toEqual([[added]]);
+});
+
+test("a file sent after Android ended the app, which comes before the app listens, is added in place of the one before it", async () => {
+    await createSentFiles(device).appStarted("content://chat/1");
+    device.importFile.mockClear();
+    // Android recreates the activity with the first file, and then gives it the new one.
+    device.activityRecreated = () => true;
+    const sent = ["content://chat/2"];
+    device.takeSentUrls = () => sent.splice(0);
+    const files = createSentFiles(device);
+    await files.appStarted("content://chat/1");
+    await files.received();
+    expect(device.showBookList).toHaveBeenCalledOnce();
+    expect(device.importFile.mock.calls).toEqual([["content://chat/2"]]);
+
+    // An event of the same file, which the app has taken already, does not add it again.
+    await files.received("content://chat/2");
+    expect(device.importFile).toHaveBeenCalledOnce();
+});
+
+test("two files that wait for the app are added one at a time, in the order that they came", async () => {
+    device.takeSentUrls = () => ["content://chat/1", "content://chat/2"];
+    let endFirst!: (arrival: Arrival) => void;
+    device.importFile.mockReturnValueOnce(new Promise((resolve) => (endFirst = resolve)));
+    const received = createSentFiles(device).received();
+    await vi.waitFor(() => expect(device.importFile).toHaveBeenCalled());
+    expect(device.importFile.mock.calls).toEqual([["content://chat/1"]]);
+    endFirst(added);
+    await received;
+    expect(device.importFile.mock.calls).toEqual([["content://chat/1"], ["content://chat/2"]]);
 });
 
 test.each([null, "exp+bloom-reader://expo-development-client/?url=x"])(

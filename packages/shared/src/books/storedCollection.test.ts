@@ -226,6 +226,19 @@ describe("collectionForFrontend", () => {
         expect(frontend.shelves.map((s) => s.readInPlace)).toEqual([true, undefined]);
     });
 
+    test("names an untitled book, and a shelf, on an SD card by its file, without the card's id and folders", () => {
+        const sd = "content://com.android.externalstorage.documents/tree/1DE5-2C02%3ABloomExternal/document/";
+        const { books, shelves } = collectionForFrontend(
+            {
+                books: [book(`${sd}1DE5-2C02%3ABloomExternal%2FMy%20books%2FThe%20Moon.bloompub`, { title: "" })],
+                shelves: [shelf("s1", { filepath: `${sd}1DE5-2C02%3ABloomExternal%2FWild%20animals.bloomshelf` })],
+            },
+            (b) => b.filepath
+        );
+        expect(books[0].title).toBe("The Moon");
+        expect(shelves[0].name).toBe("Wild animals");
+    });
+
     test("keeps two books with the same title, or with the same file name in different folders, in the order of their paths", () => {
         const collection = {
             books: [

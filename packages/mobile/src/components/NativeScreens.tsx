@@ -6,7 +6,7 @@ import { nativeIntl } from "../l10n/nativeIntl";
 import { restartApp } from "../util/restartApp";
 import { haveCurrentWebView } from "../util/webViewVersion";
 
-// These screens show where the book list's WebView cannot: their text is drawn by React Native.
+// These screens show where a WebView cannot: their text is drawn by React Native.
 
 /** Says that the app could not start, in place of the book list. */
 export const StartupFailed: FunctionComponent = () => {
@@ -18,6 +18,18 @@ export const StartupFailed: FunctionComponent = () => {
                 {intl.formatMessage({ id: "app.startup.failed" })}
             </Text>
             <View style={styles.space} />
+        </View>
+    );
+};
+
+/** Says that Bloom Library could not be loaded, over its WebView and under its bar, whose Back still works. */
+export const LibraryUnavailable: FunctionComponent = () => {
+    const intl = useMemo(() => nativeIntl(), []);
+    return (
+        <View style={[StyleSheet.absoluteFill, styles.screen, styles.centered]}>
+            <Text style={styles.text}>
+                {intl.formatMessage({ id: "app.library.offline" })}
+            </Text>
         </View>
     );
 };

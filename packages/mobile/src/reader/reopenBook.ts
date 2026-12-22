@@ -46,16 +46,22 @@ export function createBookReopener(device: BookReopenerDevice) {
     // The path of the book that the page reopened after the system ended the page before it, while it is open. iOS
     // does not say whether a page crashed, so a book whose page ends again is not reopened again, lest it end every page.
     let reopenedPath: string | undefined;
-    let startTaken = false;
+    // How many times a book has opened or closed, or the page has asked for the book of the run before. That book is only
+    // for the first of these, and none is wanted once a book opens or closes while `take` waits for the storage: the user
+    // has tapped another book, or another app has sent a file.
+    let changes = 0;
     return {
         /** Keeps the book that has just opened, and the shelves open under it. */
         opened(book: BookToReopen): Promise<void> {
+            changes++;
             current = book;
             if (book.path !== reopenedPath) reopenedPath = undefined;
             return device.storage.setItem(OPEN_BOOK_KEY, JSON.stringify(book));
         },
         /** Forgets the book that has just closed. */
         closed(): Promise<void> {
+            changes++;
+            afterPageEnd = undefined;
             current = undefined;
             reopenedPath = undefined;
             return device.storage.removeItem(OPEN_BOOK_KEY);
@@ -73,25 +79,28 @@ export function createBookReopener(device: BookReopenerDevice) {
         },
         /**
          * The book to open again: once after each end of the page process, the book that was open then; and once per
-         * run of the app, the book that was open when the process ended, if Android recreated the activity. Undefined
-         * otherwise, and when the book file is gone. Forgets the book either way.
+         * run of the app, before any other book opens or closes, the book that was open when the process ended, if
+         * Android recreated the activity. Undefined otherwise, and when the book file is gone. Forgets the book either
+         * way.
          */
         async take(): Promise<BookToReopen | undefined> {
             if (afterPageEnd) {
                 const book = afterPageEnd;
                 afterPageEnd = undefined;
+                const before = changes;
                 await device.storage.removeItem(OPEN_BOOK_KEY);
-                if (!device.exists(book.path)) return undefined;
+                if (changes !== before || !device.exists(book.path)) return undefined;
                 reopenedPath = book.path;
                 return book;
             }
-            if (startTaken) return undefined;
-            startTaken = true;
+            if (changes > 0) return undefined;
+            const before = ++changes;
             const stored = await device.storage.getItem(OPEN_BOOK_KEY);
-            if (stored === null) return undefined;
+            // A book that opened meanwhile is the one stored now.
+            if (stored === null || changes !== before) return undefined;
             await device.storage.removeItem(OPEN_BOOK_KEY);
             const book = parseStored(stored);
-            return book && device.activityRecreated() && device.exists(book.path) ? book : undefined;
+            return book && changes === before && device.activityRecreated() && device.exists(book.path) ? book : undefined;
         },
     };
 }

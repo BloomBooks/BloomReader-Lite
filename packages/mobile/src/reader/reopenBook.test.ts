@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import { createBookReopener, OPEN_BOOK_KEY } from "./reopenBook";
 
 const MOON = { path: "/books/Moon.bloompub", shelfIds: ["animals", "cats"] };
@@ -45,6 +45,45 @@ test("a book that was closed before the process ended is not opened again", asyn
     await reopener.opened(MOON);
     await reopener.closed();
     expect(await createBookReopener(device).take()).toBeUndefined();
+});
+
+describe("while the page's question is being answered", () => {
+    const SUN = { path: "/books/Sun.bloompub", shelfIds: [] };
+    async function recreated() {
+        const before = fakeDevice(false);
+        await createBookReopener(before).opened(MOON);
+        const device = fakeDevice(true, before.stored);
+        return { device, reopener: createBookReopener(device) };
+    }
+
+    test("a book that the user opens takes the place of the one that was open, and is kept", async () => {
+        const { device, reopener } = await recreated();
+        const taken = reopener.take();
+        await reopener.opened(SUN);
+        expect(await taken).toBeUndefined();
+        expect(JSON.parse(device.stored.get(OPEN_BOOK_KEY)!)).toEqual(SUN);
+    });
+
+    test("a file that another app sends, which closes the book, keeps it from opening again", async () => {
+        const { reopener } = await recreated();
+        const taken = reopener.take();
+        await reopener.closed();
+        expect(await taken).toBeUndefined();
+    });
+});
+
+test("a file that another app sends before the page asks keeps the book from opening again", async () => {
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    const afterStart = createBookReopener(fakeDevice(true, before.stored));
+    void afterStart.closed();
+    expect(await afterStart.take()).toBeUndefined();
+
+    const afterPageEnd = createBookReopener(fakeDevice(false, new Map([])));
+    await afterPageEnd.opened(MOON);
+    await afterPageEnd.pageEnded(false);
+    void afterPageEnd.closed();
+    expect(await afterPageEnd.take()).toBeUndefined();
 });
 
 test("a second take in the same run opens nothing, though a book has opened since", async () => {

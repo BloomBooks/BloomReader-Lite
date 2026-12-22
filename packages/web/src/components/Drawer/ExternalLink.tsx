@@ -9,8 +9,9 @@ import { warn } from "../../api/warn";
  */
 export const ExternalLink: FunctionComponent<{
     url: string;
+    onOpened?: () => void;
     children: ReactNode;
-}> = ({ url, children }) => (
+}> = ({ url, onOpened, children }) => (
     <Link
         href={url}
         onClick={(e) => {
@@ -18,6 +19,7 @@ export const ExternalLink: FunctionComponent<{
             backend()
                 .methods.openExternally({ url })
                 .catch(warn(`Could not open ${url}.`));
+            onOpened?.();
         }}
     >
         {children}

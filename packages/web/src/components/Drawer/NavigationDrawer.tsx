@@ -79,8 +79,8 @@ interface DrawerItem {
  * lines about the reading stats and the Stats ID on a backend that sends no analytics; until the backend has said which
  * it has, they are left out too.
  *
- * It closes when the user taps outside it, swipes it away, presses Android's Back button or chooses an item. Back also
- * closes the dialog that an item opened.
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button, chooses an item or opens
+ * the header's link. Back also closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
@@ -266,13 +266,15 @@ export const NavigationDrawer: FunctionComponent<{
                 ModalProps={{ keepMounted: false }}
                 sx={{
                     "& .MuiDrawer-paper": {
-                        // Android's DrawerLayout leaves at least 64dp of the screen uncovered.
-                        width: "min(350px, calc(100% - 64px))",
+                        // Android's DrawerLayout leaves at least 64dp of the screen uncovered. Not CSS min(), which
+                        // Android System WebView has only from Chrome 79.
+                        width: "calc(100% - 64px)",
+                        maxWidth: 350,
                         color: Color.primaryDark,
                     },
                 }}
             >
-                <DrawerHeader versionText={versionText} />
+                <DrawerHeader versionText={versionText} onLinkOpened={onClose} />
                 <List>{itemsJsx(getBooks)}</List>
                 <Divider />
                 <List>{itemsJsx(about)}</List>
