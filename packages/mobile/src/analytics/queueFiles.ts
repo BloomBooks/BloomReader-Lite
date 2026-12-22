@@ -28,15 +28,22 @@ export type QueueFilesDevice = {
  * is saved to its file, which removes it from AsyncStorage.
  *
  * A queue is written whole beside its file, then renamed over it, so that an app that stops while it saves keeps the
- * queue as it was, or, when it stopped after the old file went, the new one.
+ * queue as it was, or, when it stopped after the old file went, the new one. A queue is JSON, so a new file that the
+ * app stopped while it wrote, which is not, is passed over.
  */
 export function createQueueFiles(d: QueueFilesDevice = queueFilesDevice): KeyValueStorage {
     // The queues read from AsyncStorage, which leave it once they are saved to their files.
     const fromEarlier = new Set<string>();
     return {
         getItem: async (key) => {
-            const text = (await d.read(key)) ?? (await d.read(written(key)));
+            const text = await d.read(key);
             if (text !== null) return text;
+            const saved = await d.read(written(key));
+            if (saved !== null && isJson(saved)) {
+                // Renamed into place now, so that the next save, which writes the new file again, cannot lose it.
+                await d.replace(written(key), key);
+                return saved;
+            }
             const earlier = await d.earlier.getItem(key);
             if (earlier !== null) fromEarlier.add(key);
             return earlier;
@@ -48,6 +55,15 @@ export function createQueueFiles(d: QueueFilesDevice = queueFilesDevice): KeyVal
             await d.earlier.removeItem(key);
         },
     };
+}
+
+function isJson(text: string): boolean {
+    try {
+        JSON.parse(text);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 /** The name under which a queue is written before it takes the place of its file. */

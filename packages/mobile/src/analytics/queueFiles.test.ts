@@ -78,11 +78,23 @@ test("a queue whose save stopped after the old file went, before the new one too
     const queue = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
     await queue.add(event(1));
     // As on Android, where the move deletes the file that it replaces before it renames.
+    const replace = device.replace;
     device.replace = async (_from, to) => {
         files.delete(to);
         throw new Error("The app stopped.");
     };
     await queue.add(event(2)).catch(() => {});
+
+    device.replace = replace;
+    const nextRun = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
+    expect(await nextRun.size()).toBe(2);
+    // In place, so that the next save cannot lose it.
+    expect([...files.keys()]).toEqual(["queue"]);
+});
+
+test("a first save that stopped while it wrote leaves the queue that an earlier build kept in AsyncStorage to be read", async () => {
+    earlier.set("queue", JSON.stringify([event(1), event(2)]));
+    files.set("queue.new", '[{"messageId":"m1","ev');
 
     const nextRun = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
     expect(await nextRun.size()).toBe(2);
