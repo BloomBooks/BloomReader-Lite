@@ -62,7 +62,7 @@ The web UI asks the host for everything over what the code calls the bridge. [Th
 
 | Piece          | What it does today                                                                                        | Where its code is          |
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
-| Shared web UI  | draws everything except Bloom Library's bar and the system's own dialogs; never sees a file path          | `packages/web`             |
+| Shared web UI  | draws everything except Bloom Library's bar, the few screens for when a page cannot load, and the system's own dialogs; never sees a file path | `packages/web`             |
 | Shared rules   | say what the UI and a host may ask each other, and how a book, a shelf and a bundle are read              | `packages/shared`          |
 | Bloom Player   | shows the open book, in the same way on every platform                                                    | the `bloom-player` package |
 | Mobile host    | does the native work on Android and iOS; Kotlin modules add what only Android has, such as WiFi           | `packages/mobile`          |
@@ -210,7 +210,7 @@ The share sheet hands the file to the app that the reader chooses, such as a cha
 | What is shared      | Works on                | Worth knowing                                                                                                                              |
 | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Books and shelves   | Android; untried on iOS | A book on an SD card is copied first, because the share sheet takes only the app's own files.                                              |
-| The app itself      | Android                 | "Share Bloom Reader app" sends the installed app as a file, or a link to its store page. The file fails on an install from Google Play.    |
+| The app itself      | Android                 | "Share Bloom Reader app" sends the installed app as a file, or a link to the existing Bloom Reader's page on Google Play. The file fails on an install from Google Play. |
 
 ### Reading statistics
 
