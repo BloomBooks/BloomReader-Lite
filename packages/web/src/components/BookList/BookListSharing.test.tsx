@@ -32,6 +32,7 @@ vi.mock("../../api/backend", () => ({
             setDownloadStripShown: async () => {},
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
+            getSdCardOffer: async () => ({ offer: false }),
             takeStatsFolderRequest: async () => ({ ask: false }),
             getStatsId: async () => ({ statsId: null }),
             showsLocationCheck: async () => ({ shown: false }),

@@ -201,6 +201,17 @@ describe("isUpToDate", () => {
 });
 
 describe("collectionForFrontend", () => {
+    test("marks the books and shelves that are read in place, and no others", () => {
+        const sd = "content://com.android.externalstorage.documents/tree/1DE5-2C02%3ABloomExternal/document/";
+        const collection = {
+            books: [book(`${sd}1DE5-2C02%3ABloomExternal%2FMoon.bloompub`), book("file:///Books/Sun.bloompub")],
+            shelves: [shelf("s1", { filepath: `${sd}1DE5-2C02%3ABloomExternal%2Fs1.bloomshelf` }), shelf("s2")],
+        };
+        const frontend = collectionForFrontend(collection, (b) => b.filepath, (path) => path.startsWith(sd));
+        expect(frontend.books.map((b) => b.readInPlace)).toEqual([true, undefined]);
+        expect(frontend.shelves.map((s) => s.readInPlace)).toEqual([true, undefined]);
+    });
+
     test("keeps two books with the same title, or with the same file name in different folders", () => {
         const collection = {
             books: [

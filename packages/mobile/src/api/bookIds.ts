@@ -4,6 +4,7 @@ import {
     StoredCollection,
 } from "@shared/books/storedCollection";
 import type { BookCollection } from "@shared/models/BookCollection";
+import { isReadInPlace } from "../storage/sdCard";
 
 // The app's book ids, for as long as it runs.
 const bookIds = createBookIds();
@@ -11,11 +12,9 @@ const bookIds = createBookIds();
 export const bookIdFor = bookIds.idFor;
 export const bookPathFor = bookIds.pathFor;
 
-/** The collection as the frontend sees it. */
+/** The collection as the frontend sees it, with the books and shelves on an SD card marked as read in place. */
 export function frontendCollection(
     collection: StoredCollection
 ): BookCollection {
-    return collectionForFrontend(collection, (book) =>
-        bookIdFor(book.filepath)
-    );
+    return collectionForFrontend(collection, (book) => bookIdFor(book.filepath), (path) => isReadInPlace(path));
 }

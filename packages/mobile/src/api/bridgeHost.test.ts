@@ -39,6 +39,7 @@ const { services, readingReport } = vi.hoisted(() => ({
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
 }));
+vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
 vi.mock("../analytics/appAnalytics", () => ({ readingReport }));
 

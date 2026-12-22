@@ -104,6 +104,21 @@ class BloomReaderAndroidModule : Module() {
       File(File(Environment.getExternalStorageDirectory(), "Bloom"), name).exists()
     }
 
+    // Where the books on a removable SD card are, as the existing Bloom Reader looks for them
+    // (BookCollection.getLocalAndRemovableBooksDirectories): `privateBooksFolder` is the file:// URL of the folder
+    // "Books" in the app's own folder on the card, which the app reads without permission, when it exists; otherwise
+    // `bloomExternalVolume` is the card's volume id, such as "1DE5-2C02", when the card has a folder "BloomExternal"
+    // at its root, which the app reads only through the Storage Access Framework, once the user has chosen it.
+    Function("sdCardBooks") {
+      val appFolders = context.getExternalFilesDirs("")
+      val privateBooks = appFolders.getOrNull(1)?.let { File(it, "Books") }?.takeIf { it.exists() }
+      val removableRoot = if (privateBooks == null) removableStorageRoot(appFolders) else null
+      mapOf(
+        "privateBooksFolder" to privateBooks?.let { Uri.fromFile(it).toString() },
+        "bloomExternalVolume" to removableRoot?.takeIf { File(it, "BloomExternal").exists() }?.name
+      )
+    }
+
     // The name of a file that another app shares through a content:// URI, such as "The Moon.bloompub": the
     // DISPLAY_NAME that the app owning the URI gives, or null when it gives none or refuses to be asked. The URI itself
     // seldom holds the name, and the existing Bloom Reader chooses what to do with a file by the end of its name.
@@ -234,6 +249,25 @@ class BloomReaderAndroidModule : Module() {
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     override fun onProviderEnabled(provider: String) {}
     override fun onProviderDisabled(provider: String) {}
+  }
+
+  // The root of the removable storage, such as /storage/1DE5-2C02, as the existing Bloom Reader finds it
+  // (IOUtilities.removablePublicStorageRoot): the primary shared storage when that is removable, or else the volume of
+  // one of the app's folders that is.
+  private fun removableStorageRoot(appFolders: Array<File?>): File? {
+    @Suppress("DEPRECATION")
+    if (Environment.isExternalStorageRemovable()) return Environment.getExternalStorageDirectory()
+    return appFolders.filterNotNull().firstNotNullOfOrNull { folder ->
+      val androidFolder = folder.path.indexOf("/Android/")
+      if (androidFolder <= 0) return@firstNotNullOfOrNull null
+      File(folder.path.substring(0, androidFolder)).takeIf {
+        try {
+          Environment.isExternalStorageRemovable(it)
+        } catch (e: IllegalArgumentException) {
+          false
+        }
+      }
+    }
   }
 
   private fun locationManager() = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager

@@ -51,6 +51,7 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
             takeFirstRunOffer: async () => ({ offer: false }),
+            getSdCardOffer: async () => ({ offer: false }),
             takeStatsFolderRequest: async () => ({ ask: false }),
             getStatsId: async () => ({ statsId: null }),
             showsLocationCheck: async () => ({ shown: false }),

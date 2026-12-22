@@ -41,6 +41,7 @@ vi.mock("../../api/backend", () => ({
             sendReadingStats: async () => ({ allSent: true }),
             getOldBloomFolder,
             takeFirstRunOffer,
+            getSdCardOffer: async () => ({ offer: false }),
             takeStatsFolderRequest,
             getStatsId,
             showsLocationCheck: async () => ({ shown: false }),

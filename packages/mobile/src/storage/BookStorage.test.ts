@@ -1,8 +1,12 @@
 import { expect, test, vi } from "vite-plus/test";
 
-const { copies, unzipped, extracted, deleted, texts, listings, brokenZips } = vi.hoisted(() => ({
+const { copies, unzipped, unzippedAssets, extracted, deleted, texts, listings, brokenZips, sdFiles } = vi.hoisted(() => ({
     copies: [] as string[],
     unzipped: [] as string[],
+    // The content:// files unzipped through Android's content resolver.
+    unzippedAssets: [] as string[],
+    // The book and shelf files on an SD card.
+    sdFiles: [] as string[],
     extracted: [] as string[],
     deleted: [] as string[],
     texts: new Map<string, string>(),
@@ -46,6 +50,9 @@ vi.mock("expo-file-system", () => {
         delete() {
             deleted.push(this.uri);
         }
+        get exists() {
+            return listings.has(this.uri);
+        }
         list() {
             return (listings.get(this.uri) ?? []).map((name) =>
                 name.endsWith("/") ? new Directory(this.uri, name.slice(0, -1)) : new File(this.uri, name)
@@ -76,15 +83,23 @@ vi.mock("react-native-zip-archive", () => ({
         // Like react-native-zip-archive, gives the folder as a path, not a URL.
         return to.replace(/^file:\/\//, "");
     },
+    unzipAssets: async (from: string, to: string) => {
+        unzippedAssets.push(from);
+        extracted.push(to);
+        return to.replace(/^file:\/\//, "");
+    },
 }));
+vi.mock("./sdCard", () => ({ sdCardBooks: { files: () => sdFiles } }));
 
 const {
     checkBookFile,
     deleteBooksAndShelves,
+    getBookFolderFiles,
     importBookFile,
     importShelfFile,
     OPEN_BOOK_DIR,
     safeOpenBookForReading,
+    thumbnailName,
     thumbnailUrl,
 } = await import(
     "./BookStorage"
@@ -168,4 +183,33 @@ test("a book that fails partway through unzipping leaves none of its files in th
     brokenZips.add(book);
     await expect(importBookFile(book)).rejects.toThrow("damaged");
     expect(deleted).toContain("file:///cache/Damaged.bloompub_FILES/");
+});
+
+const SD_BOOK =
+    "content://com.android.externalstorage.documents/tree/1DE5-2C02%3ABloomExternal/document/1DE5-2C02%3ABloomExternal%2FBirds%2FThe%20Owl.bloompub";
+
+test("a book on an SD card is unzipped from where it lies, through its content:// URI, without a copy", async () => {
+    copies.length = 0;
+    await safeOpenBookForReading(SD_BOOK);
+    expect(unzippedAssets).toContain(SD_BOOK);
+    expect(copies).toEqual([]);
+});
+
+test("a book on an SD card is read into a folder of the cache whose name has no percent signs", async () => {
+    extracted.length = 0;
+    await importBookFile(SD_BOOK).catch(() => {});
+    expect(extracted).toHaveLength(1);
+    expect(extracted[0]).toMatch(/^file:\/\/\/cache\/[^%/]+\/$/);
+});
+
+test("the thumbnail of a book on an SD card is named without folders or percent signs", () => {
+    expect(thumbnailName(SD_BOOK)).toMatch(/^[\w.-]+$/);
+    expect(thumbnailName(SD_BOOK)).toContain("The_Owl.bloompub");
+});
+
+test("the books folder's files come first, then the SD card's", async () => {
+    listings.set("file:///documents/Books", ["Moon.bloompub", "notes.txt"]);
+    sdFiles.push(SD_BOOK);
+    await expect(getBookFolderFiles()).resolves.toEqual(["file:///documents/Books/Moon.bloompub", SD_BOOK]);
+    sdFiles.length = 0;
 });

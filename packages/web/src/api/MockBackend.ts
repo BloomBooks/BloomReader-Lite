@@ -163,6 +163,9 @@ const mockHandlers: Handlers = {
     setNavBarShowing: () => {},
     // A computer has no on-screen keyboard to close.
     closeKeyboard: () => {},
+    // A computer's browser has no SD card for the mock backend to offer.
+    getSdCardOffer: () => ({ offer: false }),
+    showBooksOnSdCard: () => ({ offer: false }),
 };
 
 function mockBookFolder(bookId: string): URL {

@@ -16,6 +16,7 @@ import {
 import type { BookMeta } from "@shared/books/bookMeta";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
+import { isReadInPlace } from "../storage/sdCard";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile, safeUnlink } from "../util/FileUtil";
 
@@ -74,12 +75,16 @@ export function importShelfToCollection(filepath: string): Promise<StoredShelf> 
     });
 }
 
+/**
+ * Deletes a book, or a shelf and what is on it. The books and shelves that are read in place, on an SD card, stay, as
+ * the existing Bloom Reader deletes nothing outside its own folder.
+ */
 export function deleteBookOrShelf(
     bookOrShelf: StoredBookOrShelf
 ): Promise<StoredCollection> {
     return changeCollection(async () => {
         const collection = await getBookCollection();
-        const toDelete = itemsToDelete(bookOrShelf, collection);
+        const toDelete = itemsToDelete(bookOrShelf, collection).filter((item) => !isReadInPlace(item.filepath));
         BookStorage.deleteBooksAndShelves(toDelete);
         const remaining = withoutItems(collection, toDelete);
         await writeCollection(remaining);

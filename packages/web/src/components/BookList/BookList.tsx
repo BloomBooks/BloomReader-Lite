@@ -25,6 +25,7 @@ import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
+import { SdCardRow } from "./SdCardRow";
 import { StatsFolderRequest } from "./StatsFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
@@ -286,9 +287,10 @@ export const BookList: FunctionComponent = () => {
                             endSelection();
                             share(selectedItems);
                         }}
-                        // As in the existing Bloom Reader, Delete is offered only while one item is selected.
+                        // As in the existing Bloom Reader, Delete is offered only while one item is selected, and not for
+                        // one on an SD card.
                         onDelete={
-                            selectedItem
+                            selectedItem && !selectedItem.readInPlace
                                 ? () => setItemToDelete(selectedItem)
                                 : undefined
                         }
@@ -304,6 +306,8 @@ export const BookList: FunctionComponent = () => {
                         onLostBooks={showLostBooks}
                     />
                 )}
+                {/* As in the existing Bloom Reader, first in the list, and at the top level only. */}
+                {!currentShelf && <SdCardRow />}
                 {booksJsx}
                 <div
                     css={css`

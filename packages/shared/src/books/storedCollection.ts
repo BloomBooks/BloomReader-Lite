@@ -184,17 +184,18 @@ export function isUpToDate(
 
 /**
  * The collection as the frontend sees it: no paths, and each book named by the id that `bookId` gives it. Two books
- * with the same title both appear, as in the existing Bloom Reader.
+ * with the same title both appear, as in the existing Bloom Reader. The items whose files `readInPlace` picks are
+ * marked `readInPlace`.
  */
 export function collectionForFrontend(
     collection: StoredCollection,
-    bookId: (book: StoredBook) => string
+    bookId: (book: StoredBook) => string,
+    readInPlace: (filepath: string) => boolean = () => false
 ): BookCollection {
+    const marked = <T>(item: T, filepath: string): T => (readInPlace(filepath) ? { ...item, readInPlace: true } : item);
     return {
-        books: collection.books.map((book) =>
-            bookForFrontend(book, bookId(book))
-        ),
-        shelves: collection.shelves.map(shelfForFrontend),
+        books: collection.books.map((book) => marked(bookForFrontend(book, bookId(book)), book.filepath)),
+        shelves: collection.shelves.map((shelf) => marked(shelfForFrontend(shelf), shelf.filepath)),
     };
 }
 

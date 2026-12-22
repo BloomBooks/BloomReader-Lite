@@ -18,6 +18,11 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     oldBloomFolderExists(): boolean;
     /** Whether a file in the "Bloom" folder can be seen without permission to read the folder. */
     oldBloomFolderFileExists(name: string): boolean;
+    /**
+     * Where the books on a removable SD card are: the file:// URL of the folder "Books" in the app's own folder there,
+     * or else the card's volume id when it has a folder "BloomExternal" at its root (see storage/sdCard.ts).
+     */
+    sdCardBooks(): { privateBooksFolder: string | null; bloomExternalVolume: string | null };
     /** The name that the app owning a content:// URI gives its file, or null when it gives none. */
     displayName(uri: string): string | null;
     /** Whether the device's location service is on. */

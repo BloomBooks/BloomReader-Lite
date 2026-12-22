@@ -68,6 +68,8 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         setBookOrientation: async () => {},
         setNavBarShowing: async () => {},
         closeKeyboard: async () => {},
+        getSdCardOffer: async () => ({ offer: false }),
+        showBooksOnSdCard: async () => ({ offer: false }),
         ...overrides,
     };
 }

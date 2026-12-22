@@ -15,7 +15,8 @@ import {
 } from "@shared/books/storedCollection";
 import { nameFromPath } from "@shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
-import { unzip } from "react-native-zip-archive";
+import { decodeIfEncoded } from "@shared/util/FileUtil";
+import { unzip, unzipAssets } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
 import {
     ensureFolder,
@@ -27,6 +28,7 @@ import {
     safeUnlink,
 } from "../util/FileUtil";
 import { Path } from "../util/Path";
+import { sdCardBooks } from "./sdCard";
 
 const PRIVATE_BOOKS_DIR = Locations.BooksFolder;
 const THUMBS_DIR = Locations.ThumbsFolder;
@@ -91,17 +93,28 @@ export async function importShelfFile(filepath: string): Promise<StoredShelf> {
 }
 
 /**
- * The book and shelf files in the app's books folder. Each is the URL that the folder's listing gives it. The books in
- * the existing Bloom Reader's `Bloom` folder come in through the search for lost books (storage/lostBooks.ts).
+ * The book and shelf files in the app's books folder, and those on an SD card, which are read where they lie
+ * (storage/sdCard.ts). Each is the URL that its folder's listing gives it. The books in the existing Bloom Reader's
+ * `Bloom` folder come in through the search for lost books (storage/lostBooks.ts).
  */
 export async function getBookFolderFiles(): Promise<string[]> {
     const dir = new Directory(PRIVATE_BOOKS_DIR);
-    if (!dir.exists) return [];
-    return dir
-        .list()
-        .filter((entry) => entry instanceof File)
-        .map((entry) => entry.uri)
-        .filter((uri) => isBookFile(uri) || isShelfFile(uri));
+    const own = dir.exists
+        ? dir
+              .list()
+              .filter((entry) => entry instanceof File)
+              .map((entry) => entry.uri)
+              .filter((uri) => isBookFile(uri) || isShelfFile(uri))
+        : [];
+    return [...own, ...sdCardBooks.files()];
+}
+
+/**
+ * Unzips a book file into a folder. A content:// file, such as a book on an SD card that the Storage Access Framework
+ * lets the app read, is read through Android's content resolver, which `unzipAssets` uses for such a URI.
+ */
+function unzipBook(bookFilePath: string, folder: string): Promise<string> {
+    return bookFilePath.startsWith("content://") ? unzipAssets(bookFilePath, folder) : unzip(bookFilePath, folder);
 }
 
 /**
@@ -115,7 +128,7 @@ export async function openBookForReading(
     safeUnlink(OPEN_BOOK_DIR);
 
     //console.log(`starting unzip from ${bookFilePath}\nto ${OPEN_BOOK_DIR}`);
-    return unzip(bookFilePath, OPEN_BOOK_DIR);
+    return unzipBook(bookFilePath, OPEN_BOOK_DIR);
 }
 
 let tempFileCount = 0;
@@ -123,13 +136,14 @@ let tempFileCount = 0;
 /**
  * Calls `readBook` with a path to the book that has no percent signs. react-native-zip-archive throws an error when it is
  * given a percent-encoded URL, even a valid one, so such a book is copied to a temporary file that is deleted afterwards.
- * A book can be opened while a downloaded one is imported, so each copy has a file of its own.
+ * A book can be opened while a downloaded one is imported, so each copy has a file of its own. A content:// URI is
+ * read through Android's content resolver, which takes it as it is.
  */
 async function withPathWithoutPercent<T>(
     bookFilePath: string,
     readBook: (path: string) => Promise<T>
 ): Promise<T> {
-    if (!bookFilePath.includes("%")) return readBook(bookFilePath);
+    if (!bookFilePath.includes("%") || bookFilePath.startsWith("content://")) return readBook(bookFilePath);
 
     const tempPath = Path.join(Locations.CacheFolder, `temp-${++tempFileCount}.bloompub`);
     await new File(bookFilePath).copy(new File(tempPath), { overwrite: true });
@@ -190,17 +204,21 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     safeUnlink(OPEN_BOOK_DIR);
 }
 
-/** Unzips a book into `outPath`, or by default into a folder in the cache named for the book's file. */
+/**
+ * Unzips a book into `outPath`, or by default into a folder in the cache named for the book's file. A content:// URI,
+ * whose name is percent-encoded, gets a folder of its own named without it.
+ */
 function extractBookToTmp(inPath: string, outPath?: string): Promise<string> {
-    return withPathWithoutPercent(inPath, (path) =>
-        unzipTo(path, outPath ?? Path.join(Locations.CacheFolder, `${nameFromPath(path)}_FILES/`))
-    );
+    return withPathWithoutPercent(inPath, (path) => {
+        const name = path.startsWith("content://") ? `content-${++tempFileCount}` : nameFromPath(path);
+        return unzipTo(path, outPath ?? Path.join(Locations.CacheFolder, `${name}_FILES/`));
+    });
 }
 
 async function unzipTo(inPath: string, outPath: string): Promise<string> {
     safeUnlink(outPath);
     try {
-        return "file://" + (await unzip(inPath, outPath));
+        return "file://" + (await unzipBook(inPath, outPath));
     } catch (e) {
         // The entries unzipped before the one that failed.
         safeUnlink(outPath);
@@ -220,11 +238,18 @@ async function saveThumbnail(
         ensureFolder(THUMBS_DIR);
         const extension = thumbFilename.slice(thumbFilename.lastIndexOf("."));
         const inPath = tmpBookPath + "/" + thumbFilename;
-        const outPath =
-            THUMBS_DIR +
-            "/" +
-            nameifyPath(bookFilePath).replace(/\.\w+$/, extension);
+        const outPath = THUMBS_DIR + "/" + thumbnailName(bookFilePath).replace(/\.\w+$/, extension);
         await new File(inPath).move(new File(outPath), { overwrite: true });
         return outPath;
     }
+}
+
+/**
+ * The name of a book's cached thumbnail, made from the book's path. A content:// URI is decoded, and every character
+ * that is not plainly safe in a file's name becomes "_", because its encoded "/" and ":" would otherwise name folders.
+ */
+export function thumbnailName(bookFilePath: string): string {
+    return bookFilePath.startsWith("content://")
+        ? decodeIfEncoded(bookFilePath).replace(/[^\w.-]+/g, "_")
+        : nameifyPath(bookFilePath);
 }

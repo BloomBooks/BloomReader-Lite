@@ -3,6 +3,7 @@ import type { DownloadProgress, DownloadTask } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
+vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
 vi.mock("../models/BookCollection", () => ({
     importBookToCollection: () => {},

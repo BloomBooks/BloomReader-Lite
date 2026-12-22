@@ -19,9 +19,10 @@ import {
 } from "../host/services";
 import * as Linking from "expo-linking";
 import * as MailComposer from "expo-mail-composer";
-import { deleteBookOrShelf } from "../models/BookCollection";
+import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
+import { sdCardBooks } from "../storage/sdCard";
 import { sharing } from "../storage/sharing";
 import { Platform } from "react-native";
 import { appCapabilities } from "../util/appCapabilities";
@@ -89,6 +90,9 @@ export function bridgeHandlers(
             await bloomReaderAndroid?.hideKeyboard();
         },
         getBookCollection: () => frontendCollection(getCollection()),
+        getSdCardOffer: sdCardBooks.getOffer,
+        // The collection's listeners send the frontend the collection with the card's books.
+        showBooksOnSdCard: () => sdCardBooks.showBooks(syncCollectionAndFetch),
         getAppVersion: () => ({ version: appVersion(), ...appCapabilities(Platform.OS) }),
         sendReadingStats: async () => ({ allSent: await sendAllEvents() }),
         getStatsId: async () => ({ statsId: (await statsId.get()) ?? null }),

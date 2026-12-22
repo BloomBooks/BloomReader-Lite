@@ -437,6 +437,27 @@ export const contract = {
             result: z.void(),
         },
 
+        // Serving the book (BL-17544): the books on an SD card.
+        /**
+         * Whether the book list shows the existing Bloom Reader's "Show Books on SD Card" row: true when a removable SD
+         * card has a folder "BloomExternal" at its root that the app may not read yet. A backend without SD cards says
+         * false.
+         */
+        getSdCardOffer: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+        },
+        /**
+         * The row's tap, after its dialog: shows the system's folder picker at the card's "BloomExternal" folder, and,
+         * once the user has chosen it, lists the books in it, which stay where they are. Gives whether the row still
+         * shows, which it does when the user chose no folder or another one. Waits for the user.
+         */
+        showBooksOnSdCard: {
+            params: z.void(),
+            result: z.object({ offer: z.boolean() }),
+            timeoutMs: 60 * 60_000,
+        },
+
         // ---- Analytics: the Stats ID and the location (BL-17544) ----
 
         /**

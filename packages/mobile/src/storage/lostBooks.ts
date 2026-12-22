@@ -57,6 +57,16 @@ function isPickerCancelled(error: unknown): boolean {
     );
 }
 
+/** Shows the system's folder picker at a folder, and gives the URI of the folder picked, or undefined for none. */
+export async function pickFolder(initialUri: string): Promise<string | undefined> {
+    try {
+        return (await Directory.pickDirectoryAsync(initialUri)).uri;
+    } catch (e) {
+        if (isPickerCancelled(e)) return undefined;
+        throw e;
+    }
+}
+
 export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>): LostBooksDevice => ({
     oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
     // Without the user's permission, Android answers that the folder is not there.
@@ -67,14 +77,7 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
             return false;
         }
     },
-    pickFolder: async (initialUri) => {
-        try {
-            return (await Directory.pickDirectoryAsync(initialUri)).uri;
-        } catch (e) {
-            if (isPickerCancelled(e)) return undefined;
-            throw e;
-        }
-    },
+    pickFolder,
     list: (folderUri) => {
         const entries = new Directory(folderUri).list();
         return {
