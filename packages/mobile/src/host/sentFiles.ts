@@ -1,5 +1,6 @@
 import type { Arrival } from "bloom-reader-shared/bridge/contract";
 import type { RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
 
 /** The key under which the app keeps the URL of the file that started it, once that file's import has ended. */
 export const START_FILE_DONE_KEY = "bloomreader.startFileDone";
@@ -39,11 +40,12 @@ export type SentFilesDevice = {
  * each for the book list.
  */
 export function createSentFiles(d: SentFilesDevice) {
+    // One at a time, so that of two copies of a book, each import sees whether the other has saved a newer one.
+    const oneAtATime = serialQueue();
     const add = (url: string) =>
-        d
-            .importFile(url)
-            .then(d.fileSent)
-            .catch((e) => console.warn("Could not add a file that another app sent.", e));
+        oneAtATime(() => d.importFile(url).then(d.fileSent)).catch((e) =>
+            console.warn("Could not add a file that another app sent.", e)
+        );
     // As in the existing Bloom Reader, the book list comes to the front.
     const receive = async (url: string): Promise<void> => {
         if (!isSentFile(url)) return;

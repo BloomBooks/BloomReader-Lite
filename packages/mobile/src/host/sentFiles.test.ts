@@ -96,6 +96,18 @@ test("a file sent after Android ended the app, which comes before the app listen
     expect(device.importFile).toHaveBeenCalledOnce();
 });
 
+test("two files that wait for the app are added one at a time, in the order that they came", async () => {
+    device.takeSentUrls = () => ["content://chat/1", "content://chat/2"];
+    let endFirst!: (arrival: Arrival) => void;
+    device.importFile.mockReturnValueOnce(new Promise((resolve) => (endFirst = resolve)));
+    const received = createSentFiles(device).received();
+    await vi.waitFor(() => expect(device.importFile).toHaveBeenCalled());
+    expect(device.importFile.mock.calls).toEqual([["content://chat/1"]]);
+    endFirst(added);
+    await received;
+    expect(device.importFile.mock.calls).toEqual([["content://chat/1"], ["content://chat/2"]]);
+});
+
 test.each([null, "exp+bloom-reader://expo-development-client/?url=x"])(
     "a URL that is not a file (%s) changes nothing",
     async (url) => {
