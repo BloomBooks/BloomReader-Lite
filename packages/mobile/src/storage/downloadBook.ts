@@ -101,9 +101,10 @@ export type FoundDownload = {
 /**
  * What a later start of the app needs to know of a download: its URL, and the Bloom Library page that asked for it,
  * which it has no other way to know. The system forgets a download as soon as it hands the app the file, so a file
- * that arrived but was not yet put in place when the app stopped is known only by its folder.
+ * that arrived but was not yet put in place when the app stopped is known only by its folder. `checking` is set while
+ * the book is checked, so that a book whose check stopped the app is not checked again at every start.
  */
-type Note = { url: string; sourcePage?: string };
+type Note = { url: string; sourcePage?: string; checking?: true };
 
 /** The name of a download's note in its folder. */
 const NOTE_NAME = "note.json";
@@ -173,6 +174,8 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
             // Rejects when the connection fails, the download is cancelled, or (on Android only) the server answers with
             // an error status. On iOS the body of such an answer arrives as the file, and only the check refuses it.
             await Promise.race([task.done, cancelled]);
+            const note = readNote(id);
+            if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checking: true }));
             await check(downloadedPath);
             // A cancel while the check ran comes after the download has settled, so only this stops the move.
             if (wasCancelled) throw new Error("Cancelled");
@@ -233,9 +236,11 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
             if (following.has(name)) continue;
             // The system lists a download until it hands the app the file, so a folder that it no longer lists, with a
             // note and a file, holds a file that the system finished with. `follow`'s check refuses one that is not a
-            // whole book, such as the page of an HTTP error on iOS.
+            // whole book, such as the page of an HTTP error on iOS. One whose check had begun is not checked again,
+            // because the check may be what stopped the app, and would then stop it at every start.
             const note = readNote(name);
-            if (note?.url && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
+            if (note?.checking) console.warn(`[downloads] The app stopped while it checked ${name}, which is dropped.`);
+            if (note?.url && !note.checking && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
                 claim(name, { url: note.url, sourcePage: note.sourcePage }, () => arrived);
             else d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
         }
