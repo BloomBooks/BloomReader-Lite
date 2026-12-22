@@ -38,3 +38,19 @@ export function savedFileName(name: string): string {
         ? saved.slice(0, -".bloomd".length) + ".bloompub"
         : saved;
 }
+
+/**
+ * The name of the book that a book file of this name may be a repeated download of, found as the existing Bloom
+ * Reader's FixDuplicate finds it: a browser saves a second download of `Book.bloompub` as `Book (1).bloompub`. The text
+ * before the last "(" loses its last space and everything after that space, and takes `.bloompub`. Undefined for a name
+ * with no "(".
+ */
+export function repeatedDownloadOf(name: string): string | undefined {
+    const index = name.lastIndexOf("(");
+    if (index < 0) return undefined;
+    let base = name.slice(0, index);
+    const lastSpace = base.lastIndexOf(" ");
+    if (lastSpace >= 0) base = base.slice(0, lastSpace);
+    const original = `${base}.bloompub`;
+    return original === name ? undefined : original;
+}

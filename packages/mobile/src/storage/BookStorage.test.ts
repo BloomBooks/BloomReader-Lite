@@ -95,6 +95,7 @@ vi.mock("react-native-zip-archive", () => ({
 vi.mock("./sdCard", () => ({ sdCardBooks: { files: () => sdFiles } }));
 
 const {
+    bookInstanceIdOf,
     checkBookFile,
     deleteBooksAndShelves,
     getBookFolderFiles,
@@ -218,4 +219,17 @@ test("the books folder's files come first, then the SD card's", async () => {
     sdFiles.push(SD_BOOK);
     await expect(getBookFolderFiles()).resolves.toEqual(["file:///documents/Books/Moon.bloompub", SD_BOOK]);
     sdFiles.length = 0;
+});
+
+test("a book's bookInstanceId is read from its meta.json, and is none when the book has none or cannot be unzipped", async () => {
+    const folder = "file:///cache/import/9/id/";
+    texts.set(`${folder}/meta.json`, JSON.stringify({ bookInstanceId: "owl-1" }));
+    await expect(bookInstanceIdOf("file:///documents/Books/Owl.bloompub", folder)).resolves.toBe("owl-1");
+    expect(deleted).toContain(folder);
+
+    texts.delete(`${folder}/meta.json`);
+    await expect(bookInstanceIdOf("file:///documents/Books/Owl.bloompub", folder)).resolves.toBeUndefined();
+
+    brokenZips.add("file:///documents/Books/Broken.bloompub");
+    await expect(bookInstanceIdOf("file:///documents/Books/Broken.bloompub", folder)).resolves.toBeUndefined();
 });

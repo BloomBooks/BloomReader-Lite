@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { openedFileKind, savedFileName } from "./openedFiles";
+import { openedFileKind, repeatedDownloadOf, savedFileName } from "./openedFiles";
 
 describe("openedFileKind", () => {
     test.each([
@@ -36,5 +36,21 @@ describe("savedFileName", () => {
         ["some/folder/animals.bloomshelf", "animals.bloomshelf"],
     ])("%s is saved as %s", (name, saved) => {
         expect(savedFileName(name)).toBe(saved);
+    });
+});
+
+describe("repeatedDownloadOf", () => {
+    test.each([
+        ["The Moon (1).bloompub", "The Moon.bloompub"],
+        ["The Moon (2) (3).bloompub", "The Moon (2).bloompub"],
+        ["Moon(1).bloompub", "Moon.bloompub"],
+        // As in the existing Bloom Reader, the last space goes even when no space comes before the "(".
+        ["The Moon(1).bloompub", "The.bloompub"],
+    ])("of %s is %s, as the existing Bloom Reader's FixDuplicate finds it", (name, original) => {
+        expect(repeatedDownloadOf(name)).toBe(original);
+    });
+
+    test("is none for a name with no (", () => {
+        expect(repeatedDownloadOf("The Moon.bloompub")).toBeUndefined();
     });
 });

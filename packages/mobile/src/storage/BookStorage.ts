@@ -80,6 +80,24 @@ export async function checkBookFile(filepath: string, unzipFolder: string): Prom
     }
 }
 
+/**
+ * The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be unzipped. It unzips
+ * the book into `unzipFolder`, which no other book may use at the same time, and deletes it.
+ */
+export async function bookInstanceIdOf(filepath: string, unzipFolder: string): Promise<string | undefined> {
+    let tmpBookPath: string;
+    try {
+        tmpBookPath = await extractBookToTmp(filepath, unzipFolder);
+    } catch {
+        return undefined;
+    }
+    try {
+        return parseBookMeta(await metaJsonOf(tmpBookPath)).bookInstanceId;
+    } finally {
+        safeUnlink(tmpBookPath);
+    }
+}
+
 /** Throws unless the file is a shelf that importShelfFile can read. */
 export async function checkShelfFile(filepath: string): Promise<void> {
     parseShelfFile(await new File(filepath).text());

@@ -1,5 +1,5 @@
 import { unpackBundle } from "@shared/books/bundle";
-import { openedFileKind, savedFileName } from "@shared/books/openedFiles";
+import { openedFileKind, repeatedDownloadOf, savedFileName } from "@shared/books/openedFiles";
 import type { Arrival, FileImport } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
@@ -10,7 +10,7 @@ import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
-import { checkBookFile, checkShelfFile } from "./BookStorage";
+import { bookInstanceIdOf, checkBookFile, checkShelfFile } from "./BookStorage";
 
 /** What the file opener needs from the device. Tests give it a fake. Paths are file:// URLs. */
 export type ImportDevice = {
@@ -20,6 +20,12 @@ export type ImportDevice = {
     pickFile: () => Promise<string | undefined>;
     /** Makes a new, empty folder for one import's files, outside the books folder. */
     newFolder: () => string;
+    /** When the file at a URI last changed, in milliseconds since 1970, or 0 when the device cannot tell. */
+    modifiedOf: (uri: string) => number;
+    /** The file of a name in the books folder, with when it last changed, or undefined when there is none. */
+    inBooksFolder: (name: string) => { path: string; modified: number } | undefined;
+    /** The `bookInstanceId` in a book's meta.json, or undefined when it has none. It may use a new folder in `folder`. */
+    bookIdOf: (path: string, folder: string) => Promise<string | undefined>;
     /** Copies the file at a URI to a path. */
     copy: (uri: string, toPath: string) => Promise<void>;
     /** Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does. */
@@ -48,6 +54,19 @@ const device: ImportDevice = {
         return picked.canceled ? undefined : picked.result.uri;
     },
     newFolder: () => newCacheFolder("import"),
+    modifiedOf: (uri) => {
+        try {
+            return new File(uri).modificationTime ?? 0;
+        } catch {
+            return 0;
+        }
+    },
+    inBooksFolder: (name) => {
+        const path = fileIn(Locations.BooksFolder, name);
+        const file = new File(path);
+        return file.exists ? { path, modified: file.modificationTime ?? 0 } : undefined;
+    },
+    bookIdOf: (path, folder) => bookInstanceIdOf(path, Path.join(folder, "id/")),
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
     unpackBundle: async (bundlePath, folder) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
@@ -93,8 +112,23 @@ function isOutOfSpace(error: unknown): boolean {
  * or a bundle with any book or shelf that cannot, leaves nothing behind and no copy replaced. A failure after the
  * check, such as a device that fills up while a bundle's books are added, keeps the items added before it. The name
  * of the file chooses what to do with it (see openedFileKind).
+ *
+ * Two more rules of the existing Bloom Reader apply to a single book or shelf, not to a bundle's. A copy in the books
+ * folder that is newer than the file sent stays, and the file is not copied. And a book named as a browser names a
+ * repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub` when both have the same
+ * `bookInstanceId` (see repeatedDownloadOf).
  */
 export function createFileOpener(d: ImportDevice = device) {
+    // The name of the book that the book at `path`, named `name`, repeats as a browser's repeated download, when both
+    // have the same bookInstanceId; otherwise `name`.
+    async function nameToSave(path: string, name: string, folder: string): Promise<string> {
+        const original = repeatedDownloadOf(name);
+        const kept = original && d.inBooksFolder(original);
+        if (!original || !kept) return name;
+        const id = await d.bookIdOf(path, folder);
+        return id && id === (await d.bookIdOf(kept.path, folder)) ? original : name;
+    }
+
     async function importFile(uri: string): Promise<Arrival> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
@@ -105,6 +139,13 @@ export function createFileOpener(d: ImportDevice = device) {
         const folder = d.newFolder();
         try {
             const copy = savedFileName(fileName);
+            if (kind !== "bundle") {
+                const kept = d.inBooksFolder(copy);
+                const sentAt = d.modifiedOf(uri);
+                // The existing Bloom Reader means to keep a newer copy ("We already had this book (or a newer version
+                // of it)"), though its comparison is the other way round.
+                if (kept && sentAt > 0 && kept.modified > sentAt) return { outcome: "added", item: await d.add(kept.path) };
+            }
             const copyPath = fileIn(folder, copy);
             await d.copy(uri, copyPath);
             // The names of the books and shelves in the folder.
@@ -120,8 +161,10 @@ export function createFileOpener(d: ImportDevice = device) {
             }
 
             const items: BookOrShelf[] = [];
+            // A single book may be saved under the name of the book that it repeats.
+            const bookName = kind === "book" ? await nameToSave(copyPath, copy, folder) : undefined;
             for (const name of names) {
-                const saved = await d.moveToBooksFolder(fileIn(folder, name), savedFileName(name));
+                const saved = await d.moveToBooksFolder(fileIn(folder, name), bookName ?? savedFileName(name));
                 items.push(await d.add(saved));
             }
             // A single book or shelf is the only item; a bundle's items are not highlighted.
