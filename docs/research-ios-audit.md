@@ -36,7 +36,15 @@ Bloom Reader (source at commit `1b616ee`, described in `docs/android-reference/`
 1. Reading the code of master, `docs/android-reference/` (with `differences.md` from PR 74's branch
    `BL-17544-differences-doc`), and the research reports on the branches `BL-17544-analytics-research`,
    `BL-17544-app-sharing-research` and `BL-17544-ota-research`.
-2. The iOS Simulator workflow on master: EVIDENCE_SIM_RUN.
+2. The iOS Simulator workflow on master: run [51135400187](https://github.com/BloomBooks/BloomReader-Lite/actions/runs/51135400187)
+   got a machine but hung for an hour at "Install the app in the simulator" and was cancelled, so it ran no script.
+   The retry, [51152807574](https://github.com/BloomBooks/BloomReader-Lite/actions/runs/51152807574), was cancelled
+   after 5 minutes, when another run on master took its place:
+   [51153898382](https://github.com/BloomBooks/BloomReader-Lite/actions/runs/51153898382) was sent to the macos-26
+   fallback, whose job was cancelled after 15 minutes without starting. So the simulator ran nothing on master today,
+   and every "Works" below comes from the iPhone. The last run that passed on master was
+   [50977338635](https://github.com/BloomBooks/BloomReader-Lite/actions/runs/50977338635), earlier on 2026-12-22,
+   before PR 71: the sample book and the download script.
 3. One BrowserStack real iPhone, an iPhone 17 with iOS 26.6, running the alpha `.ipa` that the Local Build workflow
    made from master (run [51135801535](https://github.com/BloomBooks/BloomReader-Lite/actions/runs/51135801535), artifact `BloomReader-ios-alpha`; no EAS cloud build, and the workflow only
    read the stored ad-hoc profile). Three Maestro sessions, 31 device-minutes in all:
@@ -62,7 +70,7 @@ Bloom Reader (source at commit `1b616ee`, described in `docs/android-reference/`
 | Download in the front: progress bar with Cancel, "Book download is complete" with READ NOW, the book in the list with the talking-book icon, the book opens | iPhone, `k1-terminate-a-downloading`, `8-after-download` to `10-downloaded-book-open` |
 | App terminated during a download | iPhone, build `71c4b697`, `s1-terminate-*` |
 | App in the background during a download | iPhone, build `71c4b697`, `s3-home-*` |
-| iOS Simulator workflow | SIM_EVIDENCE |
+| iOS Simulator workflow | No run reached the scripts today (see "How this was checked") |
 
 ## Feature by feature
 
