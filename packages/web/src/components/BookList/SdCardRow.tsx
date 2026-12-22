@@ -9,6 +9,7 @@ import { backend } from "../../api/backend";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { rowStyles } from "./rowStyles";
 
 /**
@@ -73,32 +74,9 @@ export const SdCardRow: FunctionComponent = () => {
                     message={intl.formatMessage({ id: "please_click_use_this_folder" })}
                     onOk={pick}
                 >
-                    <UseThisFolderButton />
+                    <UseThisFolderPicture />
                 </MessageDialog>
             )}
         </>
     );
 };
-
-/**
- * The picture under the dialog's message, of the folder picker's button that the message asks the user to touch: the
- * existing Bloom Reader's ic_use_this_folder, a tilted blue button that says "USE THIS FOLDER", in English as there.
- */
-const UseThisFolderButton: FunctionComponent = () => (
-    <div
-        aria-hidden
-        css={css`
-            margin: 24px auto 8px;
-            width: fit-content;
-            padding: 6px 24px;
-            border-radius: 4px;
-            background: #367bf5;
-            color: white;
-            font-weight: 500;
-            letter-spacing: 0.05em;
-            transform: rotate(-6.4deg);
-        `}
-    >
-        USE THIS FOLDER
-    </div>
-);

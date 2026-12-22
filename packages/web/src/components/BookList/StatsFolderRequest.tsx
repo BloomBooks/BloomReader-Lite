@@ -6,6 +6,7 @@ import { backend } from "../../api/backend";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
 
 /**
  * As the existing Bloom Reader asks at each start when `deviceId.json` is in the `Bloom` folder and the app may not read
@@ -41,6 +42,8 @@ export const StatsFolderRequest: FunctionComponent<{ onLostBooks: (result: LostB
             title={intl.formatMessage({ id: "select_bloom_directory" })}
             message={intl.formatMessage({ id: "request_bloom_permission_device_stats" })}
             onOk={pick}
-        />
+        >
+            <UseThisFolderPicture />
+        </MessageDialog>
     ) : null;
 };

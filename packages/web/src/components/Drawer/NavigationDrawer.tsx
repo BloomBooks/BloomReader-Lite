@@ -30,6 +30,7 @@ import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
@@ -352,7 +353,9 @@ export const NavigationDrawer: FunctionComponent<{
                     title={intl.formatMessage({ id: "select_bloom_directory" })}
                     message={dialog.message}
                     onOk={dismissDialog}
-                />
+                >
+                    <UseThisFolderPicture />
+                </MessageDialog>
             ) : (
                 dialog?.kind === "text" && (
                     <AboutDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />

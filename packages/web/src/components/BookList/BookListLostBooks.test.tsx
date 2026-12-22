@@ -240,6 +240,7 @@ describe("Find lost books", () => {
         await until(() => dialog() !== null);
         expect(dialog()!.textContent).toContain("Select Bloom directory");
         expect(dialog()!.textContent).toContain("To find lost books");
+        expect(dialog()!.textContent).toContain("USE THIS FOLDER");
         await click("OK");
 
         expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
@@ -299,6 +300,7 @@ describe("Receive books via USB", () => {
 
         await until(() => dialog() !== null);
         expect(dialog()!.textContent).toContain("To receive books via USB");
+        expect(dialog()!.textContent).toContain("USE THIS FOLDER");
         await click("OK");
 
         expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
@@ -324,6 +326,7 @@ describe("the request for the Bloom folder, for the analytics' deviceId.json", (
 
         expect(dialog()?.textContent).toContain("Select Bloom directory");
         expect(dialog()?.textContent).toContain("To finish setting up stats reporting");
+        expect(dialog()?.textContent).toContain("USE THIS FOLDER");
         await click("OK");
 
         expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
