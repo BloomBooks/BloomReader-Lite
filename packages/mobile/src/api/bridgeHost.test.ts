@@ -6,9 +6,10 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, whenCollectionSettled, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
+    whenCollectionSettled: vi.fn(async () => {}),
     openURL: vi.fn(async (_url: string) => {}),
     sharing: {
         shareBook: vi.fn((_path: string, _title: string) => {}),
@@ -32,17 +33,18 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
         reader: { open: false },
         readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
-        pageData: {
-            get: vi.fn(async (_path: string): Promise<Record<string, unknown>> => ({})),
-            store: vi.fn(async (_path: string, _key: string, _value: unknown) => {}),
+        bookReopener: {
+            opened: vi.fn(async (_path: string) => {}),
+            closed: vi.fn(async () => {}),
+            take: vi.fn(async (): Promise<string | undefined> => undefined),
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
-    statsId: { get: vi.fn(async () => undefined) },
+    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(() => false) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
-vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId }));
+vi.mock("../analytics/appAnalytics", () => ({ readingReport, statsId, showsLocationCheck: () => false }));
 
 // Expo gives the app the config that app.config.js makes, as Constants.expoConfig.
 vi.mock("expo-constants", async () => ({
@@ -56,7 +58,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("../util/appOriginModule", async () => ({
     pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
 }));
-vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
+vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf, whenCollectionSettled }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
@@ -188,6 +190,21 @@ test.each([
     expect(statsId.get).toHaveBeenCalledTimes(reads);
 });
 
+test.each([
+    [true, true, "lostBooks"],
+    [true, false, "lostBooks"],
+    [false, true, "statsId"],
+    [false, false, "none"],
+] as const)(
+    "takeStartFolderRequest, with the first-run offer %s and the Stats ID's need of the folder %s, gives %s",
+    async (offer, needsFolder, request) => {
+        services.lostBooks.takeFirstRunOffer.mockResolvedValue(offer);
+        statsId.needsBloomFolder.mockReturnValue(needsFolder);
+        const { client } = hostAndPage();
+        await expect(client.methods.takeStartFolderRequest()).resolves.toEqual({ request });
+    }
+);
+
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
     await expect(client.methods.getBookCollection()).resolves.toEqual(
@@ -251,6 +268,37 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
 });
 
+test("openBook keeps the book's path to reopen, and bookClosed and the end of the page process forget it", async () => {
+    const { client } = hostAndPage();
+    await client.methods.openBook({ bookId: bookA });
+    expect(services.bookReopener.opened).toHaveBeenCalledExactlyOnceWith("file:///books/a.bloompub");
+    await client.methods.bookClosed();
+    expect(services.bookReopener.closed).toHaveBeenCalledOnce();
+    appPageEnded();
+    expect(services.bookReopener.closed).toHaveBeenCalledTimes(2);
+});
+
+test.each([
+    ["the book that was open, which the collection has", "file:///books/a.bloompub", bookA],
+    ["a book that the collection no longer has", "file:///books/deleted.bloompub", null],
+    ["no book", undefined, null],
+])("takeBookToReopen gives the id of %s, or null", async (_, path, bookId) => {
+    services.bookReopener.take.mockResolvedValue(path);
+    const { client } = hostAndPage();
+    await expect(client.methods.takeBookToReopen()).resolves.toEqual({ bookId });
+});
+test("takeBookToReopen waits for the sync at start-up before it looks for the book in the collection", async () => {
+    let current: StoredCollection = { books: [], shelves: [] };
+    let settle = () => {};
+    whenCollectionSettled.mockReturnValueOnce(new Promise<void>((resolve) => (settle = resolve)));
+    services.bookReopener.take.mockResolvedValue("file:///books/a.bloompub");
+    const { client } = hostAndPage(vi.fn(), () => current);
+    const answer = client.methods.takeBookToReopen();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    current = storedCollection;
+    settle();
+    await expect(answer).resolves.toEqual({ bookId: bookA });
+});
 test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
     const { client } = hostAndPage();
     await client.methods.closeKeyboard();
@@ -263,26 +311,6 @@ test("Bloom Player's analytics events and reading progress reach the reading rep
     await client.methods.updateReadingReport({ event: "Pages Read", params: { pages: 2 } });
     expect(readingReport.send.mock.calls).toEqual([["BookOrShelf opened", { title: "A" }]]);
     expect(readingReport.updateProgress.mock.calls).toEqual([["Pages Read", { pages: 2 }]]);
-});
-
-test("a book's page data is kept and given back by the book's file", async () => {
-    services.pageData.get.mockResolvedValue({ "p2.answer": "B" });
-    const { client } = hostAndPage();
-    await client.methods.storePageData({ bookId: bookA, key: "p2.answer", value: "B" });
-    await expect(client.methods.getPageData({ bookId: bookA })).resolves.toEqual({
-        pageData: { "p2.answer": "B" },
-    });
-    expect(services.pageData.store.mock.calls).toEqual([["file:///books/a.bloompub", "p2.answer", "B"]]);
-    expect(services.pageData.get.mock.calls).toEqual([["file:///books/a.bloompub"]]);
-});
-
-test("page data for an id that the page was never given gets an error and keeps nothing", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const { client } = hostAndPage();
-    await expect(
-        client.methods.storePageData({ bookId: "file:///books/a.bloompub", key: "k", value: 1 })
-    ).rejects.toMatchObject({ code: "handler-error" });
-    expect(services.pageData.store).not.toHaveBeenCalled();
 });
 
 test("takeArrivals gives what arrived", async () => {
@@ -392,7 +420,7 @@ test("getAppVersion gives the version in app.config.js, and on Android every fea
     expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+$/);
     await expect(client.methods.getAppVersion()).resolves.toEqual({
         version: appConfig.version,
-        ...appCapabilities("android"),
+        ...appCapabilities("android", false),
     });
 });
 

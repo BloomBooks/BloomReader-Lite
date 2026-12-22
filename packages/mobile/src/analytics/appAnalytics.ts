@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { uuid as expoUuid } from "expo-modules-core";
-import { AppState, Dimensions, Platform } from "react-native";
+import { AppState, Dimensions, Platform, ToastAndroid } from "react-native";
 import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { deviceDetails } from "../util/deviceDetails";
@@ -21,8 +21,8 @@ import { locationDevice } from "./locationDevice";
 import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";
 import { createStatsId } from "./statsId";
 import { statsIdDevice } from "./statsIdDevice";
+import { analyticsTestMode, TEST_MODE_MESSAGE } from "./testMode";
 
-const QUEUE_KEY = "bloomreader.analytics.queue";
 const ANONYMOUS_ID_KEY = "bloomreader.analytics.anonymousId";
 // The version and build of the last start, from which the lifecycle events tell an install or an update.
 const LAST_RUN_KEY = "bloomreader.analytics.lastRun";
@@ -38,31 +38,35 @@ export const statsId = createStatsId(statsIdDevice());
 
 /** The location in analytics events, and the requests for it; set as analytics starts on Android. */
 let location: LocationAnalytics | undefined;
-/** The Segment source that events go to; set as analytics starts on Android. */
-let writeKey: string | undefined;
 
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the Stats ID's identify and group calls,
  * the lifecycle events that Segment's library sends for it, "Install Attributed" on the first start, and the reading
- * report that a book left unsent when the app last stopped. Events wait in a queue in AsyncStorage while the phone is offline. Only on Android, as the
- * existing Bloom Reader is an Android app; elsewhere `track` does nothing.
+ * report that a book left unsent when the app last stopped. Events wait in a queue in AsyncStorage while the phone is
+ * offline. In test mode it shows the existing Bloom Reader's toast "Using Test Analytics", and in Firebase Test Lab it
+ * sends nothing (see analyticsTestMode). Only on Android, as the existing Bloom Reader is an Android app; elsewhere
+ * `track` does nothing.
  */
 export function startAnalytics(): void {
     if (Platform.OS !== "android") return;
+    const { writeKey: key, testMode, optedOut, queueKey } = analyticsTestMode(writeKey(), {
+        inFirebaseTestLab: () => bloomReaderAndroid?.inFirebaseTestLab() ?? false,
+        bloomFolderFileExists: (name) => bloomReaderAndroid?.oldBloomFolderFileExists(name) ?? false,
+    });
+    // A native toast, because analytics start before the book list's page can show the backend's messages.
+    if (testMode) ToastAndroid.show(TEST_MODE_MESSAGE, ToastAndroid.SHORT);
+    const locationAnalytics = createLocationAnalytics(locationDevice());
+    location = locationAnalytics;
+    if (optedOut) return;
     const current: AppBuild = { version: appVersion(), build: bloomReaderAndroid?.versionCode() ?? "" };
-    const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
-    const key = writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
-    writeKey = key;
     const anonymousId = loadAnonymousId();
     const contextFor = analyticsContext();
     const queue = createEventQueue({
         storage: AsyncStorage,
-        storageKey: QUEUE_KEY,
+        storageKey: queueKey,
         send: async (batch) =>
             postBatch(fetch, key, segmentBatch(batch, await anonymousId, contextFor, new Date())),
     });
-    const locationAnalytics = createLocationAnalytics(locationDevice());
-    location = locationAnalytics;
     setAnalyticsClient(
         createAnalyticsClient({
             queue,
@@ -92,6 +96,12 @@ export function startAnalytics(): void {
 
 const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
 
+/** The Segment source that this build's events go to, before the switches of test mode (see analyticsTestMode). */
+function writeKey(): string {
+    const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
+    return writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
+}
+
 /**
  * What the existing Bloom Reader does about location as its book list starts: it keeps the location current, and once
  * per installation asks for the permission or for the location service to be turned on (see location.ts). It shows
@@ -107,7 +117,7 @@ export function requestLocationAccess(): void {
  * Android, where analytics run.
  */
 export function showsLocationCheck(): boolean {
-    return location !== undefined && writeKey === WRITE_KEYS.test;
+    return location !== undefined && writeKey() === WRITE_KEYS.test;
 }
 
 /** The drawer's "Check Location Analytics" (see location.ts). */

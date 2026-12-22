@@ -122,6 +122,6 @@ test.each([
     (canRead, visible, ask) => {
         device.canReadBloomFolder = () => canRead;
         device.deviceIdFileVisible = () => visible;
-        expect(createStatsId(device).takeFolderRequest()).toEqual({ ask });
+        expect(createStatsId(device).needsBloomFolder()).toBe(ask);
     }
 );

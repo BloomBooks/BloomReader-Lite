@@ -144,10 +144,10 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          * Whether to offer the `Bloom` folder's books as the app starts: only on its first run, when that folder exists
          * and the app may not read it yet.
          */
-        async takeFirstRunOffer(): Promise<{ offer: boolean }> {
-            if ((await d.getItem(STARTED_KEY)) !== null) return { offer: false };
+        async takeFirstRunOffer(): Promise<boolean> {
+            if ((await d.getItem(STARTED_KEY)) !== null) return false;
             await d.setItem(STARTED_KEY, "true");
-            return { offer: d.oldBloomFolderExists() && !d.canReadOldBloomFolder() };
+            return d.oldBloomFolderExists() && !d.canReadOldBloomFolder();
         },
 
         /**

@@ -26,6 +26,7 @@ vi.mock("./FileUtil", () => ({
     emptyFolderExcept: () => {},
     pathExists: () => true,
 }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getAllKeys: async () => [], multiRemove: async () => {} } }));
 vi.mock("expo-asset", () => ({ Asset: {} }));
 vi.mock("../reader/hostFonts", () => ({ hostFonts: () => [] }));
 

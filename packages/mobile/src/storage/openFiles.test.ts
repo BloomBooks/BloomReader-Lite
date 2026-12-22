@@ -26,6 +26,8 @@ const LONG_BOOK =
 
 const BOOKS = "file:///books";
 const bytes = (text: string) => new TextEncoder().encode(text);
+// The error that the device gives when it is full.
+const noSpace = () => new Error("write failed: ENOSPC (No space left on device)");
 
 /**
  * A device whose files are in memory. Any file whose content is "bad" fails its check, and a book whose content starts
@@ -43,6 +45,10 @@ function fakeDevice() {
     const check = async (path: string) => {
         if (new TextDecoder().decode(files.get(path)) === "bad") throw new Error("unreadable");
     };
+    const idOf = (path: string) => {
+        const text = new TextDecoder().decode(files.get(path));
+        return text.startsWith("id:") ? text.slice(3) : undefined;
+    };
     const d = {
         nameOf: (uri: string) => sent.get(uri)?.name ?? "",
         pickFile: vi.fn<ImportDevice["pickFile"]>(),
@@ -56,34 +62,39 @@ function fakeDevice() {
             const path = `${BOOKS}/${encodeURIComponent(name)}`;
             return files.has(path) ? { path, modified: modified.get(path) ?? 1 } : undefined;
         },
-        bookIdOf: async (path: string) => {
-            const text = new TextDecoder().decode(files.get(path));
-            return text.startsWith("id:") ? text.slice(3) : undefined;
-        },
+        bookIdOf: vi.fn(async (path: string) => idOf(path)),
         copy: async (uri: string, toPath: string) => {
             const file = sent.get(uri);
             if (!file) throw new Error("The other app took the file back.");
             files.set(toPath, file.content);
         },
-        unpackBundle: (bundlePath: string, folder: string) => {
+        unpackBundle: (bundlePath: string, folder: string, onUnpacked: (names: string[]) => void) => {
             const bundle = files.get(bundlePath)!;
             let offset = 0;
             return unpackBundle(
                 async (length) => bundle.subarray(offset, (offset += length)),
                 (name) => {
+                    const path = `${folder}/${encodeURIComponent(name)}`;
                     const chunks: Uint8Array[] = [];
                     return {
                         write: async (chunk) => {
                             chunks.push(chunk);
                         },
                         close: () => {
-                            files.set(`${folder}/${encodeURIComponent(name)}`, Buffer.concat(chunks));
+                            files.set(path, Buffer.concat(chunks));
+                        },
+                        remove: () => {
+                            files.delete(path);
                         },
                     };
-                }
+                },
+                onUnpacked
             );
         },
-        checkBook: vi.fn(check),
+        checkBook: vi.fn(async (path: string) => {
+            await check(path);
+            return idOf(path);
+        }),
         checkShelf: vi.fn(check),
         moveToBooksFolder: async (path: string, name: string) => {
             const saved = `${BOOKS}/${encodeURIComponent(name)}`;
@@ -222,6 +233,10 @@ describe("a file that another app sends", () => {
         });
         expect(fake.booksFolder()).toEqual([original]);
         expect(fake.leftovers()).toEqual([]);
+        // The sent book's id comes from its check, so only the kept book is unzipped for its id.
+        expect(fake.device.bookIdOf.mock.calls.map(([path]) => path)).toEqual([
+            `${BOOKS}/${encodeURIComponent(original)}`,
+        ]);
     });
 
     test("named as a browser's repeated download of the same book, leaves that book when it is newer, as the existing Bloom Reader means to", async () => {
@@ -296,15 +311,72 @@ describe("a bundle", () => {
         expect(fake.text("First Book.bloompub")).not.toBe("newer");
     });
 
-    test("with a book that cannot be read adds none of its books", async () => {
+    test("adds its other books, and renames a book or shelf that cannot be read with -BAD, as in the existing Bloom Reader", async () => {
         fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
+        fake.device.checkBook.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw new Error("unreadable");
+            return undefined;
+        });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "bundleAdded",
+            renamed: ["animals.bloomshelf-BAD", "Big.bloompub-BAD"],
+        });
+        expect(fake.booksFolder()).toEqual(
+            [`${LONG_BOOK}.bloompub`, "Big.bloompub-BAD", "First Book.bloompub", "animals.bloomshelf-BAD"].sort()
+        );
+        expect(fake.device.add).toHaveBeenCalledTimes(2);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("whose check of a book runs out of space keeps the books checked before, renames none -BAD, and says the device is full", async () => {
+        fake.device.checkBook.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw noSpace();
+            return undefined;
+        });
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "failed",
+            fileName: "Shared.bloombundle",
+            problem: "noSpace",
+        });
+        expect(fake.booksFolder()).toContain("First Book.bloompub");
+        expect(fake.booksFolder().filter((name) => name.startsWith("Big") || name.endsWith("-BAD"))).toEqual([]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("that fails while adding a book still names the items renamed -BAD before the failure", async () => {
+        fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
+        // The device fills up as the last book, after the shelf, is added.
+        const add = fake.device.add.getMockImplementation()!;
+        fake.device.add.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw noSpace();
+            return add(path);
+        });
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "failed",
+            fileName: "Shared.bloombundle",
+            problem: "noSpace",
+            renamed: ["animals.bloomshelf-BAD"],
+        });
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader, and checks them without the part of the book it was unpacking", async () => {
+        // On a full device, checking a book needs the space that the part of the book cut off would take.
+        const partLeft = () => [...fake.files.keys()].some((path) => path.startsWith("file:///cache/") && path.endsWith("/Big.bloompub"));
+        fake.device.checkBook.mockImplementation(async () => {
+            expect(partLeft()).toBe(false);
+            return undefined;
+        });
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle.subarray(0, gnuBundle.length - 200000));
         expect(await opener.importFile("content://chat/3")).toEqual({
             outcome: "failed",
             fileName: "Shared.bloombundle",
             problem: "unreadableBundle",
         });
-        expect(fake.booksFolder()).toEqual([]);
+        expect(fake.booksFolder()).toEqual([`${LONG_BOOK}.bloompub`, "First Book.bloompub", "animals.bloomshelf"].sort());
         expect(fake.leftovers()).toEqual([]);
     });
 
@@ -321,9 +393,23 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test("whose book cut off repeats an earlier book's name adds the other books, since the earlier copy is gone", async () => {
+        fake.device.unpackBundle = async (_bundle, folder, onUnpacked) => {
+            fake.files.set(`${folder}/B.bloompub`, bytes("b"));
+            onUnpacked(["A.bloompub"]);
+            onUnpacked(["A.bloompub", "B.bloompub"]);
+            onUnpacked(["B.bloompub"]);
+            throw new Error("The bundle ends in the middle of an entry.");
+        };
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toMatchObject({ outcome: "failed", problem: "unreadableBundle" });
+        expect(fake.booksFolder()).toEqual(["B.bloompub"]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
     test("that does not fit on the device says so", async () => {
         fake.device.unpackBundle = async () => {
-            throw new Error("write failed: ENOSPC (No space left on device)");
+            throw noSpace();
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toMatchObject({ problem: "noSpace" });

@@ -8,7 +8,6 @@ import {
     emptyBookCollection,
 } from "bloom-reader-shared/dist/models/BookCollection";
 import {
-    Book,
     BookOrShelf,
     Shelf,
     isShelf,
@@ -25,10 +24,8 @@ import { showMessage } from "../../api/userMessages";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
-import { MessageDialog } from "../MessageDialog";
-import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { SdCardRow } from "./SdCardRow";
-import { StatsFolderRequest } from "./StatsFolderRequest";
+import { StartFolderRequest } from "./StartFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
 import BookListItem from "./BookListItem";
 import { DeleteDialog } from "./DeleteDialog";
@@ -93,11 +90,11 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     }, []);
 
-    const openBook = async (book: Book) => {
+    const openBook = async (bookId: string) => {
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({
-                bookId: book.id,
+                bookId,
             }));
         } catch (e) {
             // The book list stays, with one message.
@@ -106,7 +103,7 @@ export const BookList: FunctionComponent = () => {
             return;
         }
 
-        setReader({ bookId: book.id, url: bloomPlayerUrl(url) });
+        setReader({ bookId, url: bloomPlayerUrl(url) });
     };
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
@@ -158,36 +155,20 @@ export const BookList: FunctionComponent = () => {
         return backend().on("collectionChanged", setBookCollection);
     });
 
+    // An effect, because the book to reopen is known only to the backend, which learns as the app starts whether Android
+    // brought the app back after ending its process: the list asks once when it appears.
+    useMountEffect(() => {
+        backend()
+            .methods.takeBookToReopen()
+            .then(({ bookId }) => {
+                if (bookId) openBook(bookId);
+            })
+            .catch(warn("Could not ask for the book to open again."));
+    });
+
     const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
-
-    // The offer to add the books in the existing Bloom Reader's Bloom folder, which shows once, on the app's first run,
-    // when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`). The request for
-    // the folder for the Stats ID waits until the offer is done, so that the two never show together and the folder
-    // picker opens once; a folder granted here leaves that request nothing to ask.
-    // "pending" while the backend is asked whether to offer, and while the search that the offer started runs.
-    const [firstRunOffer, setFirstRunOffer] = useState<"pending" | "offering" | "done">("pending");
-    // An effect, because the backend keeps whether the app has run before.
-    useMountEffect(() => {
-        backend()
-            .methods.takeFirstRunOffer()
-            .then(({ offer }) => setFirstRunOffer(offer ? "offering" : "done"))
-            .catch((e) => {
-                setFirstRunOffer("done");
-                warn("Could not check for the Bloom folder.")(e);
-            });
-    });
-    const offeringBloomFolder = firstRunOffer === "offering";
-    const endFirstRunOffer = () => setFirstRunOffer("done");
-    const acceptBloomFolderOffer = () => {
-        setFirstRunOffer("pending");
-        backend()
-            .methods.importLostBooks({ pickFolder: true })
-            .then(showLostBooks)
-            .catch(warn("Could not search for lost books."))
-            .finally(endFirstRunOffer);
-    };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
@@ -223,7 +204,6 @@ export const BookList: FunctionComponent = () => {
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(offeringBloomFolder, endFirstRunOffer);
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);
@@ -255,7 +235,7 @@ export const BookList: FunctionComponent = () => {
                     () => {
                         if (selecting) toggleSelected(key);
                         else if (isShelf(item)) openShelf(item);
-                        else openBook(item);
+                        else openBook(item.id);
                     }
                 )}
             >
@@ -280,10 +260,6 @@ export const BookList: FunctionComponent = () => {
         <>
             <div
                 ref={listRef}
-                // A tap on the list's own background, outside the rows, ends the selection.
-                onClick={(e) => {
-                    if (selecting && e.target === e.currentTarget) endSelection();
-                }}
                 // While a book covers the list, screen readers and Maestro must not reach the list underneath. Not
                 // `inert` or `visibility: hidden`: in Android's WebView either also keeps Bloom Player's frame out of the
                 // accessibility tree.
@@ -349,26 +325,14 @@ export const BookList: FunctionComponent = () => {
                 </div>
                 <DownloadBar
                     onAdded={downloadAdded}
-                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item.id))}
                     reading={reader !== undefined}
                 />
             </div>
 
-            {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}
+            {reader && <ReaderFrame key={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
-            {offeringBloomFolder && (
-                // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this
-                // text when it is tapped.
-                <MessageDialog
-                    title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
-                    message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
-                    onOk={acceptBloomFolderOffer}
-                    onCancel={endFirstRunOffer}
-                >
-                    <UseThisFolderPicture />
-                </MessageDialog>
-            )}
-            {firstRunOffer === "done" && <StatsFolderRequest onLostBooks={showLostBooks} />}
+            <StartFolderRequest onLostBooks={showLostBooks} />
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

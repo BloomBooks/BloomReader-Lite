@@ -12,13 +12,10 @@ import { ReadingStatsStatus } from "./ReadingStatsStatus";
  * The drawer's last two lines, as in the existing Bloom Reader: the reading stats' status, and "Stats ID: <device>
  * (<project>)" in grey, or a blank line when there is no Stats ID. The third tap on either line since the drawer opened
  * calls `onTripleTap`, for the Stats ID dialog; the first two do nothing. The drawer shows the lines only while open, so
- * each opening reads the Stats ID again and starts the count afresh. A backend that sends no reading stats
- * (`readingStats` false) gets only the Stats ID line.
+ * each opening reads the Stats ID again and starts the count afresh. The drawer shows them only where the backend sends
+ * analytics (its `readingStats` feature).
  */
-export const StatsLines: FunctionComponent<{ readingStats: boolean; onTripleTap: () => void }> = ({
-    readingStats,
-    onTripleTap,
-}) => {
+export const StatsLines: FunctionComponent<{ onTripleTap: () => void }> = ({ onTripleTap }) => {
     const [statsId, setStatsId] = useState<StatsId | null>(null);
     const taps = useRef(0);
 
@@ -37,7 +34,7 @@ export const StatsLines: FunctionComponent<{ readingStats: boolean; onTripleTap:
 
     return (
         <>
-            {readingStats && <ReadingStatsStatus onClick={tap} />}
+            <ReadingStatsStatus onClick={tap} />
             <ListItemButton onClick={tap}>
                 <ListItemText
                     // A blank line keeps the height of a line, as the existing Bloom Reader's empty item does.

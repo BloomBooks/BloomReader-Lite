@@ -93,11 +93,16 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         },
         [announce]
     );
-    // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books.
+    // A bundle shows only in the list, as in the existing Bloom Reader, which highlights none of its books. Each of its
+    // books that cannot be read is named, as the existing Bloom Reader names each that it renames.
     const showImport = useCallback(
         (result: FileImport) => {
             if (result.outcome === "added") arrive(result.item);
-            else if (result.outcome === "failed") showImportFailure(intl, result);
+            if (result.outcome === "bundleAdded" || result.outcome === "failed")
+                result.renamed?.forEach((name) =>
+                    showMessage(intl.formatMessage({ id: "renaming_invalid_book" }, { 1: name }))
+                );
+            if (result.outcome === "failed") showImportFailure(intl, result);
         },
         [arrive, intl]
     );

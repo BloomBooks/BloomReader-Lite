@@ -1,8 +1,8 @@
-import type { KeyValueStorage } from "../reader/pageData";
+import type { RemovableKeyValueStorage } from "../util/keyValueStorage";
 import { serialQueue } from "../util/serialQueue";
 
 /** Where the report that has not been sent yet is kept. React Native's AsyncStorage has this shape. */
-export type ReportStorage = KeyValueStorage & { removeItem(key: string): Promise<void> };
+export type ReportStorage = RemovableKeyValueStorage;
 
 /** The storage key of the progress report that waits for its book to close, as the existing Bloom Reader names it. */
 export const PENDING_REPORT_KEY = "bloomreader.analytics.pendingProgressReport";

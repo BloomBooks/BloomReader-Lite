@@ -33,12 +33,7 @@ describe("readBloomPlayerMessage", () => {
         expect(read?.messageType === "sendAnalytics" && read.params).not.toBe(params);
     });
 
-    test("reads storePageData's key and value, and logError's message", () => {
-        expect(readBloomPlayerMessage({ messageType: "storePageData", key: "p2.answer", value: { a: 1 } })).toEqual({
-            messageType: "storePageData",
-            key: "p2.answer",
-            value: { a: 1 },
-        });
+    test("reads logError's message", () => {
         expect(readBloomPlayerMessage({ messageType: "logError", message: "oops" })).toEqual({
             messageType: "logError",
             message: "oops",
@@ -73,7 +68,8 @@ describe("readBloomPlayerMessage", () => {
 
     test.each([
         [{ messageType: "playbackComplete", params: {} }],
-        [{ messageType: "storePageData", value: 1 }],
+        // As in the existing Bloom Reader, a book's page data is not kept.
+        [{ messageType: "storePageData", key: "p2.answer", value: "B" }],
         ["not JSON"],
         ["7"],
         [null],

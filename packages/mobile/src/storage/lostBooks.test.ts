@@ -254,22 +254,22 @@ describe("deleting what was added from the Bloom folder", () => {
 
 describe("what is offered on first run", () => {
     test("the first run offers the Bloom folder when it exists and the app may not read it", async () => {
-        expect(await finder.takeFirstRunOffer()).toEqual({ offer: true });
+        expect(await finder.takeFirstRunOffer()).toBe(true);
     });
 
     test("a later run offers nothing", async () => {
         await finder.takeFirstRunOffer();
-        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+        expect(await finder.takeFirstRunOffer()).toBe(false);
     });
 
     test("the first run offers nothing when there is no Bloom folder", async () => {
         fake.state.exists = false;
-        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+        expect(await finder.takeFirstRunOffer()).toBe(false);
     });
 
     test("the first run offers nothing when the app may read the Bloom folder already", async () => {
         fake.state.canRead = true;
-        expect(await finder.takeFirstRunOffer()).toEqual({ offer: false });
+        expect(await finder.takeFirstRunOffer()).toBe(false);
     });
 
     test("getOldBloomFolder says whether the folder exists and whether the app may read it", async () => {

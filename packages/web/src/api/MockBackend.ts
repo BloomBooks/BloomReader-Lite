@@ -136,14 +136,14 @@ const mockHandlers: Handlers = {
     sendReadingStats: () => ({ allSent: true }),
     // A browser has no Bloom folder, and the mock backend no folder picker.
     getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
-    takeFirstRunOffer: () => ({ offer: false }),
+    takeStartFolderRequest: () => ({ request: "none" }),
+    // The mock backend never ends, so it has no book to open again.
+    takeBookToReopen: () => ({ bookId: null }),
     importLostBooks: () => {
         console.info("The mock backend finds no lost books.");
         return { outcome: "cancelled" };
     },
-    // The mock backend keeps no page data and sends no analytics, so a book opens each time as new.
-    getPageData: () => ({ pageData: {} }),
-    storePageData: ({ key }) => console.info(`The mock backend does not keep page data: ${key}`),
+    // The mock backend sends no analytics.
     trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
     updateReadingReport: () => {},
     bookClosed: () => {},
@@ -151,9 +151,7 @@ const mockHandlers: Handlers = {
     getStatsId: () => ({ statsId: null }),
     setStatsId: ({ project, device }) =>
         console.info(`The mock backend keeps no Stats ID: ${device} (${project})`),
-    takeStatsFolderRequest: () => ({ ask: false }),
     // A browser has no device location for the mock backend to show.
-    showsLocationCheck: () => ({ shown: false }),
     checkLocationAnalytics: () => console.info("The mock backend has no location to check."),
     // A computer's browser does not rotate.
     setBookOrientation: () => {},

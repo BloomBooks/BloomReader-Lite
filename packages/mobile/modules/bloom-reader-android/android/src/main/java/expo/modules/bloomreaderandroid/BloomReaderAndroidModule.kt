@@ -95,6 +95,21 @@ class BloomReaderAndroidModule : Module() {
       File(File(Environment.getExternalStorageDirectory(), "Bloom"), name).exists()
     }
 
+    // Whether Android recreated the activity from its saved state, as when it ended the app's process in the
+    // background and the user came back to the app, rather than starting it afresh.
+    Function("activityRecreated") { ActivityStart.recreated }
+
+    // Whether the app runs in Firebase Test Lab, as Google Play's pre-launch report runs it. Test Lab says so in the
+    // system setting "firebase.test.lab", which the existing Bloom Reader reads the same way
+    // (BloomReaderApplication.IsRunningInFirebaseTestLab). No other module reads Android's system settings.
+    Function("inFirebaseTestLab") {
+      try {
+        Settings.System.getString(context.contentResolver, "firebase.test.lab") == "true"
+      } catch (e: Exception) {
+        false
+      }
+    }
+
     // Where the books on a removable SD card are, as the existing Bloom Reader looks for them
     // (BookCollection.getLocalAndRemovableBooksDirectories): `privateBooksFolder` is the file:// URL of the folder
     // "Books" in the app's own folder on the card, which the app reads without permission, when it exists; otherwise

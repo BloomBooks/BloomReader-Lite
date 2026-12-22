@@ -10,12 +10,18 @@ export const ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=
  * The features of the navigation drawer that this backend has on the platform `os` (React Native's `Platform.OS`), and
  * the store page that "Share Bloom Reader app" sends. Android has them all, as the existing Bloom Reader does: each
  * needs an Android module (WiFi transfer, the `Bloom` folder, the APK) or, for the reading stats, the analytics that
- * only Android sends. Other platforms have none of them yet.
+ * only Android sends. "Check Location Analytics" is there only when `locationCheck` says that the build has it (see
+ * showsLocationCheck). Other platforms have none of them yet.
  */
-export function appCapabilities(os: string): { features: AppFeature[]; storeUrl?: string } {
+export function appCapabilities(
+    os: string,
+    locationCheck: boolean
+): { features: AppFeature[]; storeUrl?: string } {
     if (os !== "android") return { features: [] };
     return {
-        features: [...appFeatureSchema.options],
+        features: appFeatureSchema.options.filter(
+            (feature) => locationCheck || feature !== "checkLocationAnalytics"
+        ),
         storeUrl: ANDROID_STORE_URL,
     };
 }

@@ -13,9 +13,15 @@ export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
 /**
+ * The names, each ending in `-BAD`, that a bundle's books and shelves that cannot be read were given in the books
+ * folder, as the existing Bloom Reader renames them. They are not in the collection.
+ */
+const renamedSchema = z.array(z.string()).optional();
+/**
  * What became of a file that another app sent or that the user picked: a book or shelf that is now in the collection,
- * in place of any copy that it had; a bundle whose books and shelves now are; a file that could not be added, which
- * left nothing behind; or no file at all.
+ * in place of any copy that it had; a bundle whose books and shelves now are, but for those that cannot be read; a
+ * file that could not be added, which left nothing behind, but for a bundle's items that were added before it failed;
+ * or no file at all.
  */
 const failedImportSchema = z.object({
     outcome: z.literal("failed"),
@@ -24,17 +30,18 @@ const failedImportSchema = z.object({
     /**
      * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
      * - `unreadableBook`: a book or shelf that cannot be read.
-     * - `unreadableBundle`: a bundle that cannot be read, or that holds a book or shelf that cannot.
+     * - `unreadableBundle`: a bundle that cannot be read, or that holds no books or shelves.
      * - `noSpace`: the device has no room for the bundle's books.
      */
     problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
+    renamed: renamedSchema,
 });
 const arrivalSchema = z.discriminatedUnion("outcome", [
     z.object({
         outcome: z.literal("added"),
         item: z.union([bookSchema, shelfSchema]),
     }),
-    z.object({ outcome: z.literal("bundleAdded") }),
+    z.object({ outcome: z.literal("bundleAdded"), renamed: renamedSchema }),
     failedImportSchema,
 ]);
 const fileImportSchema = z.union([arrivalSchema, z.object({ outcome: z.literal("none") })]);
@@ -116,7 +123,10 @@ const externalUrlSchema = z.string().refine((url) => {
  * - `receiveOverUsb`: "Receive books via USB", into the `Bloom` folder (`getOldBloomFolder`, `importLostBooks`).
  * - `shareApp`: "Share Bloom Reader app", which sends the app's installer (`shareApp`) and its store page.
  * - `findLostBooks`: "Find lost books" (`importLostBooks`).
- * - `readingStats`: the line "Attempting to send reading stats..." (`sendReadingStats`).
+ * - `readingStats`: the analytics, and with them the line "Attempting to send reading stats..." (`sendReadingStats`)
+ *   and the Stats ID's line and dialog (`getStatsId`, `setStatsId`).
+ * - `checkLocationAnalytics`: "Check Location Analytics" (`checkLocationAnalytics`), which the existing Bloom Reader
+ *   has only in its debug builds and alpha flavor: in the builds whose analytics go to the test source.
  */
 export const appFeatureSchema = z.enum([
     "receiveOverWifi",
@@ -124,6 +134,7 @@ export const appFeatureSchema = z.enum([
     "shareApp",
     "findLostBooks",
     "readingStats",
+    "checkLocationAnalytics",
 ]);
 export type AppFeature = z.output<typeof appFeatureSchema>;
 
@@ -166,6 +177,18 @@ export const contract = {
             params: z.object({ bookId: z.string() }),
             result: z.object({ url: z.string() }),
             timeoutMs: 5 * 60_000,
+        },
+        /**
+         * The book to open at its first page as the book list appears: the one that was open when Android ended the
+         * app's process in the background, as the existing Bloom Reader comes back to its open book then. Null on a
+         * fresh start, on the backends that do not do this, and for a book that is no longer in the collection. The
+         * backend answers with a book only once per run of the app. It answers once the sync at start-up has filled the
+         * collection, which can take minutes on a slow phone or SD card.
+         */
+        takeBookToReopen: {
+            params: z.void(),
+            result: z.object({ bookId: z.string().nullable() }),
+            timeoutMs: 60 * 60_000,
         },
         /**
          * Closes Bloom Library, which covers the book list. Bloom Library asks for this with its `go_home` message,
@@ -341,12 +364,15 @@ export const contract = {
             result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
         },
         /**
-         * Whether the book list offers, as it starts, to import the books in the `Bloom` folder: true once, on the
-         * app's first run, when that folder exists and the app may not read it yet.
+         * Which request for the `Bloom` folder the book list shows as it starts: `lostBooks`, the offer to import the
+         * books in the folder, once, on the app's first run, when the folder exists and the app may not read it yet;
+         * otherwise `statsId`, the request for the folder so that the backend can read `deviceId.json`, when the app may
+         * not read the folder and the file is there, as the existing Bloom Reader asks at each start; otherwise `none`.
+         * The book list asks again once the first-run offer is done. A backend without such a folder says `none`.
          */
-        takeFirstRunOffer: {
+        takeStartFolderRequest: {
             params: z.void(),
-            result: z.object({ offer: z.boolean() }),
+            result: z.object({ request: z.enum(["lostBooks", "statsId", "none"]) }),
         },
         /**
          * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at
@@ -360,20 +386,6 @@ export const contract = {
             params: z.object({ pickFolder: z.boolean() }),
             result: lostBooksSchema,
             timeoutMs: 60 * 60_000,
-        },
-        /**
-         * What the activities in the book stored for its pages (see `storePageData`), which the book list gives Bloom
-         * Player as `restorePageData` when the book opens, so that a reader's answers survive closing the book and the
-         * app.
-         */
-        getPageData: {
-            params: z.object({ bookId: z.string() }),
-            result: z.object({ pageData: z.record(z.string(), z.unknown()) }),
-        },
-        /** Keeps a value that an activity in the book, such as a quiz, stored for its page with Bloom Player's `storePageData`. */
-        storePageData: {
-            params: z.object({ bookId: z.string(), key: z.string(), value: z.unknown() }),
-            result: z.void(),
         },
         /** Sends an analytics event now, for Bloom Player's `sendAnalytics`. A backend without analytics ignores it. */
         trackEvent: {
@@ -484,23 +496,6 @@ export const contract = {
         setStatsId: {
             params: statsIdSchema,
             result: z.void(),
-        },
-        /**
-         * Whether the book list asks, as it starts, for the `Bloom` folder so that the backend can read `deviceId.json`:
-         * true when the app may not read the folder and the file is there, as the existing Bloom Reader asks at each
-         * start. A backend without such a folder says false.
-         */
-        takeStatsFolderRequest: {
-            params: z.void(),
-            result: z.object({ ask: z.boolean() }),
-        },
-        /**
-         * Whether the drawer has "Check Location Analytics", as the existing Bloom Reader has it only in its debug
-         * builds and alpha flavor: true in the builds whose analytics go to the test source.
-         */
-        showsLocationCheck: {
-            params: z.void(),
-            result: z.object({ shown: z.boolean() }),
         },
         /**
          * The drawer's "Check Location Analytics": the backend shows the location that analytics events carry, or asks

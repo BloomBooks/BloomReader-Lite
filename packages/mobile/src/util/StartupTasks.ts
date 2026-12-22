@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Asset } from "expo-asset";
 import {
     bloomPlayerAssets,
@@ -6,6 +7,7 @@ import {
 import { Locations } from "../constants/Locations";
 import { hostFonts } from "../reader/hostFonts";
 import { importSampleBooks } from "../storage/SampleBooks";
+import { removeStoredPageData } from "../storage/storedPageData";
 import { allFinished } from "./allFinished";
 import { copyAssetAsync, emptyFolderExcept, ensureFolder, pathExists, safeUnlink } from "./FileUtil";
 import { oncePerAppVersion } from "./oncePerAppVersion";
@@ -21,6 +23,10 @@ export default async function startupTasks(): Promise<void> {
 
     // The files that sharing made, which the apps they were shared with have had time to read.
     safeUnlink(Locations.ShareFolder);
+    // Only older builds stored page data, so once per app version is enough.
+    oncePerAppVersion("bloomreader.pageDataRemovedAppVersion", () => removeStoredPageData(AsyncStorage)).catch((e) =>
+        console.warn("Could not remove the books' page data.", e)
+    );
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
     await allFinished([
         loadWebBundleAsync(),
