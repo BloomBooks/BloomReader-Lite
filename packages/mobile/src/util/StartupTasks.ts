@@ -38,7 +38,8 @@ export default async function startupTasks(): Promise<void> {
 }
 
 async function loadWebBundleAsync() {
-    await copyAssetsToFolderAsync(Locations.WebRootFolder, webBundleAssets);
+    // Bloom Player's folder stays, because loadBloomPlayerAsync refreshes it and keeps the fonts in it.
+    await copyAssetsToFolderAsync(Locations.WebRootFolder, webBundleAssets, "bloom-player");
 }
 
 async function loadBloomPlayerAsync() {

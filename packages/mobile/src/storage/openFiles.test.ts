@@ -203,6 +203,7 @@ describe("a file that another app sends", () => {
         expect(await opener.importFile("content://chat/1")).toMatchObject({
             outcome: "added",
             item: { id: `${BOOKS}/${encodeURIComponent(name)}` },
+            keptNewer: true,
         });
         expect(fake.text(name)).toBe("{}");
         expect(fake.device.checkBook).not.toHaveBeenCalled();
@@ -220,6 +221,18 @@ describe("a file that another app sends", () => {
             item: { id: `${BOOKS}/${encodeURIComponent(original)}` },
         });
         expect(fake.booksFolder()).toEqual([original]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("named as a browser's repeated download of the same book, leaves that book when it is newer, as the existing Bloom Reader means to", async () => {
+        fake.keep("Owl.bloompub", "id:owl-1", 300);
+        fake.send("content://bloom/1", "Owl (1).bloompub", "id:owl-1", 100);
+        expect(await opener.importFile("content://bloom/1")).toMatchObject({
+            outcome: "added",
+            item: { id: `${BOOKS}/Owl.bloompub` },
+            keptNewer: true,
+        });
+        expect(fake.booksFolder()).toEqual(["Owl.bloompub"]);
         expect(fake.leftovers()).toEqual([]);
     });
 

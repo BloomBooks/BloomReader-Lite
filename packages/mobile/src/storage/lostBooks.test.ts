@@ -185,6 +185,16 @@ describe("skipping duplicates", () => {
         expect(await finder.importArrived()).toEqual({ id: "New.bloompub", title: "New.bloompub" });
     });
 
+    test("does not give a file whose newer copy the books folder kept, so it is not announced each time", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Book (1).bloompub", 100]], folders: [] });
+        fake.importFile.mockResolvedValueOnce({
+            outcome: "added",
+            item: { id: "Book.bloompub", title: "Book" } as Book,
+            keptNewer: true,
+        });
+        expect(await finder.importArrived()).toBeUndefined();
+    });
+
     test("searches that overlap run one after the other, so a book is added once", async () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
         await Promise.all([finder.importArrived(), finder.importLostBooks({ pickFolder: false })]);

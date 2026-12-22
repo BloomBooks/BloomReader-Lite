@@ -137,15 +137,18 @@ export function createFileOpener(d: ImportDevice = device) {
             return { outcome: "failed", fileName, problem: "notBloomFile" };
         }
         const folder = d.newFolder();
+        const sentAt = kind === "bundle" ? 0 : d.modifiedOf(uri);
+        // The existing Bloom Reader means to keep a newer copy in the books folder ("We already had this book (or a
+        // newer version of it)"), though its comparison is the other way round.
+        const keepNewer = async (name: string): Promise<Arrival | undefined> => {
+            const kept = d.inBooksFolder(name);
+            if (kept && sentAt > 0 && kept.modified > sentAt)
+                return { outcome: "added", item: await d.add(kept.path), keptNewer: true };
+        };
         try {
             const copy = savedFileName(fileName);
-            if (kind !== "bundle") {
-                const kept = d.inBooksFolder(copy);
-                const sentAt = d.modifiedOf(uri);
-                // The existing Bloom Reader means to keep a newer copy ("We already had this book (or a newer version
-                // of it)"), though its comparison is the other way round.
-                if (kept && sentAt > 0 && kept.modified > sentAt) return { outcome: "added", item: await d.add(kept.path) };
-            }
+            const keptCopy = await keepNewer(copy);
+            if (keptCopy) return keptCopy;
             const copyPath = fileIn(folder, copy);
             await d.copy(uri, copyPath);
             // The names of the books and shelves in the folder.
@@ -163,6 +166,8 @@ export function createFileOpener(d: ImportDevice = device) {
             const items: BookOrShelf[] = [];
             // A single book may be saved under the name of the book that it repeats.
             const bookName = kind === "book" ? await nameToSave(copyPath, copy, folder) : undefined;
+            const keptOriginal = bookName && bookName !== copy ? await keepNewer(bookName) : undefined;
+            if (keptOriginal) return keptOriginal;
             for (const name of names) {
                 const saved = await d.moveToBooksFolder(fileIn(folder, name), bookName ?? savedFileName(name));
                 items.push(await d.add(saved));

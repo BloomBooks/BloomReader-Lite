@@ -146,7 +146,9 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         for (const file of booksToImport(filesIn(folderUri), d.localFiles())) {
             const result = await d.importFile(file.uri);
             if (result.outcome === "added") {
-                newest = result.item;
+                // A file whose newer copy the books folder already has is not new, so the list does not announce it
+                // each time that the app looks in a folder that keeps its files.
+                if (!result.keptNewer) newest = result.item;
                 if (deleteAdded) d.deleteFile(file.uri);
             } else if (result.outcome === "failed") failed.push(result);
         }

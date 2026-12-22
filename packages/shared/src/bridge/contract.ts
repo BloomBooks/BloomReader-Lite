@@ -30,7 +30,12 @@ const failedImportSchema = z.object({
     problem: z.enum(["notBloomFile", "unreadableBook", "unreadableBundle", "noSpace"]),
 });
 const arrivalSchema = z.discriminatedUnion("outcome", [
-    z.object({ outcome: z.literal("added"), item: z.union([bookSchema, shelfSchema]) }),
+    z.object({
+        outcome: z.literal("added"),
+        item: z.union([bookSchema, shelfSchema]),
+        /** The books folder already had a newer copy of the file, which stays; nothing was copied. */
+        keptNewer: z.literal(true).optional(),
+    }),
     z.object({ outcome: z.literal("bundleAdded") }),
     failedImportSchema,
 ]);

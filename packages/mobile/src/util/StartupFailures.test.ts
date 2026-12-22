@@ -55,6 +55,7 @@ beforeEach(() => {
     failingCopies.clear();
     files.clear();
     versionsDone.clear();
+    emptyFolderExcept.mockClear();
     importSampleBooks.mockReset();
     vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -78,9 +79,12 @@ test("the fonts are copied once per app version, and again when the system has d
     expect(fontCopies()).toBe(6);
 });
 
-test("each start replaces Bloom Player's files but keeps its host folder, which holds the fonts", async () => {
+test("each start replaces the app's and Bloom Player's files but keeps Bloom Player's host folder, which holds the fonts", async () => {
     await startupTasks();
-    expect(emptyFolderExcept).toHaveBeenCalledWith("file:///cache/www/bloom-player", "host");
+    expect(emptyFolderExcept.mock.calls).toEqual([
+        ["file:///cache/www", "bloom-player"],
+        ["file:///cache/www/bloom-player", "host"],
+    ]);
 });
 
 test.each(["index", "bloomplayer"])("startup fails when %s cannot be copied", async (asset) => {
