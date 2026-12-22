@@ -329,7 +329,7 @@ export const BookList: FunctionComponent = () => {
                 />
             </div>
 
-            {reader && <ReaderFrame bookId={reader.bookId} url={reader.url} onClose={closeReader} />}
+            {reader && <ReaderFrame key={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
             <StartFolderRequest onLostBooks={showLostBooks} />
             {itemToDelete && (

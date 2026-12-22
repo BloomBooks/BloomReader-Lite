@@ -54,6 +54,7 @@ export function startAnalytics(): void {
         inFirebaseTestLab: () => bloomReaderAndroid?.inFirebaseTestLab() ?? false,
         bloomFolderFileExists: (name) => bloomReaderAndroid?.oldBloomFolderFileExists(name) ?? false,
     });
+    // A native toast, because analytics start before the book list's page can show the backend's messages.
     if (testMode) ToastAndroid.show(TEST_MODE_MESSAGE, ToastAndroid.SHORT);
     const locationAnalytics = createLocationAnalytics(locationDevice());
     location = locationAnalytics;

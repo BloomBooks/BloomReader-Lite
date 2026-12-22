@@ -32,7 +32,7 @@ export type ImportDevice = {
      * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and tells `onUnpacked`
      * of each file once it is whole.
      */
-    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => Promise<string[]>;
+    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => Promise<unknown>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
      * undefined when it has none. It may use a new folder in `folder`, and deletes it.
@@ -77,7 +77,7 @@ const device: ImportDevice = {
     unpackBundle: async (bundlePath, folder, onUnpacked) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
         try {
-            return await unpackBundle(
+            await unpackBundle(
                 (length) => bundle.readBytes(length),
                 (name) => {
                     const file = new File(fileIn(folder, name));
@@ -204,14 +204,13 @@ export function createFileOpener(d: ImportDevice = device) {
             const copyPath = fileIn(folder, copy);
             await d.copy(uri, copyPath);
             if (kind === "bundle") return await importBundle(copyPath, folder, fileName);
-            const path = fileIn(folder, copy);
             // The bookInstanceId of a book, which its check reads.
-            const bookId = kind === "shelf" ? (await d.checkShelf(path), undefined) : await d.checkBook(path, folder);
+            const bookId = kind === "shelf" ? (await d.checkShelf(copyPath), undefined) : await d.checkBook(copyPath, folder);
             // A book may be saved under the name of the book that it repeats.
             const name = kind === "book" ? await nameToSave(copy, bookId, folder) : copy;
             const keptOriginal = name !== copy ? await keepNewer(name) : undefined;
             if (keptOriginal) return keptOriginal;
-            return { outcome: "added", item: await d.add(await d.moveToBooksFolder(path, name)) };
+            return { outcome: "added", item: await d.add(await d.moveToBooksFolder(copyPath, name)) };
         } catch (e) {
             logError(`[openFiles] Could not add ${fileName}: ${errorWithStack(e)}`);
             let problem: "unreadableBook" | "noSpace" | "unreadableBundle" = "unreadableBook";

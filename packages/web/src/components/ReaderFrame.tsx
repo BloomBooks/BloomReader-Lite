@@ -13,26 +13,26 @@ import { warn } from "../api/warn";
  * Bloom Player, showing a book, in a frame that covers the whole book list, which stays loaded underneath with its
  * scroll position and its shelf. Bloom Player posts its messages to this page (`window.parent.postMessage`); this
  * passes them on to the backend, and closes the book on Bloom Player's Back. Android's Back closes it too, and so does
- * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`.
+ * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`. The book list
+ * keys each ReaderFrame by its book, so that each book's frame starts afresh.
  *
  * Bloom Player's frame is the same origin as the book list. On Android the book's files, and the frames of its
  * activities, come from an origin of their own, so a book's script cannot reach the book list's objects; on iOS the book
  * is a file:// page, and it can.
  */
 export const ReaderFrame: FunctionComponent<{
-    /** The book that the backend's openBook unpacked. */
-    bookId: string;
     /** Bloom Player's page, with the book in its query. */
     url: string;
     onClose: () => void;
-}> = ({ bookId, url, onClose }) => {
+}> = ({ url, onClose }) => {
     const frameRef = useRef<HTMLIFrameElement>(null);
 
     const close = useEffectEvent(onClose);
     useBackHandler(true, onClose);
 
     // An effect, because Bloom Player's messages, the backend's events and the page's visibility come from outside
-    // React.
+    // React. A plain useEffect rather than useMountEffect, because React lets only an Effect call `close`, an Effect Event;
+    // it runs once, since the book list gives each book a ReaderFrame of its own.
     useEffect(() => {
         const receive = (event: MessageEvent) => {
             // Only what Bloom Player's frame posted. Other frames, such as a book's activities, post to their own parent.
@@ -97,7 +97,7 @@ export const ReaderFrame: FunctionComponent<{
             stopActive();
             stopClosing();
         };
-    }, [bookId]);
+    }, []);
 
     // Once Bloom Player's page has loaded, its console's errors go to the app's log, as the book list's own do. As in
     // the existing Bloom Reader, what the book's activities store for their pages (`storePageData`, such as a quiz's

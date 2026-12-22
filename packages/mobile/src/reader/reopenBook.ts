@@ -1,14 +1,12 @@
+import type { RemovableKeyValueStorage } from "@shared/util/keyValueStorage";
+
 /** The key under which the app keeps the path of the open book, while one is open. */
 export const OPEN_BOOK_KEY = "bloomreader.openBook";
 
 /** What `createBookReopener` needs from the device. */
 export type BookReopenerDevice = {
     /** Where the path is kept, so that it outlives the app's process. React Native's AsyncStorage has this shape. */
-    storage: {
-        getItem(key: string): Promise<string | null>;
-        setItem(key: string, value: string): Promise<void>;
-        removeItem(key: string): Promise<void>;
-    };
+    storage: RemovableKeyValueStorage;
     /**
      * Whether Android made the app's activity again from the state that it saved, as it does when it ended the app's
      * process while the app was in the background and the user comes back to it. False on a fresh start.

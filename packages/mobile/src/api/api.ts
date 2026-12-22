@@ -105,10 +105,11 @@ export function bridgeHandlers(
         getBookCollection: () => frontendCollection(getCollection()),
         takeBookToReopen: async () => {
             const path = await bookReopener.take();
+            if (!path) return { bookId: null };
             // The page may ask before the sync at start-up has filled the collection.
             await whenCollectionSettled();
             const inCollection = getCollection().books.some((book) => book.filepath === path);
-            return { bookId: path && inCollection ? bookIdFor(path) : null };
+            return { bookId: inCollection ? bookIdFor(path) : null };
         },
         getSdCardOffer: sdCardBooks.getOffer,
         // The collection's listeners send the frontend the collection with the card's books.

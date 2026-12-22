@@ -25,7 +25,10 @@ export default async function startupTasks(): Promise<void> {
     emptyDownloadsFolder();
     // The files that sharing made, which the apps they were shared with have had time to read.
     safeUnlink(Locations.ShareFolder);
-    removeStoredPageData(AsyncStorage).catch((e) => console.warn("Could not remove the books' page data.", e));
+    // Only older builds stored page data, so once per app version is enough.
+    oncePerAppVersion("bloomreader.pageDataRemovedAppVersion", () => removeStoredPageData(AsyncStorage)).catch((e) =>
+        console.warn("Could not remove the books' page data.", e)
+    );
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
     await allFinished([
         loadWebBundleAsync(),
