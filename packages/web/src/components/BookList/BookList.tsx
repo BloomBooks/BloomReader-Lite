@@ -109,12 +109,12 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     };
 
-    // Whether a book is being unpacked, which takes a while for a large one. Until it shows, a tap on the list does
-    // nothing, so that a second tap cannot open another book, or a shelf, under it.
+    // Whether a book is being unpacked, which takes a while for a large one. Until it shows, the list
+    // opens nothing else and selects nothing, so that no other book, shelf or library shows with it, and no book is
+    // deleted while it is unpacked.
     const [openingBook, setOpeningBook] = useState(false);
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {
-        if (openingBook) return;
         setOpeningBook(true);
         let url: string;
         try {
@@ -207,6 +207,7 @@ export const BookList: FunctionComponent = () => {
     };
     // A long press on a selected item does nothing, and on another item adds it.
     const longPress = (key: string) => {
+        if (openingBook) return;
         if (!selecting) startSelection(key);
         else if (!selectedKeys.includes(key))
             setSelectedKeys([...selectedKeys, key]);
@@ -236,11 +237,15 @@ export const BookList: FunctionComponent = () => {
         deleted.catch(warn("Could not delete it."));
     };
 
-    const tap = (item: BookOrShelf) => {
+    const openItem = (item: BookOrShelf) => {
         if (openingBook) return;
-        if (selecting) toggleSelected(itemKey(item));
-        else if (isShelf(item)) openShelf(item);
+        if (isShelf(item)) openShelf(item);
         else openBook(item.id);
+    };
+
+    const openLibrary = () => {
+        if (openingBook) return;
+        backend().methods.openLibrary().catch(warn("Could not open Bloom Library."));
     };
 
     const longPressHandlers = useLongPress();
@@ -260,7 +265,7 @@ export const BookList: FunctionComponent = () => {
                 `}
                 {...longPressHandlers(
                     () => longPress(key),
-                    () => tap(item)
+                    () => (selecting ? toggleSelected(key) : openItem(item))
                 )}
             >
                 {isShelf(item) ? (
@@ -332,9 +337,7 @@ export const BookList: FunctionComponent = () => {
                     <Button
                         variant="outlined"
                         fullWidth
-                        onClick={() =>
-                            backend().methods.openLibrary().catch(warn("Could not open Bloom Library."))
-                        }
+                        onClick={openLibrary}
                         css={css`
                             // The existing Bloom Reader's red_border drawable, and its padding.
                             &,
@@ -351,7 +354,7 @@ export const BookList: FunctionComponent = () => {
                 </div>
                 <DownloadBar
                     onAdded={downloadAdded}
-                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item.id))}
+                    onReadNow={openItem}
                     reading={reader !== undefined}
                 />
             </div>

@@ -1,7 +1,7 @@
 // The Electron main process. It shows the frontend from packages/web and opens Bloom Library in the app (library.mjs)
 // when the frontend asks for it (bridge.mjs); no backend answers the frontend's other requests yet.
 
-import { app, BrowserWindow, ipcMain, screen, shell } from "electron";
+import { app, BrowserWindow, screen, shell } from "electron";
 import path from "node:path";
 import { answerTo } from "./bridge.mjs";
 import { openLibrary } from "./library.mjs";
@@ -41,10 +41,9 @@ function createWindow() {
     if (dontDisturb) window.once("ready-to-show", () => window.showInactive());
     window.removeMenu();
 
-    // The preload sends the frontend's bridge messages here. Only this window has that preload.
-    ipcMain.removeAllListeners("bridge-message");
-    ipcMain.on("bridge-message", (_event, message) => {
-        const answer = answerTo(String(message), () => openLibrary(window, libraryUrl));
+    // The preload sends the frontend's bridge messages here.
+    window.webContents.ipc.on("bridge-message", (_event, message) => {
+        const answer = answerTo(message, () => openLibrary(window, libraryUrl));
         if (answer) window.webContents.executeJavaScript(`window.bloomReader.receive(${JSON.stringify(answer)});`);
     });
 

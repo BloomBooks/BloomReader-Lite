@@ -7,17 +7,16 @@ import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bri
 export type Screen = "book-list" | "library";
 
 /**
- * What the app's WebView does with a page that it is about to load: one of the app's pages loads, as the book list,
- * Bloom Player and the open book's pages do, as `file://` pages or from the app's origins on Android; while a book is
- * open, any other page opens in the device's browser, as a link in a book does in the existing Bloom Reader; otherwise
- * a website opens there too, because the app's own pages hold the bridge, and a website must not take their place.
- * Android reports a navigation in Bloom Player's frame as one of the top page, so only whether a book is open tells
- * the two apart.
+ * Whether the app's WebView loads a page itself; any other opens in the device's browser. The app's own pages load: the
+ * book list, Bloom Player and the open book's pages, as `file://` pages or from the app's origins on Android. A website
+ * never does, because a link in a book opens in the browser in the existing Bloom Reader, and because the app's pages
+ * hold the bridge, and a website must not take their place. While a book is open, nor does any other link, such as a
+ * mailto: address.
  */
-export function appNavigation(url: string, readerOpen: boolean): "load" | "device-browser" {
+export function loadsInApp(url: string, readerOpen: boolean): boolean {
     const { protocol, origin } = new URL(url);
-    if (protocol === "file:" || origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN) return "load";
-    return readerOpen || protocol === "https:" || protocol === "http:" ? "device-browser" : "load";
+    if (protocol === "file:" || origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN) return true;
+    return !readerOpen && protocol !== "https:" && protocol !== "http:";
 }
 
 /**

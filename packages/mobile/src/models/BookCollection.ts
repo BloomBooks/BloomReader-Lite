@@ -53,7 +53,7 @@ export function syncCollectionAndFetch(): Promise<StoredCollection> {
  * Whether a change is stored and told to the listeners now, or waits for saveCollection, so that many changes made
  * together are stored and told once.
  */
-type SaveWhen = "now" | "later";
+export type SaveWhen = "now" | "later";
 
 /** Stores the changes made with "later", if there are any that no later change has stored, and tells the listeners. */
 export function saveCollection(): Promise<void> {

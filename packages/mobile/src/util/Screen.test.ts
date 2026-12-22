@@ -1,5 +1,5 @@
 import { expect, test } from "vite-plus/test";
-import { appNavigation, backAction, opensInDeviceBrowser } from "./Screen";
+import { backAction, loadsInApp, opensInDeviceBrowser } from "./Screen";
 
 test.each([
     ["book-list", false, "leave-app"],
@@ -37,20 +37,20 @@ test.each([
 });
 
 test.each([
-    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", false, "load"],
-    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", true, "load"],
+    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", false, true],
+    ["file:///cache/www/bloom-player/bloomplayer.htm?url=x", true, true],
     // The app's pages and the open book on the Android app's origins.
-    ["https://appassets.androidplatform.net/www/index.html", false, "load"],
-    ["https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=x", true, "load"],
-    ["https://book.appassets.androidplatform.net/activities/Unit%201/index.html", true, "load"],
+    ["https://appassets.androidplatform.net/www/index.html", false, true],
+    ["https://appassets.androidplatform.net/www/bloom-player/bloomplayer.htm?url=x", true, true],
+    ["https://book.appassets.androidplatform.net/activities/Unit%201/index.html", true, true],
     // Another subdomain is not the app's.
-    ["https://other.appassets.androidplatform.net/x", true, "device-browser"],
-    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "device-browser"],
+    ["https://other.appassets.androidplatform.net/x", true, false],
+    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, false],
     // A link in the book that is open.
-    ["https://example.org/more", true, "device-browser"],
-    ["http://example.org/more", true, "device-browser"],
-    ["mailto:someone@example.org", true, "device-browser"],
-    ["about:blank", false, "load"],
-] as const)("the app's WebView goes to %s, while a book is open is %s, by %s", (url, readerOpen, action) => {
-    expect(appNavigation(url, readerOpen)).toBe(action);
+    ["https://example.org/more", true, false],
+    ["http://example.org/more", true, false],
+    ["mailto:someone@example.org", true, false],
+    ["about:blank", false, true],
+] as const)("the app's WebView loads %s itself, while a book is open is %s: %s", (url, readerOpen, loads) => {
+    expect(loadsInApp(url, readerOpen)).toBe(loads);
 });

@@ -256,7 +256,10 @@ test("a book that cannot be opened says so in one message, and the book list sta
     expect(document.querySelector("iframe")).toBeNull();
 });
 
-test("while a book is being unpacked, a tap on another book or on a shelf does nothing, and the first book opens", async () => {
+const getMoreBooks = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Get more books"))!;
+
+test('while a book is being unpacked, a tap on another book, on a shelf or on "Get more books" does nothing, and the first book opens', async () => {
     const animals = { id: "animals", label: [{ en: "Animals" }], name: "Animals", color: "ffcc00", tags: [] };
     send("collectionChanged", { books: [moon, spider], shelves: [animals] });
     let unpacked!: (result: { url: string }) => void;
@@ -268,6 +271,8 @@ test("while a book is being unpacked, a tap on another book or on a shelf does n
     await tap("book:book-2");
     await tap("book:book-1");
     await tap("shelf:animals");
+    await act(async () => getMoreBooks().click());
+    expect(openLibrary).not.toHaveBeenCalled();
     expect(openBook.mock.calls).toEqual([[{ bookId: "book-1", shelfIds: [] }]]);
     expect(row("book-2")).not.toBeNull();
 
@@ -287,8 +292,7 @@ test("after a book that could not be opened, the next tap opens a book", async (
 
 test('"Get more books" asks the backend to open Bloom Library, and the page stays', async () => {
     const before = window.location.href;
-    const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Get more books"))!;
-    await act(async () => button.click());
+    await act(async () => getMoreBooks().click());
     expect(openLibrary).toHaveBeenCalledOnce();
     expect(window.location.href).toBe(before);
 });

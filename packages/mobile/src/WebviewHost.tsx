@@ -33,7 +33,7 @@ import {
     getCurrentCollection,
     syncCollectionAndFetch,
 } from "./models/BookCollection";
-import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";
+import { backAction, loadsInApp, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { WebviewUtil } from "./util/WebviewUtil";
@@ -63,9 +63,8 @@ export const WebviewHost: FunctionComponent = () => {
     // starts, because a page may post before React renders again, and its message must not be judged by the page
     // before.
     const topPageUrl = useRef(WEB_BUNDLE_PATH);
-    // Bloom Library, while it is open: the page it opened at, and what its WebView last reported.
+    // Bloom Library, while it is open: what its WebView last reported.
     const [library, setLibrary] = useState<{
-        url: string;
         title: string;
         canGoBack: boolean;
     }>();
@@ -86,7 +85,7 @@ export const WebviewHost: FunctionComponent = () => {
 
     // Opens Bloom Library over the book list, or leaves it as it is when it is open already.
     const openLibrary = useCallback(
-        () => setLibrary((open) => open ?? { url: LIBRARY_URL, title: "Bloom Reader", canGoBack: false }),
+        () => setLibrary((open) => open ?? { title: "Bloom Reader", canGoBack: false }),
         []
     );
 
@@ -303,7 +302,7 @@ export const WebviewHost: FunctionComponent = () => {
                 onMessage={onMessageFrom("app")}
                 {...replaceWhenProcessEnds("app", appWebViewEnded)}
                 onShouldStartLoadWithRequest={(event: ShouldStartLoadRequest) => {
-                    if (appNavigation(event.url, reader.open) === "load") return true;
+                    if (loadsInApp(event.url, reader.open)) return true;
                     openInDeviceBrowser(event.url);
                     return false;
                 }}
@@ -325,7 +324,7 @@ export const WebviewHost: FunctionComponent = () => {
                         key={libraryWebViewKey}
                         ref={libraryRef}
                         style={styles.webViewStyles}
-                        source={{ uri: library.url }}
+                        source={{ uri: LIBRARY_URL }}
                         // The script gives Bloom Library its ParentProxy, whose go_home shows the book list.
                         injectedJavaScriptBeforeContentLoaded={LIBRARY_SCRIPT}
                         // Again once the page has loaded, as for the app's WebView.

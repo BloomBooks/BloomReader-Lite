@@ -7,6 +7,7 @@ import {
     importBookToCollection,
     importShelfToCollection,
     saveCollection,
+    type SaveWhen,
 } from "../models/BookCollection";
 
 /**
@@ -15,7 +16,7 @@ import {
  */
 export async function addFile(
     path: string,
-    save: "now" | "later" = "now"
+    save: SaveWhen = "now"
 ): Promise<{ item: BookOrShelf; meta?: BookMeta }> {
     if (openedFileKind(path) === "shelf") {
         return { item: shelfForFrontend(await importShelfToCollection(path, save)) };

@@ -179,9 +179,9 @@ export function createFileOpener(d: ImportDevice = device) {
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
-        // The bundle's books that are in the books folder: the name and id that each came with, and the name and path
-        // that it was saved under.
-        const added: { name: string; bookId?: string; savedAs: string; path: string }[] = [];
+        // The bundle's books that are in the books folder, by the name that each was saved under: the name and id that it
+        // came with, and its path.
+        const added = new Map<string, { name: string; bookId?: string; path: string }>();
         const downloadName = (name: string) => repeatedDownloadOf(name) ?? name;
         try {
             await d.unpackBundle(bundlePath, folder, async (name) => {
@@ -189,31 +189,30 @@ export function createFileOpener(d: ImportDevice = device) {
                 const path = fileIn(folder, name);
                 const saveAs = savedFileName(name);
                 const checked = await readable(name, path, folder, fileName);
-                if (checked) {
-                    const { bookId } = checked;
-                    // Another download of this book in this bundle. The later download has the higher number.
-                    const other = added.find(
-                        (b) => bookId && b.bookId === bookId && downloadName(b.name) === downloadName(saveAs)
-                    );
-                    if (other && repeatNumber(saveAs) < repeatNumber(other.name)) return d.remove(path);
-                    const savedAs = other?.savedAs ?? (await nameToSave(saveAs, bookId, folder));
-                    // A repeated download that took the name of this book, which is another book, goes back to its own
-                    // name, so that the bundle keeps both in whatever order it holds them.
-                    const displaced = added.find((b) => b !== other && b.savedAs === savedAs && b.name !== savedAs);
-                    if (displaced) {
-                        displaced.path = await d.moveToBooksFolder(displaced.path, displaced.name);
-                        displaced.savedAs = displaced.name;
-                        await d.add(displaced.path);
-                    }
-                    const saved = { name: saveAs, bookId, savedAs, path: await d.moveToBooksFolder(path, savedAs) };
-                    if (other) Object.assign(other, saved);
-                    else added.push(saved);
-                    await d.add(saved.path);
+                if (!checked) {
+                    const bad = `${saveAs}-BAD`;
+                    await d.moveToBooksFolder(path, bad);
+                    renamed.push(bad);
                     return;
                 }
-                const bad = `${saveAs}-BAD`;
-                await d.moveToBooksFolder(path, bad);
-                renamed.push(bad);
+                const { bookId } = checked;
+                // Another download of this book in this bundle. The later download has the higher number.
+                const other = [...added].find(
+                    ([, book]) => bookId && book.bookId === bookId && downloadName(book.name) === downloadName(saveAs)
+                );
+                if (other && repeatNumber(saveAs) < repeatNumber(other[1].name)) return d.remove(path);
+                const savedAs = other?.[0] ?? (await nameToSave(saveAs, bookId, folder));
+                const there = other ? undefined : added.get(savedAs);
+                if (there && there.name !== savedAs) {
+                    // A repeated download took the name of this book, which is another book. It goes back to its own
+                    // name, so that the bundle keeps both in whatever order it holds them.
+                    const back = await d.moveToBooksFolder(there.path, there.name);
+                    added.set(there.name, { ...there, path: back });
+                    await d.add(back);
+                }
+                const saved = await d.moveToBooksFolder(path, savedAs);
+                added.set(savedAs, { name: saveAs, bookId, path: saved });
+                await d.add(saved);
             });
             if (count === 0) failure = new Error("The bundle holds no books or shelves.");
         } catch (e) {
