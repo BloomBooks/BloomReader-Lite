@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Linking from "expo-linking";
 import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { LIBRARY_URL } from "bloom-reader-shared/constants/libraryUrl";
@@ -193,6 +194,7 @@ export const WebviewHost: FunctionComponent = () => {
             importFile: fileOpener.importFile,
             fileSent: arrivals.fileSent,
             activityRecreated,
+            storage: AsyncStorage,
             showBookList: () => {
                 showBookList();
                 sendEvent(transport, "closeBook", {});

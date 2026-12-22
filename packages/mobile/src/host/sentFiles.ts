@@ -1,4 +1,8 @@
 import type { Arrival } from "bloom-reader-shared/bridge/contract";
+import type { RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
+
+/** The key under which the app keeps the URL of the file that started it, once that file's import has ended. */
+export const START_FILE_DONE_KEY = "bloomreader.startFileDone";
 
 /**
  * Whether a URL that opened the app is a file that another app sent: a content:// URI, or on old versions of Android a
@@ -16,9 +20,11 @@ export type SentFilesDevice = {
     fileSent: (arrival: Arrival) => void;
     /**
      * Whether Android made the app's activity again from the state that it saved. The activity then still has the URL
-     * that first started it, whose file was added then.
+     * that first started it.
      */
     activityRecreated: () => boolean;
+    /** Where START_FILE_DONE_KEY is kept, so that it outlives the app's process. */
+    storage: RemovableKeyValueStorage;
     /** Brings the book list to the front: closes Bloom Library and the book that is open. */
     showBookList: () => void;
 };
@@ -36,10 +42,18 @@ export function createSentFiles(d: SentFilesDevice) {
     return {
         /**
          * The URL that started the app, if any. As the existing Bloom Reader (alreadyOpenedFileFromIntent), it does not
-         * add the file again when Android recreates the activity.
+         * add the file again when Android recreates the activity. A file whose import had not ended, because Android
+         * ended the app during it, is added then.
          */
         appStarted: async (url: string | null): Promise<void> => {
-            if (url && isSentFile(url) && !d.activityRecreated()) await add(url);
+            if (!url || !isSentFile(url)) return;
+            // The file is added also when the storage fails.
+            const failed = (e: unknown) => console.warn(`Could not read or store ${START_FILE_DONE_KEY}.`, e);
+            if (d.activityRecreated() && (await d.storage.getItem(START_FILE_DONE_KEY).catch(failed)) === url) return;
+            // The same file may have started the app before.
+            await d.storage.removeItem(START_FILE_DONE_KEY).catch(failed);
+            await add(url);
+            await d.storage.setItem(START_FILE_DONE_KEY, url).catch(failed);
         },
         /** A URL that opened the app while it ran. As in the existing Bloom Reader, the book list comes to the front. */
         received: async (url: string): Promise<void> => {
