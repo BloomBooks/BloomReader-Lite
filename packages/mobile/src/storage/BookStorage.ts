@@ -15,7 +15,6 @@ import {
 } from "@shared/books/storedCollection";
 import { nameFromPath } from "@shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
-import { decodeIfEncoded } from "@shared/util/FileUtil";
 import { unzip, unzipAssets } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
 import {
@@ -24,7 +23,6 @@ import {
     isBookFile,
     isShelfFile,
     listFileNames,
-    nameifyPath,
     safeUnlink,
 } from "../util/FileUtil";
 import { Path } from "../util/Path";
@@ -263,20 +261,28 @@ async function saveThumbnail(
         ensureFolder(THUMBS_DIR);
         const extension = thumbFilename.slice(thumbFilename.lastIndexOf("."));
         const inPath = tmpBookPath + "/" + thumbFilename;
-        const outPath = THUMBS_DIR + "/" + thumbnailName(bookFilePath).replace(/\.\w+$/, extension);
+        const outPath = THUMBS_DIR + "/" + thumbnailName(bookFilePath) + extension;
         await new File(inPath).move(new File(outPath), { overwrite: true });
         return outPath;
     }
 }
 
 /**
- * The name of a book's cached thumbnail, made from the book's path. A content:// URI is decoded, and every run of
- * characters other than letters, marks and digits of any script, "_", "." and "-" becomes "_", because its encoded "/"
- * and ":" would otherwise name folders. Letters of every script stay, so that books named in other scripts do not
- * share a thumbnail.
+ * The name, without an extension, of a book's cached thumbnail: a hash of the book's whole path or URI. A name made
+ * from the path itself could hold "/" and ":", and could be longer than the 255 bytes that a file's name may have,
+ * as a long title in a script of several bytes a letter is, once the folder's path is added.
  */
 export function thumbnailName(bookFilePath: string): string {
-    return isContentUri(bookFilePath)
-        ? decodeIfEncoded(bookFilePath).replace(/[^\p{L}\p{M}\p{N}_.-]+/gu, "_")
-        : nameifyPath(bookFilePath);
+    return hashOf(bookFilePath, FNV_OFFSET_BASIS) + hashOf(bookFilePath, FNV_PRIME);
+}
+
+const FNV_OFFSET_BASIS = 0x811c9dc5;
+const FNV_PRIME = 0x01000193;
+
+// FNV-1a over the string's UTF-16 code units, from the given start, as 8 hex digits. Two different starts give 64
+// bits, enough that no two books share a thumbnail.
+function hashOf(text: string, start: number): string {
+    let hash = start;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), FNV_PRIME);
+    return (hash >>> 0).toString(16).padStart(8, "0");
 }

@@ -209,17 +209,14 @@ test("a book on an SD card is read into a folder of the cache whose name has no 
     expect(extracted[0]).toMatch(/^file:\/\/\/cache\/[^%/]+\/$/);
 });
 
-test("the thumbnail of a book on an SD card is named without folders or percent signs", () => {
-    expect(thumbnailName(SD_BOOK)).toMatch(/^[\w.-]+$/);
-    expect(thumbnailName(SD_BOOK)).toContain("The_Owl.bloompub");
-});
-
-test("the thumbnails of SD card books named in another script have names of their own", () => {
-    const sdBook = (name: string) => SD_BOOK.replace("The%20Owl", encodeURIComponent(name));
-    const crow = thumbnailName(sdBook("কাক"));
-    expect(crow).not.toBe(thumbnailName(sdBook("বাঘ")));
-    expect(crow).toContain("কাক.bloompub");
-    expect(crow).not.toMatch(/[/:%]/);
+test.each([
+    ["on an SD card", (name: string) => SD_BOOK.replace("The%20Owl", encodeURIComponent(name))],
+    ["in the books folder", (name: string) => `file:///data/user/0/org.sil.bloom.reader/files/Books/${name}.bloompub`],
+])("the thumbnail of a book %s has a short name of its own, without folders", (_where, book) => {
+    const long = "গ্রামের ছোট ছেলেমেয়েদের জন্য রঙিন ছবিসহ বনের পশুপাখির গল্প";
+    expect(thumbnailName(book(long))).toMatch(/^\w+$/);
+    expect(new TextEncoder().encode(thumbnailName(book(long))).length).toBeLessThan(40);
+    expect(thumbnailName(book("কাক"))).not.toBe(thumbnailName(book("বাঘ")));
 });
 
 test("the books folder's files come first, then the SD card's", async () => {

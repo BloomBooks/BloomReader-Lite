@@ -45,11 +45,6 @@ export function safeUnlink(path: string): void {
 export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
-export function nameifyPath(filepath: string): string {
-    // REVIEW: Hmm... would calling encodeURIComponent work instead? [JS]
-    return filepath.replace(/[/:]/g, "--");
-}
-
 export function extension(filepath: string): string {
     return filepath.slice(filepath.lastIndexOf(".") + 1).toLocaleLowerCase();
 }
