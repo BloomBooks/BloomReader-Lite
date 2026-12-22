@@ -17,7 +17,7 @@ import {
 } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useCallback, useMemo, useRef, useState } from "react";
+import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
@@ -111,11 +111,11 @@ export const BookList: FunctionComponent = () => {
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
     // The ids of the shelf shown and of the shelves that hold it, as the existing Bloom Reader stacks a ShelfActivity
-    // for each.
-    const [shelfPath, setShelfPath] = useState<string[]>([]);
+    // for each, and where the list was scrolled when each opened, so that Back shows its parent as it was left.
+    const [shelfPath, setShelfPath] = useState<{ id: string; parentScrollY: number }[]>([]);
     const openShelves = useMemo(() => {
         const shelves: Shelf[] = [];
-        for (const id of shelfPath) {
+        for (const { id } of shelfPath) {
             const shelf = bookCollection.shelves.find((s) => s.id === id);
             if (!shelf) break;
             shelves.push(shelf);
@@ -124,23 +124,17 @@ export const BookList: FunctionComponent = () => {
     }, [shelfPath, bookCollection.shelves]);
     const currentShelf = openShelves[openShelves.length - 1];
 
-    // Where the list was scrolled at each level of openShelves when the next shelf down opened, so that going back
-    // shows the parent as it was left, as the existing Bloom Reader's activity stack does. A ref, because nothing shows it.
-    const parentScrolls = useRef<number[]>([]);
     const openShelf = (shelf: Shelf) => {
-        parentScrolls.current = [...parentScrolls.current.slice(0, openShelves.length), window.scrollY];
-        setShelfPath([...openShelves.map((s) => s.id), shelf.id]);
+        setShelfPath([...shelfPath.slice(0, openShelves.length), { id: shelf.id, parentScrollY: window.scrollY }]);
         window.scrollTo({ top: 0 });
     };
     // Goes to the parent of the shelf shown: the shelf that holds it, or the top level, scrolled as it was left.
     const closeShelf = useCallback(() => {
-        const parentLevel = openShelves.length - 1;
-        const top = parentScrolls.current[parentLevel] ?? 0;
-        parentScrolls.current = parentScrolls.current.slice(0, parentLevel);
+        const shown = shelfPath[openShelves.length - 1];
         // The parent's rows must be in the page before it can scroll back to them.
-        flushSync(() => setShelfPath(openShelves.slice(0, -1).map((s) => s.id)));
-        window.scrollTo({ top });
-    }, [openShelves, setShelfPath]);
+        flushSync(() => setShelfPath(shelfPath.slice(0, openShelves.length - 1)));
+        window.scrollTo({ top: shown?.parentScrollY ?? 0 });
+    }, [shelfPath, openShelves.length]);
 
     const list = useMemo(
         () => sortedListForShelf(currentShelf, bookCollection),
