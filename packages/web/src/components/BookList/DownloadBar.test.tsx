@@ -59,7 +59,7 @@ async function showBar() {
     await act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
-                <DownloadBar onReadNow={onReadNow} />
+                <DownloadBar onReadNow={onReadNow} reading={false} />
             </IntlProvider>
         )
     );

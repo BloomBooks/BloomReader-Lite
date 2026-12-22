@@ -166,7 +166,8 @@ export const BookList: FunctionComponent = () => {
     // when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`). The request for
     // the folder for the Stats ID waits until the offer is done, so that the two never show together and the folder
     // picker opens once; a folder granted here leaves that request nothing to ask.
-    const [firstRunOffer, setFirstRunOffer] = useState<"checking" | "offering" | "searching" | "done">("checking");
+    // "pending" while the backend is asked whether to offer, and while the search that the offer started runs.
+    const [firstRunOffer, setFirstRunOffer] = useState<"pending" | "offering" | "done">("pending");
     // An effect, because the backend keeps whether the app has run before.
     useMountEffect(() => {
         backend()
@@ -178,14 +179,19 @@ export const BookList: FunctionComponent = () => {
             });
     });
     const offeringBloomFolder = firstRunOffer === "offering";
-    const declineBloomFolderOffer = () => setFirstRunOffer("done");
+    const endFirstRunOffer = () => setFirstRunOffer("done");
     const acceptBloomFolderOffer = () => {
-        setFirstRunOffer("searching");
+        setFirstRunOffer("pending");
         backend()
             .methods.importLostBooks({ pickFolder: true })
-            .then(showLostBooks)
+            .then((result) => {
+                showLostBooks(result);
+                // The backend reads the Stats ID from deviceId.json once it may read the folder, as after the
+                // request for the Stats ID, which this grant leaves with nothing to ask.
+                if (result.outcome === "searched") return backend().methods.getStatsId();
+            })
             .catch(warn("Could not search for lost books."))
-            .finally(declineBloomFolderOffer);
+            .finally(endFirstRunOffer);
     };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
@@ -222,7 +228,7 @@ export const BookList: FunctionComponent = () => {
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(offeringBloomFolder, declineBloomFolderOffer);
+    useBackHandler(offeringBloomFolder, endFirstRunOffer);
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);
@@ -348,6 +354,7 @@ export const BookList: FunctionComponent = () => {
                 </div>
                 <DownloadBar
                     onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item))}
+                    reading={reader !== undefined}
                 />
             </div>
 
@@ -360,7 +367,7 @@ export const BookList: FunctionComponent = () => {
                     title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
                     message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
                     onOk={acceptBloomFolderOffer}
-                    onCancel={declineBloomFolderOffer}
+                    onCancel={endFirstRunOffer}
                 >
                     <UseThisFolderPicture />
                 </MessageDialog>

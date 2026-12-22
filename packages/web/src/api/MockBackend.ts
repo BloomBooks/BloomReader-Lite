@@ -1,7 +1,8 @@
-import { appFeatureSchema, Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 import { version as webVersion } from "../../package.json";
+import { androidAppVersion } from "./androidAppVersion";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.
@@ -107,11 +108,7 @@ const mockHandlers: Handlers = {
 
     // The web app's own version, since a browser has no app to ask. The mock backend stands in for the Android app,
     // so it has every feature that the drawer offers, each of which it only logs, and the Android app's store page.
-    getAppVersion: () => ({
-        version: webVersion,
-        features: [...appFeatureSchema.options],
-        storeUrl: "https://play.google.com/store/apps/details?id=org.sil.bloom.reader",
-    }),
+    getAppVersion: () => androidAppVersion(webVersion),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },

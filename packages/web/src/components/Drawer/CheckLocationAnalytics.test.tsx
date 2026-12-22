@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { androidAppVersion } from "../../api/appVersion.testFixture";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { AppBarWithDrawer } from "./AppBarWithDrawer.testHarness";
 

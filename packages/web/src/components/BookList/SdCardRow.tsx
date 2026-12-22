@@ -42,7 +42,11 @@ export const SdCardRow: FunctionComponent = () => {
         <>
             <div
                 role="button"
+                tabIndex={0}
                 onClick={() => setAsking(true)}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") setAsking(true);
+                }}
                 css={css`
                     ${rowStyles.container};
                     // red_border.xml: 1dp, corners of 7dp; the row is inset 16dp at the sides and 4dp at the top.

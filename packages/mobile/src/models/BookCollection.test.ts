@@ -375,6 +375,16 @@ test("a shelf that is imported from another file deletes the file of the shelf w
     expect(JSON.parse(stored.get("bloomreader.books.shelves")!)).toEqual([other, shelf]);
 });
 
+test("a shelf that is imported leaves the file of the shelf with its id when that is on an SD card", async () => {
+    const onCard = { id: "animals", label: [{ en: "Old" }], color: "000000", filepath: "content://sd/Animals.bloomshelf", modifiedAt: 1 };
+    stored.set("bloomreader.books.shelves", JSON.stringify([onCard]));
+    unlinked.length = 0;
+
+    await importShelfToCollection("file:///Books/Animals.bloomshelf");
+
+    expect(unlinked).toEqual([]);
+});
+
 test("deleting a shelf leaves the books and shelves on it that are on an SD card, and they stay in the collection", async () => {
     const animals = { id: "animals", label: [{ en: "Animals" }], color: "ffcc00", filepath: "file:///Books/Animals.bloomshelf", modifiedAt: 1, tags: [] };
     const birds = { id: "birds", label: [{ en: "Birds" }], color: "1d4f91", filepath: "content://sd/Birds.bloomshelf", modifiedAt: 1, tags: ["bookshelf:animals"] };

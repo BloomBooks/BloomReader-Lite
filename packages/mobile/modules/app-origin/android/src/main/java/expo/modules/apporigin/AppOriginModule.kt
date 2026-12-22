@@ -79,15 +79,13 @@ class AppOriginModule : Module() {
       }
     } catch (e: Exception) {
       Log.w("AppOrigin", "Could not answer $url", e)
-      val headers = if (route is AppOrigin.Route.FromFolder && route.forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap()
-      WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, empty())
+      notFound(route is AppOrigin.Route.FromFolder && route.forBookOrigin)
     }
   }
 
   private fun fileResponse(route: AppOrigin.Route.FromFolder, requestHeaders: Map<String, String>): WebResourceResponse {
     val extraHeaders = if (route.forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap()
-    val file = AppOrigin.fileIn(route.folder, route.relativePath)
-      ?: return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", extraHeaders, empty())
+    val file = AppOrigin.fileIn(route.folder, route.relativePath) ?: return notFound(route.forBookOrigin)
     val length = file.length()
     val mime = AppOrigin.mimeType(file.name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
     val rangeHeader = requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value
@@ -119,6 +117,11 @@ class AppOriginModule : Module() {
 
   // As the existing Bloom Reader answers a request for a file outside the book and Bloom Player.
   private fun refused() = WebResourceResponse("text", "utf-8", 403, "request for file not part of book", emptyMap(), empty())
+
+  // Like every answer of the book's origin, a 404 from it carries BOOK_ORIGIN_HEADERS.
+  private fun notFound(forBookOrigin: Boolean) = WebResourceResponse(
+    "text/plain", "utf-8", 404, "Not Found", if (forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap(), empty()
+  )
 
   private fun empty(): InputStream = ByteArrayInputStream(ByteArray(0))
 

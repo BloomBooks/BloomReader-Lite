@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { androidAppVersion } from "../../api/appVersion.testFixture";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import aboutBloom from "../../about/about_bloom.txt?raw";
 import aboutReader from "../../about/about_reader.txt?raw";
 import aboutSil from "../../about/about_sil.txt?raw";

@@ -5,13 +5,13 @@ import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
 import { Color } from "bloom-reader-shared/dist/constants/Color";
 import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/dist/constants/Size";
-import { BookOrShelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useEffect, useReducer } from "react";
+import { FunctionComponent, useEffect, useEffectEvent, useReducer } from "react";
 import { FormattedMessage, useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { SNACKBAR_MS } from "../../api/userMessages";
-import { DOWNLOAD_FAILED_MS, emptyStrip, stripReducer, stripShown } from "./downloadStrip";
+import { SNACKBAR_MS, showMessage } from "../../api/userMessages";
+import { DOWNLOAD_FAILED_MS, emptyStrip, Notice, noticeText, stripReducer, stripShown } from "./downloadStrip";
 
 /**
  * The strip at the bottom of the screen for the downloads from Bloom Library, as the existing Bloom Reader's
@@ -21,10 +21,13 @@ import { DOWNLOAD_FAILED_MS, emptyStrip, stripReducer, stripShown } from "./down
  * also leaves room for itself, so that it does not cover the last book. While it shows, the native host leaves it
  * showing below Bloom Library too.
  * @param onReadNow Shows the book list and opens the book or shelf, for READ NOW.
+ * @param reading Whether a book covers the strip. A download's message then shows over the book too, as the existing
+ * Bloom Reader's toast shows over its reader.
  */
-export const DownloadBar: FunctionComponent<{ onReadNow: (item: BookOrShelf) => void }> = ({
-    onReadNow,
-}) => {
+export const DownloadBar: FunctionComponent<{
+    onReadNow: (item: BookOrShelf) => void;
+    reading: boolean;
+}> = ({ onReadNow, reading }) => {
     const intl = useIntl();
     const [state, dispatch] = useReducer(stripReducer, emptyStrip);
     const { downloads, ready, notice } = state;
@@ -35,9 +38,14 @@ export const DownloadBar: FunctionComponent<{ onReadNow: (item: BookOrShelf) => 
     useMountEffect(() =>
         backend().on("downloadsChanged", (params) => dispatch({ type: "downloadsChanged", params }))
     );
-    // An effect, because a message goes after a time, outside React's rendering.
+    const showOverBook = useEffectEvent((shown: Notice) => {
+        if (reading) showMessage(noticeText(intl, shown));
+    });
+    // An effect, because a message goes after a time, outside React's rendering, and one that shows over the book
+    // shows in the snackbar, which another component draws.
     useEffect(() => {
         if (!notice) return;
+        showOverBook(notice);
         const timer = setTimeout(
             () => dispatch({ type: "noticeDone", notice }),
             notice.failed ? DOWNLOAD_FAILED_MS : SNACKBAR_MS
@@ -60,9 +68,7 @@ export const DownloadBar: FunctionComponent<{ onReadNow: (item: BookOrShelf) => 
     const showBookList = () =>
         backend().methods.showBookList().catch(warn("Could not show the book list."));
     const message = notice
-        ? notice.added
-            ? intl.formatMessage({ id: "app.bookList.bookAdded" }, { title: displayName(notice.added) })
-            : intl.formatMessage({ id: "app.bookList.downloadFailed" })
+        ? noticeText(intl, notice)
         : downloads.titles.length === 1
           ? intl.formatMessage({ id: "downloading_file" }, { 1: downloads.titles[0] })
           : downloads.titles.length > 1

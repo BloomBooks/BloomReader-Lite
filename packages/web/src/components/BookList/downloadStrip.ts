@@ -3,10 +3,14 @@ import {
     Downloads,
     noDownloads,
 } from "bloom-reader-shared/dist/bridge/contract";
-import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { BookOrShelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { IntlShape } from "react-intl";
 
 /** How long the message of a download that failed shows: Android's Toast.LENGTH_LONG, as the existing Bloom Reader's. */
 export const DOWNLOAD_FAILED_MS = 3500;
+
+/** A download's message. Each is a new object, by which the strip tells it from the next one. */
+export type Notice = { added?: BookOrShelf; failed?: true };
 
 /**
  * What the download strip shows:
@@ -18,9 +22,6 @@ export const DOWNLOAD_FAILED_MS = 3500;
  *   which shows in place of the strip's text for as long as the existing Bloom Reader's toast for it.
  * - `run`: what the downloads did since none ran: whether several ran at once, and the book or shelf added last.
  */
-/** A download's message. Each is a new object, by which the strip tells it from the next one. */
-export type Notice = { added?: BookOrShelf; failed?: true };
-
 export interface StripState {
     downloads: Downloads;
     ready?: { item?: BookOrShelf };
@@ -61,6 +62,12 @@ export function stripReducer(state: StripState, event: StripEvent): StripState {
             return state.notice === event.notice ? { ...state, notice: undefined } : state;
     }
 }
+
+/** The text of a download's message: "<title> added or updated", or "A problem occurred while downloading that book." */
+export const noticeText = (intl: IntlShape, notice: Notice) =>
+    notice.added
+        ? intl.formatMessage({ id: "app.bookList.bookAdded" }, { title: displayName(notice.added) })
+        : intl.formatMessage({ id: "app.bookList.downloadFailed" });
 
 /** Whether the strip shows anything. */
 export const stripShown = (state: StripState) =>

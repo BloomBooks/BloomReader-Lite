@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { androidAppVersion } from "../../api/appVersion.testFixture";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
@@ -532,7 +532,15 @@ describe("a book open in Bloom Player's frame", () => {
         await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
         expect(play).toHaveBeenCalledOnce();
         expect(downloadStrip()).toContain("Spider added or updated");
+        // The strip is under the book, so the message shows over the book too.
+        expect(showMessage).toHaveBeenCalledWith("Spider added or updated");
         expect(frame()).not.toBeNull();
+    });
+
+    test("a download that fails while it is open says so over the book", async () => {
+        await openMoon();
+        await act(async () => send("downloadsChanged", { downloads: noDownloads, failed: true }));
+        expect(showMessage).toHaveBeenCalledWith("A problem occurred while downloading that book.");
     });
 });
 

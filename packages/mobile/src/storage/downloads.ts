@@ -107,7 +107,7 @@ export function createDownloadService(
 
         let item: BookOrShelf | undefined;
         try {
-            // Once the download ends, Cancel cannot stop this book: a finished one has its file in place.
+            // Cancel stops this book until its check ends; once the book has its file in place, it is added.
             const finished = await download(
                 url,
                 filePath,

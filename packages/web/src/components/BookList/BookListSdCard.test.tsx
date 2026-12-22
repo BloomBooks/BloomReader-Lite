@@ -114,6 +114,16 @@ test("while the backend offers it, the list starts with the existing Bloom Reade
     expect(rows()[0]).toBe(sdRow());
 });
 
+test.each(["Enter", " "])("the row takes the keyboard's focus, and %j shows the dialog", async (key) => {
+    await render();
+    act(() => sdRow()!.focus());
+    expect(document.activeElement).toBe(sdRow());
+    act(() => {
+        sdRow()!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    });
+    expect(dialog()!.textContent).toContain("Show Books on SD Card");
+});
+
 test("without the offer, there is no such row", async () => {
     getSdCardOffer.mockResolvedValue({ offer: false });
     await render();

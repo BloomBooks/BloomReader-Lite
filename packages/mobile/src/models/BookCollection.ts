@@ -57,7 +57,8 @@ export function importBookToCollection(filepath: string): Promise<StoredCollecti
 
 /**
  * Reads a shelf file into the collection, in place of a shelf with the same id, and gives the shelf as stored. The
- * file of the shelf it replaces is deleted, so that the old copy does not come back when the folder is next read.
+ * file of the shelf it replaces is deleted, so that the old copy does not come back when the folder is next read,
+ * unless it is read in place on an SD card, as the existing Bloom Reader deletes nothing outside its own folder.
  */
 export function importShelfToCollection(filepath: string): Promise<StoredShelf> {
     return changeCollection(async () => {
@@ -66,7 +67,7 @@ export function importShelfToCollection(filepath: string): Promise<StoredShelf> 
             asStoredPaths([filepath], stored)[0]
         );
         stored.shelves
-            .filter((s) => s.id === shelf.id && s.filepath !== shelf.filepath)
+            .filter((s) => s.id === shelf.id && s.filepath !== shelf.filepath && !isReadInPlace(s.filepath))
             .forEach((old) => safeUnlink(old.filepath));
         await writeCollection(
             mergeIntoCollection(stored, { books: [], shelves: [shelf] })

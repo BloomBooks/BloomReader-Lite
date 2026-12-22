@@ -100,6 +100,12 @@ const device: ImportDevice = {
     remove: safeUnlink,
 };
 
+/**
+ * What became of a file, and, for one that was added, whether the books folder already had a newer copy of it, which
+ * stays, so that nothing was copied.
+ */
+export type Imported = Arrival & { keptNewer?: true };
+
 // Whether an error says that the device is full, as the existing Bloom Reader tells from Android's ENOSPC.
 function isOutOfSpace(error: unknown): boolean {
     return /ENOSPC|No space left/i.test(describeError(error));
@@ -118,12 +124,6 @@ function isOutOfSpace(error: unknown): boolean {
  * repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub` when both have the same
  * `bookInstanceId` (see repeatedDownloadOf).
  */
-/**
- * What became of a file, and, for one that was added, whether the books folder already had a newer copy of it, which
- * stays, so that nothing was copied.
- */
-export type Imported = Arrival & { keptNewer?: true };
-
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book that the book at `path`, named `name`, repeats as a browser's repeated download, when both
     // have the same bookInstanceId; otherwise `name`.

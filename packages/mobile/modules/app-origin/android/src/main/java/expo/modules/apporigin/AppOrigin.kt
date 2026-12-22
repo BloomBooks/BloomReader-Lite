@@ -68,11 +68,11 @@ object AppOrigin {
    */
   fun route(scheme: String?, host: String?, path: String?, inAppWebView: Boolean, folders: Folders): Route {
     val p = path ?: ""
-    if (scheme == "https" && (host == HOST || host == BOOK_HOST) && !inAppWebView) return Route.Refused
-    if (scheme == "https" && host == BOOK_HOST) {
-      return Route.FromFolder(folders.book, p.removePrefix("/"), forBookOrigin = true)
-    }
-    if (scheme == "https" && host == HOST) {
+    val ours = scheme == "https" && (host == HOST || host == BOOK_HOST)
+    // Another WebView goes where it asks, but the app's origins serve only the app's WebView.
+    if (!inAppWebView) return if (ours) Route.Refused else Route.PassThrough
+    if (ours && host == BOOK_HOST) return Route.FromFolder(folders.book, p.removePrefix("/"), forBookOrigin = true)
+    if (ours) {
       if (p.startsWith(FONTS_PATH)) {
         val file = FONT_FILES[p.removePrefix(FONTS_PATH)]
         return if (file != null) Route.Font(file) else Route.Refused
@@ -81,8 +81,7 @@ object AppOrigin {
       if (p.startsWith("/thumbs/")) return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
       return Route.Refused
     }
-    if (!inAppWebView || scheme in LOCAL_SCHEMES) return Route.PassThrough
-    return Route.Refused
+    return if (scheme in LOCAL_SCHEMES) Route.PassThrough else Route.Refused
   }
 
   /**

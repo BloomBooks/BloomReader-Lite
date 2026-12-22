@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { androidAppVersion } from "../../api/appVersion.testFixture";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 
@@ -369,6 +369,8 @@ describe("the request for the Bloom folder, for the analytics' deviceId.json", (
 
         expect(dialog()).toBeNull();
         expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
+        // The backend reads the Stats ID from the folder now that it may.
+        expect(getStatsId).toHaveBeenCalledOnce();
     });
 
     test("on a first run, declining the first-run offer leaves the request to ask", async () => {

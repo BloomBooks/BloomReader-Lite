@@ -7,6 +7,7 @@ import { track } from "./analytics";
 import type { LocationDevice } from "./location";
 
 const FINE_LOCATION = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
+const COARSE_LOCATION = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
 
 /**
  * The location analytics' device on Android: React Native's permissions and alerts, expo-location, and the last
@@ -17,8 +18,9 @@ export function locationDevice(): LocationDevice {
     let keepingCurrent = false;
     return {
         hasPermission: () => PermissionsAndroid.check(FINE_LOCATION),
+        // Android 12 and later ignore a request for the fine location that does not ask for the coarse one with it.
         requestPermission: async () => {
-            await PermissionsAndroid.request(FINE_LOCATION);
+            await PermissionsAndroid.requestMultiple([FINE_LOCATION, COARSE_LOCATION]);
         },
         isLocationEnabled: () => Location.hasServicesEnabledAsync(),
         lastKnownLocations: () => bloomReaderAndroid?.lastKnownLocations() ?? [],
