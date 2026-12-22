@@ -31,6 +31,9 @@ vi.mock("expo-file-system", () => {
         async base64() {
             return `base64 of ${this.uri}`;
         }
+        get exists() {
+            return texts.has(this.uri);
+        }
         async text() {
             return texts.get(this.uri) ?? "";
         }
@@ -122,14 +125,18 @@ test("a thumbnail's URL is a data: URL of the file, with the type from its exten
     );
 });
 
-test("a book that cannot be read is not imported, and leaves no unzipped copy in the cache", async () => {
-    const folder = "file:///cache/Broken.bloompub_FILES/";
-    texts.set(`${folder}/meta.json`, JSON.stringify({ title: "No allTitles" }));
+test.each([
+    ["has no allTitles", JSON.stringify({ tags: [] })],
+    ["is not JSON", "{"],
+    ["is missing", undefined],
+])("a book whose meta.json %s is imported, named by its file, and leaves no unzipped copy in the cache", async (_, json) => {
+    const folder = "file:///cache/No_Titles.bloompub_FILES/";
+    texts.delete(`${folder}/meta.json`);
+    if (json !== undefined) texts.set(`${folder}/meta.json`, json);
 
-    await expect(
-        importBookFile("file:///documents/Books/Broken.bloompub")
-    ).rejects.toThrow("allTitles");
+    const { book } = await importBookFile("file:///documents/Books/No_Titles.bloompub");
 
+    expect(book).toMatchObject({ title: "No_Titles", allTitles: {} });
     expect(extracted).toContain(folder);
     expect(deleted).toContain(folder);
 });
@@ -168,10 +175,9 @@ test.each([
     expect(deleted).toContain(folder);
 });
 
-test("a book with the .htm file that opening a book looks for is accepted, and is unzipped only into the folder given", async () => {
+test("a book with the .htm file that opening a book looks for is accepted, even with no meta.json, and is unzipped only into the folder given", async () => {
     const folder = "file:///cache/import/2/unzipped/";
-    texts.set(`${folder}/meta.json`, JSON.stringify({ allTitles: JSON.stringify({ en: "T" }) }));
-    listings.set(folder, ["meta.json", "book.htm"]);
+    listings.set(folder, ["book.htm"]);
     extracted.length = 0;
     await expect(checkBookFile("file:///cache/import/2/Good.bloompub", folder)).resolves.toBeUndefined();
     expect(extracted).toEqual([folder]);

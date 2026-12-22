@@ -44,9 +44,7 @@ export async function importBookFile(
     const tmpBookPath = await extractBookToTmp(filepath);
     try {
         const thumbPath = await saveThumbnail(tmpBookPath, filepath);
-        const meta = parseBookMeta(
-            await new File(tmpBookPath, "meta.json").text()
-        );
+        const meta = parseBookMeta(await metaJsonOf(tmpBookPath));
         const features = await bookFeatures(meta, () => hasAudio(tmpBookPath));
         const fileInfo = new File(filepath).info();
         if (!fileInfo.exists) {
@@ -60,15 +58,21 @@ export async function importBookFile(
     }
 }
 
+/** The text of an unzipped book's meta.json, or `undefined` when it has none. */
+async function metaJsonOf(tmpBookPath: string): Promise<string | undefined> {
+    const file = new File(tmpBookPath, "meta.json");
+    return file.exists ? file.text() : undefined;
+}
+
 /**
- * Throws unless the file is a book that importBookFile can read and the reader can open: a zip with a meta.json that
- * parses, and the HTML file that opening a book looks for. It unzips the book into `unzipFolder`, which
- * no other book may use at the same time, and deletes it, so a file can be checked before it takes the place of a book.
+ * Throws unless the file is a book that the reader can open: a zip with the HTML file that opening a book looks for.
+ * As in the existing Bloom Reader, its meta.json may be missing or unreadable (see parseBookMeta). It unzips the book
+ * into `unzipFolder`, which no other book may use at the same time, and deletes it, so a file can be checked before it
+ * takes the place of a book.
  */
 export async function checkBookFile(filepath: string, unzipFolder: string): Promise<void> {
     const tmpBookPath = await extractBookToTmp(filepath, unzipFolder);
     try {
-        parseBookMeta(await new File(tmpBookPath, "meta.json").text());
         if (!htmlFileOfBook(listFileNames(tmpBookPath)))
             throw new Error("The book has no HTML file.");
     } finally {
