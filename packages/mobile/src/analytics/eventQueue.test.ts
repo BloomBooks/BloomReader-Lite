@@ -104,6 +104,124 @@ test("an event added while a batch is being sent waits for the next batch, and n
     expect(saved()).toEqual([]);
 });
 
+/** A storage whose writes end only when the test ends them, and which records each write. */
+function slowStorage() {
+    const writes: string[][] = [];
+    const finish: (() => void)[] = [];
+    let fail = false;
+    return {
+        /** The events of each write that has started, in order. */
+        writes,
+        /** Ends the oldest write that still runs. */
+        finishWrite: () => finish.shift()!(),
+        failNextWrite: () => (fail = true),
+        storage: {
+            ...storage,
+            setItem: async (key: string, value: string) => {
+                writes.push(JSON.parse(value).map((e: QueuedEvent) => e.event));
+                await new Promise<void>((resolve) => finish.push(resolve));
+                if (fail) {
+                    fail = false;
+                    throw new Error("disk full");
+                }
+                stored.set(key, value);
+            },
+        },
+    };
+}
+
+test("events added at once, as closing a book adds them, are saved in one write that holds them all", async () => {
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const added = Promise.all(["a", "b", "c"].map((name) => q.add(event(name))));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
+    slow.finishWrite();
+    await added;
+
+    expect(slow.writes).toEqual([["a", "b", "c"]]);
+    expect(saved()).toEqual(["a", "b", "c"]);
+});
+
+test("events added while a write runs share the one write after it, and each add ends only when its event is saved", async () => {
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const first = q.add(event("a"));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
+    let laterSaved = false;
+    const later = Promise.all(["b", "c", "d"].map((name) => q.add(event(name)))).then(() => (laterSaved = true));
+    slow.finishWrite();
+    await first;
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
+    // The first write went without them, so their adds still wait.
+    expect(saved()).toEqual(["a"]);
+    expect(laterSaved).toBe(false);
+    slow.finishWrite();
+    await later;
+
+    expect(slow.writes).toEqual([["a"], ["a", "b", "c", "d"]]);
+    expect(saved()).toEqual(["a", "b", "c", "d"]);
+});
+
+test("the one write of several events is tried again when it fails, so they are saved though no later event comes", async () => {
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const added = Promise.all(["a", "b"].map((name) => q.add(event(name))));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
+    slow.failNextWrite();
+    slow.finishWrite();
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
+    slow.finishWrite();
+    await added;
+
+    expect(saved()).toEqual(["a", "b"]);
+});
+
+test("a write that fails twice loses no event: the next write holds its events too", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const first = q.add(event("a"));
+    for (const attempt of [1, 2]) {
+        await vi.waitFor(() => expect(slow.writes).toHaveLength(attempt));
+        slow.failNextWrite();
+        slow.finishWrite();
+    }
+    await first;
+    expect(saved()).toEqual([]);
+
+    const second = q.add(event("b"));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(3));
+    slow.finishWrite();
+    await second;
+
+    expect(saved()).toEqual(["a", "b"]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+});
+
+test("events sent while a write waits to start leave the queue in that write", async () => {
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const first = q.add(event("a"));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
+    const second = q.add(event("b"));
+    const flushed = q.flush();
+    await vi.waitFor(() => expect(batches).toEqual([["a", "b"]]));
+    slow.finishWrite();
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
+    slow.finishWrite();
+
+    expect(await flushed).toBe(true);
+    await Promise.all([first, second]);
+    expect(slow.writes).toEqual([["a"], []]);
+    expect(saved()).toEqual([]);
+});
+
 test("an empty queue flushes without sending", async () => {
     expect(await queue().flush()).toBe(true);
     expect(send).not.toHaveBeenCalled();

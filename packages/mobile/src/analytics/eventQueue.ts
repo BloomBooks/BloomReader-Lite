@@ -72,14 +72,22 @@ export function createEventQueue({
             return [];
         }
     };
-    // Each save waits for the one before, so that the last state of the queue is the one saved.
-    const savesInTurn = serialQueue();
-    const save = (list: QueuedEvent[]): Promise<void> => {
-        const json = JSON.stringify(list);
-        return savesInTurn(() => storage.setItem(storageKey, json)).catch((e) =>
-            console.warn("Could not save the analytics events that wait to be sent.", e)
-        );
-    };
+    // A save writes the whole queue, as it is when the write starts, so one write holds every change made before it.
+    // One write runs at a time, and every save asked for before the next write starts shares that write: closing a
+    // book adds several events at once, and they go to storage in one write, not one each.
+    const writesInTurn = serialQueue();
+    let writeToStart: Promise<void> | undefined;
+    const save = (list: QueuedEvent[]): Promise<void> =>
+        (writeToStart ??= writesInTurn(async () => {
+            // From here on, a change needs a write of its own, because this one may not hold it.
+            writeToStart = undefined;
+            const write = () => storage.setItem(storageKey, JSON.stringify(list));
+            // A write that fails is tried once more, because it may be the only write of several events, and no
+            // later event may come to cause another.
+            await write()
+                .catch(write)
+                .catch((e) => console.warn("Could not save the analytics events that wait to be sent.", e));
+        }));
 
     // Each flush starts when the one before has ended, so that no event is sent twice.
     const flushesInTurn = serialQueue();
