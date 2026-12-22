@@ -10,6 +10,7 @@ vi.mock("../models/BookCollection", () => ({
 }));
 vi.mock("../util/FileUtil", () => ({}));
 vi.mock("./downloadBook", () => ({ downloadBookFile: () => {}, emptyDownloadsFolder: () => {} }));
+vi.mock("./backgroundDownloader", () => ({ bgDownloaderDownloadFile: () => {}, resumeBgDownloaderDownloads: () => {} }));
 vi.mock("./backgroundDownload", () => ({ backgroundDownloadFile: () => {}, resumeBackgroundDownloads: () => {} }));
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));

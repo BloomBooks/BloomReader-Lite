@@ -56,6 +56,9 @@ importers:
       '@expo/vector-icons':
         specifier: ^15.1.1
         version: 15.1.1(expo-font@58.0.12(expo@58.1.2(@babel/core@7.29.17(supports-color@8.1.1))(react-dom@19.3.0(react@19.3.0))(react-native-webview@14.0.1(patch_hash=bcb1597a8d911b225fd745820b4aaa6b818715bd9d36d315cf16a10686a558ce)(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@7.0.2))(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
+      '@kesha-antonov/react-native-background-downloader':
+        specifier: 5.1.1
+        version: 5.1.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
       '@react-native-async-storage/async-storage':
         specifier: 2.2.0
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
@@ -1201,6 +1204,12 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@kesha-antonov/react-native-background-downloader@5.1.1':
+    resolution: {integrity: sha512-nSee47Jvup6PKEuSSBX6qWw5bOtDL3iiVADA8aTqKziooJ67a37AoL8mX0jrnv9FsFNL2PoWecMtRvdVZbysLw==}
+    hasBin: true
+    peerDependencies:
+      react-native: '>=0.57.0'
 
   '@malept/cross-spawn-promise@2.0.0':
     resolution: {integrity: sha512-1DpKU0Z5ThltBwjNySMC14g0CkbyhCaz9FkhxqNsZI6uAPJXFS8cMXlBKo26FJ8ZuW6S9GCMcR9IO5k2X5/9Fg==}
@@ -6203,6 +6212,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@kesha-antonov/react-native-background-downloader@5.1.1(react-native@0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))':
+    dependencies:
+      react-native: 0.88.2(@babel/core@7.29.17(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
 
   '@malept/cross-spawn-promise@2.0.0':
     dependencies:

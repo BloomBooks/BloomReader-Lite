@@ -51,6 +51,8 @@ export default {
     plugins: [
         "expo-updates",
         "./plugins/withShortObjectPaths",
+        // SPIKE 2 (BL-17544): adds MMKV on Android and the background-session method to the iOS AppDelegate.
+        "@kesha-antonov/react-native-background-downloader",
         [
             "expo-splash-screen",
             {

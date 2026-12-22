@@ -16,6 +16,7 @@ import { Path } from "../util/Path";
 import { Platform } from "react-native";
 import { addFile } from "./addToCollection";
 import { backgroundDownloadFile, resumeBackgroundDownloads, ResumedDownload } from "./backgroundDownload";
+import { bgDownloaderDownloadFile, resumeBgDownloaderDownloads } from "./backgroundDownloader";
 import { downloadBookFile, emptyDownloadsFolder } from "./downloadBook";
 
 /** Sends the contract's `downloadsChanged` event to the frontend. */
@@ -42,16 +43,21 @@ export type DownloadDevice = {
     add: (path: string) => Promise<{ item: BookOrShelf; meta?: BookMeta }>;
 };
 
+const useBgDownloader = true;
+
 const device: DownloadDevice = {
     pathFor: (fileName, extension) => {
         ensureFolder(Locations.BooksFolder);
         return Path.join(Locations.BooksFolder, `${fileName}${extension}`);
     },
     // SPIKE (BL-17544): Android hands downloads to the DownloadManager, so they outlive the app.
-    download: Platform.OS === "android" ? backgroundDownloadFile : downloadBookFile,
+    // SPIKE 2: background-downloader in place of blob-util, to compare them.
+    download: Platform.OS === "android" ? (useBgDownloader ? bgDownloaderDownloadFile : backgroundDownloadFile) : downloadBookFile,
     resumable:
         Platform.OS === "android"
-            ? resumeBackgroundDownloads
+            ? useBgDownloader
+                ? resumeBgDownloaderDownloads
+                : resumeBackgroundDownloads
             : async () => {
                   emptyDownloadsFolder();
                   return [];

@@ -24,6 +24,7 @@
     },
     "dependencies": {
         "@expo/vector-icons": "^15.1.1",
+        "@kesha-antonov/react-native-background-downloader": "5.1.1",
         "@react-native-async-storage/async-storage": "2.2.0",
         "bloom-reader-shared": "workspace:*",
         "expo": "^58.1.2",
