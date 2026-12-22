@@ -101,6 +101,7 @@ describe("the bars that show, for the app's layout", () => {
         expect(screen.systemBars()).toEqual({ statusBar: true, navigationBar: true });
         screen.bookOpened();
         screen.navBar(true);
+        screen.navBar(true);
         screen.appResumed();
         screen.bookClosed();
         // A second close, as when the page ends after the book has closed.

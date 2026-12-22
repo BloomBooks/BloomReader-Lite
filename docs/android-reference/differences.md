@@ -26,7 +26,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | A book whose `meta.json` is missing or unreadable is listed, named by its file. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | A book with no thumbnail shows the Bloom icon outline. | Shows the Material icon `LocalFloristOutlined` in the same colour. | Kept: simplicity; this project adds no image files for icons, and the repository has no SVG of the Bloom icon. | [PR 51](https://github.com/BloomBooks/BloomReader-Lite/pull/51); `BookListItem.tsx` |
 | "Get more books" has a 1dp `#D65649` border with a 7dp radius. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
-| The status bar is `#4E4E4E`, like the app bar. | The same on Android. | Matched. | PR_LINK; `App.tsx` |
+| The status bar is `#4E4E4E`, like the app bar. | The same on Android. | Matched. | PR_LINK; `SystemBarsLayout.tsx` |
 | The sample book is copied in again after every update to a higher version code, so a user who deleted it gets it back with each update. | Copied in on the first start, and again only when the sample book itself has changed (the hash of the bundled file), whether by a store update or over the air. | Kept: better; a user who deleted it keeps it deleted. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/mobile/src/storage/SampleBooks.ts` |
 | Deleting a book leaves its cached thumbnail. | Also deletes the thumbnail and the unpacked copy of the book opened last. | Kept: better; nothing uses them once the book is gone. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50) |
 

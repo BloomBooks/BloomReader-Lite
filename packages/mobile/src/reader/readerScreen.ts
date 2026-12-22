@@ -11,6 +11,8 @@ export type Orientation = "any" | "portrait" | "landscape";
 /** Which of the device's system bars show. A hidden bar shows for a moment when the user swipes from its edge. */
 export type SystemBars = { statusBar: boolean; navigationBar: boolean };
 
+const ALL_BARS: SystemBars = { statusBar: true, navigationBar: true };
+
 /** What the reader's screen needs from the device. Tests give it a fake. */
 export type ReaderScreenDevice = {
     requestOrientation: (orientation: Orientation) => void;
@@ -28,27 +30,29 @@ export type ReaderScreenDevice = {
  * hidden, as the existing Bloom Reader keeps it in a static field. The bars are set again each time the app comes back
  * to the front, as the existing Bloom Reader sets them in onResume.
  *
- * A hidden bar's area goes to the book (App.tsx), as in the existing Bloom Reader; `subscribe` and `systemBars` tell
+ * A hidden bar's area goes to the book (SystemBarsLayout), as in the existing Bloom Reader; `subscribe` and `systemBars` tell
  * React which bars show.
  *
  * When the book closes, the book list follows the device again and shows both bars, as the existing Bloom Reader's
  * main screen does.
  */
 export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
-    let reading = false;
     let navBarShowing = false;
-    let bars: SystemBars = { statusBar: true, navigationBar: true };
+    // The status bar is hidden exactly while a book is open.
+    let bars = ALL_BARS;
+    const reading = () => !bars.statusBar;
     const listeners = new Set<() => void>();
 
     const setBars = (showing: SystemBars) => {
+        d.setSystemBars(showing);
+        if (showing.statusBar === bars.statusBar && showing.navigationBar === bars.navigationBar) return;
         bars = showing;
-        d.setSystemBars(bars);
         listeners.forEach((listener) => listener());
     };
     const hideBars = () => setBars({ statusBar: false, navigationBar: navBarShowing });
 
     return {
-        /** The bars that show now. The status bar is hidden exactly while a book is open. */
+        /** The bars that show now. */
         systemBars: () => bars,
 
         /** Calls `listener` when a bar shows or hides. Returns a function that stops it. */
@@ -58,34 +62,32 @@ export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
         },
 
         bookOpened(): void {
-            reading = true;
             hideBars();
         },
 
         /** Bloom Player's `reportBookProperties`. Ignored once the book has closed. */
         bookProperties({ canRotate, landscape }: { canRotate: boolean; landscape: boolean }): void {
-            if (!reading) return;
+            if (!reading()) return;
             if (canRotate) d.requestOrientation("any");
             else d.requestOrientation(landscape ? "landscape" : "portrait");
         },
 
         /** Bloom Player's `showNavBar` (true) and `hideNavBar` (false). Ignored once the book has closed. */
         navBar(showing: boolean): void {
-            if (!reading) return;
+            if (!reading()) return;
             navBarShowing = showing;
             hideBars();
         },
 
         /** The app came back to the front. */
         appResumed(): void {
-            if (reading) d.setSystemBars(bars);
+            if (reading()) d.setSystemBars(bars);
         },
 
         bookClosed(): void {
-            if (!reading) return;
-            reading = false;
+            if (!reading()) return;
             d.requestOrientation("any");
-            setBars({ statusBar: true, navigationBar: true });
+            setBars(ALL_BARS);
         },
     };
 }

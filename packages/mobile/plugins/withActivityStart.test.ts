@@ -10,18 +10,13 @@ const MAIN_ACTIVITY = `class MainActivity : ReactActivity() {
   }
 }`;
 
-test("MainActivity records whether it was recreated before it hands null to super.onCreate, once", () => {
+test("MainActivity records whether it was recreated, and each new intent, before it calls super, once", () => {
     const once = recordActivityStart(MAIN_ACTIVITY);
     expect(once).toContain(
         "    SplashScreenManager.registerOnActivity(this)\n" +
             "    expo.modules.bloomreaderandroid.ActivityStart.recreated = savedInstanceState != null\n" +
             "    super.onCreate(null)\n"
     );
-    expect(recordActivityStart(once)).toBe(once);
-});
-
-test("MainActivity records each new intent before React Native gets it, once", () => {
-    const once = recordActivityStart(MAIN_ACTIVITY);
     expect(once).toContain(
         "class MainActivity : ReactActivity() {\n" +
             "  override fun onNewIntent(intent: android.content.Intent) {\n" +
@@ -29,6 +24,7 @@ test("MainActivity records each new intent before React Native gets it, once", (
             "    super.onNewIntent(intent)\n" +
             "  }\n"
     );
+    expect(recordActivityStart(once)).toBe(once);
 });
 
 test("a MainActivity that has an onNewIntent of its own stops the build", () => {

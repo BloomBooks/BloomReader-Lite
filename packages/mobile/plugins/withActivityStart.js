@@ -2,8 +2,7 @@ const { withMainActivity } = require("expo/config-plugins");
 
 const ACTIVITY_START = "expo.modules.bloomreaderandroid.ActivityStart";
 const RECREATED = `${ACTIVITY_START}.recreated = savedInstanceState != null`;
-const ON_NEW_INTENT = `
-  override fun onNewIntent(intent: android.content.Intent) {
+const ON_NEW_INTENT = `  override fun onNewIntent(intent: android.content.Intent) {
     ${ACTIVITY_START}.newIntent(intent)
     super.onNewIntent(intent)
   }
@@ -29,7 +28,7 @@ function recordActivityStart(contents) {
     }
     return contents
         .replace(onCreate, (line, indent) => `${indent}${RECREATED}\n${line}`)
-        .replace(classStart, (line) => `${line}${ON_NEW_INTENT.slice(1)}\n`);
+        .replace(classStart, (line) => `${line}${ON_NEW_INTENT}\n`);
 }
 
 function withActivityStart(config) {

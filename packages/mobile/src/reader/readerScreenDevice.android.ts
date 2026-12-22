@@ -26,7 +26,7 @@ export const readerScreenDevice: ReaderScreenDevice = {
     },
     setSystemBars: ({ statusBar, navigationBar }) => {
         StatusBar.setHidden(!statusBar);
-        // The status bar is hidden only while a book is open. App.tsx is then black behind the navigation bar, and white
+        // The status bar is hidden only while a book is open. SystemBarsLayout is then black behind the navigation bar, and white
         // behind it otherwise.
         NavigationBar.setStyle(statusBar ? "dark" : "light");
         NavigationBar.setVisibilityAsync(navigationBar ? "visible" : "hidden").catch((e: unknown) =>

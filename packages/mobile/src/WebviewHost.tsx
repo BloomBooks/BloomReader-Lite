@@ -190,8 +190,8 @@ export const WebviewHost: FunctionComponent = () => {
         return () => subscription.remove();
     });
     // An effect, because the files that other apps send come from Android, outside React: the one that started the
-    // app, and each one sent while it runs. Each is added as it arrives, and the book list shows what became of it. As
-    // in the existing Bloom Reader, a file sent while the app runs brings the book list to the front.
+    // app, and each one sent since, also before this listens. Each is added as it arrives, and the book list shows what
+    // became of it. As in the existing Bloom Reader, a file sent since brings the book list to the front.
     useMountEffect(() => {
         const sentFiles = createSentFiles({
             importFile: fileOpener.importFile,

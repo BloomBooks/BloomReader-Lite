@@ -1,4 +1,5 @@
 import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "bloom-reader-shared/bridge/webView";
+import { MODERN_BROWSER_TEST } from "../reader/consoleErrors";
 
 export class WebviewUtil {
     // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
@@ -34,7 +35,7 @@ window.bloomReaderPostToNative = postToNative;`,
         // A WebView too old for the page's modern build fails to load it, and the page then runs its legacy build.
         // @vitejs/plugin-legacy sets __vite_is_modern_browser, before the page's load event, where the modern build can
         // run. So an error in the modern build's files, or in the plugin's data: tests, waits for that answer.
-        const isInModernBuild = (file) => file.indexOf("data:text/javascript,") === 0 ||
+        const isInModernBuild = (file) => ${MODERN_BROWSER_TEST}.test(file) ||
             Array.from(document.querySelectorAll('script[type="module"][src]')).some((script) => script.src === file);
         window.addEventListener("error", (event) => {
             const report = () => customLogger('error', "Uncaught error: " + describeUncaught(event.error || event.message));
