@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { openedFileKind, repeatedDownloadOf, repeatNumber, savedFileName } from "./openedFiles";
+import { openedFileKind, downloadOf, repeatedDownloadOf, savedFileName } from "./openedFiles";
 
 describe("openedFileKind", () => {
     test.each([
@@ -56,11 +56,12 @@ describe("repeatedDownloadOf", () => {
 });
 
 test.each([
-    ["Owl.bloompub", 0],
-    ["Owl (1).bloompub", 1],
-    ["Owl(12).bloompub", 12],
-    ["Owl (2) and Moon.bloompub", 0],
-    ["Owl (big).bloompub", 0],
-])("repeatNumber: %s is %i", (name, number) => {
-    expect(repeatNumber(name)).toBe(number);
+    ["Owl.bloompub", "Owl.bloompub", 0],
+    ["Owl (1).bloompub", "Owl.bloompub", 1],
+    ["My Owl(12).bloompub", "My Owl.bloompub", 12],
+    ["Owl (2) and Moon.bloompub", "Owl (2) and Moon.bloompub", 0],
+    ["Owl (big).bloompub", "Owl (big).bloompub", 0],
+    ["Owl (big) (1).bloompub", "Owl (big).bloompub", 1],
+])("downloadOf: %s is a download of %s, number %i", (name, of, number) => {
+    expect(downloadOf(name)).toEqual({ of, number });
 });

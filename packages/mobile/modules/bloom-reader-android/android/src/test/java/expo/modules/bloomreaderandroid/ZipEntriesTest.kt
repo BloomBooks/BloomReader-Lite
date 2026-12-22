@@ -2,6 +2,7 @@ package expo.modules.bloomreaderandroid
 
 import java.io.File
 import java.io.IOException
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
@@ -74,6 +75,28 @@ class ZipEntriesTest {
     for (i in 60 until 90) bytes[i] = 0xFF.toByte()
     file.writeBytes(bytes)
     assertEquals(4, ZipEntries.names(file).size)
+    assertThrows(IOException::class.java) { ZipEntries.check(file) }
+  }
+
+  @Test
+  fun checkRefusesABookWithAChangedByteInAnEntryThatIsNotCompressed() {
+    val picture = "picture".toByteArray()
+    val file = File(folder.root, "stored.bloompub")
+    ZipOutputStream(file.outputStream()).use { zip ->
+      val entry = ZipEntry("page.jpg").apply {
+        method = ZipEntry.STORED
+        size = picture.size.toLong()
+        crc = CRC32().apply { update(picture) }.value
+      }
+      zip.putNextEntry(entry)
+      zip.write(picture)
+    }
+    ZipEntries.check(file)
+    val bytes = file.readBytes()
+    // The first byte of the picture, which follows the entry's 30-byte header and its name.
+    bytes[30 + "page.jpg".length] = 'P'.code.toByte()
+    file.writeBytes(bytes)
+    assertEquals("Picture", ZipEntries.text(file, "page.jpg"))
     assertThrows(IOException::class.java) { ZipEntries.check(file) }
   }
 }

@@ -232,6 +232,8 @@ test("gives the collection as last changed, the same object until it changes aga
 test.each([
     ["is not JSON", async () => "[{"],
     ["is not a list", async () => "{}"],
+    ["holds something other than books and shelves", async () => "[null]"],
+    ["holds an entry without its file", async () => '[{"title":"Owl"}]'],
     [
         "cannot be read back",
         async () => {

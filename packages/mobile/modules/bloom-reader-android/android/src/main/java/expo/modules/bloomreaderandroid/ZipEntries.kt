@@ -2,6 +2,7 @@ package expo.modules.bloomreaderandroid
 
 import java.io.File
 import java.io.IOException
+import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
 /** Reads a book's zip file entry by entry, without unpacking the book. */
@@ -11,22 +12,26 @@ object ZipEntries {
     ZipFile(zipFile).use { zip -> zip.entries().asSequence().filter { !it.isDirectory }.map { it.name }.toList() }
 
   /**
-   * Throws unless every entry can be read to its end, as the existing Bloom Reader checks a book
-   * (IOUtilities.isValidZipFile), so that a damaged book is found before it takes the place of a good one.
+   * Throws unless every entry can be read to its end and is what was zipped, so that a damaged book is found before it
+   * takes the place of a good one. ZipFile compares no checksum, and the existing Bloom Reader compares only the sizes
+   * (IOUtilities.isValidZipFile), but here a book with a wrong checksum could not be unzipped to open it.
    */
   fun check(zipFile: File) {
     ZipFile(zipFile).use { zip ->
       val buffer = ByteArray(64 * 1024)
       for (entry in zip.entries()) {
         var size = 0L
+        val crc = CRC32()
         zip.getInputStream(entry).use { stream ->
           while (true) {
             val read = stream.read(buffer)
             if (read < 0) break
             size += read
+            crc.update(buffer, 0, read)
           }
         }
-        if (entry.size >= 0 && size != entry.size) throw IOException("${entry.name} is damaged.")
+        val whole = (entry.size < 0 || entry.size == size) && (entry.crc < 0 || entry.crc == crc.value)
+        if (!whole) throw IOException("${entry.name} is damaged.")
       }
     }
   }

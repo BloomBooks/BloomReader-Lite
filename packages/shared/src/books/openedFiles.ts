@@ -55,7 +55,11 @@ export function repeatedDownloadOf(name: string): string | undefined {
     return original === name ? undefined : original;
 }
 
-/** The number that a browser gave a repeated download, such as 1 for `Book (1).bloompub`; 0 for any other name. */
-export function repeatNumber(name: string): number {
-    return Number(/\((\d+)\)\.\w+$/.exec(name)?.[1] ?? 0);
+/**
+ * The name that a file was downloaded under and the number that a browser gave a repeated download of it: `Book.bloompub`
+ * and 1 for `Book (1).bloompub`. The number is 0 for any other name, such as `Book (French).bloompub`, which stays whole.
+ */
+export function downloadOf(name: string): { of: string; number: number } {
+    const match = /^(.*?) ?\((\d+)\)(\.\w+)$/.exec(name);
+    return match ? { of: match[1] + match[3], number: Number(match[2]) } : { of: name, number: 0 };
 }

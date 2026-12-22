@@ -385,6 +385,8 @@ describe("a bundle", () => {
         ["(2) then (10)", [], ["Owl (2)", "Owl (10)"], { "Owl (2)": "Owl (10)" }],
         ["(1) then the first, on a phone that has the book", ["Owl"], ["Owl (1)", "Owl"], { Owl: "Owl (1)" }],
         ["the first then (1), on a phone that has the book", ["Owl"], ["Owl", "Owl (1)"], { Owl: "Owl (1)" }],
+        ["(1) then the first, whose name ends in brackets", [], ["Owl (big) (1)", "Owl (big)"], { "Owl (big) (1)": "Owl (big) (1)" }],
+        ["the first, whose name ends in brackets, then (1)", [], ["Owl (big)", "Owl (big) (1)"], { "Owl (big)": "Owl (big) (1)" }],
     ])("that holds one book twice, %s, keeps one, the last downloaded", async (_, kept, names, expected) => {
         // What follows the "|" tells one download from another.
         for (const name of kept) fake.keep(`${name}.bloompub`, "id:owl-1|kept");
@@ -400,6 +402,13 @@ describe("a bundle", () => {
         bundleOf(["Owl (1).bloompub", "id:owl-1"], ["Owl.bloompub", "id:owl-2"]);
         await opener.importFile("content://chat/1");
         expect(fake.booksFolder()).toEqual(["Owl (1).bloompub", "Owl.bloompub"]);
+    });
+
+    test("that holds two editions of a book, named apart in brackets, keeps both", async () => {
+        bundleOf(["Owl (French).bloompub", "id:owl-1|French"], ["Owl (Spanish).bloompub", "id:owl-1|Spanish"]);
+        await opener.importFile("content://chat/1");
+        expect(fake.booksFolder()).toEqual(["Owl (French).bloompub", "Owl (Spanish).bloompub"]);
+        expect(fake.text("Owl (French).bloompub")).toBe("id:owl-1|French");
     });
 
     test("adds its books as one change to the collection", async () => {

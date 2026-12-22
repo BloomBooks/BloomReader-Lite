@@ -1,5 +1,5 @@
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import { openedFileKind, repeatedDownloadOf, repeatNumber, savedFileName } from "bloom-reader-shared/books/openedFiles";
+import { downloadOf, openedFileKind, repeatedDownloadOf, savedFileName } from "bloom-reader-shared/books/openedFiles";
 import type { Arrival, FileImport } from "bloom-reader-shared/bridge/contract";
 import { describeError } from "bloom-reader-shared/bridge/envelope";
 import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
@@ -182,7 +182,6 @@ export function createFileOpener(d: ImportDevice = device) {
         // The bundle's books that are in the books folder, by the name that each was saved under: the name and id that it
         // came with, and its path.
         const added = new Map<string, { name: string; bookId?: string; path: string }>();
-        const downloadName = (name: string) => repeatedDownloadOf(name) ?? name;
         try {
             await d.unpackBundle(bundlePath, folder, async (name) => {
                 count++;
@@ -198,9 +197,9 @@ export function createFileOpener(d: ImportDevice = device) {
                 const { bookId } = checked;
                 // Another download of this book in this bundle. The later download has the higher number.
                 const other = [...added].find(
-                    ([, book]) => bookId && book.bookId === bookId && downloadName(book.name) === downloadName(saveAs)
+                    ([, book]) => bookId && book.bookId === bookId && downloadOf(book.name).of === downloadOf(saveAs).of
                 );
-                if (other && repeatNumber(saveAs) < repeatNumber(other[1].name)) return d.remove(path);
+                if (other && downloadOf(saveAs).number < downloadOf(other[1].name).number) return d.remove(path);
                 const savedAs = other?.[0] ?? (await nameToSave(saveAs, bookId, folder));
                 const there = other ? undefined : added.get(savedAs);
                 if (there && there.name !== savedAs) {

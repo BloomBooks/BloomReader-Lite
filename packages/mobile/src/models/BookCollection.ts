@@ -6,6 +6,8 @@ import {
     isUpToDate,
     itemsToDelete,
     mergeIntoCollection,
+    parseStoredBooks,
+    parseStoredShelves,
     StoredBook,
     StoredBookOrShelf,
     StoredCollection,
@@ -196,8 +198,8 @@ async function collectionFromFolderFiles(
 async function getBookCollection(): Promise<StoredCollection> {
     if (hasUnsavedChanges) return currentCollection;
     return {
-        books: await readList(BOOK_LIST_KEY, currentCollection.books),
-        shelves: await readList(SHELF_LIST_KEY, currentCollection.shelves),
+        books: await readList(BOOK_LIST_KEY, parseStoredBooks, currentCollection.books),
+        shelves: await readList(SHELF_LIST_KEY, parseStoredShelves, currentCollection.shelves),
     };
 }
 
@@ -252,12 +254,14 @@ export function subscribeToCollectionChanges(
  * damaged. Neither may keep the books out of the list, so the list in memory, which is empty as the app starts, then
  * takes its place, and syncCollectionAndFetch adds what it lacks from the books folders.
  */
-async function readList<T extends StoredBookOrShelf>(key: string, inMemory: T[]): Promise<T[]> {
+async function readList<T extends StoredBookOrShelf>(
+    key: string,
+    parse: (text: string) => T[],
+    inMemory: T[]
+): Promise<T[]> {
     try {
         const listJson = await AsyncStorage.getItem(key);
-        const list: unknown = listJson ? JSON.parse(listJson) : [];
-        if (!Array.isArray(list)) throw new Error("It is not a list.");
-        return list;
+        return listJson ? parse(listJson) : [];
     } catch (err) {
         logError(`Could not read ${key}: ${errorWithStack(err)}`);
         return inMemory;

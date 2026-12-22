@@ -78,17 +78,22 @@ const fileNameOf = (asset: Asset) => `${asset.name}.${asset.type === "jsAsset" ?
  * Copies the assets into the folder when they are not those that it copied last, which `key` records by their names and
  * the hashes of their content, or when a file is missing, as when the system has emptied the cache that holds them. An
  * update, from the store or over the air, changes them. In development they are copied at each start, because they may
- * change while the app's version does not.
+ * change while the app's version does not. The record only saves work, so when it cannot be read or stored, the assets
+ * are copied and the app starts; a copy that fails still rejects.
  */
 async function copyChangedAssets(key: string, destFolder: string, assets: Asset[], keep: string) {
-    const copy = () => copyAssetsToFolderAsync(destFolder, assets, keep);
+    let copied: Promise<void> | undefined;
+    const copy = () => (copied ??= copyAssetsToFolderAsync(destFolder, assets, keep));
     if (__DEV__) return copy();
     await oncePerValue(
         key,
         assets.map((asset) => `${fileNameOf(asset)}:${asset.hash}`).join(","),
         copy,
         () => assets.every((asset) => pathExists(`${destFolder}/${fileNameOf(asset)}`))
-    );
+    ).catch(async (e) => {
+        await copy();
+        console.warn(`Could not read or store ${key}.`, e);
+    });
 }
 
 /** Copies the assets into the folder, after deleting everything in it but the file or folder named `keep`. */
