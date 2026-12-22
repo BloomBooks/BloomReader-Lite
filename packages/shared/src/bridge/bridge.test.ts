@@ -53,8 +53,9 @@ function handlers(overrides: Partial<Handlers> = {}): Handlers {
         emailErrorLog: async () => {},
         sendReadingStats: async () => ({ allSent: true }),
         getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
-        takeStartFolderRequest: async () => ({ request: "none" as const }),
-        takeBookToReopen: async () => ({ bookId: null }),
+        requestOldBloomFolderPermission: async () => ({ granted: false }),
+        getStartFolderRequest: async () => ({ request: "none" as const }),
+        takeBookToReopen: async () => ({ bookId: null, shelfIds: [] }),
         importLostBooks: async () => ({ outcome: "cancelled" }),
         trackEvent: async () => {},
         updateReadingReport: async () => {},
@@ -93,7 +94,7 @@ describe("a request", () => {
     test("gets the handler's result", async () => {
         const { client } = connect();
         await expect(
-            client.methods.openBook({ bookId: "b1" })
+            client.methods.openBook({ bookId: "b1", shelfIds: [] })
         ).resolves.toEqual({ url: "file:///open/b1" });
     });
 
@@ -113,7 +114,7 @@ describe("a request", () => {
                 },
             })
         );
-        const call = client.methods.openBook({ bookId: "b1" });
+        const call = client.methods.openBook({ bookId: "b1", shelfIds: [] });
         await expect(call).rejects.toBeInstanceOf(BridgeError);
         await expect(call).rejects.toMatchObject({
             code: "handler-error",
@@ -141,8 +142,9 @@ describe("a request", () => {
         const openBook = vi.fn(async () => ({ url: "x" }));
         const { client } = connect(handlers({ openBook }));
         await expect(
-            client.methods.openBook({ bookId: 42 } as unknown as {
+            client.methods.openBook({ bookId: 42, shelfIds: [] } as unknown as {
                 bookId: string;
+                shelfIds: string[];
             })
         ).rejects.toMatchObject({ code: "invalid-params" });
         expect(openBook).not.toHaveBeenCalled();
@@ -209,7 +211,7 @@ describe("a request", () => {
         const [frontend] = createInProcessTransportPair();
         const client = createClient(frontend, { timeoutMs: 5000 });
         const settled = vi.fn();
-        const call = client.methods.openBook({ bookId: "big" });
+        const call = client.methods.openBook({ bookId: "big", shelfIds: [] });
         call.catch(settled);
         await vi.advanceTimersByTimeAsync(60_000);
         expect(settled).not.toHaveBeenCalled();
@@ -234,8 +236,8 @@ describe("a request", () => {
     test("each of two at once gets its own result", async () => {
         const { client } = connect();
         const [a, b] = await Promise.all([
-            client.methods.openBook({ bookId: "a" }),
-            client.methods.openBook({ bookId: "b" }),
+            client.methods.openBook({ bookId: "a", shelfIds: [] }),
+            client.methods.openBook({ bookId: "b", shelfIds: [] }),
         ]);
         expect(a.url).toBe("file:///open/a");
         expect(b.url).toBe("file:///open/b");

@@ -15,6 +15,8 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     installer(): string | null;
     /** Whether the folder "Bloom" at the root of the phone's shared storage exists. */
     oldBloomFolderExists(): boolean;
+    /** The file:// URL of the "Bloom" folder, which the app reads directly while it holds the storage permission. */
+    oldBloomFolderUrl(): string;
     /** Whether a file in the "Bloom" folder can be seen without permission to read the folder. */
     oldBloomFolderFileExists(name: string): boolean;
     /** Whether the app runs in Firebase Test Lab, as the system setting "firebase.test.lab" says. */
@@ -30,6 +32,8 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     displayName(uri: string): string | null;
     /** The last location that each location provider knows (see ProviderLocation); empty without the permission. */
     lastKnownLocations(): ProviderLocation[];
+    /** Ends the app's process and starts the app again in a new one, as the existing Bloom Reader's Restart does. */
+    restartApp(): void;
     /** Hides the on-screen keyboard, as the existing Bloom Reader does for Bloom Library's close_keyboard. */
     hideKeyboard(): Promise<void>;
 }>("BloomReaderAndroid");

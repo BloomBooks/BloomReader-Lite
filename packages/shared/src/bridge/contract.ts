@@ -172,23 +172,22 @@ export const contract = {
          * Unpacks a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
          * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL. The book's reading time starts
          * (see `bookClosed`). Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
+         * `shelfIds` are the shelves open under the book, from the top level down, which `takeBookToReopen` gives back.
          */
         openBook: {
-            params: z.object({ bookId: z.string() }),
+            params: z.object({ bookId: z.string(), shelfIds: z.array(z.string()) }),
             result: z.object({ url: z.string() }),
             timeoutMs: 5 * 60_000,
         },
         /**
-         * The book to open at its first page as the book list appears: the one that was open when Android ended the
-         * app's process in the background, as the existing Bloom Reader comes back to its open book then. Null on a
-         * fresh start, on the backends that do not do this, and for a book that is no longer in the collection. The
-         * backend answers with a book only once per run of the app. It answers once the sync at start-up has filled the
-         * collection, which can take minutes on a slow phone or SD card.
+         * The book to open at its first page as the book list appears, over the shelves that were open under it: the one
+         * that was open when Android ended the app's process in the background, as the existing Bloom Reader comes back
+         * to its open book then, or when the WebView's page process ended. Null on a fresh start, on the backends that do
+         * not do this, and for a book whose file is gone. The backend answers with a book only once for each such end.
          */
         takeBookToReopen: {
             params: z.void(),
-            result: z.object({ bookId: z.string().nullable() }),
-            timeoutMs: 60 * 60_000,
+            result: z.object({ bookId: z.string().nullable(), shelfIds: z.array(z.string()) }),
         },
         /**
          * Closes Bloom Library, which covers the book list. Bloom Library asks for this with its `go_home` message,
@@ -356,23 +355,34 @@ export const contract = {
         },
         /**
          * Whether the folder `Bloom` at the root of the phone's shared storage exists, which the existing Bloom Reader
-         * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it, because the
-         * user chose it in the folder picker. A backend without such a folder says that it does not exist.
+         * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it: with the
+         * storage permission (see `requestOldBloomFolderPermission`), or because the user chose it in the folder
+         * picker. A backend without such a folder says that it does not exist. While the folder exists and the app may
+         * not read it, the book list shows the existing Bloom Reader's "Check for Lost Books" row.
          */
         getOldBloomFolder: {
             params: z.void(),
             result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
         },
         /**
-         * Which request for the `Bloom` folder the book list shows as it starts: `lostBooks`, the offer to import the
-         * books in the folder, once, on the app's first run, when the folder exists and the app may not read it yet;
-         * otherwise `statsId`, the request for the folder so that the backend can read `deviceId.json`, when the app may
-         * not read the folder and the file is there, as the existing Bloom Reader asks at each start; otherwise `none`.
-         * The book list asks again once the first-run offer is done. A backend without such a folder says `none`.
+         * On Android 10 and earlier, asks the user for the storage permission that lets the app read the `Bloom`
+         * folder directly, as the existing Bloom Reader asks before it falls back to the folder picker, and says
+         * whether it was granted. Where no such permission is granted, as on Android 11 and later, it says `false`
+         * without asking, and the book list asks for the folder in the folder picker instead.
          */
-        takeStartFolderRequest: {
+        requestOldBloomFolderPermission: {
             params: z.void(),
-            result: z.object({ request: z.enum(["lostBooks", "statsId", "none"]) }),
+            result: z.object({ granted: z.boolean() }),
+            timeoutMs: 60 * 60_000,
+        },
+        /**
+         * Whether the book list asks for the `Bloom` folder as it starts, so that the backend can read `deviceId.json`:
+         * `statsId` when the app may not read the folder and the file is there, as the existing Bloom Reader asks at
+         * each start; otherwise `none`. A backend without such a folder says `none`.
+         */
+        getStartFolderRequest: {
+            params: z.void(),
+            result: z.object({ request: z.enum(["statsId", "none"]) }),
         },
         /**
          * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at

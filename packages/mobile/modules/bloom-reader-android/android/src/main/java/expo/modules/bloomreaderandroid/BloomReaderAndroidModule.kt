@@ -1,6 +1,8 @@
 package expo.modules.bloomreaderandroid
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
@@ -16,6 +18,7 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import kotlin.system.exitProcess
 
 /**
  * What the app needs from Android that Expo's own modules do not give. WiFi transfer has its own module,
@@ -82,10 +85,17 @@ class BloomReaderAndroidModule : Module() {
     // Whether the folder "Bloom" at the root of the phone's shared storage exists, which the existing Bloom Reader kept
     // books in and which Bloom Editor copies books into over USB. Android lets any app see whether a folder there
     // exists, without a storage permission, as the existing Bloom Reader sees it (BookCollection.java, the "Check for
-    // Lost Books" entry). Reading the folder needs the user to choose it in the Storage Access Framework's folder picker.
+    // Lost Books" entry). Reading the folder needs the storage permission or the user's choice of it in the folder picker.
     Function("oldBloomFolderExists") {
       @Suppress("DEPRECATION")
       File(Environment.getExternalStorageDirectory(), "Bloom").isDirectory
+    }
+
+    // The file:// URL of the folder "Bloom", through which the app reads it while it holds the storage permission that
+    // Android 10 and earlier grant, as the existing Bloom Reader reads it then (BookCollection.getBloomDirectory).
+    Function("oldBloomFolderUrl") {
+      @Suppress("DEPRECATION")
+      Uri.fromFile(File(Environment.getExternalStorageDirectory(), "Bloom")).toString()
     }
 
     // Whether a file in the folder "Bloom" can be seen without permission to read the folder, as the existing Bloom
@@ -166,6 +176,20 @@ class BloomReaderAndroidModule : Module() {
           null
         }
       }
+    }
+
+    // Starts the app again in a new process, as the existing Bloom Reader's NeedNewerWebViewActivity.restartClicked does:
+    // an alarm launches the app 100 ms from now, and this process ends at once. Only a new process loads the WebView
+    // that the user has just updated.
+    Function("restartApp") {
+      val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        ?: throw IllegalStateException("The app has no launch intent.")
+      val pending = PendingIntent.getActivity(
+        context, 123456, launch, PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE
+      )
+      val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+      alarms.set(AlarmManager.RTC, System.currentTimeMillis() + 100, pending)
+      exitProcess(0)
     }
 
     // Hides the on-screen keyboard, as the existing Bloom Reader's BloomLibraryActivity does for Bloom Library's

@@ -46,7 +46,7 @@ vi.mock("./statsIdDevice", async () => {
                     stored.set(key, value);
                 },
             },
-            canReadBloomFolder: () => false,
+            canReadBloomFolder: async () => false,
             deviceIdFileVisible: () => false,
             readDeviceIdFile: async () => undefined,
             showToast: () => {},

@@ -9,7 +9,7 @@ import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
-const { listeners, getBookCollection, setHandlesBack, deleteShelf, deleteBook, openBook } =
+const { listeners, getBookCollection, setHandlesBack, deleteShelf, deleteBook, openBook, takeBookToReopen } =
     vi.hoisted(() => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
         getBookCollection: vi.fn(),
@@ -17,6 +17,7 @@ const { listeners, getBookCollection, setHandlesBack, deleteShelf, deleteBook, o
         deleteShelf: vi.fn(async (_params: { shelfId: string }) => {}),
         deleteBook: vi.fn(async (_params: { bookId: string }) => {}),
         openBook: vi.fn(() => new Promise(() => {})),
+        takeBookToReopen: vi.fn(async () => ({ bookId: null as string | null, shelfIds: [] as string[] })),
     }));
 vi.mock("../../api/backend", () => ({
     backend: () => ({
@@ -31,8 +32,9 @@ vi.mock("../../api/backend", () => ({
             deleteBook,
             takeArrivals: async () => [],
             bookClosed: async () => {},
-            takeStartFolderRequest: async () => ({ request: "none" as const }),
-            takeBookToReopen: async () => ({ bookId: null }),
+            getStartFolderRequest: async () => ({ request: "none" as const }),
+            getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+            takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
         },
@@ -234,7 +236,7 @@ describe("opening a shelf", () => {
     test("a book on a shelf opens", () => {
         tap(shelfRow("animals"));
         tap(container.querySelector('[data-item-key="book:book-elephant"]')!);
-        expect(openBook).toHaveBeenCalledWith({ bookId: "book-elephant" });
+        expect(openBook).toHaveBeenCalledWith({ bookId: "book-elephant", shelfIds: ["animals"] });
     });
 
     test("a book read from a shelf goes back to that shelf, and Back then goes to its parent", async () => {
@@ -251,6 +253,32 @@ describe("opening a shelf", () => {
         send("backPressed", {});
         expect(appBar()!.textContent).toContain("Animals");
     });
+
+    test.each([
+        ["the collection is there first", false],
+        ["the collection comes after the book opens", true],
+    ])(
+        "a book reopened after its shelves were open goes back to them, as Android recreates the existing Bloom Reader's shelf screens, when %s",
+        async (_, late) => {
+            takeBookToReopen.mockResolvedValueOnce({ bookId: "book-owl", shelfIds: ["animals", "birds"] });
+            openBook.mockResolvedValueOnce({ url: "file:///cache/owl/Owl.htm" } as never);
+            if (late) getBookCollection.mockResolvedValueOnce({ books: [], shelves: [] });
+            vi.useRealTimers();
+            act(() => root.unmount());
+            root = createRoot(container);
+            await showBookList();
+            await act(async () => {});
+            expect(openBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-owl", shelfIds: ["animals", "birds"] });
+            expect(document.querySelector("iframe")).not.toBeNull();
+            if (late) send("collectionChanged", collection);
+
+            send("backPressed", {});
+            expect(document.querySelector("iframe")).toBeNull();
+            expect(appBar()!.textContent).toContain("Birds");
+            send("backPressed", {});
+            expect(appBar()!.textContent).toContain("Animals");
+        }
+    );
 });
 
 describe("deleting a shelf", () => {

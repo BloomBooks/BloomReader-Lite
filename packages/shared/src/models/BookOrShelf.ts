@@ -183,7 +183,8 @@ export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
 
 /**
  * The shelves and books directly on a shelf, or at the top level, sorted together by the name that the user sees,
- * as the existing Bloom Reader sorts them. Items with the same name keep the order that the backend gave them.
+ * as the existing Bloom Reader sorts them. Items with the same name keep the order that the backend gave them, which is
+ * the order of their files' paths (see collectionForFrontend), as the existing Bloom Reader orders them.
  */
 export function sortedListForShelf(
     shelf: Shelf | undefined,

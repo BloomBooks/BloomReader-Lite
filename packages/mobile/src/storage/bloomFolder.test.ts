@@ -1,0 +1,57 @@
+import { describe, expect, test, vi } from "vite-plus/test";
+import { BloomFolderDevice, createBloomFolder, OLD_BLOOM_FOLDER_TREE } from "./bloomFolder";
+
+const FILES = "file:///storage/emulated/0/Bloom";
+
+function fakeDevice(apiLevel: number, options: { permission?: boolean; grants?: boolean; picked?: boolean } = {}) {
+    const state = { permission: options.permission ?? false };
+    const device = {
+        apiLevel,
+        exists: () => true,
+        fileUrl: () => FILES,
+        hasStoragePermission: async () => state.permission,
+        requestStoragePermission: vi.fn(async () => {
+            state.permission = options.grants ?? false;
+            return state.permission;
+        }),
+        canReadTree: (uri: string) => (options.picked ?? false) && uri === OLD_BLOOM_FOLDER_TREE,
+        create: vi.fn((_url: string) => {}),
+    } satisfies BloomFolderDevice;
+    return device;
+}
+
+describe("how the app reads the Bloom folder, as the existing Bloom Reader decides it", () => {
+    test.each([
+        ["Android 10 with the storage permission reads it directly", 29, { permission: true }, FILES],
+        ["Android 11, upgraded with the permission, keeps reading it directly", 30, { permission: true }, FILES],
+        ["Android 12 does not count the permission", 31, { permission: true }, undefined],
+        ["Android 12 reads the tree that the folder picker granted", 31, { picked: true }, OLD_BLOOM_FOLDER_TREE],
+        ["Android 10 without the permission reads the tree that the folder picker granted", 29, { picked: true }, OLD_BLOOM_FOLDER_TREE],
+        ["nothing, without either", 29, {}, undefined],
+        ["nothing off Android", 0, { permission: true }, undefined],
+    ])("%s", async (_, apiLevel, options, uri) => {
+        expect(await createBloomFolder(fakeDevice(apiLevel, options)).readableUri()).toBe(uri);
+    });
+});
+
+describe("asking for the storage permission", () => {
+    test("Android 10 and earlier ask for it, and once it is granted make the folder and read it directly", async () => {
+        const device = fakeDevice(29, { grants: true });
+        const folder = createBloomFolder(device);
+        expect(await folder.requestPermission()).toBe(true);
+        expect(device.create).toHaveBeenCalledExactlyOnceWith(FILES);
+        expect(await folder.readableUri()).toBe(FILES);
+    });
+
+    test("a refusal leaves the folder picker to ask", async () => {
+        const device = fakeDevice(28, { grants: false });
+        expect(await createBloomFolder(device).requestPermission()).toBe(false);
+        expect(device.create).not.toHaveBeenCalled();
+    });
+
+    test.each([30, 34, 0])("API level %s, where Android grants no such permission, does not ask", async (apiLevel) => {
+        const device = fakeDevice(apiLevel, { grants: true });
+        expect(await createBloomFolder(device).requestPermission()).toBe(false);
+        expect(device.requestStoragePermission).not.toHaveBeenCalled();
+    });
+});

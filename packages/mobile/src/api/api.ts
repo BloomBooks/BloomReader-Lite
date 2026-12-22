@@ -9,6 +9,7 @@ import {
 } from "../analytics/appAnalytics";
 import {
     arrivals,
+    bloomFolder,
     bookReopener,
     downloads,
     fileOpener,
@@ -19,7 +20,7 @@ import {
 } from "../host/services";
 import * as Linking from "expo-linking";
 import * as MailComposer from "expo-mail-composer";
-import { deleteBookOrShelf, syncCollectionAndFetch, whenCollectionSettled } from "../models/BookCollection";
+import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
 import { safeOpenBookForReading } from "../storage/BookStorage";
 import { sdCardBooks } from "../storage/sdCard";
@@ -38,24 +39,28 @@ import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
 
-/**
- * Sends the open book's reading report, gives the screen back to the book list, marks no book open, and forgets the book
- * so that a later start does not open it again.
- */
-function closeBook() {
+/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
+function endReading() {
     readingReport.bookClosed();
     readerScreen.bookClosed();
     reader.open = false;
+}
+
+/** Ends the reading of the book that the user closed, and forgets the book so that a later start does not open it again. */
+function closeBook() {
+    endReading();
     bookReopener.closed().catch((e) => console.warn("Could not forget the closed book.", e));
 }
 
 /**
  * What the host does when the page process of the app's WebView ends, before a new WebView loads the book list afresh:
- * the open book, if any, is closed, with its reading report, and the screen that receives books over WiFi is gone.
+ * the reading of the open book, if any, ends, with its reading report, and the new book list opens that book again (see
+ * takeBookToReopen). The screen that receives books over WiFi is gone.
  */
 export function appPageEnded() {
     wifiReceiver.stop();
-    closeBook();
+    endReading();
+    bookReopener.pageEnded();
 }
 
 /**
@@ -82,11 +87,8 @@ export function bridgeHandlers(
         startWifiReceive: wifiReceiver.start,
         stopWifiReceive: wifiReceiver.stop,
         getOldBloomFolder: lostBooks.getOldBloomFolder,
-        // The first-run offer first: a folder that it grants leaves the Stats ID nothing to ask.
-        takeStartFolderRequest: async () => {
-            if (await lostBooks.takeFirstRunOffer()) return { request: "lostBooks" };
-            return { request: statsId.needsBloomFolder() ? "statsId" : "none" };
-        },
+        requestOldBloomFolderPermission: async () => ({ granted: await bloomFolder.requestPermission() }),
+        getStartFolderRequest: async () => ({ request: (await statsId.needsBloomFolder()) ? "statsId" : "none" }),
         // Once the app may read the `Bloom` folder, the Stats ID in its deviceId.json is read, as the existing Bloom
         // Reader reads it once the folder is granted, whichever request granted it. The page does not wait for it.
         importLostBooks: async (params) => {
@@ -104,13 +106,10 @@ export function bridgeHandlers(
             await bloomReaderAndroid?.hideKeyboard();
         },
         getBookCollection: () => frontendCollection(getCollection()),
+        // openBook needs only the book's path, so the book opens without waiting for the sync at start-up.
         takeBookToReopen: async () => {
-            const path = await bookReopener.take();
-            if (!path) return { bookId: null };
-            // The page may ask before the sync at start-up has filled the collection.
-            await whenCollectionSettled();
-            const inCollection = getCollection().books.some((book) => book.filepath === path);
-            return { bookId: inCollection ? bookIdFor(path) : null };
+            const book = await bookReopener.take();
+            return book ? { bookId: bookIdFor(book.path), shelfIds: book.shelfIds } : { bookId: null, shelfIds: [] };
         },
         getSdCardOffer: sdCardBooks.getOffer,
         // The collection's listeners send the frontend the collection with the card's books.
@@ -169,14 +168,14 @@ export function bridgeHandlers(
         shareApp: ({ dialogTitle }) => sharing.shareApp(dialogTitle),
         shareText: (options) => sharing.shareText(options),
         emailErrorLog: () => emailErrorLog(MailComposer.composeAsync, errorLogFile()),
-        openBook: async ({ bookId }) => {
+        openBook: async ({ bookId, shelfIds }) => {
             const bookPath = bookPathFor(bookId);
             const unzippedBookFolder = await safeOpenBookForReading(bookPath);
             const htmFilename = findHtmFile(unzippedBookFolder);
             readingReport.bookOpened();
             readerScreen.bookOpened();
             reader.open = true;
-            bookReopener.opened(bookPath).catch((e) => console.warn("Could not keep the open book's path.", e));
+            bookReopener.opened({ path: bookPath, shelfIds }).catch((e) => console.warn("Could not keep the open book's path.", e));
             return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
         },
     };

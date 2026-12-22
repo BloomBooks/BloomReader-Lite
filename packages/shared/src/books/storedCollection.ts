@@ -10,6 +10,7 @@ import {
 } from "../models/BookOrShelf";
 import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
 import { bookTitle } from "./bookMeta";
+import { naturalCompare } from "./naturalCompare";
 
 /** A book's titles by language, without any that is not a string. */
 function titlesOf(titles: unknown): Record<string, string> {
@@ -186,7 +187,9 @@ export function isUpToDate(
 /**
  * The collection as the frontend sees it: no paths, and each book named by the id that `bookId` gives it. Two books
  * with the same title both appear, as in the existing Bloom Reader. The items whose files `readInPlace` picks are
- * marked `readInPlace`.
+ * marked `readInPlace`. The books, and the shelves, come in the order of their files' paths, so that the book list,
+ * which keeps that order among items of the same name, orders them as the existing Bloom Reader's AlphanumComparator
+ * does.
  */
 export function collectionForFrontend(
     collection: StoredCollection,
@@ -195,9 +198,13 @@ export function collectionForFrontend(
 ): BookCollection {
     const marked = <T>(item: T, filepath: string): T => (readInPlace(filepath) ? { ...item, readInPlace: true } : item);
     return {
-        books: collection.books.map((book) => marked(bookForFrontend(book, bookId(book)), book.filepath)),
-        shelves: collection.shelves.map((shelf) => marked(shelfForFrontend(shelf), shelf.filepath)),
+        books: byPath(collection.books).map((book) => marked(bookForFrontend(book, bookId(book)), book.filepath)),
+        shelves: byPath(collection.shelves).map((shelf) => marked(shelfForFrontend(shelf), shelf.filepath)),
     };
+}
+
+function byPath<T extends { filepath: string }>(items: T[]): T[] {
+    return [...items].sort((a, b) => naturalCompare(a.filepath, b.filepath));
 }
 
 /** One shelf as the frontend sees it: no path, but the name of its file, which names a shelf whose label cannot. */

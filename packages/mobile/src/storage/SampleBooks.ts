@@ -9,6 +9,11 @@ export const sampleBookAssets = modules.map((module) => {
     return Asset.fromModule(module);
 });
 
+/** What the sample books hold, as the hashes of their assets' content, which change only when a sample book changes. */
+export function sampleBooksHash(): string {
+    return sampleBookAssets.map((asset) => asset.hash).join(",");
+}
+
 export async function importSampleBooks() {
     ensureFolder(Locations.BooksFolder);
 
