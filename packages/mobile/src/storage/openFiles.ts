@@ -175,6 +175,10 @@ export function createFileOpener(d: ImportDevice = device) {
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
+        // Each name that a repeated download of this bundle took, with the name and id that it came with and where it
+        // was saved. A book of the bundle under that name itself, with another id, sends the repeat back to its own
+        // name, so that the bundle, in whatever order it holds them, keeps both.
+        const repeats = new Map<string, { name: string; bookId?: string; path: string }>();
         try {
             await d.unpackBundle(bundlePath, folder, async (name) => {
                 count++;
@@ -183,7 +187,14 @@ export function createFileOpener(d: ImportDevice = device) {
                 const checked = await readable(name, path, folder, fileName);
                 if (checked) {
                     const named = await nameToSave(saveAs, checked.bookId, folder);
-                    await d.add(await d.moveToBooksFolder(path, named));
+                    const repeat = repeats.get(named);
+                    if (named === saveAs && repeat && repeat.bookId !== checked.bookId) {
+                        repeats.delete(named);
+                        await d.add(await d.moveToBooksFolder(repeat.path, repeat.name));
+                    }
+                    const saved = await d.moveToBooksFolder(path, named);
+                    if (named !== saveAs) repeats.set(named, { name: saveAs, bookId: checked.bookId, path: saved });
+                    await d.add(saved);
                     return;
                 }
                 const bad = `${saveAs}-BAD`;

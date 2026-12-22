@@ -331,6 +331,27 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test.each([
+        ["a different book, keeps both", "id:owl-2", { "Owl (1).bloompub": "id:owl-1", "Owl.bloompub": "id:owl-2" }],
+        ["the same book, keeps one", "id:owl-1", { "Owl.bloompub": "id:owl-1" }],
+    ])("whose repeated download comes before its own book of that name, which is %s", async (_, content, kept) => {
+        fake.keep("Owl.bloompub", "id:owl-1");
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            for (const [name, text] of [
+                ["Owl (1).bloompub", "id:owl-1"],
+                ["Owl.bloompub", content],
+            ]) {
+                fake.files.set(`${folder}/${encodeURIComponent(name)}`, bytes(text));
+                await onWhole(name);
+            }
+            return ["Owl (1).bloompub", "Owl.bloompub"];
+        };
+        fake.send("content://chat/4", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/4")).toEqual({ outcome: "bundleAdded" });
+        expect(Object.fromEntries(fake.booksFolder().map((name) => [name, fake.text(name)]))).toEqual(kept);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
     test("whose book repeats a kept book whose id cannot be read keeps both, and does not rename the bundle's book -BAD", async () => {
         fake.keep("Owl.bloompub", "id:owl-1");
         fake.device.bookIdOf.mockRejectedValue(new Error("meta.json is not JSON"));

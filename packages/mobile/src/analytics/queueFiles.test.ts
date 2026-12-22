@@ -19,6 +19,10 @@ beforeEach(() => {
         write: async (name, text) => {
             files.set(name, text);
         },
+        replace: async (from, to) => {
+            files.set(to, files.get(from)!);
+            files.delete(from);
+        },
         earlier: {
             getItem: async (key) => earlier.get(key) ?? null,
             setItem: async (key, value) => {
@@ -68,4 +72,18 @@ test("a run that finds no queue in AsyncStorage does not touch it", async () => 
     const queue = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
     await queue.add(event(1));
     expect(device.earlier.removeItem).not.toHaveBeenCalled();
+});
+
+test("a queue whose save stopped after the old file went, before the new one took its place, is read from the new one", async () => {
+    const queue = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
+    await queue.add(event(1));
+    // As on Android, where the move deletes the file that it replaces before it renames.
+    device.replace = async (_from, to) => {
+        files.delete(to);
+        throw new Error("The app stopped.");
+    };
+    await queue.add(event(2)).catch(() => {});
+
+    const nextRun = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
+    expect(await nextRun.size()).toBe(2);
 });

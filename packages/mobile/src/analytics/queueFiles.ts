@@ -8,8 +8,13 @@ import { Path } from "../util/Path";
 export type QueueFilesDevice = {
     /** The text of a file in the analytics folder, or null when there is none. */
     read(name: string): Promise<string | null>;
-    /** Writes a file in the analytics folder, in place of any file of that name, so that it is whole or unchanged. */
+    /** Writes a file in the analytics folder, in place of any file of that name. */
     write(name: string, text: string): Promise<void>;
+    /**
+     * Renames a file in the analytics folder over another. On Android, Expo deletes the file that it replaces before
+     * it renames, so an app that stops between the two leaves only the file renamed.
+     */
+    replace(from: string, to: string): Promise<void>;
     /** Where an earlier build of the app kept the queues: AsyncStorage. */
     earlier: RemovableKeyValueStorage;
 };
@@ -21,25 +26,32 @@ export type QueueFilesDevice = {
  * that; a value that cannot be read back loses every event in it. A file has no such limit, as the existing Bloom
  * Reader's queue file has none. A queue that an earlier build kept in AsyncStorage is read from there until the queue
  * is saved to its file, which removes it from AsyncStorage.
+ *
+ * A queue is written whole beside its file, then renamed over it, so that an app that stops while it saves keeps the
+ * queue as it was, or, when it stopped after the old file went, the new one.
  */
 export function createQueueFiles(d: QueueFilesDevice = queueFilesDevice): KeyValueStorage {
     // The queues read from AsyncStorage, which leave it once they are saved to their files.
     const fromEarlier = new Set<string>();
     return {
         getItem: async (key) => {
-            const text = await d.read(key);
+            const text = (await d.read(key)) ?? (await d.read(written(key)));
             if (text !== null) return text;
             const earlier = await d.earlier.getItem(key);
             if (earlier !== null) fromEarlier.add(key);
             return earlier;
         },
         setItem: async (key, value) => {
-            await d.write(key, value);
+            await d.write(written(key), value);
+            await d.replace(written(key), key);
             if (!fromEarlier.delete(key)) return;
             await d.earlier.removeItem(key);
         },
     };
 }
+
+/** The name under which a queue is written before it takes the place of its file. */
+const written = (name: string) => `${name}.new`;
 
 const FOLDER = Path.join(Paths.document.uri, "analytics");
 
@@ -50,11 +62,8 @@ const queueFilesDevice: QueueFilesDevice = {
     },
     write: async (name, text) => {
         ensureFolder(FOLDER);
-        // Written beside the queue and then renamed over it, so that an app that stops while it writes keeps the
-        // queue as it was.
-        const written = new File(FOLDER, `${name}.new`);
-        await written.write(text);
-        await written.move(new File(FOLDER, name), { overwrite: true });
+        await new File(FOLDER, name).write(text);
     },
+    replace: async (from, to) => new File(FOLDER, from).move(new File(FOLDER, to), { overwrite: true }),
     earlier: AsyncStorage,
 };

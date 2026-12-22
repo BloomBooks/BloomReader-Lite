@@ -219,7 +219,8 @@ export const contract = {
          * Gives each download that ended since the book list last asked, oldest first, as the downloads were when it
          * ended, and then the downloads as they are. The backend keeps each download that ended until the book list
          * takes it, such as one that ran on while the app was not running, so the book list asks as it starts and at
-         * each `downloadsEnded`.
+         * each `downloadsEnded`. What it gives is gone from the backend, so a page that goes before it shows it loses
+         * the notice; the book stays in the collection.
          */
         takeDownloads: {
             params: z.void(),
