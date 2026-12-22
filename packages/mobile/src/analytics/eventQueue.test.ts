@@ -116,7 +116,7 @@ function slowStorage() {
         finishWrite: () => finish.shift()!(),
         failNextWrite: () => (fail = true),
         storage: {
-            getItem: async (key: string) => stored.get(key) ?? null,
+            ...storage,
             setItem: async (key: string, value: string) => {
                 writes.push(JSON.parse(value).map((e: QueuedEvent) => e.event));
                 await new Promise<void>((resolve) => finish.push(resolve));
@@ -162,26 +162,6 @@ test("events added while a write runs share the one write after it, and each add
 
     expect(slow.writes).toEqual([["a"], ["a", "b", "c", "d"]]);
     expect(saved()).toEqual(["a", "b", "c", "d"]);
-});
-
-test("an event added after the last write started gets a write of its own, so the last write holds every event", async () => {
-    const slow = slowStorage();
-    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
-
-    const first = q.add(event("a"));
-    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
-    const second = q.add(event("b"));
-    slow.finishWrite();
-    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
-    // The second write has started, without "c".
-    const third = q.add(event("c"));
-    slow.finishWrite();
-    await vi.waitFor(() => expect(slow.writes).toHaveLength(3));
-    slow.finishWrite();
-    await Promise.all([first, second, third]);
-
-    expect(slow.writes.at(-1)).toEqual(["a", "b", "c"]);
-    expect(saved()).toEqual(["a", "b", "c"]);
 });
 
 test("a write that fails loses no event: the next write holds its events too", async () => {

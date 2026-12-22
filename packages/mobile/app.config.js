@@ -94,7 +94,8 @@ export default {
     },
     // A build's runtime version is a hash of everything that makes its native code (see fingerprint.config.js), so an
     // update over the air can reach only the builds whose native code is that of the code it was made from. The hash
-    // takes in this whole file, so each release channel has runtime versions of its own.
+    // takes in what this file exports, apart from the version and the build number, so each release channel has
+    // runtime versions of its own.
     runtimeVersion: {
         policy: "fingerprint",
     },
