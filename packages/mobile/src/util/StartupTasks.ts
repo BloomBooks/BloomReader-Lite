@@ -7,6 +7,7 @@ import {
 import { Locations } from "../constants/Locations";
 import { hostFonts } from "../reader/hostFonts";
 import { importSampleBooks, sampleBooksHash } from "../storage/SampleBooks";
+import { keepSampleBooksOfEarlierBuilds, SAMPLE_BOOKS_HASH_KEY } from "../storage/sampleBooksMarker";
 import { removeStoredPageData } from "../storage/storedPageData";
 import { allFinished } from "./allFinished";
 import { copyAssetAsync, emptyFolderExcept, ensureFolder, pathExists, safeUnlink } from "./FileUtil";
@@ -33,12 +34,15 @@ export default async function startupTasks(): Promise<void> {
         loadBloomPlayerAsync(),
         // A reader who deletes the sample book keeps it deleted until an update, from the store or over the air, brings
         // a changed sample book.
-        oncePerValue("bloomreader.sampleBooksHash", sampleBooksHash(), importSampleBooks).catch((e) =>
-            console.warn("Could not add the sample book.", e)
-        ),
+        addChangedSampleBooks(sampleBooksHash()).catch((e) => console.warn("Could not add the sample book.", e)),
     ]);
 
     console.log("startupTasks(): done.");
+}
+
+async function addChangedSampleBooks(hash: string) {
+    await keepSampleBooksOfEarlierBuilds(AsyncStorage, hash);
+    await oncePerValue(SAMPLE_BOOKS_HASH_KEY, hash, importSampleBooks);
 }
 
 async function loadWebBundleAsync() {
