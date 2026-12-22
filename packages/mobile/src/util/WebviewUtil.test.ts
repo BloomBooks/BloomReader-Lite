@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
 import { createWebViewPageTransport, webViewDeliveryScript } from "bloom-reader-shared/bridge/webView";
-import { WebviewUtil } from "./WebviewUtil";
+import * as WebviewUtil from "./WebviewUtil";
 
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 /** A message as the app's own pages send it. */

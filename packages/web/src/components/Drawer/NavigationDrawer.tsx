@@ -124,7 +124,7 @@ export const NavigationDrawer: FunctionComponent<{
     }, [onWifiBookReceived]);
     // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first. The alert before
     // the folder picker handles Back itself (see FolderAlert).
-    useBackHandler(open || dialog !== undefined, () => (dialog ? closeDialog() : onClose()));
+    useBackHandler("drawer", open || dialog !== undefined, () => (dialog ? closeDialog() : onClose()));
 
     const warnCheckFailed = warn("Could not check the Bloom folder.");
 

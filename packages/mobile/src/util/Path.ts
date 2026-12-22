@@ -26,3 +26,8 @@ export class Path {
             .join("");
     }
 }
+
+/** The path of a file in a folder. A name may hold characters that a URL must escape. */
+export function fileIn(folder: string, name: string): string {
+    return Path.join(folder, encodeURIComponent(name));
+}

@@ -21,7 +21,7 @@ export const UserMessages: FunctionComponent = () => {
     const messages = useSyncExternalStore(subscribeToUserMessages, userMessages);
     const snackbar = messages.find((m) => m.kind === "snackbar");
     const dialog = messages.find((m) => m.kind === "dialog");
-    useBackHandler(dialog !== undefined, () => dialog && dismissUserMessage(dialog));
+    useBackHandler("dialog", dialog !== undefined, () => dialog && dismissUserMessage(dialog));
     // Subscribes to the backend's messages, which come from outside React, for as long as the messages show.
     useMountEffect(() => backend().on("showMessage", ({ text }) => showMessage(text)));
     return (

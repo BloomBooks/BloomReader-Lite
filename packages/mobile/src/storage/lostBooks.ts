@@ -9,6 +9,7 @@ import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { asOneChange } from "./addToCollection";
+import { filesInTree } from "./filesInTree";
 import type { Imported } from "./openFiles";
 import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
@@ -116,18 +117,6 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         return bloomUri;
     }
 
-    // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
-    function filesIn(folderUri: string): FoundFile[] {
-        let listing: ReturnType<LostBooksDevice["list"]>;
-        try {
-            listing = d.list(folderUri);
-        } catch (e) {
-            logError(`[lostBooks] Could not read ${folderUri}: ${errorWithStack(e)}`);
-            return [];
-        }
-        return [...listing.files, ...listing.folders.flatMap(filesIn)];
-    }
-
     // Adds the books in the `Bloom` folder that the books folder lacks or has older (see importArrived), and gives the
     // newest that it added, if any. `marker` is when USB_MARKER last changed, read before the folder is listed, so
     // that a book that arrives while it is listed is found at the next check.
@@ -145,7 +134,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // The books folder is listed only when there is something that it might lack, which is seldom, since the app
         // looks here each time that it comes back to the front.
-        const found = booksAndShelves(filesIn(folderUri));
+        const found = booksAndShelves(filesInTree(d.list, folderUri, "lostBooks"));
         const toImport = found.length ? booksToImport(found, d.localFiles()) : [];
         // Oldest first, so the last added is the newest.
         const importAll = async () => {

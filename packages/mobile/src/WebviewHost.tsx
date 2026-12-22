@@ -1,11 +1,8 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Linking from "expo-linking";
 import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { LIBRARY_URL } from "bloom-reader-shared/constants/libraryUrl";
 import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/constants/Size";
-import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { type FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { AppState, BackHandler, StyleSheet, View } from "react-native";
+import { BackHandler, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -13,46 +10,27 @@ import {
     WebViewNavigation,
     WebViewProgressEvent,
 } from "react-native-webview/lib/WebViewTypes";
-import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
-import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
+import { sendEvent } from "bloom-reader-shared/bridge/server";
+import { appPageEnded } from "./api/api";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
 import { LibraryUnavailable } from "./components/NativeScreens";
 import { libraryTitle } from "./util/libraryTitle";
 import { Locations } from "./constants/Locations";
-import {
-    activityRecreated,
-    arrivals,
-    bookReopener,
-    consoleErrors,
-    downloads,
-    fileOpener,
-    lostBooks,
-    reader,
-    readerScreen,
-    takeSentUrls,
-    transport,
-    wifiReceiver,
-} from "./host/services";
-import {
-    getCurrentCollection,
-    syncCollectionAndFetch,
-} from "./models/BookCollection";
+import { arrivals, downloads, reader, transport } from "./host/services";
+import { startHost } from "./host/startHost";
 import { backAction, loadsInApp, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { topPageAfterNavigation } from "./util/bridgeAccess";
-import { WebviewUtil } from "./util/WebviewUtil";
+import { appScript, libraryScript } from "./util/WebviewUtil";
 import { APP_WEBVIEW_ID } from "./util/appOrigin";
-import { onConsoleError, pages } from "./util/appOriginModule";
+import { pages } from "./util/appOriginModule";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
 import { openInDeviceBrowser } from "./host/openInDeviceBrowser";
-import { createSentFiles } from "./host/sentFiles";
-import { createUsbArrivalPoll } from "./storage/usbArrivalPoll";
-import { errorWithStack, logError } from "./util/ErrorLog";
 
 // Never log this: it holds the token.
-const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
-const LIBRARY_SCRIPT = WebviewUtil.libraryScript();
+const APP_SCRIPT = appScript(BRIDGE_TOKEN);
+const LIBRARY_SCRIPT = libraryScript();
 const WEB_BUNDLE_PATH = `${pages.webRoot}/index.html`;
 const nextKey = (key: number) => key + 1;
 
@@ -117,110 +95,10 @@ export const WebviewHost: FunctionComponent = () => {
         return () => subscription.remove();
     }, [goBack]);
 
-    // An effect, because the collection must catch up with the book files on the device, outside React, when the
-    // host first appears. The book list hears of the result through its subscription to the collection.
-    useMountEffect(() => {
-        syncCollectionAndFetch().catch((e) =>
-            logError(`Could not read the books folders: ${errorWithStack(e)}`)
-        );
-    });
-
-    ////////////////////////////////////////////////////////
-    // Sending and receiving messages to/from the webview //
-    ////////////////////////////////////////////////////////
-    // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
-    // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
-    // and each time it comes back to the front, and the book list highlights the newest. While the app is in front and
-    // the book list shows, neither covered by a book nor by Bloom Library, the app also looks every second for a book
-    // that Bloom Editor copies there over USB (see importIfUsbArrived).
-    useMountEffect(() => {
-        const added = (newest: BookOrShelf | undefined) => {
-            if (newest) arrivals.bloomFolderBookAdded(newest);
-        };
-        const importArrived = () =>
-            lostBooks
-                .importArrived()
-                .then(added)
-                .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
-        const usbPoll = createUsbArrivalPoll(
-            () => lostBooks.importIfUsbArrived().then(added),
-            () => !reader.open && !arrivals.holdsBloomFolderBook()
-        );
-        importArrived();
-        if (AppState.currentState === "active") usbPoll.start();
-        const subscription = AppState.addEventListener("change", (state) => {
-            if (state === "active") {
-                importArrived();
-                usbPoll.start();
-            } else usbPoll.stop();
-        });
-        return () => {
-            subscription.remove();
-            usbPoll.stop();
-        };
-    });
-    // An effect, because the system runs the downloads, outside React. As the app starts, it follows again the downloads
-    // that ran on while it was not running; the book list takes those that ended (see the contract's `takeDownloads`).
-    // While the app runs, it follows each download that it starts to its end.
-    useMountEffect(() => {
-        downloads.resume().catch((e) => console.warn("Could not follow the downloads that ran on.", e));
-    });
     // An effect, because the arrivals and the check for books that arrive over USB are outside React: a book found in
     // the Bloom folder while Bloom Library covers the book list is announced once the list shows (see
     // holdBloomFolderBook), and the check does not look while it covers the list.
     useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
-    // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
-    // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
-    useMountEffect(() => {
-        const subscription = AppState.addEventListener("change", wifiReceiver.appStateChanged);
-        return () => {
-            subscription.remove();
-            wifiReceiver.stop();
-        };
-    });
-    // An effect, because the app's state is a system outside React. As in the existing Bloom Reader's onResume, the
-    // system bars are set again for the open book each time the app comes back to the front. The book list hears of
-    // each change, so that the open book pauses as in the existing Bloom Reader's onPause, which Android calls also
-    // when the app is in split screen and another app's window, or a dialog over the app, takes the front.
-    useMountEffect(() => {
-        const subscription = AppState.addEventListener("change", (state) => {
-            if (state === "active") readerScreen.appResumed();
-            sendEvent(transport, "appActive", { active: state === "active" });
-        });
-        return () => subscription.remove();
-    });
-    // An effect, because the files that other apps send come from Android, outside React: the one that started the
-    // app, and each one sent since, also before this listens. Each is added as it arrives, and the book list shows what
-    // became of it. As in the existing Bloom Reader, a file sent since brings the book list to the front.
-    useMountEffect(() => {
-        const sentFiles = createSentFiles({
-            importFile: fileOpener.importFile,
-            fileSent: arrivals.fileSent,
-            activityRecreated,
-            takeSentUrls,
-            storage: AsyncStorage,
-            showBookList: () => {
-                showBookList();
-                // The page may not have loaded yet, or not have asked yet for a book to open again.
-                bookReopener.closed().catch((e) => console.warn("Could not forget the open book.", e));
-                sendEvent(transport, "closeBook", {});
-            },
-        });
-        Linking.getInitialURL()
-            .then(sentFiles.appStarted)
-            .catch((e) => console.warn("Could not read the file that started the app.", e));
-        const received = (url?: string) =>
-            sentFiles
-                .received(url)
-                .catch((e) => console.warn("Could not add the files that other apps sent.", e));
-        received();
-        const subscription = Linking.addEventListener("url", ({ url }) => received(url));
-        return () => subscription.remove();
-    });
-
-    // An effect, because the WebView's console is outside React: modules/app-origin reports the errors of every frame,
-    // which react-native-webview's own script cannot reach in a book's activities.
-    useMountEffect(() => onConsoleError(consoleErrors));
 
     // The transport sends through the WebView, which the ref gives it once the WebView exists.
     const attachWebView = useCallback(
@@ -231,17 +109,17 @@ export const WebviewHost: FunctionComponent = () => {
         []
     );
 
-    // An effect, because the server subscribes to the transport, which is a system outside React. Its handlers read
-    // the collection when each request arrives, and the host's own handlers do not change, so it is made once.
-    useMountEffect(() => {
-        const handlers = bridgeHandlers(getCurrentCollection, {
+    // An effect, because what startHost starts is outside React: the collection, the Bloom folder, the downloads, the
+    // app's state, the files that other apps send, the WebView's console and the bridge's server. The host's own
+    // answers do not change, so it starts once.
+    useMountEffect(() =>
+        startHost({
             showBookList,
             openLibrary,
             setHandlesBack: ({ handles }) => setPageHandlesBack(handles),
             setDownloadStripShown: ({ shown }) => setDownloadStripShown(shown),
-        });
-        return createServer(transport, handlers, bridgeEventHandlers).close;
-    });
+        })
+    );
 
     // A new WebView loads the book list afresh, with no book open and no screen that receives books over WiFi.
     const appWebViewEnded = useCallback((crashed: boolean) => {
@@ -310,7 +188,7 @@ export const WebviewHost: FunctionComponent = () => {
                     );
                 }}
                 onLoadEnd={() => {
-                    // An old Android System WebView loses the script above (see WebviewUtil.appScript), so it goes in
+                    // An old Android System WebView loses the script above (see appScript in WebviewUtil.ts), so it goes in
                     // again once the page has loaded. In a page that already has it, it does nothing.
                     webviewRef.current?.injectJavaScript(APP_SCRIPT);
                 }}

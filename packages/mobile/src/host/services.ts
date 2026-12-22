@@ -1,8 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "bloom-reader-shared/books/arrivals";
 import { sendEvent } from "bloom-reader-shared/bridge/server";
-import { frontendCollection } from "../api/bookIds";
-import { subscribeToCollectionChanges } from "../models/BookCollection";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";
@@ -20,15 +18,11 @@ import { writeToErrorLog } from "../util/ErrorLog";
 /**
  * The native host's services, one of each for the app's life, as `sharing` is. Each is made by a `create…(device)`
  * factory, so that a desktop or browser backend can make the same service with a device of its own. None needs React.
+ * Making them starts nothing: startHost (startHost.ts) starts what runs while the host shows.
  */
 
 /** Carries the bridge's messages to and from the book list's page. WebviewHost gives it the WebView. */
 export const transport = createWebViewHostTransport();
-
-// The book list follows every change to the collection, so no code that changes it needs to tell the list.
-subscribeToCollectionChanges((collection) =>
-    sendEvent(transport, "collectionChanged", frontendCollection(collection))
-);
 
 /** The downloads from Bloom Library. */
 export const downloads = createDownloadService({

@@ -13,7 +13,7 @@ export const FolderAlert: FunctionComponent<{
     message: string;
     onOk: () => void;
 }> = ({ title, message, onOk }) => {
-    useBackHandler(true, onOk);
+    useBackHandler("dialog", true, onOk);
     return (
         <MessageDialog title={title} message={message} onOk={onOk}>
             <UseThisFolderPicture />

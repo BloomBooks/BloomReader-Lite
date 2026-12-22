@@ -63,7 +63,7 @@ export function useShareSelection(bookCollection: BookCollection) {
         setBundleRequest(undefined);
         stopBundle();
     };
-    useBackHandler(sharingBundle, cancelSharing);
+    useBackHandler("dialog", sharingBundle, cancelSharing);
 
     return { sharingBundle, share, cancelSharing };
 }

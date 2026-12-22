@@ -28,7 +28,7 @@ export const ReaderFrame: FunctionComponent<{
     const frameRef = useRef<HTMLIFrameElement>(null);
 
     const close = useEffectEvent(onClose);
-    useBackHandler(true, onClose);
+    useBackHandler("book", true, onClose);
 
     // An effect, because Bloom Player's messages, the backend's events and the page's visibility come from outside
     // React. A plain useEffect rather than useMountEffect, because React lets only an Effect call `close`, an Effect Event;

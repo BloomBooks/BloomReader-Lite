@@ -1,0 +1,141 @@
+import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+
+const { collectionListeners, appStateListeners, urlListeners, injectJavaScript, services, removed } = vi.hoisted(() => ({
+    collectionListeners: new Set<(collection: unknown) => void>(),
+    appStateListeners: new Set<(state: string) => void>(),
+    urlListeners: new Set<(event: { url: string }) => void>(),
+    injectJavaScript: vi.fn((_script: string) => {}),
+    // What the stop function took away.
+    removed: [] as string[],
+    services: {
+        activityRecreated: () => false,
+        takeSentUrls: () => undefined,
+        arrivals: { bloomFolderBookAdded: vi.fn(), holdsBloomFolderBook: () => false, fileSent: vi.fn() },
+        bookReopener: { closed: vi.fn(async () => {}) },
+        consoleErrors: vi.fn(),
+        downloads: { resume: vi.fn(async () => {}) },
+        fileOpener: { importFile: vi.fn() },
+        lostBooks: {
+            importArrived: vi.fn(async () => undefined),
+            importIfUsbArrived: vi.fn(async () => undefined),
+        },
+        reader: { open: false },
+        readerScreen: { appResumed: vi.fn() },
+        wifiReceiver: { appStateChanged: vi.fn((_state: string) => {}), stop: vi.fn() },
+    },
+}));
+vi.mock("./services", async () => ({
+    ...services,
+    transport: (await import("../api/webViewHostTransport")).createWebViewHostTransport(),
+}));
+vi.mock("../models/BookCollection", () => ({
+    getCurrentCollection: () => ({ books: [], shelves: [] }),
+    subscribeToCollectionChanges: (listener: (collection: unknown) => void) => {
+        collectionListeners.add(listener);
+        return () => collectionListeners.delete(listener);
+    },
+    syncCollectionAndFetch: async () => {},
+}));
+vi.mock("../storage/sdCard", () => ({ isReadInPlace: () => false }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
+vi.mock("react-native", () => ({
+    AppState: {
+        currentState: "active",
+        addEventListener: (_event: string, listener: (state: string) => void) => {
+            appStateListeners.add(listener);
+            return { remove: () => appStateListeners.delete(listener) };
+        },
+    },
+}));
+vi.mock("expo-linking", () => ({
+    getInitialURL: async () => null,
+    addEventListener: (_event: string, listener: (event: { url: string }) => void) => {
+        urlListeners.add(listener);
+        return { remove: () => urlListeners.delete(listener) };
+    },
+}));
+vi.mock("../api/api", () => ({ bridgeHandlers: () => ({}), bridgeEventHandlers: {} }));
+vi.mock("../util/appOriginModule", () => ({
+    onConsoleError: () => () => removed.push("console errors"),
+}));
+vi.mock("../util/ErrorLog", () => ({ errorWithStack: String, logError: () => {} }));
+
+import { startHost } from "./startHost";
+import { transport } from "./services";
+
+const host = { showBookList: vi.fn(), openLibrary: vi.fn(), setHandlesBack: vi.fn(), setDownloadStripShown: vi.fn() };
+
+/** The events that the page was sent, by name. */
+const sent = (event: string) => injectJavaScript.mock.calls.map(([script]) => script).filter((s) => s.includes(event));
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    removed.length = 0;
+    transport.setWebView({ injectJavaScript });
+});
+
+test("each change to the collection goes to the book list's page, with ids in place of paths", () => {
+    const stop = startHost(host);
+    const collection: StoredCollection = {
+        books: [{ filepath: "file:///books/Owl.bloompub", title: "Owl", allTitles: {}, features: [], modifiedAt: 1 }],
+        shelves: [],
+    };
+    for (const listener of collectionListeners) listener(collection);
+    expect(injectJavaScript).toHaveBeenCalledOnce();
+    const script = injectJavaScript.mock.calls[0][0];
+    expect(script).toContain("collectionChanged");
+    expect(script).toContain("Owl");
+    expect(script).not.toContain("file:///");
+    stop();
+});
+
+test("as the host starts, it adds the books in the Bloom folder and follows the downloads that ran on", () => {
+    const stop = startHost(host);
+    expect(services.lostBooks.importArrived).toHaveBeenCalledOnce();
+    expect(services.downloads.resume).toHaveBeenCalledOnce();
+    stop();
+});
+
+test("when the app leaves the front and comes back, the WiFi receiver and the page hear of each change, and the books in the Bloom folder are added again", () => {
+    const stop = startHost(host);
+    const appState = (state: string) => appStateListeners.forEach((listener) => listener(state));
+
+    appState("background");
+    expect(services.wifiReceiver.appStateChanged).toHaveBeenLastCalledWith("background");
+    expect(sent("appActive").at(-1)).toContain('\\"active\\":false');
+    expect(services.readerScreen.appResumed).not.toHaveBeenCalled();
+    expect(services.lostBooks.importArrived).toHaveBeenCalledOnce();
+
+    appState("active");
+    expect(services.wifiReceiver.appStateChanged).toHaveBeenLastCalledWith("active");
+    expect(sent("appActive").at(-1)).toContain('\\"active\\":true');
+    expect(services.readerScreen.appResumed).toHaveBeenCalledOnce();
+    expect(services.lostBooks.importArrived).toHaveBeenCalledTimes(2);
+    stop();
+});
+
+test("a file that another app sends while the app runs brings the book list to the front and closes the open book", async () => {
+    const stop = startHost(host);
+    services.fileOpener.importFile.mockResolvedValue({ outcome: "added" });
+    urlListeners.forEach((listener) => listener({ url: "content://mail/Owl.bloompub" }));
+    await vi.waitFor(() => expect(services.arrivals.fileSent).toHaveBeenCalledWith({ outcome: "added" }));
+    expect(host.showBookList).toHaveBeenCalledOnce();
+    expect(services.bookReopener.closed).toHaveBeenCalledOnce();
+    expect(sent("closeBook")).toHaveLength(1);
+    stop();
+});
+
+test("stopping takes away everything that starting set up, and stops the WiFi receiver", () => {
+    const stop = startHost(host);
+    expect([collectionListeners.size, appStateListeners.size, urlListeners.size]).toEqual([1, 1, 1]);
+
+    stop();
+    expect([collectionListeners.size, appStateListeners.size, urlListeners.size]).toEqual([0, 0, 0]);
+    expect(removed).toEqual(["console errors"]);
+    expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
+    // The bridge's server no longer answers the page.
+    injectJavaScript.mockClear();
+    transport.deliver(JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" }));
+    expect(injectJavaScript).not.toHaveBeenCalled();
+});

@@ -1,0 +1,68 @@
+# The steps that "Local Build" and "Cloud Build" share, between checking the repository out and running EAS: install,
+# take the bloom-player of the release channel, build, lint, test, and install EAS. The workflow checks the repository
+# out first, because GitHub finds this action in the checkout.
+name: Prepare a mobile build
+description: Installs, takes the release channel's bloom-player, builds, lints, tests, and installs EAS.
+inputs:
+    releaseChannel:
+        description: "The release channel of the build: developer, alpha, beta-internal, beta, release-internal or release."
+        required: true
+runs:
+    using: composite
+    steps:
+        - name: Setup Vite+
+          uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+          with:
+              node-version-file: .node-version
+              cache: true
+              run-install: false
+
+        - name: Install dependencies
+          shell: bash
+          run: vp install --frozen-lockfile
+
+        # The alpha app takes the newest alpha of bloom-player, the team's own package, as BloomDesktop and Bloom Library
+        # do. packages/web depends on bloom-player's "alpha" dist-tag, and this moves the lockfile to the version that the
+        # tag names now. The web app is built from it here, and again in EAS's build, which installs from this lockfile.
+        - name: Take the newest bloom-player alpha
+          if: inputs.releaseChannel == 'alpha'
+          shell: bash
+          run: vp update bloom-player --filter bloom-reader-web
+
+        # Beta and release builds take bloom-player's newest release, its "latest" dist-tag, as BloomDesktop and Bloom
+        # Library do.
+        - name: Take the newest bloom-player release
+          if: startsWith(inputs.releaseChannel, 'beta') || startsWith(inputs.releaseChannel, 'release')
+          shell: bash
+          run: vp add bloom-player@latest --filter bloom-reader-web
+
+        # The version is not in the commit when a step above moved it, so the log and the run's summary say which
+        # bloom-player this build holds.
+        - name: Print the bloom-player version
+          shell: bash
+          working-directory: packages/web
+          run: |
+              version=$(node -p "require(require('node:module').findPackageJSON('bloom-player', require('node:url').pathToFileURL(process.cwd() + '/package.json'))).version")
+              echo "This build holds bloom-player $version."
+              echo "This build holds bloom-player $version." >> "$GITHUB_STEP_SUMMARY"
+
+        - name: Build and check for compile errors
+          shell: bash
+          run: vp run -r build
+
+        - name: Lint and test
+          shell: bash
+          run: vp run lint && vp run test
+
+        - name: Fail if the web app was not copied
+          shell: bash
+          run: |
+              if [ ! -e "packages/mobile/assets/web-dist/index.html" ]; then
+                  echo "The file does not exist at packages/mobile/assets/web-dist/index.html"
+                  exit 1
+              fi
+
+        - name: Install EAS
+          shell: bash
+          working-directory: tools/eas
+          run: vp install --frozen-lockfile

@@ -57,60 +57,10 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            - name: Setup Vite+
-              uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+            - name: Install, build, lint and test
+              uses: ./.github/actions/prepare-mobile-build
               with:
-                  node-version-file: .node-version
-                  cache: true
-                  run-install: false
-
-            - name: "Install dependencies"
-              run: vp install --frozen-lockfile
-              working-directory: ./
-
-            # The alpha app takes the newest alpha of bloom-player, the team's own package, as BloomDesktop and Bloom Library
-            # do. packages/web depends on bloom-player's "alpha" dist-tag, and this moves the lockfile to the version that the
-            # tag names now. The web app is built from it here, and again in EAS's build, which installs from this lockfile.
-            - name: "Take the newest bloom-player alpha"
-              if: inputs.releaseChannel == 'alpha'
-              run: vp update bloom-player --filter bloom-reader-web
-              working-directory: ./
-
-            # Beta and release builds take bloom-player's newest release, its "latest" dist-tag, as BloomDesktop and Bloom
-            # Library do.
-            - name: "Take the newest bloom-player release"
-              if: startsWith(inputs.releaseChannel, 'beta') || startsWith(inputs.releaseChannel, 'release')
-              run: vp add bloom-player@latest --filter bloom-reader-web
-              working-directory: ./
-
-            - name: "Build and check for compile errors"
-              run: vp run -r build
-              working-directory: ./
-
-            - name: "Lint and test"
-              run: vp run lint && vp run test
-              working-directory: ./
-
-            - name: "Check if webapp was copied"
-              id: check-webapp-copied
-              run: |
-                  if [ -f "assets/web-dist/index.html" ] || [ -e "assets/web-dist/index.html" ]; then
-                      echo "File exists"
-                      echo "file_exists=true" >> $GITHUB_OUTPUT
-                  else
-                      echo "File does not exist"
-                      echo "file_exists=false" >> $GITHUB_OUTPUT
-                  fi
-
-            - name: "Fail if webapp didn't get copied"
-              if: steps.check-webapp-copied.outputs.file_exists != 'true'
-              run: |
-                  echo "The file does not exist at assets/web-dist/index.html"
-                  exit 1
-
-            - name: Install EAS
-              run: vp install --frozen-lockfile
-              working-directory: tools/eas
+                  releaseChannel: ${{ inputs.releaseChannel }}
 
             - name: "EAS Cloud Build"
               run: node ../../tools/eas/eas.mjs build --platform ${{ inputs.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive --no-wait

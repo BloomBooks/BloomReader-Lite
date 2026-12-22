@@ -14,7 +14,7 @@ import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { wifiDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
-import { fileIn } from "./openFiles";
+import { fileIn } from "../util/Path";
 
 /** What the WiFi receiver needs from the device. Tests give it a fake. Paths and URIs are file:// URLs. */
 export type WifiDevice = {
