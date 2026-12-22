@@ -151,7 +151,7 @@ const uuid = (): string => expoUuid.v4();
  * The context that each event carries, as Segment's library sends it for the existing Bloom Reader: the app, the
  * operating system, the device's make and model, the screen, the locale and time zone, and the existing Bloom Reader's
  * `majorMinor` (such as "3.4"), for an event made by the given build. Unlike Segment's library, it carries no device id,
- * network or carrier.
+ * network or carrier. Its `library` is the one that the existing Bloom Reader names, Segment's analytics-android 4.11.3.
  */
 function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
     const device = deviceDetails();
@@ -170,7 +170,7 @@ function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
         },
         locale,
         timezone: timeZone,
-        library: { name: "bloom-reader-lite", version },
+        library: { name: "analytics-android", version: "4.11.3" },
         majorMinor: version.split(".").slice(0, 2).join("."),
     });
 }

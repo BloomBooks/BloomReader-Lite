@@ -102,6 +102,7 @@ test("on Android, the first start sends Application Installed, Application Opene
     const context = JSON.parse(bodies[0]).batch[0].context;
     expect(context.app).toMatchObject({ version: "0.2.0", build: "" });
     expect(context.majorMinor).toBe("0.2");
+    expect(context.library).toEqual({ name: "analytics-android", version: "4.11.3" });
     expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
 });
 
