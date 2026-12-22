@@ -103,6 +103,7 @@ The book list never unloads, so it keeps its shelf, its place and its download s
 | another app sends a book file while the app runs, on Android       | the book list comes to the front: the open book and Bloom Library close                          |
 | the reader taps a link to a website in a book                      | the link opens in the device's browser                                                           |
 | the reader taps a link to another site in Bloom Library            | the site stays in the app, unless Bloom Library marked the link to open in the device's browser  |
+| Bloom Library cannot be loaded, as when the phone is offline       | its screen says "Bloom Library could not be opened. Please connect to the internet and try again.", and its Back still works |
 
 ## Books
 
@@ -138,7 +139,7 @@ A new book takes the place of a file with the same name only after the app has c
 | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The sample book                 | Android and iOS         | The app copies it in at its first start, and again only when an update brings a changed sample book.                                                                                          |
 | Download from Bloom Library     | Android and iOS         | The phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
-| File that another app sends     | Android                 | The book list comes to the front and highlights the book. A copy on the phone that is newer than the file stays. iOS does not offer the app for book files yet.                               |
+| File that another app sends     | Android                 | The book list comes to the front and highlights the book, also when Android had ended the app in the background. A copy that the phone got after the file was last changed stays, and the file is left out. iOS does not offer the app for book files yet.                               |
 | File that the reader picks      | Android; untried on iOS | It is added as a sent file is.                                                                                                                                                                |
 | Bundle                          | as for any file         | Its books are added one by one, and none is highlighted. One that cannot be read is set aside under a name that ends in -BAD, and the rest are added.                                         |
 | WiFi from Bloom Editor          | Android                 | The phone asks only for a book that it lacks or has in another version, and listens only while the WiFi screen is open and the app is in front.                                               |
@@ -186,7 +187,7 @@ The book list stays loaded under the book, so it keeps its shelf and its place.
 | the reader taps READ NOW after a download             | Bloom Library closes, and the book opens in the same way                                                                  |
 | Bloom Player finds that the book cannot rotate        | on Android the host locks the screen to the book's own orientation; iOS always stays in portrait                          |
 | the app leaves the front while a book is open         | the book pauses, and the reading time stops until the app returns                                                         |
-| Android ended the app while a book was open           | at the next start the book list asks the host which book it was, and opens it again at its first page                     |
+| Android ended the app while a book was open           | at the next start the book list asks the host which book it was, and opens it again at its first page, unless the reader has tapped another book or another app has sent a file by then |
 
 ### Sharing books
 
