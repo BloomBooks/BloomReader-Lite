@@ -88,13 +88,15 @@ export default {
         // expo-updates stays enabled even without updates over the air, because release builds get their embedded
         // assets through it; the other way of getting them is the one that docs/testing-on-real-phones.md warns of.
         url: "https://u.expo.dev/1fb41809-af21-48d4-9a9b-f39d83c209f1",
-        // The app does not ask Expo's update server for an update as it starts. Every build has the same runtime
-        // version, so an update published by mistake would otherwise reach builds whose native code differs from the
-        // code that the update was made for.
+        // The app does not ask Expo's update server for an update as it starts: whether to ship updates over the air is
+        // not decided (see docs/decisions.md).
         checkAutomatically: "NEVER",
     },
+    // A build's runtime version is a hash of everything that makes its native code (see fingerprint.config.js), so an
+    // update over the air can reach only the builds whose native code is that of the code it was made from. The hash
+    // takes in this whole file, so each release channel has runtime versions of its own.
     runtimeVersion: {
-        policy: "appVersion",
+        policy: "fingerprint",
     },
 };
 
