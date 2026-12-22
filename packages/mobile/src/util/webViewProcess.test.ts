@@ -31,6 +31,8 @@ test.each([true, false])(
         expect(warn.mock.calls.flat().join()).toContain(
             didCrash ? "crashed" : "ended by the system"
         );
+        // Only a crash goes to the error log.
+        expect(writeToErrorLog).toHaveBeenCalledTimes(didCrash ? 1 : 0);
     }
 );
 
@@ -41,15 +43,4 @@ test("on iOS, a WebView whose process ended is replaced once, as not crashed", (
         {} as WebViewTerminatedEvent
     );
     expect(replace).toHaveBeenCalledExactlyOnceWith(false);
-});
-
-test.each([
-    [true, 1],
-    [false, 0],
-])("a process that ended (crashed: %s) adds %s entries to the error log", (didCrash, entries) => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    replaceWhenProcessEnds("app", () => {}).onRenderProcessGone({
-        nativeEvent: { didCrash },
-    } as WebViewRenderProcessGoneEvent);
-    expect(writeToErrorLog).toHaveBeenCalledTimes(entries);
 });

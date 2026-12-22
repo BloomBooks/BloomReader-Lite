@@ -107,9 +107,9 @@ describe("the script injected before a page loads", () => {
         const parseError = (name: string) => `var e = new ${name}("Unexpected token ?"); e.stack = "${name}: Unexpected token ?"; e`;
         const thrown = 'var e = new SyntaxError("bad JSON"); e.stack = "SyntaxError: bad JSON\\n    at JSON.parse (<anonymous>)"; e';
 
-        test("the error of the page's test for a modern browser does not reach native", () => {
-            const test = 'data:text/javascript,if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';
-            expect(errorEvent(fakePage("file:"), parseError("Error"), test)).toEqual([]);
+        test.each(["", '"index-Q66j7-3P.js";'])("the error of a test for a modern browser (%s) does not reach native", (name) => {
+            const script = `data:text/javascript,${name}if(!import.meta.resolve)throw Error("import.meta.resolve not supported")`;
+            expect(errorEvent(fakePage("file:"), parseError("Error"), script)).toEqual([]);
         });
 
         test("the error of parsing the modern build does not reach native", () => {

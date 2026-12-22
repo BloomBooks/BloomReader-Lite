@@ -22,7 +22,6 @@ SplashScreen.preventAutoHideAsync();
 // Once for each start of the app, as the existing Bloom Reader sets its analytics up when its process starts.
 startAnalytics();
 
-const ALL_EDGES: Edge[] = ["top", "right", "bottom", "left"];
 const ALL_BUT_TOP: Edge[] = ["right", "bottom", "left"];
 
 export default function App() {
@@ -98,8 +97,9 @@ export default function App() {
         <SafeAreaProvider>
             <SafeAreaView
                 style={styles.container}
-                // On Android the status bar is hidden while a book is open, and the book gets its area.
-                edges={Platform.OS === "android" && reading ? ALL_BUT_TOP : ALL_EDGES}
+                // On Android the status bar is hidden while a book is open, and the book gets its area, with any camera
+                // cutout in it.
+                edges={Platform.OS === "android" && reading ? ALL_BUT_TOP : undefined}
                 onLayout={onLayoutRootView}
             >
                 {startupFailed ? <StartupFailed /> : <WebviewHost />}

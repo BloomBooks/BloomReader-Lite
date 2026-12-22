@@ -37,7 +37,7 @@ window.bloomReaderPostToNative = postToNative;`,
         // An error of parsing has no calls in its stack.
         const refusesModernBuild = (event) => {
             const file = event.filename || "";
-            if (file.indexOf(${JSON.stringify(MODERN_BROWSER_TEST)}) === 0) return true;
+            if (${MODERN_BROWSER_TEST}.test(file)) return true;
             return event.error instanceof SyntaxError && !/\\n\\s+at /.test(event.error.stack || "") &&
                 Array.from(document.querySelectorAll('script[type="module"][src]')).some((script) => script.src === file);
         };
