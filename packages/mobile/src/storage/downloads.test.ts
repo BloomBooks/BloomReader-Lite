@@ -12,6 +12,7 @@ vi.mock("../models/BookCollection", () => ({
 vi.mock("../util/FileUtil", () => ({}));
 vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
 vi.mock("./BookStorage", () => ({}));
+vi.mock("./openFiles", () => ({}));
 const { trackWithLocation: track } = vi.hoisted(() => ({ trackWithLocation: vi.fn() }));
 vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
 
@@ -63,7 +64,7 @@ beforeEach(() => {
         events.push(params);
     };
     service = createDownloadService(emit, {
-        pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
+        pathFor: (fileName, extension) => `file:///books/${encodeURIComponent(fileName)}${extension}`,
         download: (_url, bookPath, onProgress, onTaskCreated, checkDownload) =>
             new Promise<boolean>((resolve, reject) => {
                 const download: FakeDownload = {
@@ -119,12 +120,19 @@ test("a download reports its progress in whole percents, then puts the book in t
 
     running[0].finish();
     await done;
-    expect(running[0].bookPath).toBe("file:///books/Spider+Book.bloompub");
-    expect(add).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
+    expect(running[0].bookPath).toBe("file:///books/Spider%2BBook.bloompub");
+    expect(add).toHaveBeenCalledWith("file:///books/Spider%2BBook.bloompub");
     expect(events.at(-1)).toEqual({
-            added: book("file:///books/Spider+Book.bloompub"),
+            added: book("file:///books/Spider%2BBook.bloompub"),
             downloads: { titles: [], progress: 0 },
         });
+});
+
+test("a book is saved under its decoded name, which may hold % and #", async () => {
+    const done = service.start("https://s3.example.org/bloom/abc/100%25%20sure%23.bloompub");
+    running[0].finish();
+    await done;
+    expect(running[0].bookPath).toBe("file:///books/100%25%20sure%23.bloompub");
 });
 
 test("a download that fails sends that it failed and adds no book", async () => {

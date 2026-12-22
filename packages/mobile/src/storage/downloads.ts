@@ -15,6 +15,7 @@ import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
+import { fileIn } from "./openFiles";
 import { downloadBookFile } from "./downloadBook";
 
 /** Sends the contract's `downloadsChanged` event to the frontend. */
@@ -22,7 +23,10 @@ export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged
 
 /** What the download service needs from the device. Tests give it a fake. */
 export type DownloadDevice = {
-    /** The path in the books folder of the file for a name from downloadFileName, with the extension given. */
+    /**
+     * The path in the books folder of the file for a name from downloadFileName, with the extension given. The name is
+     * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
+     */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
     /** Downloads the file to the path given, as downloadBookFile does. */
     download: typeof downloadBookFile;
@@ -35,7 +39,7 @@ export type DownloadDevice = {
 const device: DownloadDevice = {
     pathFor: (fileName, extension) => {
         ensureFolder(Locations.BooksFolder);
-        return Path.join(Locations.BooksFolder, `${fileName}${extension}`);
+        return fileIn(Locations.BooksFolder, `${fileName}${extension}`);
     },
     download: downloadBookFile,
     check: async (path, kind) => {
