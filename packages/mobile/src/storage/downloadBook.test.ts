@@ -140,6 +140,7 @@ test("a download is handed to the system, into a folder of its own under the boo
     expect(systemUrl).toBe(url);
     expect(path).toBe(`${downloadsFolder}/${id}/Spider%20Book.bloompub`);
     expect(JSON.parse(files.get(`${downloadsFolder}/${id}/note.json`)!)).toEqual({
+        url,
         sourcePage: "https://bloomlibrary.org/book/1",
     });
 });
@@ -288,7 +289,7 @@ test("resume deletes what downloads left that will not end, and keeps the files 
     expect(leftInDownloads().sort()).toEqual(["bl-earlier", id].sort());
 });
 
-test("a download whose note cannot be written rejects, and hands nothing to the system", async () => {
+test("a download whose note cannot be written rejects, hands nothing to the system and leaves no folder", async () => {
     const fullDisk = createBookDownloader({
         ...fakeDevice,
         writeText: () => {
@@ -297,4 +298,33 @@ test("a download whose note cannot be written rejects, and hands nothing to the 
     });
     await expect(fullDisk.download({ url, bookPath }, callbacks())).rejects.toThrow("The disk is full");
     expect(system.size).toBe(0);
+    expect(leftInDownloads()).toEqual([]);
+});
+
+test("a book whose whole file arrived, but which the app stopped before putting in place, is found at the next start though the system has forgotten it", async () => {
+    // The check is still unzipping the book when the app stops.
+    void downloader.download(
+        { url, bookPath, sourcePage: "https://bloomlibrary.org/book/1" },
+        callbacks({ check: () => new Promise(() => {}) })
+    );
+    only().finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(system.size).toBe(0);
+
+    const nextStart = createBookDownloader(fakeDevice);
+    const found = await nextStart.resume();
+    expect(found.map(({ url, sourcePage }) => ({ url, sourcePage }))).toEqual([
+        { url, sourcePage: "https://bloomlibrary.org/book/1" },
+    ]);
+    await found[0].follow(bookPath, callbacks());
+    expect(checked).toEqual(["the new book"]);
+    expect([...files]).toEqual([[bookPath, "the new book"]]);
+});
+
+test("at a start, what a download left before its whole file arrived is deleted, not followed, once the system has forgotten it", async () => {
+    void downloader.download({ url, bookPath }, callbacks());
+    const { id } = only();
+    system.clear();
+    expect(await createBookDownloader(fakeDevice).resume()).toEqual([]);
+    expect(leftInDownloads()).not.toContain(id);
 });

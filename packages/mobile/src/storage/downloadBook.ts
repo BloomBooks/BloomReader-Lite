@@ -72,7 +72,7 @@ const device: BackgroundDownloadDevice = {
     move: (from, to) => new File(from).move(new File(to), { overwrite: true }),
 };
 
-/** What a download needs to know of the book. Of these, only `sourcePage` goes in the download's note: a later start gets the URL from the system, and the book's path from the URL. */
+/** What a download needs to know of the book. A later start of the app works out the book's path from the URL. */
 export type DownloadRequest = {
     url: string;
     /** Where the book goes once it has arrived and passed its check. */
@@ -100,14 +100,23 @@ export type FoundDownload = {
 };
 
 /**
+ * What a later start of the app needs to know of a download: the Bloom Library page that asked for it, which it has no
+ * other way to know, and whether the whole file has arrived. The system forgets a download as soon as it hands the app
+ * the file, so a file that arrived but was not yet put in place when the app stopped is known only by its note.
+ */
+type Note = { url: string; sourcePage?: string; arrived?: true };
+
+/** A transfer whose file is already all there. */
+const arrived: Transfer = { done: Promise.resolve(), onProgress: () => {}, cancel: () => {} };
+
+/**
  * Downloads books in the system, as the existing Bloom Reader does with Android's DownloadManager: on Android
  * react-native-blob-util hands each download to the DownloadManager, and on iOS to a background URLSession. So a
  * download goes on while the app is in the background or not running, and one that ended while the app was not running
  * is found by `resume` at its next start.
  *
  * Each download has an id and a folder `bl-downloads/<id>/`, which receives the file under the book's own name (the
- * DownloadManager's notification shows that name) and holds a note, `note.json`, with the Bloom Library page that asked
- * for it, which a later start of the app has no other way to know.
+ * DownloadManager's notification shows that name) and holds a note, `note.json` (see `Note`).
  */
 export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     let downloadCount = 0;
@@ -118,21 +127,34 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     const notePath = (id: string) => Path.join(folderPath(id), "note.json");
     // The name stays encoded, as it is in `bookPath`.
     const stagingPath = (id: string, bookPath: string) => Path.join(folderPath(id), nameFromPath(bookPath));
+    const writeNote = (id: string, note: Note) => d.writeText(notePath(id), JSON.stringify(note));
+    const readNote = (id: string): Partial<Note> | undefined => {
+        try {
+            const text = d.readText(notePath(id));
+            return text === undefined ? undefined : JSON.parse(text);
+        } catch {
+            console.warn(`[downloads] The note of ${id} cannot be read.`);
+            return undefined;
+        }
+    };
 
     /**
      * Follows a download to its end. The book takes the place of the file at `bookPath` only once the whole book has
      * arrived and `check` has passed it. So a download that fails, is cancelled or cannot be read leaves an earlier
      * copy of the same book as it was, as a file that another app sends does (see createFileOpener). The existing Bloom
-     * Reader moves the file without a check.
+     * Reader moves the file without a check. Whatever happens, the download's folder goes once it ends.
+     * @param start Starts the download, or attaches to it, and gives its transfer.
      */
     async function follow(
         id: string,
-        task: Transfer,
+        note: Note,
+        start: () => Transfer,
         bookPath: string,
         { onProgress, onTaskCreated, check }: DownloadCallbacks
     ): Promise<void> {
         const downloadedPath = stagingPath(id, bookPath);
         try {
+            const task = start();
             task.onProgress(onProgress);
             let wasCancelled = false;
             // The cancel ends the wait here itself, in case the system's task is slow to say that it stopped.
@@ -147,6 +169,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
             );
             // Rejects when the server answers with an error status, the connection fails, or the download is cancelled.
             await Promise.race([task.done, cancelled]);
+            writeNote(id, { ...note, arrived: true });
             await check(downloadedPath);
             // A cancel while the check ran comes after the download has settled, so only this stops the move.
             if (wasCancelled) throw new Error("Cancelled");
@@ -161,47 +184,55 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     async function download(request: DownloadRequest, callbacks: DownloadCallbacks): Promise<void> {
         const id = `bl-${Date.now()}-${++downloadCount}`;
         following.add(id);
-        d.ensureFolder(folderPath(id));
-        d.writeText(notePath(id), JSON.stringify({ sourcePage: request.sourcePage }));
-        const task = d.start(id, request.url, stagingPath(id, request.bookPath));
-        return follow(id, task, request.bookPath, callbacks);
+        const note: Note = { url: request.url, sourcePage: request.sourcePage };
+        return follow(
+            id,
+            note,
+            () => {
+                d.ensureFolder(folderPath(id));
+                writeNote(id, note);
+                return d.start(id, request.url, stagingPath(id, request.bookPath));
+            },
+            request.bookPath,
+            callbacks
+        );
     }
 
     /**
-     * The downloads that the system still runs, or that ended while the app was not following them, but not one that
-     * this run of the app already follows. It forgets those that failed, as the existing Bloom Reader ignores them. It
-     * deletes everything else in the downloads folder, which a download left that will not end.
+     * The downloads that the system still runs, or that ended while the app was not following them, and the files that
+     * arrived whole but were not put in place before the app stopped; but not one that this run of the app already
+     * follows. It forgets those that failed, as the existing Bloom Reader ignores them. It deletes everything else in the
+     * downloads folder, which a download left that will not end.
      */
     async function resume(): Promise<FoundDownload[]> {
         d.ensureFolder(Locations.DownloadsFolder);
-        const toFollow: SystemDownload[] = [];
-        for (const download of await d.list()) {
-            if (following.has(download.id)) continue;
-            if (download.state !== "failed") {
-                toFollow.push(download);
+        const found: FoundDownload[] = [];
+        // Each is claimed as it is found, before anything else can run, so that a second call does not follow it too.
+        const claim = (id: string, note: Note, start: () => Transfer) => {
+            following.add(id);
+            found.push({
+                url: note.url,
+                sourcePage: note.sourcePage,
+                follow: (bookPath, callbacks) => follow(id, note, start, bookPath, callbacks),
+            });
+        };
+        for (const { id, url, state } of await d.list()) {
+            if (following.has(id)) continue;
+            if (state !== "failed") {
+                claim(id, { url, sourcePage: readNote(id)?.sourcePage }, () => d.attach(id));
                 continue;
             }
-            console.warn(`[downloads] A download (${download.id}) failed while the app was not running.`);
-            d.forget(download.id).catch((e) => console.warn(`[downloads] Could not forget ${download.id}.`, e));
+            console.warn(`[downloads] A download (${id}) failed while the app was not running.`);
+            d.forget(id).catch((e) => console.warn(`[downloads] Could not forget ${id}.`, e));
         }
-        // Claimed before anything else can run, so that a second call does not follow these too.
-        for (const { id } of toFollow) following.add(id);
         for (const name of d.entryNames(Locations.DownloadsFolder)) {
-            if (!following.has(name)) d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
+            if (following.has(name)) continue;
+            // Only a download whose whole file arrived has `arrived` in its note, so a failed one never does.
+            const note = readNote(name);
+            if (note?.arrived && note.url) claim(name, { ...note, url: note.url }, () => arrived);
+            else d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
         }
-        return toFollow.map(({ id, url }) => {
-            let sourcePage: string | undefined;
-            try {
-                sourcePage = JSON.parse(d.readText(notePath(id)) ?? "{}").sourcePage;
-            } catch {
-                console.warn(`[downloads] The note of ${id} cannot be read.`);
-            }
-            return {
-                url,
-                sourcePage,
-                follow: (bookPath, callbacks) => follow(id, d.attach(id), bookPath, callbacks),
-            };
-        });
+        return found;
     }
 
     return { download, resume };
