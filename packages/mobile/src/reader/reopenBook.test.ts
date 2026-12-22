@@ -63,6 +63,21 @@ test("after the system ends the page process, the new page gets the book that wa
     expect(await reopener.take()).toBeUndefined();
 });
 
+test("a book reopened after the page ended is not reopened when the new page ends too, as on iOS, which never says that a page crashed", async () => {
+    const device = fakeDevice(false);
+    const reopener = createBookReopener(device);
+    await reopener.opened(MOON);
+    await reopener.pageEnded(false);
+    await reopener.opened((await reopener.take())!);
+    await reopener.pageEnded(false);
+    expect(await reopener.take()).toBeUndefined();
+    expect(device.stored.has(OPEN_BOOK_KEY)).toBe(false);
+    // Opened again by the reader, the book is reopened after its page ends, as before.
+    await reopener.opened(MOON);
+    await reopener.pageEnded(false);
+    expect(await reopener.take()).toEqual(MOON);
+});
+
 test("after the page crashes, the new page opens no book, and a later start does not either", async () => {
     const device = fakeDevice(true);
     const reopener = createBookReopener(device);
