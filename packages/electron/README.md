@@ -1,6 +1,6 @@
 # @bloom-reader/electron
 
-The desktop app: Electron wrapped around the `packages/web` frontend. Windows is its first platform; [PLAN.md](../../PLAN.md) says which platforms come later. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left and Alt+Home do what Back and My Books do, because a keyboard cannot Tab from the site into the bar, and so do a keyboard's own Back and Home keys and a mouse's Back button, which Windows sends to the window as app commands. No backend answers the frontend's requests, so the book list stays empty and a download goes nowhere.
+The desktop app: Electron wrapped around the `packages/web` frontend. Windows is its first platform; [PLAN.md](../../PLAN.md) says which platforms come later. So far it is a shell. It opens a window that shows the frontend, and "Get more books" opens Bloom Library inside the app, under a bar with Back and My Books, as on Android. The keyboard goes to the library when it opens; Alt+Left and Alt+Home do what Back and My Books do, because a keyboard cannot Tab from the site into the bar, and so do a keyboard's own Back and Home keys and a mouse's Back button, which Windows sends to the window as app commands. The main process answers one of the frontend's requests, `openLibrary` (`src/bridge.mjs`, joined to the frontend's window by `src/preload.cjs`). No backend answers the others, so the book list stays empty and a download goes nowhere.
 
 ## Running it
 
@@ -34,7 +34,7 @@ The packaged app loads the frontend from `resources/web`, a copy of `packages/we
 
 ## What to build
 
--   A backend: handlers for the methods of the bridge's contract ([packages/shared/src/bridge](../shared/src/bridge/contract.ts)), given to `createServer` with a transport between the main process and the frontend's window, and the frontend's half of that transport, which [packages/web/src/api/backend.ts](../web/src/api/backend.ts) chooses.
+-   A backend: handlers for the methods of the bridge's contract ([packages/shared/src/bridge](../shared/src/bridge/contract.ts)), given to `createServer` with a transport over the messages that `src/preload.cjs` already carries between the frontend's window and the main process. It takes the place of `src/bridge.mjs`. The handlers can start from `noFeatureHandlers` in the same folder, which answers for the features that the desktop app does not have.
 -   Signing and updates. [PLAN.md](../../PLAN.md) says what each needs.
 
 The rules for the books, such as reading `meta.json`, choosing a book's HTML file and changing the collection, are in [packages/shared/src/books](../shared/src/books); a backend reads and writes the files and calls them. The frontend names each book by an id that the backend gives it, never by a path. [packages/mobile](../mobile) shows what a backend is responsible for. [BloomPUB Viewer](https://github.com/BloomBooks/bloompub-viewer) shows how to do it in Electron.

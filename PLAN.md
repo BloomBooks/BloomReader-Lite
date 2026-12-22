@@ -1,13 +1,13 @@
 # Plan
 
-Written 2026-11-19 and last updated 2026-12-17, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 7).
+Written 2026-11-19 and last updated 2026-12-22, after the dependencies were brought up to date (Expo 58, React Native 0.88, React 19, Vite 8, MUI 9, bloom-player 2.22, TypeScript 7).
 
 The goal is an app that looks and behaves like the Android app Bloom Reader. [docs/android-reference](docs/android-reference/README.md) describes that app from its source and lists, feature by feature, where this project stands against it. The feature lists below are a summary; that folder is the detail.
 
 There are four targets, and they ship in this order:
 
 1. iOS, which has no Bloom Reader at all.
-2. Desktop, starting with Windows. The desktop target is the Electron app in `packages/electron`. Electron can also run on macOS and Linux, but only Windows has builds and checks; macOS and Linux come later, and macOS will need a Developer ID certificate and notarization. So far `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but no backend answers the frontend's requests, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
+2. Desktop, starting with Windows. The desktop target is the Electron app in `packages/electron`. Electron can also run on macOS and Linux, but only Windows has builds and checks; macOS and Linux come later, and macOS will need a Developer ID certificate and notarization. So far `packages/electron` is a shell: it shows the web frontend in a window and opens Bloom Library inside the app, but it answers no other request of the frontend's, so the book list stays empty and downloads go nowhere. The Windows Build workflow packages it as an unsigned installer.
 3. Android, where this app will eventually replace Bloom Reader. People there have Bloom Reader until then.
 4. Web, later. There is no web build that runs without the mobile app behind it. Before starting, find out who needs it, because people can already read online at Bloom Library.
 
@@ -15,7 +15,7 @@ Work that only one target needs waits for that target's turn.
 
 The Android app has been run on an Android 13 emulator, as a release build and as a developer build with Metro: the sample book appears and opens, its pages turn, and Bloom Library loads. The release build has also downloaded a book from Bloom Library, listed it and opened it, with the `download-book` Maestro script. The iOS app has been run in the iPhone simulator by the iOS Simulator workflow: the sample book appears and opens, and its pages turn. A release build of the Android app has been run on ten phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, by the `first-launch.yaml` Maestro flow: the logo and the sample book appear on every launch. No physical iOS device has been tried. The web app and Bloom Player were run in a desktop browser against the mock backend.
 
-iOS appears to be slightly ahead of Android. The App Store Connect app already exists, the Google Play submission has not been started, and the device bugs in [TODO.md](TODO.md) are Android-only.
+Opening files from other apps, receiving books, sharing and analytics are built for Android only. For the stores, the App Store Connect app already exists, and the Google Play submission has not been started.
 
 ## 1. Still needed to be fully up to date
 
@@ -33,15 +33,13 @@ iOS appears to be slightly ahead of Android. The App Store Connect app already e
 
 ### Build the two missing targets
 
-- Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. With the backend, the book list should ask it to open Bloom Library instead of navigating there, so that `main.mjs` no longer tells the library from other websites by the URL; and `packages/shared` should be packaged with the app, so that the Electron code can share the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the library's title, the bridge's contract (`packages/shared/src/bridge`), and the rules for the books (`packages/shared/src/books`), which the Electron backend calls with its own file reading and writing.
+- Desktop: give `packages/electron` its own backend. [bloompub-viewer](https://github.com/BloomBooks/bloompub-viewer) is the model, and [the README there](packages/electron/README.md) lists what to take from it. The installer is built; signing and updates are under Release below. `packages/shared` should be packaged with the app, so that the Electron code can share the library's address (`constants/libraryUrl.ts`) and title, the rules that `packages/mobile` has for which screen a URL is (`util/Screen.ts`), the bridge's contract (`packages/shared/src/bridge`), and the rules for the books (`packages/shared/src/books`), which the Electron backend calls with its own file reading and writing.
 - Web: write a browser backend for the bridge's contract (`packages/shared/src/bridge`): store books, unzip them, serve them to Bloom Player. It runs in the frontend's page, joined to it by `createInProcessTransportPair`, as the mock backend is. Decide where it is hosted.
 
-### Features that are stubbed or missing on every target
+### Features that are stubbed or missing
 
-- Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build.
-- Drawer: it does not close, and its menu items do nothing.
-- Opening a `.bloompub` file sent to the app.
-- Book list styling to match Bloom Reader, and a talking-book icon in place of the text "Talking Book".
+- Switch beta and release builds of "Get more books" to the production site, https://bloomlibrary.org/app-hosted-v1/langs, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build (`packages/shared/src/constants/libraryUrl.ts`).
+- On iOS: opening a book file sent to the app, and sharing books.
 
 ### Localization through Crowdin
 
@@ -89,5 +87,5 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 
 ### Open decision
 
-- Whether to ship updates over the air with `expo-updates`. It is configured, but builds do not check for an update as they start (`checkAutomatically: "NEVER"`), and [TODO.md](TODO.md) links it to asset errors on Android. The runtime version policy is part of this decision.
+- Whether to ship updates over the air with `expo-updates`. It is configured, but builds do not check for an update as they start (`checkAutomatically: "NEVER"`). [docs/testing-on-real-phones.md](docs/testing-on-real-phones.md) says how to reproduce the bugs that show only when it does not serve the assets. The runtime version policy is part of this decision.
 - On iOS: whether "Share Bloom Reader app" becomes a link to the App Store, and whether "Receive books via USB" and "Find lost books" exist there at all. The backend says which drawer items it has (`getAppVersion`), so the drawer leaves out what is decided against.

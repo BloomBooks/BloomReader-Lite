@@ -29,6 +29,8 @@ The models in `src/models` are what the frontend sees: no paths, only ids.
 - `createClient(transport)` gives the frontend one typed async function per method, each with a timeout.
   `createServer(transport, handlers)` gives a backend the parsing, the `try` and the reply: a handler is
   `async (params) => result`. `sendEvent` sends an event to the frontend.
+- `noFeatureHandlers.ts` has the handlers of every feature that a backend may lack, such as receiving over WiFi. A
+  backend spreads them into its own handlers and writes only those of the features that it has.
 - A `Transport` is `{ send(string), onMessage(callback) }`. `transport.ts` has an in-process pair for the mock backend
   and for tests, `webView.ts` the React Native WebView's page half and the script with which the native host
   delivers a message. The native host's half is in packages/mobile/src/api/webViewHostTransport.ts.
