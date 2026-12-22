@@ -112,7 +112,7 @@ Every way in ends at the same question, and only a book that the app can read re
 
 ```mermaid
 flowchart TD
-  BL["Bloom Library"]:::outside -- "starts a download in" --> DL["The mobile host's downloads, which the phone's download service runs on after the app closes"]:::host
+  BL["Bloom Library"]:::outside -- "starts a download in" --> DL["The mobile host's downloads, which go on after the app closes"]:::host
   SENT["Another app, or the reader with the file picker"]:::outside -- "gives a book, a shelf or a bundle to" --> IMP["The import, in the mobile host"]:::host
   BE["Bloom Editor, on a computer"]:::outside -- "sends over WiFi to" --> W["The WiFi receiver, in the mobile host, while the WiFi screen is open"]:::host
   BE -- "copies over USB into" --> BF[("The phone's Bloom folder")]:::files
@@ -137,7 +137,7 @@ A new book takes the place of a file with the same name only after the app has c
 | How the book arrives            | Works on                | Worth knowing                                                                                                                                                                                 |
 | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The sample book                 | Android and iOS         | The app copies it in at its first start, and again only when an update brings a changed sample book.                                                                                          |
-| Download from Bloom Library     | Android and iOS         | A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
+| Download from Bloom Library     | Android and iOS         | The phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
 | File that another app sends     | Android                 | The book list comes to the front and highlights the book. A copy on the phone that is newer than the file stays. iOS does not offer the app for book files yet.                               |
 | File that the reader picks      | Android; untried on iOS | It is added as a sent file is.                                                                                                                                                                |
 | Bundle                          | as for any file         | Its books are added one by one, and none is highlighted. One that cannot be read is set aside under a name that ends in -BAD, and the rest are added.                                         |
@@ -191,23 +191,20 @@ The book list stays loaded under the book, so it keeps its shelf and its place.
 ### Sharing books
 
 ```mermaid
-flowchart TD
-  P(["Reader"]):::person -- "selects books or shelves, and taps Share in" --> L["Book list"]:::ui
-  L -- "asks to share them" --> Q{"One book, or more?"}:::question
+flowchart LR
+  L["Book list"]:::ui -- "asks, when the reader shares a selection" --> Q{"One book, or more?"}:::question
   Q -- "one book" --> ONE["The book's own file"]:::files
   Q -- "several, or a shelf" --> B["One bundle, which the mobile host writes"]:::files
   ONE -- "goes to" --> S["The phone's share sheet"]:::outside
   B -- "goes to" --> S
-  S -- "hands the file to" --> O["Another app, which can send it to another phone"]:::outside
 
-  classDef person fill:#d8e0cf,stroke:#4f7e4a,color:#2b2618
   classDef ui fill:#d1e0ce,stroke:#2f7d45,color:#2b2618
   classDef files fill:#f4e3c2,stroke:#d9a94e,color:#2b2618
   classDef outside fill:#f9f5ea,stroke:#cdbd96,color:#2b2618,stroke-dasharray:4 3
   classDef question fill:#f9f5ea,stroke:#d9a94e,color:#2b2618
 ```
 
-On the phone that receives it, the file arrives as a file that another app sends.
+The share sheet hands the file to the app that the reader chooses, such as a chat app. On the phone that receives it, the file arrives as a file that another app sends.
 
 | What is shared      | Works on                | Worth knowing                                                                                                                              |
 | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -222,8 +219,7 @@ flowchart TD
   L -- "passes each report to" --> H["Mobile host, on Android"]:::host
   H -- "adds its own events, such as a download, and queues them all in" --> Q[("The queue, which holds up to 1000 events")]:::files
   IOS["Mobile host, on iOS (planned)"]:::planned -. "will queue its events in" .-> Q
-  Q -- "is sent, when the phone is online, through Bloom Library's relay to" --> SEG["Segment"]:::outside
-  SEG -- "feeds" --> ST["Bloom Library's statistics, and partners' reports"]:::outside
+  Q -- "is sent, when the phone is online, through Bloom Library's relay to" --> SEG["Segment, which feeds Bloom Library's statistics and partners' reports"]:::outside
 
   classDef ui fill:#d1e0ce,stroke:#2f7d45,color:#2b2618
   classDef player fill:#ddd7e7,stroke:#6553b8,color:#2b2618
@@ -295,8 +291,8 @@ flowchart LR
   end
   H["Mobile host"]:::host
 
-  BP -- "shows" --> B
-  BP -- "reports reading and Back to" --> L
+  L -- "shows a book in, and hears of reading and Back from" --> BP
+  BP -- "loads" --> B
   L -- "may ask for anything in the contract from" --> H
   BL -- "may ask only to close itself or to hide the keyboard, from" --> H
   B -- "has every message dropped by" --> H
