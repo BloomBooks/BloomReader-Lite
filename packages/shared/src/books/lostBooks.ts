@@ -9,14 +9,6 @@ export type FoundFile = {
     modified: number;
 };
 
-/**
- * How the app remembers a book or shelf file that a search found, so that a book that the user deleted later, or one
- * that cannot be read, is not imported again each time the app comes to the front. A file that changes gets a new key.
- */
-export function foundKey(file: FoundFile): string {
-    return `${file.uri}|${file.modified}`;
-}
-
 /** The books and shelves among the files found: the only files that the existing Bloom Reader takes from a folder. */
 export function booksAndShelves(found: FoundFile[]): FoundFile[] {
     return found.filter((file) => {
@@ -29,15 +21,13 @@ export function booksAndShelves(found: FoundFile[]): FoundFile[] {
  * The books and shelves among the files found, to import, oldest first. As in the existing Bloom Reader's move from
  * its `Bloom` folder through the Storage Access Framework, only books and shelves count, and a file is skipped when
  * the books folder has a file of the name that it would be saved under that is at least as new. Of several files found
- * that would be saved under one name, only the newest is imported. A file whose key is in `foundBefore` is skipped
- * too.
+ * that would be saved under one name, only the newest is imported.
  *
  * @param local The files in the books folder: each name, with when it last changed.
  */
 export function booksToImport(
     found: FoundFile[],
-    local: ReadonlyMap<string, number>,
-    foundBefore: ReadonlySet<string> = new Set()
+    local: ReadonlyMap<string, number>
 ): FoundFile[] {
     const newestByName = new Map<string, FoundFile>();
     for (const file of booksAndShelves(found)) {
@@ -48,8 +38,7 @@ export function booksToImport(
     return [...newestByName.entries()]
         .filter(([name, file]) => {
             const localModified = local.get(name);
-            if (localModified !== undefined && localModified >= file.modified) return false;
-            return !foundBefore.has(foundKey(file));
+            return localModified === undefined || localModified < file.modified;
         })
         .map(([, file]) => file)
         .sort((a, b) => a.modified - b.modified);

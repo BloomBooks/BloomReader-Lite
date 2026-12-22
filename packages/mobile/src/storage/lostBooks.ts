@@ -1,15 +1,11 @@
 import { serialQueue } from "@shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-    booksAndShelves,
-    booksToImport,
-    FoundFile,
-    foundKey,
-} from "@shared/books/lostBooks";
+import { booksToImport, FoundFile } from "@shared/books/lostBooks";
 import type { FileImport, LostBooks } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { decodeIfEncoded } from "@shared/util/FileUtil";
+import Constants from "expo-constants";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
@@ -41,14 +37,19 @@ export type LostBooksDevice = {
     localFiles: () => Map<string, number>;
     /** Adds a book or shelf file to the collection, as a file that the user picked is added. */
     importFile: (uri: string) => Promise<FileImport>;
+    /**
+     * Whether the books that the app adds from the `Bloom` folder are then deleted from there: in release builds, as
+     * the existing Bloom Reader's production builds delete them, and not in its debug, alpha and beta builds.
+     */
+    deletesFromBloomFolder: () => boolean;
+    /** Deletes a file that a search found. A file that cannot be deleted is logged and left. */
+    deleteFile: (uri: string) => void;
     getItem: (key: string) => Promise<string | null>;
     setItem: (key: string, value: string) => Promise<void>;
 };
 
 /** Set once the app has started for the first time. */
 const STARTED_KEY = "lostBooks.started";
-/** The keys (see foundKey) of the book and shelf files that searches found, as a JSON array. */
-const FOUND_KEY = "lostBooks.found";
 
 function isPickerCancelled(error: unknown): boolean {
     return (
@@ -101,15 +102,24 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>
         return files;
     },
     importFile,
+    deletesFromBloomFolder: () => !__DEV__ && Constants.expoConfig?.extra?.releaseChannel === "release",
+    deleteFile: (uri) => {
+        try {
+            new File(uri).delete();
+        } catch (e) {
+            logError(`[lostBooks] Could not delete ${uri}: ${errorWithStack(e)}`);
+        }
+    },
     getItem: (key) => AsyncStorage.getItem(key),
     setItem: (key, value) => AsyncStorage.setItem(key, value),
 });
 
 /**
  * Finds the books that the existing Bloom Reader left in its `Bloom` folder, or that Bloom Editor copied there over USB,
- * and the books in a folder that the user picks, and adds them to the collection without deleting the files. The app
- * reads the `Bloom` folder only after the user chooses it in the folder picker, as the Storage Access Framework
- * requires. Searches run one at a time.
+ * and the books in a folder that the user picks, and adds them to the collection. In a release build, as in the existing
+ * Bloom Reader's, each book or shelf that it adds from the `Bloom` folder is then deleted from there; it deletes nothing
+ * from another folder. The app reads the `Bloom` folder only after the user chooses it in the folder picker, as the
+ * Storage Access Framework requires. Searches run one at a time.
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
     const oneAtATime = serialQueue();
@@ -126,34 +136,19 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         return [...listing.files, ...listing.folders.flatMap(filesIn)];
     }
 
-    // Adds the books and shelves in the folder that the books folder lacks or has older. With `skipFoundBefore`, it
-    // also leaves out every file that an earlier search found, whether or not that search added it.
-    async function importFrom(
-        folderUri: string,
-        { skipFoundBefore }: { skipFoundBefore: boolean }
-    ): Promise<Extract<LostBooks, { outcome: "searched" }>> {
-        const stored = await d.getItem(FOUND_KEY);
-        const foundBefore = new Set<string>(stored ? JSON.parse(stored) : []);
-        const found = booksAndShelves(filesIn(folderUri));
-        const anyNew = found.some((file) => !foundBefore.has(foundKey(file)));
-        // When every file was found before, the books folder need not be listed.
-        const toImport =
-            skipFoundBefore && !anyNew
-                ? []
-                : booksToImport(found, d.localFiles(), skipFoundBefore ? foundBefore : undefined);
+    // Adds the books and shelves in the folder that the books folder lacks or has older, and in a release build deletes
+    // each that it added from the `Bloom` folder.
+    async function importFrom(folderUri: string): Promise<Extract<LostBooks, { outcome: "searched" }>> {
+        const deleteAdded = folderUri === OLD_BLOOM_FOLDER_TREE && d.deletesFromBloomFolder();
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // Oldest first, so the last added is the newest.
-        for (const file of toImport) {
+        for (const file of booksToImport(filesIn(folderUri), d.localFiles())) {
             const result = await d.importFile(file.uri);
-            if (result.outcome === "added") newest = result.item;
-            else if (result.outcome === "failed") failed.push(result);
-        }
-        // A file skipped because the books folder already had it is remembered too, so that if the user deletes that
-        // book, coming to the front does not add it again.
-        if (anyNew) {
-            found.forEach((file) => foundBefore.add(foundKey(file)));
-            await d.setItem(FOUND_KEY, JSON.stringify([...foundBefore]));
+            if (result.outcome === "added") {
+                newest = result.item;
+                if (deleteAdded) d.deleteFile(file.uri);
+            } else if (result.outcome === "failed") failed.push(result);
         }
         return { outcome: "searched", newest, failed };
     }
@@ -176,26 +171,26 @@ export function createLostBooksFinder(d: LostBooksDevice) {
 
         /**
          * Searches the folder that the user picks, or the `Bloom` folder, for books and shelves to add (see the
-         * contract's `importLostBooks`). It adds again a book that it added before and that the user deleted since.
+         * contract's `importLostBooks`).
          */
         importLostBooks: ({ pickFolder }: { pickFolder: boolean }): Promise<LostBooks> =>
             oneAtATime(async () => {
                 if (!pickFolder && !d.canReadOldBloomFolder())
                     throw new Error("The app may not read the Bloom folder.");
                 const folder = pickFolder ? await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT) : OLD_BLOOM_FOLDER_TREE;
-                return folder ? importFrom(folder, { skipFoundBefore: false }) : { outcome: "cancelled" };
+                return folder ? importFrom(folder) : { outcome: "cancelled" };
             }),
 
         /**
-         * Adds the books that arrived in the `Bloom` folder since the last search, as the existing Bloom Reader moves
-         * them in when it starts and when it comes back to the front, and gives the newest that it added, if any. It
-         * does nothing when the app may not read the folder, and adds no book that an earlier search found, so that a
-         * book that the user deleted stays deleted.
+         * Adds the books in the `Bloom` folder that the books folder lacks or has older, as the existing Bloom Reader
+         * moves them in when it starts and when it comes back to the front, and gives the newest that it added, if
+         * any. It does nothing when the app may not read the folder. In a build that keeps the folder's files, as in
+         * the existing Bloom Reader's alpha and beta builds, a book that the user deleted is added again.
          */
         importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
                 if (!d.canReadOldBloomFolder()) return undefined;
-                const { newest } = await importFrom(OLD_BLOOM_FOLDER_TREE, { skipFoundBefore: true });
+                const { newest } = await importFrom(OLD_BLOOM_FOLDER_TREE);
                 return newest;
             }),
     };
