@@ -18,7 +18,7 @@ const {
     openBook,
     takeBookToReopen,
     takeArrivals,
-    listenToDownloads,
+    takeDownloads,
     openFileFromDevice,
     setHandlesBack,
     showBookListRequest,
@@ -32,7 +32,7 @@ const {
     openBook: vi.fn(),
     takeBookToReopen: vi.fn(),
     takeArrivals: vi.fn(),
-    listenToDownloads: vi.fn(async () => {}),
+    takeDownloads: vi.fn(async (): Promise<object[]> => []),
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showBookListRequest: vi.fn(async () => {}),
@@ -59,7 +59,7 @@ vi.mock("../../api/backend", () => ({
             getStatsId: async () => ({ statsId: null }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            listenToDownloads,
+            takeDownloads,
             showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,
@@ -121,7 +121,7 @@ beforeEach(async () => {
     vi.stubGlobal("scrollTo", scrollTo);
     getBookCollection.mockResolvedValue({ books: [moon], shelves: [] });
     takeArrivals.mockReset().mockResolvedValue([]);
-    listenToDownloads.mockClear();
+    takeDownloads.mockClear();
     openBook.mockReset();
     takeBookToReopen.mockReset().mockResolvedValue({ bookId: null, shelfIds: [] });
     setHandlesBack.mockClear();
@@ -153,6 +153,12 @@ function send(event: BackendEventName, params: unknown) {
     act(() => listeners.get(event)?.forEach((listener) => listener(params)));
 }
 
+/** A download ends: the backend says so, and the download strip takes it. */
+async function downloadEnded(change: object) {
+    takeDownloads.mockResolvedValueOnce([change]);
+    await act(async () => listeners.get("downloadsEnded")?.forEach((listener) => listener({})));
+}
+
 function collection(...books: Book[]): BookCollection {
     return { books, shelves: [] };
 }
@@ -164,8 +170,8 @@ const highlighted = (bookId: string) =>
 
 const downloadStrip = () => container.querySelector('[role="status"]')?.textContent;
 
-test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and its message in the download strip", () => {
-    send("downloadsChanged", { added: spider, downloads: noDownloads });
+test("a new book that arrives is highlighted and scrolled to once it is in the list, with its sound and its message in the download strip", async () => {
+    await downloadEnded({ added: spider, downloads: noDownloads });
     expect(downloadStrip()).toContain("Spider added or updated");
     expect(showMessage).not.toHaveBeenCalled();
     expect(play).toHaveBeenCalledOnce();
@@ -182,43 +188,41 @@ test("a new book that arrives is highlighted and scrolled to once it is in the l
     expect(scrollTo).toHaveBeenCalledOnce();
 });
 
-test("a download that the backend held back until the list listened shows in the strip, with its sound and highlight", async () => {
+test("a download that ended before the list could hear of it shows in the strip as the list starts, with its sound and highlight", async () => {
     act(() => root.unmount());
     root = createRoot(container);
-    listenToDownloads.mockClear().mockImplementationOnce(async () => {
-        // A book that the system downloaded while the app was not running, which the backend sends as it is told.
-        send("downloadsChanged", { added: spider, downloads: noDownloads });
-    });
+    // A book that the system downloaded while the app was not running, which waits in the backend.
+    takeDownloads.mockClear().mockResolvedValueOnce([{ added: spider, downloads: noDownloads }]);
     await showBookList();
-    expect(listenToDownloads).toHaveBeenCalledOnce();
+    expect(takeDownloads).toHaveBeenCalledOnce();
     expect(downloadStrip()).toContain("Spider added or updated");
     expect(play).toHaveBeenCalledOnce();
     send("collectionChanged", collection(moon, spider));
     expect(highlighted("book-2")).toBe(true);
 });
 
-test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", () => {
-    send("downloadsChanged", { added: spider, downloads: noDownloads });
+test("a book that is downloaded again is highlighted and scrolled to at once, and the highlight moves from the book before", async () => {
+    await downloadEnded({ added: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
 
-    send("downloadsChanged", { added: moon, downloads: noDownloads });
+    await downloadEnded({ added: moon, downloads: noDownloads });
     expect(highlighted("book-1")).toBe(true);
     expect(highlighted("book-2")).toBe(false);
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
-test("the highlighted book, downloaded again after its collection came, is scrolled to again", () => {
-    send("downloadsChanged", { added: spider, downloads: noDownloads });
+test("the highlighted book, downloaded again after its collection came, is scrolled to again", async () => {
+    await downloadEnded({ added: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
     expect(scrollTo).toHaveBeenCalledOnce();
 
     send("collectionChanged", collection(moon, spider));
-    send("downloadsChanged", { added: spider, downloads: noDownloads });
+    await downloadEnded({ added: spider, downloads: noDownloads });
     expect(scrollTo).toHaveBeenCalledTimes(2);
 });
 
-test("a download that fails says so in the download strip", () => {
-    send("downloadsChanged", { downloads: noDownloads, failed: true });
+test("a download that fails says so in the download strip", async () => {
+    await downloadEnded({ downloads: noDownloads, failed: true });
     expect(downloadStrip()).toContain("A problem occurred while downloading that book.");
     expect(showMessage).not.toHaveBeenCalled();
     expect(play).not.toHaveBeenCalled();
@@ -553,7 +557,7 @@ describe("a book open in Bloom Player's frame", () => {
     test("a download that finishes while it is open is announced at once, with its sound, as the existing Bloom Reader does", async () => {
         await openMoon();
         play.mockClear();
-        await act(async () => send("downloadsChanged", { added: spider, downloads: noDownloads }));
+        await downloadEnded({ added: spider, downloads: noDownloads });
         expect(play).toHaveBeenCalledOnce();
         // The strip is under the book, so the message shows over the book in its place, once.
         expect(showMessage.mock.calls).toEqual([["Spider added or updated"]]);
@@ -563,7 +567,7 @@ describe("a book open in Bloom Player's frame", () => {
 
     test("a download that fails while it is open says so over the book", async () => {
         await openMoon();
-        await act(async () => send("downloadsChanged", { downloads: noDownloads, failed: true }));
+        await downloadEnded({ downloads: noDownloads, failed: true });
         expect(showMessage).toHaveBeenCalledWith("A problem occurred while downloading that book.");
     });
 });
@@ -571,7 +575,7 @@ describe("a book open in Bloom Player's frame", () => {
 test("READ NOW in the download strip leaves Bloom Library and opens the book that was downloaded", async () => {
     openBook.mockResolvedValue({ url: "file:///books/Spider/Spider.htm" });
     send("downloadsChanged", { downloads: { titles: ["Spider"], progress: 0.5 } });
-    send("downloadsChanged", { added: spider, downloads: noDownloads });
+    await downloadEnded({ added: spider, downloads: noDownloads });
     send("collectionChanged", collection(moon, spider));
     const readNow = [...container.querySelectorAll<HTMLElement>('[role="status"] button')].find(
         (b) => b.textContent === "Read Now"

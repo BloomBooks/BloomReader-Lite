@@ -32,6 +32,8 @@ function fakeDevice() {
         local: new Map<string, number>(),
         unreadable: new Set<string>(),
         releaseBuild: false,
+        // When the USB marker last changed; 0 when it is not there.
+        marker: 0,
     };
     const deleteFile = vi.fn((uri: string) => {
         const slash = uri.lastIndexOf("/");
@@ -72,6 +74,7 @@ function fakeDevice() {
         importFile,
         deletesFromBloomFolder: () => state.releaseBuild,
         deleteFile,
+        markerModified: () => state.marker,
     };
     return { device, folders, state, importFile, pickFolder, deleteFile };
 }
@@ -213,6 +216,50 @@ describe("skipping duplicates", () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["A.bloompub", 100]], folders: [] });
         await Promise.all([finder.importArrived(), finder.importLostBooks({ pickFolder: false })]);
         expect(imported()).toEqual(["A.bloompub"]);
+    });
+});
+
+describe("books that arrive over USB", () => {
+    beforeEach(() => {
+        fake.state.canRead = true;
+        fake.state.marker = 500;
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [], folders: [] });
+    });
+    const usbBookArrives = (name: string, at: number) => {
+        fake.folders.get(OLD_BLOOM_FOLDER_TREE)!.files.push([name, at]);
+        fake.state.marker = at;
+    };
+
+    test("are added and given only when the marker changed since the app last looked, and otherwise the folder is not listed", async () => {
+        await finder.importArrived();
+        const list = vi.spyOn(fake.device, "list");
+        expect(await finder.importIfUsbArrived()).toBeUndefined();
+        expect(list).not.toHaveBeenCalled();
+
+        usbBookArrives("A.bloompub", 600);
+        expect(await finder.importIfUsbArrived()).toEqual({ id: "A.bloompub", title: "A.bloompub" });
+        expect(await finder.importIfUsbArrived()).toBeUndefined();
+        expect(imported()).toEqual(["A.bloompub"]);
+        expect(list).toHaveBeenCalledOnce();
+    });
+
+    test("a marker that appears for the first time counts as a change, as in the existing Bloom Reader", async () => {
+        fake.state.marker = 0;
+        await finder.importArrived();
+        usbBookArrives("A.bloompub", 600);
+        expect(await finder.importIfUsbArrived()).toBeDefined();
+    });
+
+    test("a book that arrived before the first check is added by it", async () => {
+        usbBookArrives("A.bloompub", 600);
+        expect(await finder.importIfUsbArrived()).toBeDefined();
+    });
+
+    test("nothing is read when the app may not read the Bloom folder", async () => {
+        fake.state.canRead = false;
+        const list = vi.spyOn(fake.device, "list");
+        expect(await finder.importIfUsbArrived()).toBeUndefined();
+        expect(list).not.toHaveBeenCalled();
     });
 });
 

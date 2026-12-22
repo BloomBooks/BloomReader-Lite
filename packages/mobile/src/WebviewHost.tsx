@@ -2,6 +2,7 @@ import * as Linking from "expo-linking";
 import * as React from "react";
 import { useMountEffect } from "@shared/util/useMountEffect";
 import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
+import type { BookOrShelf } from "@shared/models/BookOrShelf";
 import { FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
@@ -43,6 +44,7 @@ import { APP_WEBVIEW_ID } from "./util/appOrigin";
 import { onConsoleError, pages } from "./util/appOriginModule";
 import { replaceWhenProcessEnds } from "./util/webViewProcess";
 import { createSentFiles } from "./host/sentFiles";
+import { createUsbArrivalPoll } from "./storage/usbArrivalPoll";
 
 // Never log this: it holds the token.
 const APP_SCRIPT = WebviewUtil.appScript(BRIDGE_TOKEN);
@@ -131,29 +133,44 @@ export const WebviewHost: FunctionComponent = () => {
     ////////////////////////////////////////////////////////
     // An effect, because the Bloom folder and the app's state are systems outside React. As in the existing Bloom
     // Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB, are added as the app starts
-    // and each time it comes back to the front, and the book list highlights the newest.
+    // and each time it comes back to the front, and the book list highlights the newest. While the app is in front and
+    // the book list shows, neither covered by a book nor by Bloom Library, the app also looks every second for a book
+    // that Bloom Editor copies there over USB (see importIfUsbArrived).
     useMountEffect(() => {
+        const added = (newest: BookOrShelf | undefined) => {
+            if (newest) arrivals.bloomFolderBookAdded(newest);
+        };
         const importArrived = () =>
             lostBooks
                 .importArrived()
-                .then((newest) => {
-                    if (newest) arrivals.bloomFolderBookAdded(newest);
-                })
+                .then(added)
                 .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
+        const usbPoll = createUsbArrivalPoll(
+            () => lostBooks.importIfUsbArrived().then(added),
+            () => !reader.open && !arrivals.holdsBloomFolderBook()
+        );
         importArrived();
+        if (AppState.currentState === "active") usbPoll.start();
         const subscription = AppState.addEventListener("change", (state) => {
-            if (state === "active") importArrived();
+            if (state === "active") {
+                importArrived();
+                usbPoll.start();
+            } else usbPoll.stop();
         });
-        return () => subscription.remove();
+        return () => {
+            subscription.remove();
+            usbPoll.stop();
+        };
     });
     // An effect, because the system runs the downloads, outside React. As the app starts, it follows again the downloads
-    // that ran on while it was not running; the book list hears of them once it listens (see the contract's
-    // `listenToDownloads`). While the app runs, it follows each download that it starts to its end.
+    // that ran on while it was not running; the book list takes those that ended (see the contract's `takeDownloads`).
+    // While the app runs, it follows each download that it starts to its end.
     useMountEffect(() => {
         downloads.resume().catch((e) => console.warn("Could not follow the downloads that ran on.", e));
     });
-    // An effect, because the arrivals wait outside React: a book found in the Bloom folder while Bloom Library covers
-    // the book list is announced once the list shows (see holdBloomFolderBook).
+    // An effect, because the arrivals and the check for books that arrive over USB are outside React: a book found in
+    // the Bloom folder while Bloom Library covers the book list is announced once the list shows (see
+    // holdBloomFolderBook), and the check does not look while it covers the list.
     useEffect(() => arrivals.holdBloomFolderBook(libraryOpen), [libraryOpen]);
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader, the phone stops
     // listening for books over WiFi while the app is in the background, and the receiver stops when the host goes.
@@ -203,7 +220,6 @@ export const WebviewHost: FunctionComponent = () => {
         (webView: WebView<object> | null) => {
             webviewRef.current = webView;
             transport.setWebView(webView);
-            if (!webView) downloads.pageGone();
         },
         [webviewRef]
     );

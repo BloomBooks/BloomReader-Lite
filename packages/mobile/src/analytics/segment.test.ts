@@ -33,7 +33,7 @@ test("a batch is one Segment track message for each event, with the installation
                 properties: { pages: 2 },
                 timestamp: "2026-12-19T10:00:00.000Z",
                 anonymousId: "anon",
-                context: { app: { version: "0.1.0", build: "3" } },
+                context: { app: { version: "0.1.0", build: "3" }, traits: { anonymousId: "anon" } },
                 integrations: {},
             },
         ],
@@ -80,7 +80,7 @@ describe("postBatch", () => {
     });
 });
 
-test("the Stats ID's identify and group calls are Segment's identify and group messages, and each message names its user", () => {
+test("the Stats ID's identify and group calls are Segment's identify and group messages, and each message names its user, also in its context's traits, as Segment's library does", () => {
     const base = { properties: {}, timestamp: event.timestamp, build: event.build, userId: "Ghana-tab-7" };
     const batch = segmentBatch(
         [
@@ -92,8 +92,10 @@ test("the Stats ID's identify and group calls are Segment's identify and group m
         contextFor,
         new Date()
     ).batch;
-    expect(batch[0]).toMatchObject({ type: "identify", userId: "Ghana-tab-7", anonymousId: "anon", traits: {} });
+    const traits = { anonymousId: "anon", userId: "Ghana-tab-7" };
+    expect(batch[0]).toMatchObject({ type: "identify", userId: "Ghana-tab-7", anonymousId: "anon", traits });
     expect(batch[0]).not.toHaveProperty("event");
     expect(batch[1]).toMatchObject({ type: "group", groupId: "Ghana", userId: "Ghana-tab-7", traits: {} });
     expect(batch[2]).toMatchObject({ type: "track", event: "Pages Read", userId: "Ghana-tab-7" });
+    for (const message of batch) expect(message.context.traits).toEqual(traits);
 });

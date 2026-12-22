@@ -9,7 +9,7 @@ import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import type { Imported } from "./openFiles";
-import { BloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
+import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
@@ -31,10 +31,21 @@ export type LostBooksDevice = {
     deletesFromBloomFolder: () => boolean;
     /** Deletes a file that a search found. A file that cannot be deleted is logged and left. */
     deleteFile: (uri: string) => void;
+    /**
+     * When USB_MARKER in the `Bloom` folder last changed, in milliseconds since 1970, or 0 when it is not there or the
+     * device cannot tell. `folderUri` is the folder's URI as `readableUri` gives it.
+     */
+    markerModified: (folderUri: string) => number;
 };
 
+/**
+ * The file in the `Bloom` folder that Bloom Editor writes again each time it copies a book there over USB, so that the
+ * app need look only at when it changed, as the existing Bloom Reader does (BloomReaderApplication.SOMETHING_MODIFIED_FILE_NAME).
+ */
+export const USB_MARKER = "something.modified";
+
 export const lostBooksDevice = (
-    bloomFolder: LostBooksDevice["bloomFolder"],
+    bloomFolder: BloomFolder,
     importFile: (uri: string) => Promise<Imported>
 ): LostBooksDevice => ({
     bloomFolder,
@@ -68,6 +79,14 @@ export const lostBooksDevice = (
             logError(`[lostBooks] Could not delete ${uri}: ${errorWithStack(e)}`);
         }
     },
+    markerModified: (folderUri) => {
+        // Only the time: on a tree from the folder picker, each property of the file is a query of its own.
+        try {
+            return new File(fileInBloomFolder(folderUri, USB_MARKER)).modificationTime ?? 0;
+        } catch {
+            return 0;
+        }
+    },
 });
 
 /**
@@ -80,6 +99,8 @@ export const lostBooksDevice = (
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
     const oneAtATime = serialQueue();
+    // When USB_MARKER had last changed as the app last looked in the `Bloom` folder for books that arrived.
+    let markerSeen: number | undefined;
 
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {
@@ -91,6 +112,15 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             return [];
         }
         return [...listing.files, ...listing.folders.flatMap(filesIn)];
+    }
+
+    // Adds the books in the `Bloom` folder that the books folder lacks or has older (see importArrived), and gives the
+    // newest that it added, if any. `marker` is when USB_MARKER last changed, read before the folder is listed, so
+    // that a book that arrives while it is listed is found at the next check.
+    async function importArrivedFrom(bloomUri: string, marker: number): Promise<BookOrShelf | undefined> {
+        markerSeen = marker;
+        const { newest } = await importFrom(bloomUri);
+        return newest;
     }
 
     // Adds the books and shelves in the folder that the books folder lacks or has older, and in a release build deletes
@@ -148,8 +178,21 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             oneAtATime(async () => {
                 const bloomUri = await d.bloomFolder.readableUri();
                 if (!bloomUri) return undefined;
-                const { newest } = await importFrom(bloomUri);
-                return newest;
+                return importArrivedFrom(bloomUri, d.markerModified(bloomUri));
+            }),
+
+        /**
+         * As importArrived, but only when USB_MARKER has changed since the app last looked, as Bloom Editor changes it
+         * each time it copies a book into the folder over USB. Otherwise it lists nothing: it asks only whether the app
+         * may read the folder and when the marker changed, so the book list can call it every second, as the existing
+         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver).
+         */
+        importIfUsbArrived: (): Promise<BookOrShelf | undefined> =>
+            oneAtATime(async () => {
+                const bloomUri = await d.bloomFolder.readableUri();
+                if (!bloomUri) return undefined;
+                const marker = d.markerModified(bloomUri);
+                return marker === markerSeen ? undefined : importArrivedFrom(bloomUri, marker);
             }),
     };
 }

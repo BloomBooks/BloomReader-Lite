@@ -1,4 +1,4 @@
-import { Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 import { version as webVersion } from "../../package.json";
@@ -95,7 +95,7 @@ const mockHandlers: Handlers = {
 
     // The mock backend downloads nothing.
     cancelDownloads: () => {},
-    listenToDownloads: () => {},
+    takeDownloads: () => [{ downloads: noDownloads }],
 
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>

@@ -311,6 +311,60 @@ describe("a bundle", () => {
         expect(fake.text("First Book.bloompub")).not.toBe("newer");
     });
 
+    test.each([
+        ["the same book, takes its place", "id:owl-1", ["Owl.bloompub"]],
+        ["a different book, is kept beside it", "id:owl-2", ["Owl (1).bloompub", "Owl.bloompub"]],
+        ["a book with no bookInstanceId, is kept beside it", "no id", ["Owl (1).bloompub", "Owl.bloompub"]],
+    ])("whose book is named as a browser's repeated download of %s", async (_, content, booksFolder) => {
+        fake.keep("Owl.bloompub", "id:owl-1", 300);
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            fake.files.set(`${folder}/${encodeURIComponent("Owl (1).bloompub")}`, bytes(content));
+            await onWhole("Owl (1).bloompub");
+            return ["Owl (1).bloompub"];
+        };
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle, 100);
+        expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
+        expect(fake.booksFolder()).toEqual(booksFolder);
+        expect(fake.device.add.mock.calls).toEqual([[`${BOOKS}/${encodeURIComponent(booksFolder[0])}`]]);
+        // A bundle's book takes the place of a newer book, as in the existing Bloom Reader.
+        if (booksFolder.length === 1) expect(fake.text("Owl.bloompub")).toBe(content);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test.each([
+        ["a different book, keeps both", "id:owl-2", { "Owl (1).bloompub": "id:owl-1", "Owl.bloompub": "id:owl-2" }],
+        ["the same book, keeps one", "id:owl-1", { "Owl.bloompub": "id:owl-1" }],
+    ])("whose repeated download comes before its own book of that name, which is %s", async (_, content, kept) => {
+        fake.keep("Owl.bloompub", "id:owl-1");
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            for (const [name, text] of [
+                ["Owl (1).bloompub", "id:owl-1"],
+                ["Owl.bloompub", content],
+            ]) {
+                fake.files.set(`${folder}/${encodeURIComponent(name)}`, bytes(text));
+                await onWhole(name);
+            }
+            return ["Owl (1).bloompub", "Owl.bloompub"];
+        };
+        fake.send("content://chat/4", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/4")).toEqual({ outcome: "bundleAdded" });
+        expect(Object.fromEntries(fake.booksFolder().map((name) => [name, fake.text(name)]))).toEqual(kept);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("whose book repeats a kept book whose id cannot be read keeps both, and does not rename the bundle's book -BAD", async () => {
+        fake.keep("Owl.bloompub", "id:owl-1");
+        fake.device.bookIdOf.mockRejectedValue(new Error("meta.json is not JSON"));
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            fake.files.set(`${folder}/${encodeURIComponent("Owl (1).bloompub")}`, bytes("id:owl-1"));
+            await onWhole("Owl (1).bloompub");
+            return ["Owl (1).bloompub"];
+        };
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
+        expect(fake.booksFolder()).toEqual(["Owl (1).bloompub", "Owl.bloompub"]);
+    });
+
     test("adds its other books, and renames a book or shelf that cannot be read with -BAD, as in the existing Bloom Reader", async () => {
         fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
         fake.device.checkBook.mockImplementation(async (path: string) => {

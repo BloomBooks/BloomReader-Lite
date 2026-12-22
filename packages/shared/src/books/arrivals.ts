@@ -36,6 +36,9 @@ export function createArrivals(announce: () => void) {
             if (!hold && waiting.some((w) => w.fromBloomFolder)) announce();
         },
 
+        /** Whether Bloom Library covers the book list, as holdBloomFolderBook was last told. */
+        holdsBloomFolderBook: (): boolean => holdingBloomFolder,
+
         /** What arrived since the last call, oldest first, without the book from the `Bloom` folder while it is held. */
         take(): Arrival[] {
             const taken = waiting.filter((w) => !holdingBloomFolder || !w.fromBloomFolder);

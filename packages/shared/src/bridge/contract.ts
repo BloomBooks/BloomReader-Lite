@@ -13,6 +13,19 @@ export type Downloads = z.output<typeof downloadsSchema>;
 export const noDownloads: Downloads = { titles: [], progress: 0 };
 
 /**
+ * A change in the downloads from Bloom Library: one started, made progress or ended. `downloads` is the downloads still
+ * running, which is all that the progress bar shows. A download that ended by putting its book, or its shelf, in the
+ * collection (as a new item or in place of the copy that it had) gives it as `added`. One that failed, and left no file
+ * behind, has `failed`. One that was cancelled, and left no file behind, has neither.
+ */
+const downloadChangeSchema = z.object({
+    downloads: downloadsSchema,
+    added: z.union([bookSchema, shelfSchema]).optional(),
+    failed: z.literal(true).optional(),
+});
+export type DownloadChange = z.output<typeof downloadChangeSchema>;
+
+/**
  * The names, each ending in `-BAD`, that a bundle's books and shelves that cannot be read were given in the books
  * folder, as the existing Bloom Reader renames them. They are not in the collection.
  */
@@ -203,15 +216,15 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * Tells the backend that the book list listens for `downloadsChanged`. Until then the backend holds back those
-         * events, such as for the downloads that ran on while the app was not running, which it follows again as it
-         * starts. It now sends what it held back, oldest first: each download that ended, and then the downloads as
-         * they are. From then on it sends each event as it happens, until the page goes. With nothing held back, it
-         * sends the downloads as they are.
+         * Gives each download that ended since the book list last asked, oldest first, as the downloads were when it
+         * ended, and then the downloads as they are. The backend keeps each download that ended until the book list
+         * takes it, such as one that ran on while the app was not running, so the book list asks as it starts and at
+         * each `downloadsEnded`. What it gives is gone from the backend, so a page that goes before it shows it loses
+         * the notice; the book stays in the collection.
          */
-        listenToDownloads: {
+        takeDownloads: {
             params: z.void(),
-            result: z.void(),
+            result: z.array(downloadChangeSchema),
         },
         /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
@@ -522,16 +535,12 @@ export const contract = {
     backendEvents: {
         collectionChanged: bookCollectionSchema,
         /**
-         * The downloads from Bloom Library changed: one started, made progress or ended. `downloads` is the downloads
-         * still running, which is all that the progress bar shows. A download that ended by putting its book, or its
-         * shelf, in the collection (as a new item or in place of the copy that it had) gives it as `added`. One that
-         * failed, and left no file behind, has `failed`. One that was cancelled, and left no file behind, has neither.
+         * The downloads from Bloom Library that are running changed: one started, made progress or was cancelled. A
+         * download that ended with its book added, or that failed, waits for `takeDownloads` instead.
          */
-        downloadsChanged: z.object({
-            downloads: downloadsSchema,
-            added: z.union([bookSchema, shelfSchema]).optional(),
-            failed: z.literal(true).optional(),
-        }),
+        downloadsChanged: z.object({ downloads: downloadsSchema }),
+        /** A download from Bloom Library ended with its book added, or failed (see `takeDownloads`). */
+        downloadsEnded: z.object({}),
         /**
          * Android's Back button was pressed while the book list said that it handles Back (see `setHandlesBack`): the
          * list closes the newest of its book, dialogs, drawer, selection and shelf.

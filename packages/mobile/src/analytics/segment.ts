@@ -35,7 +35,10 @@ export function writeKeyFor(releaseChannel: string | undefined, isDevelopmentBui
 
 /**
  * The body of a request to Segment's batch API: one message for each event, a "track" message for most, and the
- * "identify" and "group" calls of the Stats ID, each with the Stats ID's user when there was one.
+ * "identify" and "group" calls of the Stats ID, each with the Stats ID's user when there was one. As Segment's library
+ * does for the existing Bloom Reader, every message's context holds the user's traits, the installation's id and the
+ * Stats ID's user, and the identify call sends the same traits. Partners' reports read the Stats ID from there
+ * (`context_traits_user_id`), not from the message's own `userId`.
  * @param contextFor The context of an event made by the given build of the app.
  */
 export function segmentBatch(
@@ -45,19 +48,23 @@ export function segmentBatch(
     sentAt: Date
 ) {
     return {
-        batch: events.map((e) => ({
-            ...(e.type === "identify"
-                ? { type: "identify", traits: {} }
-                : e.type === "group"
-                  ? { type: "group", groupId: e.groupId, traits: {} }
-                  : { type: "track", event: e.event, properties: e.properties }),
-            messageId: e.messageId,
-            timestamp: e.timestamp,
-            anonymousId,
-            ...(e.userId ? { userId: e.userId } : {}),
-            context: contextFor(e.build),
-            integrations: {},
-        })),
+        batch: events.map((e) => {
+            const user = e.userId ? { userId: e.userId } : {};
+            const traits = { anonymousId, ...user };
+            return {
+                ...(e.type === "identify"
+                    ? { type: "identify", traits }
+                    : e.type === "group"
+                      ? { type: "group", groupId: e.groupId, traits: {} }
+                      : { type: "track", event: e.event, properties: e.properties }),
+                messageId: e.messageId,
+                timestamp: e.timestamp,
+                anonymousId,
+                ...user,
+                context: { ...contextFor(e.build), traits },
+                integrations: {},
+            };
+        }),
         sentAt: sentAt.toISOString(),
     };
 }

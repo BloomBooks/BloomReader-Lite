@@ -9,7 +9,8 @@ import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
-const { listeners, setHandlesBack, deleteBook, openBook } = vi.hoisted(() => ({
+const { listeners, takeDownloads, setHandlesBack, deleteBook, openBook } = vi.hoisted(() => ({
+    takeDownloads: vi.fn(async (): Promise<object[]> => []),
     listeners: new Map<string, Set<(params: unknown) => void>>(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     deleteBook: vi.fn(async (_params: { bookId: string }) => {}),
@@ -23,7 +24,7 @@ vi.mock("../../api/backend", () => ({
             openBook,
             setHandlesBack,
             setDownloadStripShown: async () => {},
-            listenToDownloads: async () => {},
+            takeDownloads,
             deleteBook,
             takeArrivals: async () => [],
             getStartFolderRequest: async () => ({ request: "none" as const }),
@@ -125,6 +126,12 @@ function send(event: BackendEventName, params: unknown) {
     act(() => listeners.get(event)?.forEach((listener) => listener(params)));
 }
 
+/** A download ends: the backend says so, and the download strip takes it. */
+async function downloadEnded(change: object) {
+    takeDownloads.mockResolvedValueOnce([change]);
+    await act(async () => listeners.get("downloadsEnded")?.forEach((listener) => listener({})));
+}
+
 describe("selecting", () => {
     test("a long press selects the book and shows the selection bar with Delete, and opens nothing", () => {
         longPress(row("book-1"));
@@ -209,8 +216,8 @@ describe("selecting", () => {
         expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
     });
 
-    test("a long press ends the highlight of the book that arrived last", () => {
-        send("downloadsChanged", {
+    test("a long press ends the highlight of the book that arrived last", async () => {
+        await downloadEnded({
             added: spider,
             downloads: { titles: [], progress: 0 },
         });

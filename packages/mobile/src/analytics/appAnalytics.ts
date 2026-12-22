@@ -7,6 +7,7 @@ import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { deviceDetails } from "../util/deviceDetails";
 import { createAnalyticsClient, setAnalyticsClient, track, trackWithLocation } from "./analytics";
 import { createEventQueue } from "./eventQueue";
+import { createQueueFiles } from "./queueFiles";
 import {
     AnalyticsEvent,
     AppBuild,
@@ -42,8 +43,8 @@ let location: LocationAnalytics | undefined;
 /**
  * Starts sending the existing Bloom Reader's analytics events, as it starts: the Stats ID's identify and group calls,
  * the lifecycle events that Segment's library sends for it, "Install Attributed" on the first start, and the reading
- * report that a book left unsent when the app last stopped. Events wait in a queue in AsyncStorage while the phone is
- * offline. In test mode it shows the existing Bloom Reader's toast "Using Test Analytics", and in Firebase Test Lab it
+ * report that a book left unsent when the app last stopped. Events wait in a queue in a file while the phone is
+ * offline (see createQueueFiles). In test mode it shows the existing Bloom Reader's toast "Using Test Analytics", and in Firebase Test Lab it
  * sends nothing (see analyticsTestMode). Only on Android, as the existing Bloom Reader is an Android app; elsewhere
  * `track` does nothing.
  */
@@ -62,7 +63,7 @@ export function startAnalytics(): void {
     const anonymousId = loadAnonymousId();
     const contextFor = analyticsContext();
     const queue = createEventQueue({
-        storage: AsyncStorage,
+        storage: createQueueFiles(),
         storageKey: queueKey,
         send: async (batch) =>
             postBatch(fetch, key, segmentBatch(batch, await anonymousId, contextFor, new Date())),

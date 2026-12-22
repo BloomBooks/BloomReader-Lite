@@ -75,8 +75,13 @@ export default {
         ],
     ],
     updates: {
-        // For expo-updates
+        // expo-updates stays enabled even without updates over the air, because release builds get their embedded
+        // assets through it; the other way of getting them is the one that docs/testing-on-real-phones.md warns of.
         url: "https://u.expo.dev/1fb41809-af21-48d4-9a9b-f39d83c209f1",
+        // The app does not ask Expo's update server for an update as it starts. Every build has the same runtime
+        // version, so an update published by mistake would otherwise reach builds whose native code differs from the
+        // code that the update was made for.
+        checkAutomatically: "NEVER",
     },
     runtimeVersion: {
         policy: "appVersion",

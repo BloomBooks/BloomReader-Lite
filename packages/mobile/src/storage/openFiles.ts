@@ -130,27 +130,37 @@ function isOutOfSpace(error: unknown): boolean {
  * of a bundle is checked and added before the next is unpacked. The name of the file chooses what to do with it (see
  * openedFileKind).
  *
- * Two more rules of the existing Bloom Reader apply to a single book or shelf, not to a bundle's. A copy in the books
- * folder that is newer than the file sent stays, and the file is not copied. And a book named as a browser names a
- * repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub` when both have the same
- * `bookInstanceId` (see repeatedDownloadOf).
+ * A book named as a browser names a repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub`
+ * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. One more
+ * rule of the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder
+ * that is newer than the file sent stays, and the file is not copied.
  */
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
     // repeated download and both have the same bookInstanceId; otherwise `name`.
+    // As the existing Bloom Reader's getBookId, a kept book whose id cannot be read counts as a different book.
     async function nameToSave(name: string, id: string | undefined, folder: string): Promise<string> {
+        if (!id) return name;
         const original = repeatedDownloadOf(name);
         const kept = original && d.inBooksFolder(original);
-        if (!original || !kept || !id) return name;
-        return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
+        if (!original || !kept) return name;
+        const keptId = await d.bookIdOf(kept.path, folder).catch(() => undefined);
+        return id === keptId ? original : name;
     }
 
-    // Whether the bundle's book or shelf `name`, unpacked at `path`, can be read. A check that runs out of space says
-    // nothing about the item, so it throws, and the item and the ones after it are left out, not renamed.
-    async function readable(name: string, path: string, folder: string, fileName: string): Promise<boolean> {
+    // Checks the bundle's book or shelf `name`, unpacked at `path`, and gives the book's id (none for a shelf), or false
+    // when it cannot be read. A check that runs out of space says nothing about the item, so it throws, and the item and
+    // the ones after it are left out, not renamed.
+    async function readable(
+        name: string,
+        path: string,
+        folder: string,
+        fileName: string
+    ): Promise<{ bookId?: string } | false> {
         try {
-            await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
-            return true;
+            if (openedFileKind(name) !== "shelf") return { bookId: await d.checkBook(path, folder) };
+            await d.checkShelf(path);
+            return {};
         } catch (e) {
             if (isOutOfSpace(e)) throw e;
             logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
@@ -165,17 +175,31 @@ export function createFileOpener(d: ImportDevice = device) {
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
+        // Each name that a repeated download of this bundle took, with the name and id that it came with and where it
+        // was saved. A book of the bundle under that name itself, with another id, sends the repeat back to its own
+        // name, so that the bundle, in whatever order it holds them, keeps both.
+        const repeats = new Map<string, { name: string; bookId?: string; path: string }>();
         try {
             await d.unpackBundle(bundlePath, folder, async (name) => {
                 count++;
                 const path = fileIn(folder, name);
                 const saveAs = savedFileName(name);
-                if (await readable(name, path, folder, fileName)) {
-                    await d.add(await d.moveToBooksFolder(path, saveAs));
+                const checked = await readable(name, path, folder, fileName);
+                if (checked) {
+                    const named = await nameToSave(saveAs, checked.bookId, folder);
+                    const repeat = repeats.get(named);
+                    if (named === saveAs && repeat && repeat.bookId !== checked.bookId) {
+                        repeats.delete(named);
+                        await d.add(await d.moveToBooksFolder(repeat.path, repeat.name));
+                    }
+                    const saved = await d.moveToBooksFolder(path, named);
+                    if (named !== saveAs) repeats.set(named, { name: saveAs, bookId: checked.bookId, path: saved });
+                    await d.add(saved);
                     return;
                 }
-                await d.moveToBooksFolder(path, `${saveAs}-BAD`);
-                renamed.push(`${saveAs}-BAD`);
+                const bad = `${saveAs}-BAD`;
+                await d.moveToBooksFolder(path, bad);
+                renamed.push(bad);
             });
             if (count === 0) failure = new Error("The bundle holds no books or shelves.");
         } catch (e) {
