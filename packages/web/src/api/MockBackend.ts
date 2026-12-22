@@ -135,10 +135,11 @@ const mockHandlers: Handlers = {
     // The mock backend sends no analytics, so none wait.
     sendReadingStats: () => ({ allSent: true }),
     // A browser has no Bloom folder, and the mock backend no folder picker.
-    getOldBloomFolder: () => ({ exists: false, hasAccess: false }),
-    takeStartFolderRequest: () => ({ request: "none" }),
+    getOldBloomFolder: () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
+    requestOldBloomFolderPermission: () => ({ granted: false }),
+    getStartFolderRequest: () => ({ request: "none" }),
     // The mock backend never ends, so it has no book to open again.
-    takeBookToReopen: () => ({ bookId: null }),
+    takeBookToReopen: () => ({ bookId: null, shelfIds: [] }),
     importLostBooks: () => {
         console.info("The mock backend finds no lost books.");
         return { outcome: "cancelled" };

@@ -1,46 +1,97 @@
 import type { RemovableKeyValueStorage } from "@shared/util/keyValueStorage";
 
-/** The key under which the app keeps the path of the open book, while one is open. */
+/** The key under which the app keeps the open book, while one is open. */
 export const OPEN_BOOK_KEY = "bloomreader.openBook";
 
 /** What `createBookReopener` needs from the device. */
 export type BookReopenerDevice = {
-    /** Where the path is kept, so that it outlives the app's process. React Native's AsyncStorage has this shape. */
+    /** Where the book is kept, so that it outlives the app's process. React Native's AsyncStorage has this shape. */
     storage: RemovableKeyValueStorage;
     /**
      * Whether Android made the app's activity again from the state that it saved, as it does when it ended the app's
      * process while the app was in the background and the user comes back to it. False on a fresh start.
      */
     activityRecreated(): boolean;
+    /** Whether the book file at a path is still there. */
+    exists(path: string): boolean;
 };
+
+/** The book to open again, and the shelves that were open under it, from the top level down, by id. */
+export type BookToReopen = { path: string; shelfIds: string[] };
+
+/** A stored book: JSON, or the bare path that earlier builds stored, with no shelves. */
+function parseStored(stored: string): BookToReopen {
+    try {
+        const book = JSON.parse(stored) as BookToReopen;
+        if (typeof book?.path === "string" && Array.isArray(book.shelfIds)) return book;
+    } catch {
+        // An earlier build's bare path.
+    }
+    return { path: stored, shelfIds: [] };
+}
 
 /**
  * Brings back the book that was open when Android ended the app's process in the background, as the existing Bloom
- * Reader's ReaderActivity comes back when Android recreates it. A fresh start, such as after the user swiped the app
- * away, shows the book list, because the activity was not recreated then.
+ * Reader's ReaderActivity comes back when Android recreates it, over the shelves that were open under it, as Android
+ * recreates their ShelfActivity under the reader. A fresh start, such as after the user swiped the app away, shows the
+ * book list, because the activity was not recreated then. When the system ends the WebView's page process with a book
+ * open, the new page opens that book again too; when the page crashed, or when the book was itself reopened after the
+ * page before ended, it does not, so that a book that ends the page cannot do so again and again.
  */
 export function createBookReopener(device: BookReopenerDevice) {
-    let taken = false;
+    // The book open now, which the page of this run of the app opened.
+    let current: BookToReopen | undefined;
+    // The book that was open when the system ended the page, for the page that replaces it.
+    let afterPageEnd: BookToReopen | undefined;
+    // The path of the book that the page reopened after the system ended the page before it, while it is open. iOS
+    // does not say whether a page crashed, so a book whose page ends again is not reopened again, lest it end every page.
+    let reopenedPath: string | undefined;
+    let startTaken = false;
     return {
-        /** Keeps the path of the book that has just opened. */
-        opened(path: string): Promise<void> {
-            return device.storage.setItem(OPEN_BOOK_KEY, path);
+        /** Keeps the book that has just opened, and the shelves open under it. */
+        opened(book: BookToReopen): Promise<void> {
+            current = book;
+            if (book.path !== reopenedPath) reopenedPath = undefined;
+            return device.storage.setItem(OPEN_BOOK_KEY, JSON.stringify(book));
         },
         /** Forgets the book that has just closed. */
         closed(): Promise<void> {
+            current = undefined;
+            reopenedPath = undefined;
             return device.storage.removeItem(OPEN_BOOK_KEY);
         },
         /**
-         * The path of the book to open again, once per run of the app: the book that was open when the process ended,
-         * if Android recreated the activity, or else undefined. Forgets the path either way.
+         * The page process ended: the book that is open, if any, is for the page that takes its place, unless the
+         * page crashed or the book was itself reopened after the page before ended, when the book is forgotten as if
+         * it had closed.
          */
-        async take(): Promise<string | undefined> {
-            if (taken) return undefined;
-            taken = true;
-            const path = await device.storage.getItem(OPEN_BOOK_KEY);
-            if (path === null) return undefined;
+        async pageEnded(crashed: boolean): Promise<void> {
+            afterPageEnd = crashed || current?.path === reopenedPath ? undefined : current;
+            if (current && !afterPageEnd) await device.storage.removeItem(OPEN_BOOK_KEY);
+            current = undefined;
+            reopenedPath = undefined;
+        },
+        /**
+         * The book to open again: once after each end of the page process, the book that was open then; and once per
+         * run of the app, the book that was open when the process ended, if Android recreated the activity. Undefined
+         * otherwise, and when the book file is gone. Forgets the book either way.
+         */
+        async take(): Promise<BookToReopen | undefined> {
+            if (afterPageEnd) {
+                const book = afterPageEnd;
+                afterPageEnd = undefined;
+                await device.storage.removeItem(OPEN_BOOK_KEY);
+                if (!device.exists(book.path)) return undefined;
+                reopenedPath = book.path;
+                return book;
+            }
+            if (startTaken) return undefined;
+            startTaken = true;
+            const stored = await device.storage.getItem(OPEN_BOOK_KEY);
+            if (stored === null) return undefined;
             await device.storage.removeItem(OPEN_BOOK_KEY);
-            return device.activityRecreated() ? path : undefined;
+            const book = parseStored(stored);
+            return device.activityRecreated() && device.exists(book.path) ? book : undefined;
         },
     };
 }

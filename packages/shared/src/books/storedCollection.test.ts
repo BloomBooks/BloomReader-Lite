@@ -226,7 +226,7 @@ describe("collectionForFrontend", () => {
         expect(frontend.shelves.map((s) => s.readInPlace)).toEqual([true, undefined]);
     });
 
-    test("keeps two books with the same title, or with the same file name in different folders", () => {
+    test("keeps two books with the same title, or with the same file name in different folders, in the order of their paths", () => {
         const collection = {
             books: [
                 book("file:///Books/Moon.bloompub", { title: "Moon" }),
@@ -240,10 +240,28 @@ describe("collectionForFrontend", () => {
                 (b) => b.id
             )
         ).toEqual([
-            "file:///Books/Moon.bloompub",
-            "file:///Books/Moon 2.bloompub",
             "file:///Bloom/Moon.bloompub",
+            "file:///Books/Moon 2.bloompub",
+            "file:///Books/Moon.bloompub",
         ]);
+    });
+
+    test("gives the books, and the shelves, in the order of their paths, as the existing Bloom Reader orders items of the same name, numbers by their value", () => {
+        const collection = {
+            books: [
+                book("file:///Books/Moon 10.bloompub", { title: "Moon" }),
+                book("file:///Books/Moon 9.bloompub", { title: "Moon" }),
+                book("file:///Books/moon 1.bloompub", { title: "Moon" }),
+            ],
+            shelves: [shelf("b", { filepath: "file:///Books/b.bloomshelf" }), shelf("a", { filepath: "file:///Books/a.bloomshelf" })],
+        };
+        const frontend = collectionForFrontend(collection, (b) => b.filepath);
+        expect(frontend.books.map((b) => b.id)).toEqual([
+            "file:///Books/moon 1.bloompub",
+            "file:///Books/Moon 9.bloompub",
+            "file:///Books/Moon 10.bloompub",
+        ]);
+        expect(frontend.shelves.map((s) => s.id)).toEqual(["a", "b"]);
     });
 
     test("names a book stored with an empty title by its file", () => {
@@ -337,10 +355,11 @@ describe("collectionForFrontend", () => {
             shelves: [shelf("a", { tags: {} as unknown as string[] })],
         };
         const result = collectionForFrontend(collection, (b) => b.filepath);
+        // In the order of their paths: bad, good, mixed.
         expect(result.books.map((b) => b.tags)).toEqual([
             [],
-            ["topic:Story Book"],
             ["bookshelf:a"],
+            ["topic:Story Book"],
         ]);
         expect(result.shelves[0].tags).toEqual([]);
     });
@@ -356,10 +375,11 @@ describe("collectionForFrontend", () => {
             shelves: [],
         };
         const books = collectionForFrontend(collection, (b) => b.filepath).books;
+        // In the order of their paths, which compare without regard to case.
         expect(books.map((b) => [b.title, b.allTitles, b.features])).toEqual([
-            ["Null Titles", {}, []],
             ["file:///Books/list.bloompub", {}, []],
             ["file:///Books/mixed.bloompub", { en: "Moon" }, ["quiz"]],
+            ["Null Titles", {}, []],
         ]);
         for (const b of books) expect(bookSchema.safeParse(b).success).toBe(true);
     });

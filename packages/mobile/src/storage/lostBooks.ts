@@ -1,5 +1,4 @@
 import { serialQueue } from "@shared/util/serialQueue";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { booksAndShelves, booksToImport, FoundFile } from "@shared/books/lostBooks";
 import type { FileImport, LostBooks } from "@shared/bridge/contract";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
@@ -7,29 +6,16 @@ import { decodeIfEncoded } from "@shared/util/FileUtil";
 import Constants from "expo-constants";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
-import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import type { Imported } from "./openFiles";
-import { canReadTree, listFolder, pickFolder } from "./safFolders";
-
-/**
- * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
- * which Bloom Editor copies books into over USB, as Android's Storage Access Framework names it: the tree that the
- * folder picker grants, and the document that the picker opens at, as the existing Bloom Reader's SAFUtilities names
- * them.
- */
-export const OLD_BLOOM_FOLDER_TREE =
-    "content://com.android.externalstorage.documents/tree/primary%3ABloom";
-export const OLD_BLOOM_FOLDER_DOCUMENT =
-    "content://com.android.externalstorage.documents/document/primary%3ABloom";
+import { BloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
+import { listFolder, pickFolder } from "./safFolders";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
 export type LostBooksDevice = {
-    /** Whether the folder `Bloom` exists at the root of the phone's shared storage. */
-    oldBloomFolderExists: () => boolean;
-    /** Whether the app may read the `Bloom` folder, because the user chose it in the folder picker. */
-    canReadOldBloomFolder: () => boolean;
+    /** The `Bloom` folder at the root of the phone's shared storage. */
+    bloomFolder: Pick<BloomFolder, "exists" | "readableUri" | "canRead" | "isBloomFolder" | "chosenInPicker">;
     /** Shows the system's folder picker at a folder, and gives the URI of the folder picked, or undefined for none. */
     pickFolder: (initialUri: string) => Promise<string | undefined>;
     /** The URIs of the folders in a folder, and its files. */
@@ -45,16 +31,13 @@ export type LostBooksDevice = {
     deletesFromBloomFolder: () => boolean;
     /** Deletes a file that a search found. A file that cannot be deleted is logged and left. */
     deleteFile: (uri: string) => void;
-    getItem: (key: string) => Promise<string | null>;
-    setItem: (key: string, value: string) => Promise<void>;
 };
 
-/** Set once the app has started for the first time. */
-const STARTED_KEY = "lostBooks.started";
-
-export const lostBooksDevice = (importFile: (uri: string) => Promise<Imported>): LostBooksDevice => ({
-    oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
-    canReadOldBloomFolder: () => canReadTree(OLD_BLOOM_FOLDER_TREE),
+export const lostBooksDevice = (
+    bloomFolder: LostBooksDevice["bloomFolder"],
+    importFile: (uri: string) => Promise<Imported>
+): LostBooksDevice => ({
+    bloomFolder,
     pickFolder,
     list: (folderUri) => {
         const { folders, files } = listFolder(folderUri);
@@ -85,16 +68,15 @@ export const lostBooksDevice = (importFile: (uri: string) => Promise<Imported>):
             logError(`[lostBooks] Could not delete ${uri}: ${errorWithStack(e)}`);
         }
     },
-    getItem: (key) => AsyncStorage.getItem(key),
-    setItem: (key, value) => AsyncStorage.setItem(key, value),
 });
 
 /**
  * Finds the books that the existing Bloom Reader left in its `Bloom` folder, or that Bloom Editor copied there over USB,
  * and the books in a folder that the user picks, and adds them to the collection. In a release build, as in the existing
  * Bloom Reader's, each book or shelf that it adds from the `Bloom` folder is then deleted from there; it deletes nothing
- * from another folder. The app reads the `Bloom` folder only after the user chooses it in the folder picker, as the
- * Storage Access Framework requires. Searches run one at a time.
+ * from another folder. The app reads the `Bloom` folder directly while it holds the storage permission, and otherwise
+ * only after the user chooses it in the folder picker, as the Storage Access Framework requires (see bloomFolder.ts).
+ * Searches run one at a time.
  */
 export function createLostBooksFinder(d: LostBooksDevice) {
     const oneAtATime = serialQueue();
@@ -114,7 +96,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     // Adds the books and shelves in the folder that the books folder lacks or has older, and in a release build deletes
     // each that it added from the `Bloom` folder.
     async function importFrom(folderUri: string): Promise<Extract<LostBooks, { outcome: "searched" }>> {
-        const deleteAdded = folderUri === OLD_BLOOM_FOLDER_TREE && d.deletesFromBloomFolder();
+        const deleteAdded = d.bloomFolder.isBloomFolder(folderUri) && d.deletesFromBloomFolder();
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // The books folder is listed only when there is something that it might lack, which is seldom, since the app
@@ -136,19 +118,10 @@ export function createLostBooksFinder(d: LostBooksDevice) {
 
     return {
         getOldBloomFolder: async () => ({
-            exists: d.oldBloomFolderExists(),
-            hasAccess: d.canReadOldBloomFolder(),
+            exists: d.bloomFolder.exists(),
+            hasAccess: await d.bloomFolder.canRead(),
+            chosenInPicker: d.bloomFolder.chosenInPicker(),
         }),
-
-        /**
-         * Whether to offer the `Bloom` folder's books as the app starts: only on its first run, when that folder exists
-         * and the app may not read it yet.
-         */
-        async takeFirstRunOffer(): Promise<boolean> {
-            if ((await d.getItem(STARTED_KEY)) !== null) return false;
-            await d.setItem(STARTED_KEY, "true");
-            return d.oldBloomFolderExists() && !d.canReadOldBloomFolder();
-        },
 
         /**
          * Searches the folder that the user picks, or the `Bloom` folder, for books and shelves to add (see the
@@ -156,10 +129,13 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importLostBooks: ({ pickFolder }: { pickFolder: boolean }): Promise<LostBooks> =>
             oneAtATime(async () => {
-                if (!pickFolder && !d.canReadOldBloomFolder())
-                    throw new Error("The app may not read the Bloom folder.");
-                const folder = pickFolder ? await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT) : OLD_BLOOM_FOLDER_TREE;
-                return folder ? importFrom(folder) : { outcome: "cancelled" };
+                if (pickFolder) {
+                    const folder = await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT);
+                    return folder ? importFrom(folder) : { outcome: "cancelled" };
+                }
+                const bloomUri = await d.bloomFolder.readableUri();
+                if (!bloomUri) throw new Error("The app may not read the Bloom folder.");
+                return importFrom(bloomUri);
             }),
 
         /**
@@ -170,8 +146,9 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                if (!d.canReadOldBloomFolder()) return undefined;
-                const { newest } = await importFrom(OLD_BLOOM_FOLDER_TREE);
+                const bloomUri = await d.bloomFolder.readableUri();
+                if (!bloomUri) return undefined;
+                const { newest } = await importFrom(bloomUri);
                 return newest;
             }),
     };

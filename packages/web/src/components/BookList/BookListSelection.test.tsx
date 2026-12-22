@@ -26,8 +26,9 @@ vi.mock("../../api/backend", () => ({
             listenToDownloads: async () => {},
             deleteBook,
             takeArrivals: async () => [],
-            takeStartFolderRequest: async () => ({ request: "none" as const }),
-            takeBookToReopen: async () => ({ bookId: null }),
+            getStartFolderRequest: async () => ({ request: "none" as const }),
+            getOldBloomFolder: async () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
+            takeBookToReopen: async () => ({ bookId: null, shelfIds: [] }),
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
         },
@@ -140,7 +141,7 @@ describe("selecting", () => {
         tap(row("book-1"));
 
         expect(selected("book-1")).toBe(false);
-        expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
+        expect(openBook).toHaveBeenCalledWith({ bookId: "book-1", shelfIds: [] });
         expect(setHandlesBack).not.toHaveBeenCalledWith({ handles: true });
     });
 

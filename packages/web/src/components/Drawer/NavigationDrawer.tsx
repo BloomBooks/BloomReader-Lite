@@ -30,7 +30,7 @@ import { showMessage, showProblem } from "../../api/userMessages";
 import { useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { MessageDialog } from "../MessageDialog";
-import { FolderAlert } from "../FolderAlert";
+import { useBloomFolderRequest } from "../useBloomFolderRequest";
 import { AboutDialog } from "./AboutDialog";
 import { DrawerHeader } from "./DrawerHeader";
 import { ReceiveWifiDialog } from "./ReceiveWifiDialog";
@@ -57,7 +57,6 @@ function emailErrorLog(failedMessage: string) {
  */
 type DrawerDialog =
     | { kind: "text"; title: string; text: string }
-    | { kind: "folderAlert"; message: string; pick: () => void }
     | { kind: "wifi" }
     | { kind: "shareApp" }
     | { kind: "usbReady" }
@@ -123,72 +122,43 @@ export const NavigationDrawer: FunctionComponent<{
         lastWifiBook.current = undefined;
         if (book) onWifiBookReceived(book);
     }, [onWifiBookReceived]);
-    // Closes the dialog, and the alert before the folder picker opens the picker, however it is dismissed.
-    const dismissDialog = useCallback(() => {
-        closeDialog();
-        if (dialog?.kind === "folderAlert") dialog.pick();
-    }, [closeDialog, dialog]);
+    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first. The alert before
+    // the folder picker handles Back itself (see FolderAlert).
+    useBackHandler(open || dialog !== undefined, () => (dialog ? closeDialog() : onClose()));
 
-    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first, and on the
-    // alert before the folder picker, opens the picker.
-    useBackHandler(open || dialog !== undefined, () => (dialog ? dismissDialog() : onClose()));
-
-    // Searches the Bloom folder, or with `pickFolder` the folder that the user picks, for books to add.
-    const importLostBooks = (pickFolder: boolean) =>
-        backend()
-            .methods.importLostBooks({ pickFolder })
-            .then((result) => {
-                onLostBooks(result);
-                return result;
-            });
-    const warnSearchFailed = warn("Could not search for lost books.");
     const warnCheckFailed = warn("Could not check the Bloom folder.");
 
+    // As in the existing Bloom Reader, the books in the folder are added, and the app is ready, once it may read it.
+    const usbFolder = useBloomFolderRequest((result) => {
+        onLostBooks(result);
+        if (result.outcome === "searched") setDialog({ kind: "usbReady" });
+    });
     // As in the existing Bloom Reader's GetFromBloomFolder: with access to the Bloom folder, the app is ready; without,
-    // a folder that does not exist yet cannot be chosen; otherwise an alert says to choose it in the folder picker.
+    // a folder that does not exist yet cannot be chosen; otherwise the app asks for it (see useBloomFolderRequest).
     const receiveOverUsb = () =>
         backend()
             .methods.getOldBloomFolder()
             .then(({ exists, hasAccess }) => {
                 if (hasAccess) setDialog({ kind: "usbReady" });
                 else if (!exists) showProblem(intl.formatMessage({ id: "please_send_book" }));
-                else
-                    setDialog({
-                        kind: "folderAlert",
-                        message: intl.formatMessage({ id: "request_bloom_permission_usb" }),
-                        pick: receiveFromPickedFolder,
-                    });
+                else usbFolder.request(intl.formatMessage({ id: "request_bloom_permission_usb" }));
             })
             .catch(warnCheckFailed);
-    // As in the existing Bloom Reader, the app is ready once the user has picked a folder.
-    const receiveFromPickedFolder = () =>
-        importLostBooks(true)
-            .then((result) => {
-                if (result.outcome === "searched") setDialog({ kind: "usbReady" });
-            })
-            .catch(warnSearchFailed);
 
-    // As in the existing Bloom Reader, "Find lost books" searches the Bloom folder at once when it may, and otherwise
-    // asks for it with the alert and the folder picker, whether or not the folder exists. A search that added nothing
-    // and failed at nothing says "No lost books found."
-    const findLostBooksIn = (pickFolder: boolean) =>
-        importLostBooks(pickFolder)
-            .then((result) => {
-                if (result.outcome === "searched" && !result.newest && result.failed.length === 0)
-                    showMessage(intl.formatMessage({ id: "no_lost_books_found" }));
-            })
-            .catch(warnSearchFailed);
+    // As in the existing Bloom Reader, "Find lost books" searches the Bloom folder at once when the user chose it in the
+    // folder picker, and otherwise asks for it with the alert and the folder picker, whether or not the folder exists
+    // and whatever the storage permission. A search that added nothing and failed at nothing says "No lost books found."
+    const lostBooksFolder = useBloomFolderRequest((result) => {
+        onLostBooks(result);
+        if (result.outcome === "searched" && !result.newest && result.failed.length === 0)
+            showMessage(intl.formatMessage({ id: "no_lost_books_found" }));
+    });
     const findLostBooks = () =>
         backend()
             .methods.getOldBloomFolder()
-            .then(({ hasAccess }) => {
-                if (hasAccess) findLostBooksIn(false);
-                else
-                    setDialog({
-                        kind: "folderAlert",
-                        message: intl.formatMessage({ id: "request_bloom_permission_lost" }),
-                        pick: () => findLostBooksIn(true),
-                    });
+            .then(({ chosenInPicker }) => {
+                if (chosenInPicker) lostBooksFolder.search(false);
+                else lostBooksFolder.pick(intl.formatMessage({ id: "request_bloom_permission_lost" }));
             })
             .catch(warnCheckFailed);
 
@@ -337,17 +307,13 @@ export const NavigationDrawer: FunctionComponent<{
                     message={intl.formatMessage({ id: "ready_to_receive_usb" })}
                     onOk={closeDialog}
                 />
-            ) : dialog?.kind === "folderAlert" ? (
-                <FolderAlert
-                    title={intl.formatMessage({ id: "select_bloom_directory" })}
-                    message={dialog.message}
-                    onOk={dismissDialog}
-                />
             ) : (
                 dialog?.kind === "text" && (
                     <AboutDialog title={dialog.title} text={dialog.text} onClose={closeDialog} />
                 )
             )}
+            {usbFolder.alert}
+            {lostBooksFolder.alert}
         </>
     );
 };

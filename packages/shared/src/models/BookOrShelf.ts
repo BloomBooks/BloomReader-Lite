@@ -183,7 +183,8 @@ export function recursiveListForShelf<B extends Tagged, S extends ShelfLike>(
 
 /**
  * The shelves and books directly on a shelf, or at the top level, sorted together by the name that the user sees,
- * as the existing Bloom Reader sorts them. Items with the same name keep the order that the backend gave them.
+ * as the existing Bloom Reader sorts them. Items with the same name keep the order that the backend gave them, which is
+ * the order of their files' paths (see collectionForFrontend), as the existing Bloom Reader orders them.
  */
 export function sortedListForShelf(
     shelf: Shelf | undefined,
@@ -194,7 +195,10 @@ export function sortedListForShelf(
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
-    return list.sort((a, b) =>
-        naturalCompare(displayName(a, language), displayName(b, language))
-    );
+    // The position breaks ties itself, because the sort of Chrome before 70, which the app still supports, is not
+    // stable.
+    return list
+        .map((item, position) => ({ item, position, name: displayName(item, language) }))
+        .sort((a, b) => naturalCompare(a.name, b.name) || a.position - b.position)
+        .map(({ item }) => item);
 }

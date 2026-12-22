@@ -6,10 +6,9 @@ import { createWebViewPageTransport } from "@shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, whenCollectionSettled, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
+const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     thumbnails: new Map<string, string>(),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
-    whenCollectionSettled: vi.fn(async () => {}),
     openURL: vi.fn(async (_url: string) => {}),
     sharing: {
         shareBook: vi.fn((_path: string, _title: string) => {}),
@@ -30,17 +29,19 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         arrivals: { take: vi.fn(() => []) },
         fileOpener: { pickAndImport: vi.fn() },
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
-        lostBooks: { getOldBloomFolder: vi.fn(), takeFirstRunOffer: vi.fn(), importLostBooks: vi.fn() },
+        lostBooks: { getOldBloomFolder: vi.fn(), importLostBooks: vi.fn() },
+        bloomFolder: { requestPermission: vi.fn(async () => false) },
         reader: { open: false },
         readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
         bookReopener: {
-            opened: vi.fn(async (_path: string) => {}),
+            opened: vi.fn(async (_book: { path: string; shelfIds: string[] }) => {}),
             closed: vi.fn(async () => {}),
-            take: vi.fn(async (): Promise<string | undefined> => undefined),
+            pageEnded: vi.fn(async (_crashed: boolean) => {}),
+            take: vi.fn(async (): Promise<{ path: string; shelfIds: string[] } | undefined> => undefined),
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
-    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(() => false) },
+    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(async () => false) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
@@ -58,7 +59,7 @@ vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("../util/appOriginModule", async () => ({
     pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
 }));
-vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf, whenCollectionSettled }));
+vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
     safeOpenBookForReading: async (path: string) =>
@@ -191,19 +192,19 @@ test.each([
 });
 
 test.each([
-    [true, true, "lostBooks"],
-    [true, false, "lostBooks"],
-    [false, true, "statsId"],
-    [false, false, "none"],
-] as const)(
-    "takeStartFolderRequest, with the first-run offer %s and the Stats ID's need of the folder %s, gives %s",
-    async (offer, needsFolder, request) => {
-        services.lostBooks.takeFirstRunOffer.mockResolvedValue(offer);
-        statsId.needsBloomFolder.mockReturnValue(needsFolder);
-        const { client } = hostAndPage();
-        await expect(client.methods.takeStartFolderRequest()).resolves.toEqual({ request });
-    }
-);
+    [true, "statsId"],
+    [false, "none"],
+] as const)("getStartFolderRequest, with the Stats ID's need of the folder %s, gives %s", async (needsFolder, request) => {
+    statsId.needsBloomFolder.mockResolvedValue(needsFolder);
+    const { client } = hostAndPage();
+    await expect(client.methods.getStartFolderRequest()).resolves.toEqual({ request });
+});
+
+test.each([true, false])("requestOldBloomFolderPermission says whether the storage permission was granted (%s)", async (granted) => {
+    services.bloomFolder.requestPermission.mockResolvedValue(granted);
+    const { client } = hostAndPage();
+    await expect(client.methods.requestOldBloomFolderPermission()).resolves.toEqual({ granted });
+});
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {
     const { client } = hostAndPage();
@@ -228,7 +229,7 @@ test("each request gets the collection as it is when the request arrives", async
 test("openBook gives the URL of the book's HTML file, encoded", async () => {
     const { client } = hostAndPage();
     await expect(
-        client.methods.openBook({ bookId: bookA })
+        client.methods.openBook({ bookId: bookA, shelfIds: [] })
     ).resolves.toEqual({
         url: "file:///cache/open/file:///books/a/The%20Moon%20%26%20the%20Cap.htm",
     });
@@ -236,7 +237,7 @@ test("openBook gives the URL of the book's HTML file, encoded", async () => {
 
 test("openBook starts the book's reading time and marks a book open, once the book is unpacked; bookClosed sends the reading report and marks none open", async () => {
     const { client } = hostAndPage();
-    await client.methods.openBook({ bookId: bookA });
+    await client.methods.openBook({ bookId: bookA, shelfIds: [] });
     expect(readingReport.bookOpened).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(true);
 
@@ -247,8 +248,8 @@ test("openBook starts the book's reading time and marks a book open, once the bo
 
 test("when the app's page process ends with a book open, the book's reading report is sent, no book is open, and WiFi receiving stops", async () => {
     const { client } = hostAndPage();
-    await client.methods.openBook({ bookId: bookA });
-    appPageEnded();
+    await client.methods.openBook({ bookId: bookA, shelfIds: [] });
+    appPageEnded(false);
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
@@ -256,7 +257,7 @@ test("when the app's page process ends with a book open, the book's reading repo
 
 test("the reader's screen hears of the book opening, of its properties and of its closing, also when the page process ends", async () => {
     const { client } = hostAndPage();
-    await client.methods.openBook({ bookId: bookA });
+    await client.methods.openBook({ bookId: bookA, shelfIds: [] });
     expect(services.readerScreen.bookOpened).toHaveBeenCalledOnce();
     await client.methods.setBookOrientation({ canRotate: false, landscape: true });
     expect(services.readerScreen.bookProperties).toHaveBeenCalledWith({ canRotate: false, landscape: true });
@@ -264,40 +265,31 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.navBar).toHaveBeenCalledWith(true);
     await client.methods.bookClosed();
     expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
-    appPageEnded();
+    appPageEnded(false);
     expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
 });
 
-test("openBook keeps the book's path to reopen, and bookClosed and the end of the page process forget it", async () => {
+test("openBook keeps the book's path and its shelves to reopen, bookClosed forgets them, and the end of the page process keeps them for the new page", async () => {
     const { client } = hostAndPage();
-    await client.methods.openBook({ bookId: bookA });
-    expect(services.bookReopener.opened).toHaveBeenCalledExactlyOnceWith("file:///books/a.bloompub");
+    await client.methods.openBook({ bookId: bookA, shelfIds: ["s1", "s2"] });
+    expect(services.bookReopener.opened).toHaveBeenCalledExactlyOnceWith({
+        path: "file:///books/a.bloompub",
+        shelfIds: ["s1", "s2"],
+    });
     await client.methods.bookClosed();
     expect(services.bookReopener.closed).toHaveBeenCalledOnce();
-    appPageEnded();
-    expect(services.bookReopener.closed).toHaveBeenCalledTimes(2);
+    appPageEnded(false);
+    expect(services.bookReopener.closed).toHaveBeenCalledOnce();
+    expect(services.bookReopener.pageEnded).toHaveBeenCalledExactlyOnceWith(false);
 });
 
 test.each([
-    ["the book that was open, which the collection has", "file:///books/a.bloompub", bookA],
-    ["a book that the collection no longer has", "file:///books/deleted.bloompub", null],
-    ["no book", undefined, null],
-])("takeBookToReopen gives the id of %s, or null", async (_, path, bookId) => {
-    services.bookReopener.take.mockResolvedValue(path);
-    const { client } = hostAndPage();
-    await expect(client.methods.takeBookToReopen()).resolves.toEqual({ bookId });
-});
-test("takeBookToReopen waits for the sync at start-up before it looks for the book in the collection", async () => {
-    let current: StoredCollection = { books: [], shelves: [] };
-    let settle = () => {};
-    whenCollectionSettled.mockReturnValueOnce(new Promise<void>((resolve) => (settle = resolve)));
-    services.bookReopener.take.mockResolvedValue("file:///books/a.bloompub");
-    const { client } = hostAndPage(vi.fn(), () => current);
-    const answer = client.methods.takeBookToReopen();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    current = storedCollection;
-    settle();
-    await expect(answer).resolves.toEqual({ bookId: bookA });
+    ["the book to reopen, with its shelves, though the collection has not been read yet", { path: "file:///books/new.bloompub", shelfIds: ["s1"] }, { bookId: bookIdFor("file:///books/new.bloompub"), shelfIds: ["s1"] }],
+    ["no book", undefined, { bookId: null, shelfIds: [] }],
+])("takeBookToReopen gives %s", async (_, book, answer) => {
+    services.bookReopener.take.mockResolvedValue(book);
+    const { client } = hostAndPage(vi.fn(), () => ({ books: [], shelves: [] }));
+    await expect(client.methods.takeBookToReopen()).resolves.toEqual(answer);
 });
 test("closeKeyboard, Bloom Library's close_keyboard, hides the on-screen keyboard", async () => {
     const { client } = hostAndPage();
@@ -323,7 +315,7 @@ test("openBook with an id that the page was never given gets an error", async ()
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { client } = hostAndPage();
     await expect(
-        client.methods.openBook({ bookId: "file:///books/a.bloompub" })
+        client.methods.openBook({ bookId: "file:///books/a.bloompub", shelfIds: [] })
     ).rejects.toMatchObject({ code: "handler-error" });
 });
 

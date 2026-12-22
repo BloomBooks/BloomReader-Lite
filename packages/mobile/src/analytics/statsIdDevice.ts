@@ -1,27 +1,23 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { showMessage } from "../host/services";
-import { OLD_BLOOM_FOLDER_TREE } from "../storage/lostBooks";
+import { bloomFolder, showMessage } from "../host/services";
 import { File } from "expo-file-system";
-import { canReadTree } from "../storage/safFolders";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { identify } from "./analytics";
 import { DEVICE_ID_FILE, StatsIdDevice } from "./statsId";
 
 /**
- * `deviceId.json` in the `Bloom` folder, as a document in the tree that the folder picker grants. Android's shared
- * storage compares names without regard to case, so this finds the file whatever the case of its name.
+ * The Stats ID's device on Android: AsyncStorage, the `Bloom` folder, read directly with the storage permission or
+ * through the Storage Access Framework, and the book list's messages.
  */
-const DEVICE_ID_DOCUMENT = `${OLD_BLOOM_FOLDER_TREE}/document/${encodeURIComponent(`primary:Bloom/${DEVICE_ID_FILE}`)}`;
-
-/** The Stats ID's device on Android: AsyncStorage, the `Bloom` folder through the Storage Access Framework, the book list's messages. */
 export function statsIdDevice(): StatsIdDevice {
     return {
         storage: AsyncStorage,
-        canReadBloomFolder: () => canReadTree(OLD_BLOOM_FOLDER_TREE),
+        canReadBloomFolder: bloomFolder.canRead,
         deviceIdFileVisible: () => bloomReaderAndroid?.oldBloomFolderFileExists(DEVICE_ID_FILE) ?? false,
         readDeviceIdFile: async () => {
-            if (!canReadTree(OLD_BLOOM_FOLDER_TREE)) return undefined;
-            const file = new File(DEVICE_ID_DOCUMENT);
+            const uri = await bloomFolder.fileUri(DEVICE_ID_FILE);
+            if (!uri) return undefined;
+            const file = new File(uri);
             return file.exists ? await file.text() : undefined;
         },
         showToast: showMessage,

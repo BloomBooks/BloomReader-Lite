@@ -1,64 +1,30 @@
-import type { LostBooks, MethodResult } from "bloom-reader-shared/dist/bridge/contract";
+import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
-import { FunctionComponent, useState } from "react";
+import { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { warn } from "../../api/warn";
-import { FolderAlert } from "../FolderAlert";
-
-type Request = MethodResult<"takeStartFolderRequest">["request"];
+import { useBloomFolderRequest } from "../useBloomFolderRequest";
 
 /**
- * The request for the `Bloom` folder that the book list shows as it starts, if the backend says to show one (see the
- * contract's `takeStartFolderRequest`): on the first run, the offer to add the folder's books, which has Cancel; or the
- * existing Bloom Reader's "Select Bloom directory", so that the backend can read `deviceId.json`, which opens the
- * folder picker however it is closed. The books in the folder that the user picks are added, as "Find lost books" adds
- * them. Once the first-run offer is done, the book list asks again, so that the request for `deviceId.json` follows
- * when the offer left the folder unread; the two never show together, and the folder picker opens once.
+ * The request for the `Bloom` folder that the book list makes as it starts, if the backend says to (see the contract's
+ * `getStartFolderRequest`), so that the backend can read `deviceId.json`, as the existing Bloom Reader asks at each
+ * start (see useBloomFolderRequest). The books in the folder are added, as "Find lost books" adds them.
  */
 export const StartFolderRequest: FunctionComponent<{ onLostBooks: (result: LostBooks) => void }> = ({
     onLostBooks,
 }) => {
     const intl = useIntl();
-    const [request, setRequest] = useState<Request>("none");
-    const ask = () => {
+    const { request, alert } = useBloomFolderRequest(onLostBooks);
+    // An effect, because the backend knows what the Bloom folder holds and whether the app may read it.
+    useMountEffect(() => {
         backend()
-            .methods.takeStartFolderRequest()
-            .then((result) => setRequest(result.request))
+            .methods.getStartFolderRequest()
+            .then((result) => {
+                if (result.request === "statsId")
+                    request(intl.formatMessage({ id: "request_bloom_permission_device_stats" }));
+            })
             .catch(warn("Could not check for the Bloom folder."));
-    };
-    // An effect, because the backend knows whether the app has run before and what the Bloom folder holds.
-    useMountEffect(ask);
-    const search = (then?: () => void) => {
-        setRequest("none");
-        backend()
-            .methods.importLostBooks({ pickFolder: true })
-            .then(onLostBooks)
-            .catch(warn("Could not search the Bloom folder."))
-            .finally(then);
-    };
-
-    if (request === "lostBooks")
-        return (
-            // The existing Bloom Reader's "Check for Lost Books" entry, which asks for the Bloom folder with this text
-            // when it is tapped.
-            <FolderAlert
-                title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
-                message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
-                onOk={() => search(ask)}
-                onCancel={() => {
-                    setRequest("none");
-                    ask();
-                }}
-            />
-        );
-    if (request === "statsId")
-        return (
-            <FolderAlert
-                title={intl.formatMessage({ id: "select_bloom_directory" })}
-                message={intl.formatMessage({ id: "request_bloom_permission_device_stats" })}
-                onOk={() => search()}
-            />
-        );
-    return null;
+    });
+    return alert;
 };

@@ -52,7 +52,8 @@ vi.mock("../../api/backend", () => ({
             openBook,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
-            takeStartFolderRequest: async () => ({ request: "none" as const }),
+            getStartFolderRequest: async () => ({ request: "none" as const }),
+            getOldBloomFolder: async () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
             takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
@@ -122,7 +123,7 @@ beforeEach(async () => {
     takeArrivals.mockReset().mockResolvedValue([]);
     listenToDownloads.mockClear();
     openBook.mockReset();
-    takeBookToReopen.mockReset().mockResolvedValue({ bookId: null });
+    takeBookToReopen.mockReset().mockResolvedValue({ bookId: null, shelfIds: [] });
     setHandlesBack.mockClear();
     Object.values(reading).forEach((method) => method.mockClear());
     openFileFromDevice.mockReset();
@@ -241,7 +242,7 @@ test("a book that cannot be opened says so in one message, and the book list sta
     await act(async () =>
         container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click()
     );
-    expect(openBook).toHaveBeenCalledWith({ bookId: "book-1" });
+    expect(openBook).toHaveBeenCalledWith({ bookId: "book-1", shelfIds: [] });
     expect(showMessage.mock.calls).toEqual([["Unable to open book"]]);
     expect(window.location.href).toBe(before);
     expect(row("book-1")).not.toBeNull();
@@ -577,7 +578,7 @@ test("READ NOW in the download strip leaves Bloom Library and opens the book tha
     )!;
     await act(async () => readNow.click());
     expect(showBookListRequest).toHaveBeenCalledOnce();
-    expect(openBook).toHaveBeenCalledWith({ bookId: "book-2" });
+    expect(openBook).toHaveBeenCalledWith({ bookId: "book-2", shelfIds: [] });
     expect(document.querySelector("iframe")).not.toBeNull();
     expect(downloadStrip()).toBeUndefined();
 });
@@ -590,10 +591,10 @@ describe("as the list appears, the book that the backend gives to reopen", () =>
     }
 
     test("opens at its first page, as the existing Bloom Reader comes back to its open book", async () => {
-        takeBookToReopen.mockResolvedValue({ bookId: "book-1" });
+        takeBookToReopen.mockResolvedValue({ bookId: "book-1", shelfIds: [] });
         openBook.mockResolvedValue({ url: "file:///cache/open/moon/Moon.htm" });
         await showBookListAfresh();
-        expect(openBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-1" });
+        expect(openBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-1", shelfIds: [] });
         const src = new URL(document.querySelector("iframe")!.getAttribute("src")!, "file:///www/index.html");
         expect(src.searchParams.get("url")).toBe("file:///cache/open/moon/Moon.htm");
         expect(src.searchParams.has("start-page")).toBe(false);

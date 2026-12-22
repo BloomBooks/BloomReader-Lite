@@ -14,6 +14,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
 import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
@@ -24,6 +25,8 @@ import { showMessage } from "../../api/userMessages";
 import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
+import { LostBooksRow } from "./LostBooksRow";
+import { useOldBloomFolderUnreadable } from "./useOldBloomFolderUnreadable";
 import { SdCardRow } from "./SdCardRow";
 import { StartFolderRequest } from "./StartFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
@@ -85,26 +88,6 @@ export const BookList: FunctionComponent = () => {
 
     // The book that Bloom Player shows over the list, while one is open.
     const [reader, setReader] = useState<{ bookId: string; url: string }>();
-    const closeReader = useCallback(() => {
-        setReader(undefined);
-        backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
-    }, []);
-
-    const openBook = async (bookId: string) => {
-        let url: string;
-        try {
-            ({ url } = await backend().methods.openBook({
-                bookId,
-            }));
-        } catch (e) {
-            // The book list stays, with one message.
-            console.warn("Could not open the book.", e);
-            showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
-            return;
-        }
-
-        setReader({ bookId, url: bloomPlayerUrl(url) });
-    };
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
@@ -121,6 +104,28 @@ export const BookList: FunctionComponent = () => {
         return shelves;
     }, [shelfPath, bookCollection.shelves]);
     const currentShelf = openShelves[openShelves.length - 1];
+    // The shelves of a reopened book's path that the collection lacks, as when one was deleted, go when the book
+    // closes, so that Back at the top level leaves the app.
+    const closeReader = () => {
+        setReader(undefined);
+        setShelfPath((path) => path.slice(0, openShelves.length));
+        backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
+    };
+
+    // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
+    const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {
+        let url: string;
+        try {
+            ({ url } = await backend().methods.openBook({ bookId, shelfIds }));
+        } catch (e) {
+            // The book list stays, with one message.
+            console.warn("Could not open the book.", e);
+            showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
+            return;
+        }
+
+        setReader({ bookId, url: bloomPlayerUrl(url) });
+    };
 
     const openShelf = (shelf: Shelf) => {
         setShelfPath([...shelfPath.slice(0, openShelves.length), { id: shelf.id, parentScrollY: window.scrollY }]);
@@ -130,7 +135,7 @@ export const BookList: FunctionComponent = () => {
     const closeShelf = useCallback(() => {
         const shown = shelfPath[openShelves.length - 1];
         // The parent's rows must be in the page before it can scroll back to them.
-        flushSync(() => setShelfPath(shelfPath.slice(0, openShelves.length - 1)));
+        flushSync(() => setShelfPath(shelfPath.slice(0, Math.max(openShelves.length - 1, 0))));
         window.scrollTo({ top: shown?.parentScrollY ?? 0 });
     }, [shelfPath, openShelves.length]);
 
@@ -156,12 +161,16 @@ export const BookList: FunctionComponent = () => {
     });
 
     // An effect, because the book to reopen is known only to the backend, which learns as the app starts whether Android
-    // brought the app back after ending its process: the list asks once when it appears.
+    // brought the app back after ending its process: the list asks once when it appears. The book opens over the shelves
+    // that were open under it, so that Back shows them, as Android recreates the existing Bloom Reader's shelf screens.
     useMountEffect(() => {
         backend()
             .methods.takeBookToReopen()
-            .then(({ bookId }) => {
-                if (bookId) openBook(bookId);
+            .then(({ bookId, shelfIds }) => {
+                if (!bookId) return;
+                // The shelves' Back must be in place before the book's, which closes the book first.
+                flushSync(() => setShelfPath(shelfIds.map((id) => ({ id, parentScrollY: 0 }))));
+                openBook(bookId, shelfIds);
             })
             .catch(warn("Could not ask for the book to open again."));
     });
@@ -169,6 +178,12 @@ export const BookList: FunctionComponent = () => {
     const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
+    // A search for lost books may have given the app the Bloom folder, which ends "Check for Lost Books".
+    const [bloomFolderUnreadable, checkBloomFolder] = useOldBloomFolderUnreadable();
+    const lostBooksSearched = (result: LostBooks) => {
+        showLostBooks(result);
+        checkBloomFolder();
+    };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
     // Reader.
@@ -201,7 +216,9 @@ export const BookList: FunctionComponent = () => {
     // under it, and the selection before the shelf that it is on, whose parent Back then shows. The drawer and the
     // bundle being shared register themselves.
     useMountEffect(reportHandlesBack);
-    useBackHandler(currentShelf !== undefined, closeShelf);
+    // Active from when the path is set, before the collection has the shelves, so that a reopened book's Back, which
+    // registers later, closes the book before its shelf, however late the collection comes.
+    useBackHandler(shelfPath.length > 0, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
 
@@ -292,10 +309,12 @@ export const BookList: FunctionComponent = () => {
                     <AppBarWithDrawer
                         onOpenFile={openFileFromDevice}
                         onWifiBookReceived={announce}
-                        onLostBooks={showLostBooks}
+                        onLostBooks={lostBooksSearched}
                     />
                 )}
-                {/* As in the existing Bloom Reader, first in the list, and at the top level only. */}
+                {/* As in the existing Bloom Reader, which sorts these two rows by name before the books and shelves, at
+                    the top level only. */}
+                {!currentShelf && bloomFolderUnreadable && <LostBooksRow onLostBooks={lostBooksSearched} />}
                 {!currentShelf && <SdCardRow />}
                 {booksJsx}
                 <div
@@ -332,7 +351,7 @@ export const BookList: FunctionComponent = () => {
 
             {reader && <ReaderFrame key={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
-            <StartFolderRequest onLostBooks={showLostBooks} />
+            <StartFolderRequest onLostBooks={lostBooksSearched} />
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}
