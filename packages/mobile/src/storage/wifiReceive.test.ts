@@ -241,6 +241,16 @@ describe("a book that arrives", () => {
         expect(fake.device.sendRequest).toHaveBeenCalledOnce();
     });
 
+    test("is asked for when the phone's own copy is damaged", async () => {
+        const { fake, receiver } = setUp({ "The Moon": "v1" });
+        fake.device.versionOf = async () => {
+            throw new Error("not a zip");
+        };
+        receiver.start();
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
+        expect(fake.device.sendRequest).toHaveBeenCalledOnce();
+    });
+
     test("in place of a version found up to date makes that version one to ask for again", async () => {
         const books: Record<string, string | undefined> = { "The Moon": "v1" };
         const { fake, receiver } = setUp(books);

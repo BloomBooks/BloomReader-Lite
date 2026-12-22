@@ -25,7 +25,7 @@ export type WifiDevice = {
     stopListening: () => void;
     /** The path of the file in the books folder for a book of this title, if there is one. */
     bookFileFor: (title: string) => string | undefined;
-    /** The text of the `version.txt` entry in a book file, or undefined when it has none. */
+    /** The text of the `version.txt` entry in a book file, or undefined when it has none. Rejects for a damaged book. */
     versionOf: (bookPath: string) => Promise<string | undefined>;
     /**
      * Starts the HTTP server that takes the book: `receiving` when a book starts to arrive, then `received` with the URI
@@ -127,7 +127,8 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
         r.checking = true;
         try {
             const bookPath = d.bookFileFor(title);
-            const versionTxt = bookPath === undefined ? undefined : await d.versionOf(bookPath);
+            // A damaged book on the phone has no version to compare, so the one advertised takes its place.
+            const versionTxt = bookPath === undefined ? undefined : await d.versionOf(bookPath).catch(() => undefined);
             if (run !== r) return;
             if (versionTxt !== undefined && isSameBookVersion(versionTxt, version)) {
                 if (!r.announced.has(title)) report({ step: "alreadyHave", title });
