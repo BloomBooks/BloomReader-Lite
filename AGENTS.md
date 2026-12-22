@@ -7,8 +7,8 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Before you build or change anything that a user sees or that affects how books are stored, opened, downloaded or reported, read the matching section of `docs/android-reference/`. Start with `docs/android-reference/README.md`.
 - Copy values from there: sizes, colours, strings, URL parameters, message names. Do not choose your own.
 - When those documents do not answer the question, read the Android source. If it is not at `../BloomReader`, clone it there.
-- When you make this project differ from the Android app on purpose, record the difference and its reason under "Deliberate differences" in `docs/android-reference/README.md`.
-- When your change closes a gap, update the comparison tables in that README in the same change.
+- When you make this project differ from the Android app on purpose, record the difference and its reason under "Deliberate differences" in `docs/android-reference/README.md`, and add a row with the decision to `docs/android-reference/differences.md`.
+- When your change closes a gap, update the comparison tables in that README, and mark the row in `differences.md` Matched, in the same change.
 
 ## Running things
 
