@@ -159,10 +159,13 @@ export const WebviewHost: FunctionComponent = () => {
         };
     });
     // An effect, because the app's state is a system outside React. As in the existing Bloom Reader's onResume, the
-    // system bars are set again for the open book each time the app comes back to the front.
+    // system bars are set again for the open book each time the app comes back to the front. The book list hears of
+    // each change, so that the open book pauses as in the existing Bloom Reader's onPause, which Android calls also
+    // when the app is in split screen and another app's window, or a dialog over the app, takes the front.
     useMountEffect(() => {
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") readerScreen.appResumed();
+            sendEvent(transport, "appActive", { active: state === "active" });
         });
         return () => subscription.remove();
     });

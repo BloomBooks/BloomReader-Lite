@@ -529,6 +529,12 @@ export const contract = {
          * closes the book that it shows, if any.
          */
         closeBook: z.object({}),
+        /**
+         * The app came to the front (`active`) or left it, as the existing Bloom Reader's `onResume` and `onPause`
+         * report: also when another app's window in split screen, or a system dialog, takes the front. The open book
+         * pauses while the app is not active.
+         */
+        appActive: z.object({ active: z.boolean() }),
         /** A step in receiving books over WiFi (see `startWifiReceive`). */
         wifiProgress: wifiProgressSchema,
 

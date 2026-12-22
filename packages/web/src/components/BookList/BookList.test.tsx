@@ -485,6 +485,23 @@ describe("a book open in Bloom Player's frame", () => {
         ]);
     });
 
+    test("Bloom Player pauses while the app is not active though the page shows, as in split screen, and each change is posted once", async () => {
+        await openMoon();
+        let state: DocumentVisibilityState = "visible";
+        vi.spyOn(document, "visibilityState", "get").mockImplementation(() => state);
+        send("appActive", { active: false });
+        // Going Home then also hides the page, which changes nothing more.
+        state = "hidden";
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        state = "visible";
+        act(() => document.dispatchEvent(new Event("visibilitychange")));
+        send("appActive", { active: true });
+        expect(postedToBloomPlayer()).toEqual([
+            { messageType: "control", pause: true },
+            { messageType: "control", resume: true },
+        ]);
+    });
+
     test("what arrives while it is open waits until it closes", async () => {
         await openMoon();
         takeArrivals.mockClear().mockResolvedValue([{ outcome: "added", item: spider }]);

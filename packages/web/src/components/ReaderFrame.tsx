@@ -76,20 +76,30 @@ export const ReaderFrame: FunctionComponent<{
             }
         };
         window.addEventListener("message", receive);
-        // As in the existing Bloom Reader, Bloom Player pauses when the app goes to the background and resumes when it
-        // returns. The page is hidden then.
-        const visibilityChanged = () =>
+        // As in the existing Bloom Reader, Bloom Player pauses while the app is not in front and resumes when it
+        // returns: while the page is hidden, and while a backend says that the app is not active, which it can be with
+        // the page showing (split screen, a dialog over the app). Each change is posted once.
+        let appActive = true;
+        let paused = false;
+        const updatePaused = () => {
+            const pause = document.visibilityState === "hidden" || !appActive;
+            if (pause === paused) return;
+            paused = pause;
             postTo(
                 frameRef.current,
-                document.visibilityState === "hidden"
-                    ? { messageType: "control", pause: true }
-                    : { messageType: "control", resume: true }
+                pause ? { messageType: "control", pause: true } : { messageType: "control", resume: true }
             );
-        document.addEventListener("visibilitychange", visibilityChanged);
+        };
+        document.addEventListener("visibilitychange", updatePaused);
+        const stopActive = backend().on("appActive", ({ active }) => {
+            appActive = active;
+            updatePaused();
+        });
         const stopClosing = backend().on("closeBook", () => close());
         return () => {
             window.removeEventListener("message", receive);
-            document.removeEventListener("visibilitychange", visibilityChanged);
+            document.removeEventListener("visibilitychange", updatePaused);
+            stopActive();
             stopClosing();
         };
     }, [bookId]);
