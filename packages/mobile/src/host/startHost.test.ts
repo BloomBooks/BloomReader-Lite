@@ -55,7 +55,7 @@ vi.mock("expo-linking", () => ({
         return { remove: () => urlListeners.delete(listener) };
     },
 }));
-vi.mock("../api/api", () => ({ bridgeHandlers: () => ({}), bridgeEventHandlers: {} }));
+vi.mock("../api/api", () => ({ bridgeHandlers: () => ({ getBookCollection: () => ({ books: [], shelves: [] }) }), bridgeEventHandlers: {} }));
 vi.mock("../util/appOriginModule", () => ({
     onConsoleError: () => () => removed.push("console errors"),
 }));
@@ -126,9 +126,12 @@ test("a file that another app sends while the app runs brings the book list to t
     stop();
 });
 
-test("stopping takes away everything that starting set up, and stops the WiFi receiver", () => {
+test("stopping takes away everything that starting set up, and stops the WiFi receiver", async () => {
     const stop = startHost(host);
-    expect([collectionListeners.size, appStateListeners.size, urlListeners.size]).toEqual([1, 1, 1]);
+    const ask = () => transport.deliver(JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" }));
+    // While the host runs, the bridge's server answers the page.
+    ask();
+    await vi.waitFor(() => expect(sent("response")).toHaveLength(1));
 
     stop();
     expect([collectionListeners.size, appStateListeners.size, urlListeners.size]).toEqual([0, 0, 0]);
@@ -136,6 +139,7 @@ test("stopping takes away everything that starting set up, and stops the WiFi re
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
     // The bridge's server no longer answers the page.
     injectJavaScript.mockClear();
-    transport.deliver(JSON.stringify({ kind: "request", id: "1", method: "getBookCollection" }));
+    ask();
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(injectJavaScript).not.toHaveBeenCalled();
 });

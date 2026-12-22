@@ -17,13 +17,11 @@ type Entry = { layer: BackLayer; onBack: () => void };
 const entries: Entry[] = [];
 let stopListening: (() => void) | undefined;
 
-/**
- * Of the entries, given oldest first, the one that Back closes: the one in the highest layer, and of several in that
- * layer, such as a dialog over a dialog, the newest.
- */
-export function closedByBack<T extends { layer: BackLayer }>(active: readonly T[]): T | undefined {
-    let top: T | undefined;
-    for (const entry of active)
+// The entry that Back closes: the one in the highest layer, and of several in that layer, such as a dialog over a
+// dialog, the newest.
+function closedByBack(): Entry | undefined {
+    let top: Entry | undefined;
+    for (const entry of entries)
         if (!top || LAYERS.indexOf(entry.layer) >= LAYERS.indexOf(top.layer)) top = entry;
     return top;
 }
@@ -54,7 +52,7 @@ export function useBackHandler(layer: BackLayer, active: boolean, onBack: () => 
         const entry: Entry = { layer, onBack: () => handle() };
         entries.push(entry);
         if (entries.length === 1) {
-            stopListening = backend().on("backPressed", () => closedByBack(entries)?.onBack());
+            stopListening = backend().on("backPressed", () => closedByBack()?.onBack());
             report(true);
         }
         return () => {
