@@ -7,7 +7,7 @@ const { copies, failingCopies, importSampleBooks } = vi.hoisted(() => ({
     importSampleBooks: vi.fn(async () => {}),
 }));
 
-vi.mock("../storage/downloadBook", () => ({ emptyDownloadsFolder: () => {} }));
+vi.mock("../host/services", () => ({ downloads: { resume: async () => {} } }));
 vi.mock("../storage/SampleBooks", () => ({ importSampleBooks }));
 vi.mock("./oncePerAppVersion", () => ({
     oncePerAppVersion: (_key: string, task: () => Promise<void>) => task(),

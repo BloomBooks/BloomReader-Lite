@@ -13,8 +13,10 @@ import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
+import { Platform } from "react-native";
 import { addFile } from "./addToCollection";
-import { downloadBookFile } from "./downloadBook";
+import { backgroundDownloadFile, resumeBackgroundDownloads, ResumedDownload } from "./backgroundDownload";
+import { downloadBookFile, emptyDownloadsFolder } from "./downloadBook";
 
 /** Sends the contract's `downloadsChanged` event to the frontend. */
 export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged">) => void;
@@ -23,8 +25,19 @@ export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged
 export type DownloadDevice = {
     /** The path in the books folder of the file for a name from downloadFileName, with the extension given. */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
-    /** Downloads the file to the path given, as downloadBookFile does. */
-    download: typeof downloadBookFile;
+    /**
+     * Downloads the file to the path given, as downloadBookFile does. `sourcePage` is kept with a download that may
+     * outlive the app, for the analytics event that a later start sends.
+     */
+    download: (
+        url: string,
+        bookPath: string,
+        onProgress: Parameters<typeof downloadBookFile>[2],
+        onTaskCreated: Parameters<typeof downloadBookFile>[3],
+        sourcePage?: string
+    ) => Promise<boolean>;
+    /** The downloads that went on while the app was not running, found when it starts. */
+    resumable: () => Promise<ResumedDownload[]>;
     /** Puts the downloaded book or shelf into the collection, as addFile does. */
     add: (path: string) => Promise<{ item: BookOrShelf; meta?: BookMeta }>;
 };
@@ -34,7 +47,15 @@ const device: DownloadDevice = {
         ensureFolder(Locations.BooksFolder);
         return Path.join(Locations.BooksFolder, `${fileName}${extension}`);
     },
-    download: downloadBookFile,
+    // SPIKE (BL-17544): Android hands downloads to the DownloadManager, so they outlive the app.
+    download: Platform.OS === "android" ? backgroundDownloadFile : downloadBookFile,
+    resumable:
+        Platform.OS === "android"
+            ? resumeBackgroundDownloads
+            : async () => {
+                  emptyDownloadsFolder();
+                  return [];
+              },
     add: addFile,
 };
 
@@ -53,7 +74,7 @@ type Running = {
  */
 export function createDownloadService(
     emit: EmitDownloadsChanged,
-    { pathFor, download, add }: DownloadDevice = device
+    { pathFor, download, resumable, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
 
@@ -79,8 +100,27 @@ export function createDownloadService(
             return;
         }
         const filePath = pathFor(fileName, isShelfDownload(url) ? ".bloomshelf" : ".bloompub");
+        await follow(url, titleFromFileName(fileName), filePath, sourcePage, (onProgress, onTaskCreated) =>
+            download(url, filePath, onProgress, onTaskCreated, sourcePage)
+        );
+    }
+
+    /**
+     * Shows a download in the bar until it ends, then adds the book and sends it as added, or sends that it failed.
+     * `run` starts the download, or picks up one that a previous run of the app started.
+     */
+    async function follow(
+        url: string,
+        title: string,
+        filePath: string,
+        sourcePage: string | undefined,
+        run: (
+            onProgress: Parameters<DownloadDevice["download"]>[2],
+            onTaskCreated: Parameters<DownloadDevice["download"]>[3]
+        ) => Promise<boolean>
+    ): Promise<void> {
         const entry: Running = {
-            title: titleFromFileName(fileName),
+            title,
             progress: 0,
             cancelled: false,
         };
@@ -90,9 +130,7 @@ export function createDownloadService(
         let item: BookOrShelf | undefined;
         try {
             // Once the download ends, Cancel cannot stop this book: a finished one has its file in place.
-            const finished = await download(
-                url,
-                filePath,
+            const finished = await run(
                 ({ bytesWritten, totalBytes }) => {
                     // totalBytes is not positive until the server says how long the file is.
                     if (totalBytes <= 0) return;
@@ -124,6 +162,17 @@ export function createDownloadService(
         else emit({ downloads: downloads(), failed: true });
     }
 
+    /**
+     * Picks up the downloads that a previous run of the app started: the bar shows the ones still running, and one
+     * that ended while the app was not running is added, as in the existing Bloom Reader. Run once, when the app starts.
+     */
+    async function resume(): Promise<void> {
+        for (const found of await resumable()) {
+            const name = found.bookPath.substring(found.bookPath.lastIndexOf("/") + 1);
+            void follow(found.url, titleFromFileName(name.replace(/\.bloom(pub|shelf)$/, "")), found.bookPath, found.sourcePage, found.follow);
+        }
+    }
+
     /** Stops every download that is running. */
     function cancelAll(): void {
         for (const entry of running) {
@@ -132,7 +181,7 @@ export function createDownloadService(
         }
     }
 
-    return { start, cancelAll };
+    return { start, resume, cancelAll };
 }
 
 export type DownloadService = ReturnType<typeof createDownloadService>;

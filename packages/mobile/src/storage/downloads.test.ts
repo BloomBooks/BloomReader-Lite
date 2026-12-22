@@ -9,11 +9,14 @@ vi.mock("../models/BookCollection", () => ({
     importShelfToCollection: () => {},
 }));
 vi.mock("../util/FileUtil", () => ({}));
-vi.mock("./downloadBook", () => ({ downloadBookFile: () => {} }));
+vi.mock("./downloadBook", () => ({ downloadBookFile: () => {}, emptyDownloadsFolder: () => {} }));
+vi.mock("./backgroundDownload", () => ({ backgroundDownloadFile: () => {}, resumeBackgroundDownloads: () => {} }));
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("../analytics/analytics", () => ({ track }));
 
 import { downloadBook } from "../analytics/events";
+import type { ResumedDownload } from "./backgroundDownload";
 import {
     createDownloadService,
     DownloadDevice,
@@ -30,6 +33,8 @@ type FakeDownload = {
 };
 
 let running: FakeDownload[];
+/** The downloads that the fake device says a previous run of the app started. */
+let resumable: ResumedDownload[];
 let events: Parameters<EmitDownloadsChanged>[0][];
 let add: ReturnType<typeof vi.fn<DownloadDevice["add"]>>;
 let service: ReturnType<typeof createDownloadService>;
@@ -50,6 +55,7 @@ const meta = { title: "Spider", allTitles: {}, bloomdVersion: 1, bookInstanceId:
 
 beforeEach(() => {
     running = [];
+    resumable = [];
     events = [];
     track.mockClear();
     add = vi.fn(async (path: string) =>
@@ -60,8 +66,18 @@ beforeEach(() => {
     };
     service = createDownloadService(emit, {
         pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
-        download: (_url, bookPath, onProgress, onTaskCreated) =>
-            new Promise<boolean>((resolve, reject) => {
+        download: (_url, bookPath, onProgress, onTaskCreated) => fakeDownload(bookPath, onProgress, onTaskCreated),
+        resumable: async () => resumable,
+        add,
+    });
+});
+
+function fakeDownload(
+    bookPath: string,
+    onProgress: (progress: DownloadProgress) => void,
+    onTaskCreated: (task: Pick<DownloadTask, "cancel">) => void
+): Promise<boolean> {
+    return new Promise<boolean>((resolve, reject) => {
                 const download: FakeDownload = {
                     bookPath,
                     progress: (bytesWritten, totalBytes) =>
@@ -78,10 +94,8 @@ beforeEach(() => {
                     },
                 } as DownloadTask);
                 running.push(download);
-            }),
-        add,
-    });
-});
+            });
+}
 
 function shelf(shelfPath: string): Shelf {
     return {
@@ -211,4 +225,42 @@ test("a book whose download no page asked for sends Download Book without a page
     running[1].finish();
     await shelfDone;
     expect(track).toHaveBeenCalledOnce();
+});
+
+test("at start, a download that a previous run started shows in the bar, and is added and sends Download Book with its page when it ends", async () => {
+    const page = "https://alpha.bloomlibrary.org/app-hosted-v1/language:af/book/FONq0aa85h?lang=af";
+    resumable = [
+        {
+            url: "https://example.org/b/Spider+Book.bloompub",
+            bookPath: "file:///books/Spider+Book.bloompub",
+            sourcePage: page,
+            follow: (onProgress, onTaskCreated) =>
+                fakeDownload("file:///books/Spider+Book.bloompub", onProgress, onTaskCreated),
+        },
+    ];
+    await service.resume();
+    expect(events).toEqual([{ downloads: { titles: ["Spider Book"], progress: 0 } }]);
+
+    running[0].finish();
+    await settle();
+    await settle();
+    expect(add).toHaveBeenCalledWith("file:///books/Spider+Book.bloompub");
+    expect(track.mock.calls).toEqual([downloadBook(meta, page)]);
+    expect(events.at(-1)?.added).toBeDefined();
+});
+
+test("Cancel stops a download that a previous run started", async () => {
+    resumable = [
+        {
+            url: "https://example.org/b/Spider.bloompub",
+            bookPath: "file:///books/Spider.bloompub",
+            follow: (onProgress, onTaskCreated) => fakeDownload("file:///books/Spider.bloompub", onProgress, onTaskCreated),
+        },
+    ];
+    await service.resume();
+    service.cancelAll();
+    await settle();
+    expect(running[0].cancelled).toBe(true);
+    expect(add).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 } });
 });
