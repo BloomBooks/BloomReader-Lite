@@ -1,9 +1,9 @@
-import * as Updates from "expo-updates";
 import * as Linking from "expo-linking";
 import { FunctionComponent, useEffect, useMemo, useState } from "react";
 import { BackHandler, Button, StyleSheet, Text, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { nativeIntl } from "../l10n/nativeIntl";
+import { restartApp } from "../util/restartApp";
 import { haveCurrentWebView } from "../util/webViewVersion";
 
 // These screens show where the book list's WebView cannot: their text is drawn by React Native.
@@ -84,14 +84,9 @@ const NeedNewerWebView: FunctionComponent = () => {
             <View style={[styles.space, styles.centered]}>
                 <Button
                     title={intl.formatMessage({ id: "restart" })}
-                    // A new WebView is loaded only by a new process. Android stops the app when it updates the
-                    // WebView, so starting the app again is enough.
-                    onPress={() =>
-                        Updates.reloadAsync().catch((e) => {
-                            console.warn("Could not restart the app.", e);
-                            BackHandler.exitApp();
-                        })
-                    }
+                    // A new WebView is loaded only by a new process, so the app starts again in one, as the existing
+                    // Bloom Reader's Restart does.
+                    onPress={restartApp}
                 />
             </View>
         </View>

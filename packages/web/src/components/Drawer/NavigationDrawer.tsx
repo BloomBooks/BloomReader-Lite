@@ -123,15 +123,11 @@ export const NavigationDrawer: FunctionComponent<{
         lastWifiBook.current = undefined;
         if (book) onWifiBookReceived(book);
     }, [onWifiBookReceived]);
-    // Closes the dialog, and the alert before the folder picker opens the picker, however it is dismissed.
-    const dismissDialog = useCallback(() => {
-        closeDialog();
-        if (dialog?.kind === "folderAlert") dialog.pick();
-    }, [closeDialog, dialog]);
-
-    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first, and on the
-    // alert before the folder picker, opens the picker.
-    useBackHandler(open || dialog !== undefined, () => (dialog ? dismissDialog() : onClose()));
+    // While the drawer, or the dialog that one of its items opened, shows, Back closes the dialog first. The alert before
+    // the folder picker handles Back itself (see FolderAlert).
+    useBackHandler(open || (dialog !== undefined && dialog.kind !== "folderAlert"), () =>
+        dialog ? closeDialog() : onClose()
+    );
 
     // Searches the Bloom folder, or with `pickFolder` the folder that the user picks, for books to add.
     const importLostBooks = (pickFolder: boolean) =>
@@ -145,24 +141,26 @@ export const NavigationDrawer: FunctionComponent<{
     const warnCheckFailed = warn("Could not check the Bloom folder.");
 
     // As in the existing Bloom Reader's GetFromBloomFolder: with access to the Bloom folder, the app is ready; without,
-    // a folder that does not exist yet cannot be chosen; otherwise an alert says to choose it in the folder picker.
+    // a folder that does not exist yet cannot be chosen; otherwise, on Android 10 and earlier, the backend asks for the
+    // storage permission, and where it cannot or the user refuses, an alert says to choose the folder in the picker.
     const receiveOverUsb = () =>
         backend()
             .methods.getOldBloomFolder()
-            .then(({ exists, hasAccess }) => {
+            .then(async ({ exists, hasAccess }) => {
                 if (hasAccess) setDialog({ kind: "usbReady" });
                 else if (!exists) showProblem(intl.formatMessage({ id: "please_send_book" }));
+                else if ((await backend().methods.requestOldBloomFolderPermission()).granted) receiveFrom(false);
                 else
                     setDialog({
                         kind: "folderAlert",
                         message: intl.formatMessage({ id: "request_bloom_permission_usb" }),
-                        pick: receiveFromPickedFolder,
+                        pick: () => receiveFrom(true),
                     });
             })
             .catch(warnCheckFailed);
-    // As in the existing Bloom Reader, the app is ready once the user has picked a folder.
-    const receiveFromPickedFolder = () =>
-        importLostBooks(true)
+    // As in the existing Bloom Reader, the books in the folder are added, and the app is ready, once it may read it.
+    const receiveFrom = (pickFolder: boolean) =>
+        importLostBooks(pickFolder)
             .then((result) => {
                 if (result.outcome === "searched") setDialog({ kind: "usbReady" });
             })
@@ -341,7 +339,10 @@ export const NavigationDrawer: FunctionComponent<{
                 <FolderAlert
                     title={intl.formatMessage({ id: "select_bloom_directory" })}
                     message={dialog.message}
-                    onOk={dismissDialog}
+                    onOk={() => {
+                        closeDialog();
+                        dialog.pick();
+                    }}
                 />
             ) : (
                 dialog?.kind === "text" && (

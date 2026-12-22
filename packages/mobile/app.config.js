@@ -64,6 +64,7 @@ export default {
         // Adds the AppDelegate method with which iOS hands the app a download that ended while it was not running.
         "react-native-blob-util",
         "./plugins/withActivityRecreated",
+        "./plugins/withLegacyStorage",
         [
             "expo-splash-screen",
             {

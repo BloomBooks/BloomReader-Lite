@@ -15,7 +15,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 }));
 vi.mock("expo-constants", () => ({ default: constants }));
 
-import { oncePerAppVersion } from "./oncePerAppVersion";
+import { oncePerAppVersion, oncePerValue } from "./oncePerAppVersion";
 
 const task = vi.fn(async () => {});
 
@@ -54,5 +54,14 @@ test("a run of the same version runs the task again when what it made is gone", 
     await oncePerAppVersion("key", task, () => true);
     await oncePerAppVersion("key", task, () => true);
     await oncePerAppVersion("key", task, () => false);
+    expect(task).toHaveBeenCalledTimes(2);
+});
+
+test("a task tied to a value runs again only when the value changes, whatever the app's version", async () => {
+    await oncePerValue("key", "hash-1", task);
+    constants.expoConfig.version = "1.1";
+    await oncePerValue("key", "hash-1", task);
+    expect(task).toHaveBeenCalledOnce();
+    await oncePerValue("key", "hash-2", task);
     expect(task).toHaveBeenCalledTimes(2);
 });

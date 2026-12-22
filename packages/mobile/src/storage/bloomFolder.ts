@@ -1,0 +1,64 @@
+/**
+ * The folder "Bloom" at the root of the phone's shared storage, which the existing Bloom Reader used for its books and
+ * which Bloom Editor copies books into over USB, as Android's Storage Access Framework names it: the tree that the
+ * folder picker grants, and the document that the picker opens at, as the existing Bloom Reader's SAFUtilities names
+ * them.
+ */
+export const OLD_BLOOM_FOLDER_TREE = "content://com.android.externalstorage.documents/tree/primary%3ABloom";
+export const OLD_BLOOM_FOLDER_DOCUMENT = "content://com.android.externalstorage.documents/document/primary%3ABloom";
+
+/** What `createBloomFolder` needs from the device. Tests give it a fake. */
+export type BloomFolderDevice = {
+    /** Android's API level, or 0 on another system. */
+    apiLevel: number;
+    /** Whether the folder exists, which any app may see. */
+    exists(): boolean;
+    /** The folder's file:// URL, through which an app with the storage permission reads it. */
+    fileUrl(): string;
+    /** Whether the app holds READ_EXTERNAL_STORAGE and WRITE_EXTERNAL_STORAGE. */
+    hasStoragePermission(): Promise<boolean>;
+    /** Asks the user for both, and gives whether both were granted. */
+    requestStoragePermission(): Promise<boolean>;
+    /** Whether the app may read a tree that the folder picker granted. */
+    canReadTree(treeUri: string): boolean;
+    /** Makes the folder, if it is not there. */
+    create(fileUrl: string): void;
+};
+
+// Android 10. Android 11 grants no new storage permission, but keeps the one that a phone upgraded from 10 holds.
+const LAST_TO_GRANT = 29;
+const LAST_TO_KEEP = 30;
+
+/**
+ * How the app reads the `Bloom` folder, as the existing Bloom Reader decides it (BaseActivity.haveLegacyStoragePermission
+ * and osAllowsGeneralStorageAccess): with the storage permission, which Android 10 and earlier grant and which a phone
+ * upgraded to Android 11 keeps, it reads the folder directly; otherwise only through the tree that the user chose in
+ * the folder picker.
+ */
+export function createBloomFolder(d: BloomFolderDevice) {
+    const holdsStoragePermission = async () =>
+        d.apiLevel > 0 && d.apiLevel <= LAST_TO_KEEP && (await d.hasStoragePermission());
+    return {
+        exists: (): boolean => d.exists(),
+
+        /** The URI through which the app may read the folder, or undefined when it may not. */
+        async readableUri(): Promise<string | undefined> {
+            if (await holdsStoragePermission()) return d.fileUrl();
+            return d.canReadTree(OLD_BLOOM_FOLDER_TREE) ? OLD_BLOOM_FOLDER_TREE : undefined;
+        },
+
+        /**
+         * On Android 10 and earlier, asks for the storage permission, as the existing Bloom Reader asks before it
+         * falls back to the folder picker, and once it is granted makes the folder, which older versions of Bloom
+         * Editor expect. Gives whether the app may now read the folder; false where Android grants no such permission.
+         */
+        async requestPermission(): Promise<boolean> {
+            if (d.apiLevel <= 0 || d.apiLevel > LAST_TO_GRANT) return false;
+            if (!(await d.requestStoragePermission())) return false;
+            d.create(d.fileUrl());
+            return true;
+        },
+    };
+}
+
+export type BloomFolder = ReturnType<typeof createBloomFolder>;

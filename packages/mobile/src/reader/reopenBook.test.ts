@@ -1,7 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { createBookReopener, OPEN_BOOK_KEY } from "./reopenBook";
 
-function fakeDevice(recreated: boolean, stored: Map<string, string> = new Map()) {
+const MOON = { path: "/books/Moon.bloompub", shelfIds: ["animals", "cats"] };
+
+function fakeDevice(recreated: boolean, stored: Map<string, string> = new Map(), files = [MOON.path]) {
     return {
         stored,
         storage: {
@@ -10,29 +12,37 @@ function fakeDevice(recreated: boolean, stored: Map<string, string> = new Map())
             removeItem: async (key: string) => void stored.delete(key),
         },
         activityRecreated: () => recreated,
+        exists: (path: string) => files.includes(path),
     };
 }
 
-test("a recreated activity gets back the book that was open when the process ended, once", async () => {
+test("a recreated activity gets back the book that was open when the process ended, with its shelves, once", async () => {
     const before = fakeDevice(false);
-    await createBookReopener(before).opened("/books/Moon.bloompub");
+    await createBookReopener(before).opened(MOON);
 
     const after = createBookReopener(fakeDevice(true, before.stored));
-    expect(await after.take()).toBe("/books/Moon.bloompub");
+    expect(await after.take()).toEqual(MOON);
     expect(before.stored.has(OPEN_BOOK_KEY)).toBe(false);
     expect(await after.take()).toBeUndefined();
 });
 
 test("a fresh start opens no book, and forgets the one that was open", async () => {
-    const device = fakeDevice(false, new Map([[OPEN_BOOK_KEY, "/books/Moon.bloompub"]]));
-    expect(await createBookReopener(device).take()).toBeUndefined();
-    expect(device.stored.has(OPEN_BOOK_KEY)).toBe(false);
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    expect(await createBookReopener(before).take()).toBeUndefined();
+    expect(before.stored.has(OPEN_BOOK_KEY)).toBe(false);
+});
+
+test("a book whose file is gone is not opened again", async () => {
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    expect(await createBookReopener(fakeDevice(true, before.stored, [])).take()).toBeUndefined();
 });
 
 test("a book that was closed before the process ended is not opened again", async () => {
     const device = fakeDevice(true);
     const reopener = createBookReopener(device);
-    await reopener.opened("/books/Moon.bloompub");
+    await reopener.opened(MOON);
     await reopener.closed();
     expect(await createBookReopener(device).take()).toBeUndefined();
 });
@@ -40,6 +50,22 @@ test("a book that was closed before the process ended is not opened again", asyn
 test("a second take in the same run opens nothing, though a book has opened since", async () => {
     const reopener = createBookReopener(fakeDevice(true));
     expect(await reopener.take()).toBeUndefined();
-    await reopener.opened("/books/Moon.bloompub");
+    await reopener.opened(MOON);
+    expect(await reopener.take()).toBeUndefined();
+});
+
+test("after the page process ends, the new page gets the book that was open, once, also on a fresh start", async () => {
+    const reopener = createBookReopener(fakeDevice(false));
+    expect(await reopener.take()).toBeUndefined();
+    await reopener.opened(MOON);
+    reopener.pageEnded();
+    expect(await reopener.take()).toEqual(MOON);
+    expect(await reopener.take()).toBeUndefined();
+});
+
+test("after the page process ends with no book open, the new page opens none", async () => {
+    const reopener = createBookReopener(fakeDevice(false));
+    await reopener.take();
+    reopener.pageEnded();
     expect(await reopener.take()).toBeUndefined();
 });

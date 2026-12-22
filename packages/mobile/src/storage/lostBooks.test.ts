@@ -12,19 +12,22 @@ vi.mock("../util/ErrorLog", () => ({
 vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: (uri: string) => uri }));
 vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///books" } }));
 
-const { createLostBooksFinder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./lostBooks");
+const { createLostBooksFinder } = await import("./lostBooks");
+const { OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./bloomFolder");
 type LostBooksDevice = import("./lostBooks").LostBooksDevice;
 type Imported = import("./openFiles").Imported;
 
 const PICKED = "content://docs/tree/sdcard%3ABooks";
+// The Bloom folder as an app with the storage permission reads it.
+const BLOOM_FILES = "file:///storage/emulated/0/Bloom";
 
 /** A fake device: folders by URI, each with its files (name and time) and subfolders. */
 function fakeDevice() {
     const folders = new Map<string, { files: [string, number][]; folders: string[] }>();
-    const stored = new Map<string, string>();
     const state = {
         exists: true,
         canRead: false,
+        storagePermission: false,
         picked: PICKED as string | undefined,
         local: new Map<string, number>(),
         unreadable: new Set<string>(),
@@ -47,8 +50,11 @@ function fakeDevice() {
         return state.picked;
     });
     const device: LostBooksDevice = {
-        oldBloomFolderExists: () => state.exists,
-        canReadOldBloomFolder: () => state.canRead,
+        bloomFolder: {
+            exists: () => state.exists,
+            readableUri: async () =>
+                state.storagePermission ? BLOOM_FILES : state.canRead ? OLD_BLOOM_FOLDER_TREE : undefined,
+        },
         pickFolder,
         list: (uri) => {
             const folder = folders.get(uri);
@@ -62,12 +68,8 @@ function fakeDevice() {
         importFile,
         deletesFromBloomFolder: () => state.releaseBuild,
         deleteFile,
-        getItem: async (key) => stored.get(key) ?? null,
-        setItem: async (key, value) => {
-            stored.set(key, value);
-        },
     };
-    return { device, folders, stored, state, importFile, pickFolder, deleteFile };
+    return { device, folders, state, importFile, pickFolder, deleteFile };
 }
 
 let fake: ReturnType<typeof fakeDevice>;
@@ -235,6 +237,15 @@ describe("deleting what was added from the Bloom folder", () => {
         ]);
     });
 
+    test("with the storage permission, it reads the Bloom folder directly, and a release build deletes what it adds from there", async () => {
+        fake.state.canRead = false;
+        fake.state.storagePermission = true;
+        fake.state.releaseBuild = true;
+        fake.folders.set(BLOOM_FILES, { files: [["A.bloompub", 100]], folders: [] });
+        expect(await finder.importArrived()).toEqual({ id: "A.bloompub", title: "A.bloompub" });
+        expect(fake.deleteFile.mock.calls.map(([uri]) => uri)).toEqual([`${BLOOM_FILES}/A.bloompub`]);
+    });
+
     test("a release build deletes nothing from a folder that the user picks other than the Bloom folder", async () => {
         fake.state.releaseBuild = true;
         fake.folders.set(PICKED, { files: [["A.bloompub", 100]], folders: [] });
@@ -252,31 +263,20 @@ describe("deleting what was added from the Bloom folder", () => {
     });
 });
 
-describe("what is offered on first run", () => {
-    test("the first run offers the Bloom folder when it exists and the app may not read it", async () => {
-        expect(await finder.takeFirstRunOffer()).toBe(true);
-    });
-
-    test("a later run offers nothing", async () => {
-        await finder.takeFirstRunOffer();
-        expect(await finder.takeFirstRunOffer()).toBe(false);
-    });
-
-    test("the first run offers nothing when there is no Bloom folder", async () => {
-        fake.state.exists = false;
-        expect(await finder.takeFirstRunOffer()).toBe(false);
-    });
-
-    test("the first run offers nothing when the app may read the Bloom folder already", async () => {
-        fake.state.canRead = true;
-        expect(await finder.takeFirstRunOffer()).toBe(false);
-    });
-
-    test("getOldBloomFolder says whether the folder exists and whether the app may read it", async () => {
+describe("the Bloom folder", () => {
+    test("getOldBloomFolder says whether the folder exists and whether the app may read it, through the folder picker or the storage permission", async () => {
         expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: false });
         fake.state.picked = OLD_BLOOM_FOLDER_TREE;
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [], folders: [] });
         await finder.importLostBooks({ pickFolder: true });
         expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true });
+        fake.state.canRead = false;
+        fake.state.storagePermission = true;
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true });
+    });
+
+    test("without access, a search of the Bloom folder is refused and nothing arrives from it", async () => {
+        await expect(finder.importLostBooks({ pickFolder: false })).rejects.toThrow("may not read");
+        expect(await finder.importArrived()).toBeUndefined();
     });
 });

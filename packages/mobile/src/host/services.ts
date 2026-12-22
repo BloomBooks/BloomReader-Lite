@@ -5,8 +5,11 @@ import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";
 import { createBookReopener } from "../reader/reopenBook";
+import { File } from "expo-file-system";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { createDownloadService } from "../storage/downloads";
+import { createBloomFolder } from "../storage/bloomFolder";
+import { bloomFolderDevice } from "../storage/bloomFolderDevice";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
 import { createFileOpener } from "../storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "../storage/wifiReceive";
@@ -34,7 +37,10 @@ export const wifiReceiver = createWifiReceiver(wifiDevice(fileOpener.importFile)
 );
 
 /** Finds the books in the existing Bloom Reader's `Bloom` folder and in a folder that the user picks. */
-export const lostBooks = createLostBooksFinder(lostBooksDevice(fileOpener.importFile));
+/** The `Bloom` folder at the root of the phone's shared storage, and how the app may read it. */
+export const bloomFolder = createBloomFolder(bloomFolderDevice);
+
+export const lostBooks = createLostBooksFinder(lostBooksDevice(bloomFolder, fileOpener.importFile));
 
 /** The files that arrived without the book list asking, until it takes them. */
 export const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
@@ -51,10 +57,11 @@ export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, 
  */
 export const reader = { open: false };
 
-/** Brings back the book that was open when Android ended the app's process in the background. */
+/** Brings back the book that was open when Android ended the app's process, or the WebView's page process. */
 export const bookReopener = createBookReopener({
     storage: AsyncStorage,
     activityRecreated: () => bloomReaderAndroid?.activityRecreated() ?? false,
+    exists: (path) => new File(path).exists,
 });
 
 /** How the screen behaves while a book is open: its orientation and system bars. */

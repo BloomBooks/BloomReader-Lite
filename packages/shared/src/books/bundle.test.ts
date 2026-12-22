@@ -105,7 +105,7 @@ describe("unpackBundle", () => {
         const bundle = fixture("gnu-long-names.bloombundle");
         const files = new Map<string, boolean>();
         const removed: string[] = [];
-        let unpacked: string[] = [];
+        const whole: string[] = [];
         const truncated = bundle.subarray(0, bundle.length - 30000);
         await expect(
             unpackBundle(
@@ -123,42 +123,65 @@ describe("unpackBundle", () => {
                         },
                     };
                 },
-                (names) => {
-                    unpacked = names;
+                (name) => {
+                    whole.push(name);
                 }
             )
         ).rejects.toThrow("middle of an entry");
         expect(files.get("Big.bloompub")).toBe(true);
-        // Only the file cut off is removed, after it is closed, so that it takes no space from the files before it.
+        // Only the file cut off is removed, after it is closed.
         expect(removed).toEqual(["Big.bloompub"]);
         // Each whole file is reported as it is written, and the one cut off is not.
-        expect(unpacked).not.toContain("Big.bloompub");
-        expect(unpacked).toContain("First Book.bloompub");
+        expect(whole).toEqual(["First Book.bloompub", LONG_NAME, "animals.bloomshelf"]);
     });
 
-    test("drops the name of a file cut off when an earlier entry of that name was whole, since its file is gone", async () => {
+    test("hands over each whole file before it writes the next, and waits for the caller to finish with it", async () => {
         const bundle = new Uint8Array([
             ...tarEntry("A.bloompub", "first a"),
             ...tarEntry("B.bloompub", "b"),
             // Says it holds 2000 bytes, but the archive ends after 10.
             ...tarEntry("A.bloompub", "x".repeat(2000)).subarray(0, 512 + 10),
         ]);
-        const files = new Set<string>();
-        let unpacked: string[] = [];
+        const events: string[] = [];
         await expect(
             unpackBundle(
                 reader(bundle),
                 (name) => {
-                    files.add(name);
-                    return { write: async () => {}, close: () => {}, remove: () => void files.delete(name) };
+                    events.push(`create ${name}`);
+                    return { write: async () => {}, close: () => {}, remove: () => void events.push(`remove ${name}`) };
                 },
-                (names) => {
-                    unpacked = names;
+                async (name) => {
+                    await new Promise((resolve) => setTimeout(resolve, 1));
+                    events.push(`whole ${name}`);
                 }
             )
         ).rejects.toThrow("middle of an entry");
-        expect(unpacked).toEqual(["B.bloompub"]);
-        expect([...files]).toEqual(["B.bloompub"]);
+        expect(events).toEqual([
+            "create A.bloompub",
+            "whole A.bloompub",
+            "create B.bloompub",
+            "whole B.bloompub",
+            "create A.bloompub",
+            "remove A.bloompub",
+        ]);
+    });
+
+    test("stops at a whole file that the caller fails to deal with", async () => {
+        const bundle = new Uint8Array([...tarEntry("A.bloompub", "a"), ...tarEntry("B.bloompub", "b")]);
+        const created: string[] = [];
+        await expect(
+            unpackBundle(
+                reader(bundle),
+                (name) => {
+                    created.push(name);
+                    return { write: async () => {}, close: () => {}, remove: () => {} };
+                },
+                () => {
+                    throw new Error("No space left on device");
+                }
+            )
+        ).rejects.toThrow("No space left");
+        expect(created).toEqual(["A.bloompub"]);
     });
 
     test.each(["L", "x"])(

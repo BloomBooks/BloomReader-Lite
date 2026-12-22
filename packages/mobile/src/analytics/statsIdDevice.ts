@@ -1,8 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { showMessage } from "../host/services";
-import { OLD_BLOOM_FOLDER_TREE } from "../storage/lostBooks";
+import { bloomFolder, showMessage } from "../host/services";
+import { OLD_BLOOM_FOLDER_TREE } from "../storage/bloomFolder";
 import { File } from "expo-file-system";
-import { canReadTree } from "../storage/safFolders";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { identify } from "./analytics";
 import { DEVICE_ID_FILE, StatsIdDevice } from "./statsId";
@@ -13,15 +12,19 @@ import { DEVICE_ID_FILE, StatsIdDevice } from "./statsId";
  */
 const DEVICE_ID_DOCUMENT = `${OLD_BLOOM_FOLDER_TREE}/document/${encodeURIComponent(`primary:Bloom/${DEVICE_ID_FILE}`)}`;
 
-/** The Stats ID's device on Android: AsyncStorage, the `Bloom` folder through the Storage Access Framework, the book list's messages. */
+/**
+ * The Stats ID's device on Android: AsyncStorage, the `Bloom` folder, read directly with the storage permission or
+ * through the Storage Access Framework, and the book list's messages.
+ */
 export function statsIdDevice(): StatsIdDevice {
     return {
         storage: AsyncStorage,
-        canReadBloomFolder: () => canReadTree(OLD_BLOOM_FOLDER_TREE),
+        canReadBloomFolder: async () => (await bloomFolder.readableUri()) !== undefined,
         deviceIdFileVisible: () => bloomReaderAndroid?.oldBloomFolderFileExists(DEVICE_ID_FILE) ?? false,
         readDeviceIdFile: async () => {
-            if (!canReadTree(OLD_BLOOM_FOLDER_TREE)) return undefined;
-            const file = new File(DEVICE_ID_DOCUMENT);
+            const folder = await bloomFolder.readableUri();
+            if (!folder) return undefined;
+            const file = new File(folder === OLD_BLOOM_FOLDER_TREE ? DEVICE_ID_DOCUMENT : `${folder}/${DEVICE_ID_FILE}`);
             return file.exists ? await file.text() : undefined;
         },
         showToast: showMessage,

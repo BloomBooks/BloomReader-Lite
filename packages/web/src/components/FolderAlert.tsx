@@ -5,19 +5,17 @@ import { UseThisFolderPicture } from "./UseThisFolderPicture";
 
 /**
  * The existing Bloom Reader's alert before the system's folder picker: a message that says which folder to choose, with
- * the USE THIS FOLDER picture below it. OK opens the picker. Without `onCancel`, closing the alert in any way, Android's
- * Back included, counts as OK, as the existing Bloom Reader's "Select Bloom directory" opens the picker however it is
- * closed; with it, the alert has Cancel, and Back cancels.
+ * the USE THIS FOLDER picture below it. Closing the alert in any way, Android's Back included, counts as OK, which opens
+ * the picker, as the existing Bloom Reader's "Select Bloom directory" opens the picker however it is closed.
  */
 export const FolderAlert: FunctionComponent<{
     title: string;
     message: string;
     onOk: () => void;
-    onCancel?: () => void;
-}> = ({ title, message, onOk, onCancel }) => {
-    useBackHandler(true, onCancel ?? onOk);
+}> = ({ title, message, onOk }) => {
+    useBackHandler(true, onOk);
     return (
-        <MessageDialog title={title} message={message} onOk={onOk} onCancel={onCancel}>
+        <MessageDialog title={title} message={message} onOk={onOk}>
             <UseThisFolderPicture />
         </MessageDialog>
     );

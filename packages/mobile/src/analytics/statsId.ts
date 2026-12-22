@@ -6,8 +6,8 @@ export type StatsId = { project: string; device: string };
 /** What the Stats ID needs from the device. Tests give it a fake. */
 export type StatsIdDevice = {
     storage: KeyValueStorage;
-    /** Whether the app may read the `Bloom` folder, because the user chose it in the folder picker. */
-    canReadBloomFolder: () => boolean;
+    /** Whether the app may read the `Bloom` folder, with the storage permission or because the user chose it in the folder picker. */
+    canReadBloomFolder: () => Promise<boolean>;
     /**
      * Whether `deviceId.json` can be seen in the `Bloom` folder without permission to read the folder, as the existing
      * Bloom Reader looks for it.
@@ -107,7 +107,7 @@ export function createStatsId(d: StatsIdDevice) {
          * Whether the book list asks, as it starts, for the `Bloom` folder, to read `deviceId.json`: when the app may
          * not read the folder and the file is there, as the existing Bloom Reader asks at each start.
          */
-        needsBloomFolder: (): boolean => !d.canReadBloomFolder() && d.deviceIdFileVisible(),
+        needsBloomFolder: async (): Promise<boolean> => d.deviceIdFileVisible() && !(await d.canReadBloomFolder()),
     };
 }
 

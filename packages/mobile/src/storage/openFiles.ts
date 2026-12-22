@@ -29,10 +29,10 @@ export type ImportDevice = {
     /** Copies the file at a URI to a path. */
     copy: (uri: string, toPath: string) => Promise<void>;
     /**
-     * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and tells `onUnpacked`
-     * the names of the whole files each time they change.
+     * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and hands `onWhole` the
+     * name of each whole file before it unpacks the next.
      */
-    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (names: string[]) => void) => Promise<unknown>;
+    unpackBundle: (bundlePath: string, folder: string, onWhole: (name: string) => Promise<void>) => Promise<unknown>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
      * undefined when it has none. It may use a new folder in `folder`, and deletes it.
@@ -74,7 +74,7 @@ const device: ImportDevice = {
     },
     bookIdOf: (path, folder) => bookInstanceIdOf(path, Path.join(folder, "id/")),
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
-    unpackBundle: async (bundlePath, folder, onUnpacked) => {
+    unpackBundle: async (bundlePath, folder, onWhole) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
         try {
             await unpackBundle(
@@ -90,7 +90,7 @@ const device: ImportDevice = {
                         remove: () => safeUnlink(path),
                     };
                 },
-                onUnpacked
+                onWhole
             );
         } finally {
             bundle.close();
@@ -126,8 +126,9 @@ function isOutOfSpace(error: unknown): boolean {
  * shelves are all added. A single book or shelf is checked before it is moved into the books folder, so one that
  * cannot be read leaves nothing behind and no copy replaced. As in the existing Bloom Reader, a bundle's book or shelf
  * that cannot be read is put in the books folder with `-BAD` after its name, where the book list does not show it, and
- * a bundle that fails partway, such as on a device that fills up, keeps the items unpacked before it failed. The name
- * of the file chooses what to do with it (see openedFileKind).
+ * a bundle that fails partway, such as on a device that fills up, keeps the items unpacked before it failed. Each item
+ * of a bundle is checked and added before the next is unpacked. The name of the file chooses what to do with it (see
+ * openedFileKind).
  *
  * Two more rules of the existing Bloom Reader apply to a single book or shelf, not to a bundle's. A copy in the books
  * folder that is newer than the file sent stays, and the file is not copied. And a book named as a browser names a
@@ -157,32 +158,26 @@ export function createFileOpener(d: ImportDevice = device) {
         }
     }
 
-    // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener). Its items are not highlighted.
+    // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener), each before the next is unpacked.
+    // A failure, as on a device that fills up, ends the bundle there, and the user still hears of the items renamed
+    // before it. Its items are not highlighted.
     async function importBundle(bundlePath: string, folder: string, fileName: string): Promise<Imported> {
-        let names: string[] = [];
+        let count = 0;
+        const renamed: string[] = [];
         let failure: unknown;
         try {
-            await d.unpackBundle(bundlePath, folder, (whole) => {
-                names = whole;
-            });
-            if (names.length === 0) failure = new Error("The bundle holds no books or shelves.");
-        } catch (e) {
-            failure = e;
-        }
-        const renamed: string[] = [];
-        // Each item is checked, then moved into the books folder. A failure to move or add one, as on a device that
-        // fills up, ends the bundle there, and the user still hears of the items renamed before it.
-        try {
-            for (const name of names) {
+            await d.unpackBundle(bundlePath, folder, async (name) => {
+                count++;
                 const path = fileIn(folder, name);
                 const saveAs = savedFileName(name);
                 if (await readable(name, path, folder, fileName)) {
                     await d.add(await d.moveToBooksFolder(path, saveAs));
-                    continue;
+                    return;
                 }
                 await d.moveToBooksFolder(path, `${saveAs}-BAD`);
                 renamed.push(`${saveAs}-BAD`);
-            }
+            });
+            if (count === 0) failure = new Error("The bundle holds no books or shelves.");
         } catch (e) {
             failure = e;
         }

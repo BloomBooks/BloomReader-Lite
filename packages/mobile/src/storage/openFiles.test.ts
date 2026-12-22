@@ -68,7 +68,7 @@ function fakeDevice() {
             if (!file) throw new Error("The other app took the file back.");
             files.set(toPath, file.content);
         },
-        unpackBundle: (bundlePath: string, folder: string, onUnpacked: (names: string[]) => void) => {
+        unpackBundle: (bundlePath: string, folder: string, onWhole: (name: string) => Promise<void>) => {
             const bundle = files.get(bundlePath)!;
             let offset = 0;
             return unpackBundle(
@@ -88,7 +88,7 @@ function fakeDevice() {
                         },
                     };
                 },
-                onUnpacked
+                onWhole
             );
         },
         checkBook: vi.fn(async (path: string) => {
@@ -363,11 +363,11 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
-    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader, and checks them without the part of the book it was unpacking", async () => {
-        // On a full device, checking a book needs the space that the part of the book cut off would take.
-        const partLeft = () => [...fake.files.keys()].some((path) => path.startsWith("file:///cache/") && path.endsWith("/Big.bloompub"));
-        fake.device.checkBook.mockImplementation(async () => {
-            expect(partLeft()).toBe(false);
+    test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader, each checked and added before the next is unpacked", async () => {
+        const unpacked = () => [...fake.files.keys()].filter((path) => path.startsWith("file:///cache/") && !path.endsWith(".bloombundle"));
+        fake.device.checkBook.mockImplementation(async (path: string) => {
+            // Only the book being checked is in the import's folder.
+            expect(unpacked()).toEqual([path]);
             return undefined;
         });
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle.subarray(0, gnuBundle.length - 200000));
@@ -393,17 +393,19 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
-    test("whose book cut off repeats an earlier book's name adds the other books, since the earlier copy is gone", async () => {
-        fake.device.unpackBundle = async (_bundle, folder, onUnpacked) => {
+    test("whose book cut off repeats an earlier book's name keeps the earlier book, which was added before", async () => {
+        fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
+            fake.files.set(`${folder}/A.bloompub`, bytes("first a"));
+            await onWhole("A.bloompub");
             fake.files.set(`${folder}/B.bloompub`, bytes("b"));
-            onUnpacked(["A.bloompub"]);
-            onUnpacked(["A.bloompub", "B.bloompub"]);
-            onUnpacked(["B.bloompub"]);
+            await onWhole("B.bloompub");
+            // The second A is cut off, and unpackBundle removes what it wrote of it.
             throw new Error("The bundle ends in the middle of an entry.");
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toMatchObject({ outcome: "failed", problem: "unreadableBundle" });
-        expect(fake.booksFolder()).toEqual(["B.bloompub"]);
+        expect(fake.booksFolder()).toEqual(["A.bloompub", "B.bloompub"]);
+        expect(fake.text("A.bloompub")).toBe("first a");
         expect(fake.leftovers()).toEqual([]);
     });
 
