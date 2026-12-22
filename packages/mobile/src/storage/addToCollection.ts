@@ -1,7 +1,7 @@
-import type { BookMeta } from "@shared/books/bookMeta";
-import { openedFileKind } from "@shared/books/openedFiles";
-import { bookForFrontend, shelfForFrontend } from "@shared/books/storedCollection";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
+import { openedFileKind } from "bloom-reader-shared/books/openedFiles";
+import { bookForFrontend, shelfForFrontend } from "bloom-reader-shared/books/storedCollection";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { bookIdFor } from "../api/bookIds";
 import {
     importBookToCollection,

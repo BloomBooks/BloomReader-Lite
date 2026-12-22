@@ -1,5 +1,5 @@
-import type { FrontendEventHandlers, Handlers } from "@shared/bridge/contract";
-import type { StoredCollection } from "@shared/books/storedCollection";
+import type { FrontendEventHandlers, Handlers } from "bloom-reader-shared/bridge/contract";
+import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
 import { sendAllEvents } from "../analytics/analytics";
 import {
     checkLocationAnalytics,

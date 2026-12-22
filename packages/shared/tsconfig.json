@@ -5,9 +5,7 @@
         "moduleResolution": "bundler",
         "lib": ["DOM", "ESNext"], // Try to match the value in expo/tsconfig.base
         "strict": true,
-        "declaration": true,
-        "outDir": "dist",
-        "rootDir": "src"
+        "noEmit": true // The other packages compile the source themselves (see "exports" in package.json).
     },
     "include": ["src/**/*"],
     "exclude": ["node_modules", "src/**/*.test.ts"]

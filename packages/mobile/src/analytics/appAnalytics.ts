@@ -16,7 +16,7 @@ import {
     installAttributed,
     lifecycleEvent,
 } from "./events";
-import { createReadingReport } from "@shared/analytics/readingReport";
+import { createReadingReport } from "bloom-reader-shared/analytics/readingReport";
 import { createLocationAnalytics, LocationAnalytics } from "./location";
 import { locationDevice } from "./locationDevice";
 import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";

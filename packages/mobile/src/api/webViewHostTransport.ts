@@ -1,5 +1,5 @@
-import { Listeners, Transport } from "@shared/bridge/transport";
-import { webViewDeliveryScript } from "@shared/bridge/webView";
+import { Listeners, Transport } from "bloom-reader-shared/bridge/transport";
+import { webViewDeliveryScript } from "bloom-reader-shared/bridge/webView";
 
 type ScriptRunner = { injectJavaScript(script: string): void };
 

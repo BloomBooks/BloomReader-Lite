@@ -1,8 +1,8 @@
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
-import type { StatsId } from "bloom-reader-shared/dist/bridge/contract";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import type { StatsId } from "bloom-reader-shared/bridge/contract";
+import { Color } from "bloom-reader-shared/constants/Color";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useRef, useState } from "react";
 import { backend } from "../../api/backend";
 import { warn } from "../../api/warn";

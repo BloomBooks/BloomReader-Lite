@@ -9,7 +9,7 @@ import {
     displayName,
     isShelf,
     shelfName,
-} from "bloom-reader-shared/dist/models/BookOrShelf";
+} from "bloom-reader-shared/models/BookOrShelf";
 import { FormattedMessage } from "react-intl";
 
 /**

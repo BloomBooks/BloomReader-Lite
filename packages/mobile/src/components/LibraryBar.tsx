@@ -1,5 +1,5 @@
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import { Color } from "@shared/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { ComponentProps, FunctionComponent } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 

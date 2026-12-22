@@ -1,8 +1,8 @@
 import vm from "node:vm";
-import type { StoredCollection } from "@shared/books/storedCollection";
-import { createClient } from "@shared/bridge/client";
-import { createServer, sendEvent } from "@shared/bridge/server";
-import { createWebViewPageTransport } from "@shared/bridge/webView";
+import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
+import { createClient } from "bloom-reader-shared/bridge/client";
+import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
+import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 

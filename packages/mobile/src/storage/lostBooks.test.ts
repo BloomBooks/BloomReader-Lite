@@ -1,4 +1,4 @@
-import type { Book } from "@shared/models/BookOrShelf";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));

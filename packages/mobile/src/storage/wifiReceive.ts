@@ -3,9 +3,9 @@ import {
     isSameBookVersion,
     parseAdvertisement,
     protocolProblem,
-} from "@shared/books/wifiTransfer";
-import type { FileImport, WifiProgress } from "@shared/bridge/contract";
-import { describeError } from "@shared/bridge/envelope";
+} from "bloom-reader-shared/books/wifiTransfer";
+import type { FileImport, WifiProgress } from "bloom-reader-shared/bridge/contract";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
 import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";

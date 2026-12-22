@@ -1,9 +1,9 @@
-import { BridgeClient, createClient } from "bloom-reader-shared/dist/bridge/client";
+import { BridgeClient, createClient } from "bloom-reader-shared/bridge/client";
 import {
     createInProcessTransportPair,
     Transport,
-} from "bloom-reader-shared/dist/bridge/transport";
-import { createWebViewPageTransport } from "bloom-reader-shared/dist/bridge/webView";
+} from "bloom-reader-shared/bridge/transport";
+import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { getQueryParam } from "../util/UrlUtil";
 import { startMockBackend } from "./MockBackend";
 

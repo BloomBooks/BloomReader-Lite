@@ -1,7 +1,7 @@
 import {
     emptyStoredCollection,
     StoredCollection,
-} from "@shared/books/storedCollection";
+} from "bloom-reader-shared/books/storedCollection";
 import React, { RefObject } from "react";
 import WebView from "react-native-webview";
 

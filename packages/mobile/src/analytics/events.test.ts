@@ -1,4 +1,4 @@
-import type { BookMeta } from "@shared/books/bookMeta";
+import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
 import { describe, expect, test } from "vite-plus/test";
 import {
     applicationLaunched,

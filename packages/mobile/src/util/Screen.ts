@@ -1,4 +1,4 @@
-import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
+import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bridge/webView";
 
 /**
  * What the app shows: the book list, with any book open in Bloom Player's frame over it, or Bloom Library, which covers

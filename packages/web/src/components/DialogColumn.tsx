@@ -2,7 +2,7 @@
 import { css } from "@emotion/react";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { ReactNode } from "react";
 
 /** The red button at the end of the last line of a dialog, as in the existing Bloom Reader's sharing and WiFi dialogs. */

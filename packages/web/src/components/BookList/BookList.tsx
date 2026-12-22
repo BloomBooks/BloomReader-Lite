@@ -6,17 +6,17 @@ import SearchIcon from "@mui/icons-material/Search";
 import {
     BookCollection,
     emptyBookCollection,
-} from "bloom-reader-shared/dist/models/BookCollection";
+} from "bloom-reader-shared/models/BookCollection";
 import {
     BookOrShelf,
     Shelf,
     isShelf,
     recursiveListForShelf,
     sortedListForShelf,
-} from "bloom-reader-shared/dist/models/BookOrShelf";
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+} from "bloom-reader-shared/models/BookOrShelf";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
+import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/toBackend/bloomPlayerMessages";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { FormattedMessage, useIntl } from "react-intl";

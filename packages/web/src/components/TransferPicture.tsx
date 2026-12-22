@@ -1,6 +1,6 @@
 /** @jsxImportSource @emotion/react **/
 import { css } from "@emotion/react";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { ReactNode } from "react";
 
 /**

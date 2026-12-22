@@ -1,4 +1,4 @@
-import { htmlFileOfBook } from "@shared/books/htmlFile";
+import { htmlFileOfBook } from "bloom-reader-shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import { Locations } from "../constants/Locations";
@@ -42,7 +42,7 @@ export function safeUnlink(path: string): void {
     }
 }
 
-export { isBookFile, isShelfFile } from "@shared/util/FileUtil";
+export { isBookFile, isShelfFile } from "bloom-reader-shared/util/FileUtil";
 
 // Turns a filepath into something that can be used as a filename
 export function extension(filepath: string): string {

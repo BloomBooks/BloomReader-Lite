@@ -1,4 +1,4 @@
-import type { BloomReaderWindowObject } from "bloom-reader-shared/dist/bridge/webView";
+import type { BloomReaderWindowObject } from "bloom-reader-shared/bridge/webView";
 
 declare global {
     interface Window {

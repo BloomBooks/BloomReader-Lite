@@ -3,7 +3,7 @@ import { css } from "@emotion/react";
 import {
     readBloomPlayerMessage,
     ToBloomPlayerMessage,
-} from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
+} from "bloom-reader-shared/toBackend/bloomPlayerMessages";
 import { FunctionComponent, useEffect, useEffectEvent, useRef } from "react";
 import { backend } from "../api/backend";
 import { useBackHandler } from "../api/useBackHandler";

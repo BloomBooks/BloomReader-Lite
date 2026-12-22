@@ -1,4 +1,4 @@
-import { ANDROID_APP_ORIGIN } from "@shared/bridge/webView";
+import { ANDROID_APP_ORIGIN } from "bloom-reader-shared/bridge/webView";
 
 /** A console error that a frame of the app's WebView logged, as Android's WebView reports it. */
 export type ConsoleError = { message: string; line: number; source: string };

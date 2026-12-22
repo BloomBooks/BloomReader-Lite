@@ -1,5 +1,5 @@
 import { css } from "@emotion/react";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 
 // The layout of the existing Bloom Reader's book_list_content.xml, in CSS pixels for its dp.
 export const rowStyles = {

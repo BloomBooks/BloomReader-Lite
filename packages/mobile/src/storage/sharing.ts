@@ -1,6 +1,6 @@
-import { serialQueue } from "@shared/util/serialQueue";
-import { FileSource, packBundle } from "@shared/books/bundle";
-import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
+import { FileSource, packBundle } from "bloom-reader-shared/books/bundle";
+import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { File, FileMode } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { Share } from "react-native";

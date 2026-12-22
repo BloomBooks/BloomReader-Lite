@@ -1,5 +1,5 @@
-import type { FileImport, WifiProgress } from "@shared/bridge/contract";
-import type { Book } from "@shared/models/BookOrShelf";
+import type { FileImport, WifiProgress } from "bloom-reader-shared/bridge/contract";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 // The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a

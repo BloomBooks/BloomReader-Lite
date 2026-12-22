@@ -1,4 +1,4 @@
-import type { RemovableKeyValueStorage } from "@shared/util/keyValueStorage";
+import type { RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 
 /** Where the app keeps the hash of the sample books that it last copied in (see `sampleBooksHash`). */
 export const SAMPLE_BOOKS_HASH_KEY = "bloomreader.sampleBooksHash";

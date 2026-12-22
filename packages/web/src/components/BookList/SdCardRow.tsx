@@ -1,5 +1,5 @@
 import SdCardIcon from "@mui/icons-material/SdCard";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";

@@ -1,4 +1,4 @@
-import type { StoredBook } from "@shared/books/storedCollection";
+import type { StoredBook } from "bloom-reader-shared/books/storedCollection";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const stored = new Map<string, string>();

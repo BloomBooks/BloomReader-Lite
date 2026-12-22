@@ -1,5 +1,5 @@
-import { quotedNetworkName } from "bloom-reader-shared/dist/books/wifiTransfer";
-import type { WifiProgress } from "bloom-reader-shared/dist/bridge/contract";
+import { quotedNetworkName } from "bloom-reader-shared/books/wifiTransfer";
+import type { WifiProgress } from "bloom-reader-shared/bridge/contract";
 import type { IntlShape } from "react-intl";
 
 /**

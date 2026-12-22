@@ -1,8 +1,8 @@
 import * as Linking from "expo-linking";
 import * as React from "react";
-import { useMountEffect } from "@shared/util/useMountEffect";
-import { DOWNLOAD_BAR_HEIGHT } from "@shared/constants/Size";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
+import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/constants/Size";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AppState, BackHandler, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
@@ -12,7 +12,7 @@ import {
     WebViewNavigation,
     WebViewProgressEvent,
 } from "react-native-webview/lib/WebViewTypes";
-import { createServer, sendEvent } from "@shared/bridge/server";
+import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
 import { BloomContext } from "./BloomContext";
 import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";

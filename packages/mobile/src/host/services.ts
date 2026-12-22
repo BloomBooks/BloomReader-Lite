@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createArrivals } from "@shared/books/arrivals";
-import { sendEvent } from "@shared/bridge/server";
+import { createArrivals } from "bloom-reader-shared/books/arrivals";
+import { sendEvent } from "bloom-reader-shared/bridge/server";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";

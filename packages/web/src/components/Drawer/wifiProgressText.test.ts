@@ -1,4 +1,4 @@
-import type { WifiProgress } from "bloom-reader-shared/dist/bridge/contract";
+import type { WifiProgress } from "bloom-reader-shared/bridge/contract";
 import { createIntl } from "react-intl";
 import { describe, expect, test } from "vite-plus/test";
 import { englishMessages } from "../../l10n/messages";

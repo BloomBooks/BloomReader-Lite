@@ -1,5 +1,5 @@
-import { unpackBundle } from "@shared/books/bundle";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+import { unpackBundle } from "bloom-reader-shared/books/bundle";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 

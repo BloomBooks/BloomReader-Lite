@@ -1,4 +1,4 @@
-import { appFeatureSchema } from "@shared/bridge/contract";
+import { appFeatureSchema } from "bloom-reader-shared/bridge/contract";
 import { expect, test } from "vite-plus/test";
 import { ANDROID_STORE_URL, appCapabilities } from "./appCapabilities";
 

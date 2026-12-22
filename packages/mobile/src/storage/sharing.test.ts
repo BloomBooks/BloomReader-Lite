@@ -1,4 +1,4 @@
-import { unpackBundle } from "@shared/books/bundle";
+import { unpackBundle } from "bloom-reader-shared/books/bundle";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 // The sharing's own device uses these. The tests give it a fake device instead.

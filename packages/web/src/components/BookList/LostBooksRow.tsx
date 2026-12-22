@@ -1,4 +1,4 @@
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
 import { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 import { useBloomFolderRequest } from "../useBloomFolderRequest";

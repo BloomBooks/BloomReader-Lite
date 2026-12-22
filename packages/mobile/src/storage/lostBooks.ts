@@ -1,8 +1,8 @@
-import { serialQueue } from "@shared/util/serialQueue";
-import { booksAndShelves, booksToImport, FoundFile } from "@shared/books/lostBooks";
-import type { FileImport, LostBooks } from "@shared/bridge/contract";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
-import { decodeIfEncoded } from "@shared/util/FileUtil";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
+import { booksAndShelves, booksToImport, FoundFile } from "bloom-reader-shared/books/lostBooks";
+import type { FileImport, LostBooks } from "bloom-reader-shared/bridge/contract";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
+import { decodeIfEncoded } from "bloom-reader-shared/util/FileUtil";
 import Constants from "expo-constants";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";

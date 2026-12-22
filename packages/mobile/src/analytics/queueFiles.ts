@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { KeyValueStorage, RemovableKeyValueStorage } from "@shared/util/keyValueStorage";
+import type { KeyValueStorage, RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 import { File, Paths } from "expo-file-system";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";

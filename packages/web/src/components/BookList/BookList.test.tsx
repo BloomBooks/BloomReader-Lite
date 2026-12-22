@@ -1,7 +1,7 @@
-import type { BackendEventName } from "bloom-reader-shared/dist/bridge/contract";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
-import type { BookCollection } from "bloom-reader-shared/dist/models/BookCollection";
-import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { BackendEventName } from "bloom-reader-shared/bridge/contract";
+import { Color } from "bloom-reader-shared/constants/Color";
+import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";

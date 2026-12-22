@@ -1,4 +1,4 @@
-import { describeError } from "@shared/bridge/envelope";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
 import { Directory, File } from "expo-file-system";
 
 /**

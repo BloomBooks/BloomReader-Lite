@@ -1,4 +1,4 @@
-import type { Arrival } from "@shared/bridge/contract";
+import type { Arrival } from "bloom-reader-shared/bridge/contract";
 
 /**
  * Whether a URL that opened the app is a file that another app sent: a content:// URI, or on old versions of Android a

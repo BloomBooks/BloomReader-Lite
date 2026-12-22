@@ -1,5 +1,5 @@
-import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
-import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
+import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bridge/webView";
+import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 
 /** The `nativeID` of the WebView that shows the book list and Bloom Player, by which modules/app-origin knows it. */
 export const APP_WEBVIEW_ID = "bloom-reader-app";

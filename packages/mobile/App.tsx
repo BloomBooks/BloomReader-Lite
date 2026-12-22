@@ -1,4 +1,4 @@
-import { useMountEffect } from "@shared/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";

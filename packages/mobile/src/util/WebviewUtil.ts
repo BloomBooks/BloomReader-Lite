@@ -1,4 +1,4 @@
-import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "@shared/bridge/webView";
+import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "bloom-reader-shared/bridge/webView";
 
 export class WebviewUtil {
     // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,

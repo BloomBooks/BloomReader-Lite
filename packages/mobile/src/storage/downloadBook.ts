@@ -1,4 +1,4 @@
-import { nameFromPath } from "@shared/util/FileUtil";
+import { nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { File } from "expo-file-system";
 import { background, config } from "react-native-blob-util";
 import { Locations } from "../constants/Locations";

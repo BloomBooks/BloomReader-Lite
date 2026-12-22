@@ -12,7 +12,8 @@ Normally you can just start it by running the steps in [packages/mobile](https:/
 
 To debug the web app only on your computer, you can use `vp run dev`. This can be handy to debug CSS or other issues where a browser inspector is handy, but an inspector is not available in the E2E context (e.g. for the mobile app, Expo Dev Client can give you an inspector for the native elements but you can't debug inside the webview).
 With `dev=1` in the URL, [MockBackend.ts](src/api/MockBackend.ts) answers the frontend's requests in the page itself. Its handlers are checked against the bridge's contract.
-Run `vp run mock-data` once to unpack the sample book into ./mock-data/Books/, where the mock backend looks for it. Then run `vp run dev` and open http://localhost:5173/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1
+Only a development build (`vp run dev`) has it; the app that ships ignores `dev=1`.
+Run `vp run mock-data` once to unpack the sample book into ./mock-data/Books/, where the mock backend looks for it. Then run `vp run dev` and open http://localhost:5173/?dev=1
 
 ## Styling
 

@@ -1,6 +1,6 @@
 import languages from "./languages.json";
 import newStrings from "./strings.en.json";
-import { matchLocale } from "./matchLocale";
+import { matchLocale } from "bloom-reader-shared/i18n/matchLocale";
 
 // Every language is bundled into the app, because the app has to work offline. vite.config.ts converts each
 // strings.xml into react-intl messages at build time.

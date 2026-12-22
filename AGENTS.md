@@ -25,7 +25,7 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 
 Before you write a `useEffect`, read `.claude/skills/react-useeffect`. If you then decide that an effect is warranted, add a comment that says why it is necessary.
 
-When the effect should run only on mount (and optionally clean up on unmount), use the `useMountEffect` helper in `packages/shared/src/util/useMountEffect.ts` rather than a bare `useEffect(..., [])`. The mobile app imports it from `@shared/util/useMountEffect`, and the web app from `bloom-reader-shared/dist/util/useMountEffect`. It states the "run on mount" intent, and it holds oxlint's one `react/exhaustive-deps` suppression, so no other code needs one.
+When the effect should run only on mount (and optionally clean up on unmount), use the `useMountEffect` helper in `packages/shared/src/util/useMountEffect.ts` rather than a bare `useEffect(..., [])`. Every package imports it from `bloom-reader-shared/util/useMountEffect`. It states the "run on mount" intent, and it holds oxlint's one `react/exhaustive-deps` suppression, so no other code needs one.
 
 ## Backend logic takes a device
 

@@ -1,6 +1,6 @@
-import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
-import { createServer } from "bloom-reader-shared/dist/bridge/server";
-import { Transport } from "bloom-reader-shared/dist/bridge/transport";
+import { Handlers, noDownloads } from "bloom-reader-shared/bridge/contract";
+import { createServer } from "bloom-reader-shared/bridge/server";
+import { Transport } from "bloom-reader-shared/bridge/transport";
 import { version as webVersion } from "../../package.json";
 import { androidAppVersion } from "./androidAppVersion";
 

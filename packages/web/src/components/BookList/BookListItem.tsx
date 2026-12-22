@@ -6,10 +6,10 @@ import {
     Book,
     BookFeatures,
     displayName,
-} from "bloom-reader-shared/dist/models/BookOrShelf";
+} from "bloom-reader-shared/models/BookOrShelf";
 import { FunctionComponent, useEffect, useState } from "react";
 import { useIntl } from "react-intl";
-import { describeError } from "bloom-reader-shared/dist/bridge/envelope";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
 import { backend } from "../../api/backend";
 import { rowStyles as styles } from "./rowStyles";
 

@@ -1,4 +1,4 @@
-import { serialQueue } from "@shared/util/serialQueue";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     asStoredPaths,
@@ -12,8 +12,8 @@ import {
     StoredShelf,
     withoutItems,
     withoutMissingFiles,
-} from "@shared/books/storedCollection";
-import type { BookMeta } from "@shared/books/bookMeta";
+} from "bloom-reader-shared/books/storedCollection";
+import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
 import { File } from "expo-file-system";
 import * as BookStorage from "../storage/BookStorage";
 import { isReadInPlace } from "../storage/sdCard";

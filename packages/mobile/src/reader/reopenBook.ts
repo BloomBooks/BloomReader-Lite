@@ -1,4 +1,4 @@
-import type { RemovableKeyValueStorage } from "@shared/util/keyValueStorage";
+import type { RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 
 /** The key under which the app keeps the open book, while one is open. */
 export const OPEN_BOOK_KEY = "bloomreader.openBook";

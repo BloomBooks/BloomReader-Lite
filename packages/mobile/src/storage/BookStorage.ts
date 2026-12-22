@@ -4,16 +4,16 @@ import {
     hasAudioSentences,
     parseBookMeta,
     storedBook,
-} from "@shared/books/bookMeta";
-import { htmlFileOfBook, htmlFileToRead } from "@shared/books/htmlFile";
-import { isShelf } from "@shared/models/BookOrShelf";
+} from "bloom-reader-shared/books/bookMeta";
+import { htmlFileOfBook, htmlFileToRead } from "bloom-reader-shared/books/htmlFile";
+import { isShelf } from "bloom-reader-shared/models/BookOrShelf";
 import {
     parseShelfFile,
     StoredBook,
     StoredBookOrShelf,
     StoredShelf,
-} from "@shared/books/storedCollection";
-import { nameFromPath } from "@shared/util/FileUtil";
+} from "bloom-reader-shared/books/storedCollection";
+import { nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
 import { unzip, unzipAssets } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";

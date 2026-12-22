@@ -1,5 +1,5 @@
 import { createTheme } from "@mui/material/styles";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 
 // Should match @UIFontStack in bloomWebFonts.less
 export const kUiFontStack = "NotoSans, Roboto, sans-serif";

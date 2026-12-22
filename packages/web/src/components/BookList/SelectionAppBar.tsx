@@ -6,7 +6,7 @@ import ShareIcon from "@mui/icons-material/Share";
 import AppBar from "@mui/material/AppBar";
 import IconButton from "@mui/material/IconButton";
 import Toolbar from "@mui/material/Toolbar";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { useIntl } from "react-intl";
 
 /**

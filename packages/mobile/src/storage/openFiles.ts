@@ -1,8 +1,8 @@
-import { unpackBundle } from "@shared/books/bundle";
-import { openedFileKind, repeatedDownloadOf, savedFileName } from "@shared/books/openedFiles";
-import type { Arrival, FileImport } from "@shared/bridge/contract";
-import { describeError } from "@shared/bridge/envelope";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+import { unpackBundle } from "bloom-reader-shared/books/bundle";
+import { openedFileKind, repeatedDownloadOf, savedFileName } from "bloom-reader-shared/books/openedFiles";
+import type { Arrival, FileImport } from "bloom-reader-shared/bridge/contract";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";

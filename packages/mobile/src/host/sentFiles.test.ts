@@ -1,4 +1,4 @@
-import type { Arrival } from "@shared/bridge/contract";
+import type { Arrival } from "bloom-reader-shared/bridge/contract";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 import { createSentFiles } from "./sentFiles";
 
