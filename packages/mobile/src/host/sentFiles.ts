@@ -13,7 +13,7 @@ function isSentFile(url: string): boolean {
     return url.startsWith("content:") || url.startsWith("file:");
 }
 
-/** What the handling of sent files needs. WebviewHost gives it the app's own; tests give it fakes. */
+/** What the handling of sent files needs. startHost gives it the app's own; tests give it fakes. */
 export type SentFilesDevice = {
     /** Adds the file to the collection, and gives what became of it. */
     importFile: (url: string) => Promise<Arrival>;
