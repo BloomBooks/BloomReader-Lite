@@ -344,12 +344,12 @@ flowchart TB
 | ------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
 | Messages, and the rules for books     | shared already, and used by the mobile host | the Electron backend will use them too                                                  |
 | Adding, downloading, listing, sharing | in the mobile host                          | will move to shared code when work on the Electron backend starts                       |
-| Statistics                            | in the mobile host, sent on Android only    | will move just before the desktop's statistics; how desktop reading is counted is open  |
+| Statistics                            | in the mobile host, sent on Android only    | will move just before the desktop's statistics; how the desktop counts them is put off   |
 | Pages and the open book on Windows    | plain files                                 | will come from two origins inside the app, as on Android                                |
-| A double-click on a book file         | does nothing                                | open: copy the book into the list and open it, or only open it                          |
-| Books over WiFi on Windows            | not built                                   | open: late in the order, or left out                                                    |
+| A double-click on a book file         | does nothing                                | decided: the app will copy the book into the list and open it at once                   |
+| Books over WiFi on Windows            | not built                                   | decided: left out; a book comes as a file or from Bloom Library                         |
 
-The decisions that this plan waits for are in [decisions.md](decisions.md#electron), and its steps are in the [Electron plan](research/plan-electron.md#5-the-prs-in-order).
+The decisions behind this plan are in [decisions.md](decisions.md#electron), and its steps are in the [Electron plan](research/plan-electron.md#5-the-prs-in-order). Where the two disagree, the decision is right.
 
 ### Planned for iOS
 
@@ -358,7 +358,7 @@ iOS comes before Electron in [the order of the targets](../PLAN.md#the-order-of-
 | Part                             | Today                                             | Planned                                                                                                      |
 | -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Files that other apps send       | iOS never offers the app for a book file          | the app will declare its file types, so that the share sheet and AirDrop offer it                            |
-| Reading statistics               | nothing is sent                                   | decided: iOS will send to Segment; whether to the same sources as Android is open                            |
+| Reading statistics               | nothing is sent                                   | decided: iOS will send to Segment; whether to the same sources as Android is put off                         |
 | The app's own origins            | plain files                                       | the pages and the open book will each come from an origin of the app's own, as on Android                    |
 | Links to other sites             | stay in the app, as on Android                    | decided: they will open in Safari                                                                            |
 | Books from a computer            | not built                                         | tentative: the reader drags a book file onto the app in Finder, or sends it to the phone and taps it         |
