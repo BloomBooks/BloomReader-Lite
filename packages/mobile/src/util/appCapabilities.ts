@@ -1,4 +1,10 @@
-import { ANDROID_STORE_URL, type AppFeature, appFeatureSchema } from "@shared/bridge/contract";
+import { type AppFeature, appFeatureSchema } from "@shared/bridge/contract";
+
+/**
+ * The store page that "Share Bloom Reader app" sends as a link. The existing Bloom Reader sends the page of its
+ * production app in every flavor, and so does this app.
+ */
+export const ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=org.sil.bloom.reader";
 
 /**
  * The features of the navigation drawer that this backend has on the platform `os` (React Native's `Platform.OS`), and

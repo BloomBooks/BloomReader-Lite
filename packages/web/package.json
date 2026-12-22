@@ -15,7 +15,7 @@
         "postinstallComments": "// Runs automatically after 'vp install'",
         "postinstall": "node scripts/postinstall.mts"
     },
-    "bloomPlayerForBetaAndReleaseComments": "// The bloom-player that beta and release builds install in place of the alpha dist-tag (scripts/bloomPlayerForChannel.mts). PLAN.md, \"Release\", says how it is chosen.",
+    "bloomPlayerForBetaAndReleaseComments": "// The bloom-player that beta and release builds install in place of the alpha dist-tag (see the build workflows). PLAN.md, \"Release\", says how it is chosen.",
     "bloomPlayerForBetaAndRelease": "2.23.0-alpha.9",
     "browserslist": [
         "chrome >= 54",

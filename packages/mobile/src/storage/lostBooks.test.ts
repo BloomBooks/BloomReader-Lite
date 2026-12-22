@@ -1,4 +1,3 @@
-import type { FileImport } from "@shared/bridge/contract";
 import type { Book } from "@shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -15,6 +14,7 @@ vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///bo
 
 const { createLostBooksFinder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./lostBooks");
 type LostBooksDevice = import("./lostBooks").LostBooksDevice;
+type Imported = import("./openFiles").Imported;
 
 const PICKED = "content://docs/tree/sdcard%3ABooks";
 
@@ -35,7 +35,7 @@ function fakeDevice() {
         const folder = folders.get(uri.slice(0, slash));
         if (folder) folder.files = folder.files.filter(([name]) => name !== uri.slice(slash + 1));
     });
-    const importFile = vi.fn(async (uri: string): Promise<FileImport> => {
+    const importFile = vi.fn(async (uri: string): Promise<Imported> => {
         const name = uri.slice(uri.lastIndexOf("/") + 1);
         if (state.unreadable.has(name)) return { outcome: "failed", fileName: name, problem: "unreadableBook" };
         // The copy in the books folder is newer than the file found.

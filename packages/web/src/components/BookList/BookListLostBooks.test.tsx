@@ -350,4 +350,32 @@ describe("the request for the Bloom folder, for the analytics' deviceId.json", (
         await showBookList();
         expect(dialog()).toBeNull();
     });
+
+    test("on a first run, it waits for the first-run offer, and asks only if the app still may not read the folder", async () => {
+        takeFirstRunOffer.mockResolvedValue({ offer: true });
+        // The backend asks while the app may not read the folder, which the first-run offer's folder picker grants.
+        let granted = false;
+        takeStatsFolderRequest.mockImplementation(async () => ({ ask: !granted }));
+        importLostBooks.mockImplementation(async () => {
+            granted = true;
+            return { outcome: "searched", failed: [] };
+        });
+        await showBookList();
+
+        expect(dialog()?.textContent).toContain("Check for Lost Books");
+        expect(takeStatsFolderRequest).not.toHaveBeenCalled();
+        await click("OK");
+        await until(() => takeStatsFolderRequest.mock.calls.length === 1);
+
+        expect(dialog()).toBeNull();
+        expect(importLostBooks.mock.calls).toEqual([[{ pickFolder: true }]]);
+    });
+
+    test("on a first run, declining the first-run offer leaves the request to ask", async () => {
+        takeFirstRunOffer.mockResolvedValue({ offer: true });
+        takeStatsFolderRequest.mockResolvedValue({ ask: true });
+        await showBookList();
+        await click("Cancel");
+        await until(() => dialog()?.textContent?.includes("Select Bloom directory") ?? false);
+    });
 });

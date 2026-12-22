@@ -131,12 +131,15 @@ export async function getBookFolderFiles(): Promise<string[]> {
     return [...own, ...sdCardBooks.files()];
 }
 
+/** Whether a path is a content:// URI, such as a book on an SD card that the Storage Access Framework gives. */
+const isContentUri = (path: string) => path.startsWith("content://");
+
 /**
  * Unzips a book file into a folder. A content:// file, such as a book on an SD card that the Storage Access Framework
  * lets the app read, is read through Android's content resolver, which `unzipAssets` uses for such a URI.
  */
 function unzipBook(bookFilePath: string, folder: string): Promise<string> {
-    return bookFilePath.startsWith("content://") ? unzipAssets(bookFilePath, folder) : unzip(bookFilePath, folder);
+    return isContentUri(bookFilePath) ? unzipAssets(bookFilePath, folder) : unzip(bookFilePath, folder);
 }
 
 /**
@@ -165,7 +168,7 @@ async function withPathWithoutPercent<T>(
     bookFilePath: string,
     readBook: (path: string) => Promise<T>
 ): Promise<T> {
-    if (!bookFilePath.includes("%") || bookFilePath.startsWith("content://")) return readBook(bookFilePath);
+    if (!bookFilePath.includes("%") || isContentUri(bookFilePath)) return readBook(bookFilePath);
 
     const tempPath = Path.join(Locations.CacheFolder, `temp-${++tempFileCount}.bloompub`);
     await new File(bookFilePath).copy(new File(tempPath), { overwrite: true });
@@ -232,7 +235,7 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
  */
 function extractBookToTmp(inPath: string, outPath?: string): Promise<string> {
     return withPathWithoutPercent(inPath, (path) => {
-        const name = path.startsWith("content://") ? `content-${++tempFileCount}` : nameFromPath(path);
+        const name = isContentUri(path) ? `content-${++tempFileCount}` : nameFromPath(path);
         return unzipTo(path, outPath ?? Path.join(Locations.CacheFolder, `${name}_FILES/`));
     });
 }
@@ -271,7 +274,7 @@ async function saveThumbnail(
  * that is not plainly safe in a file's name becomes "_", because its encoded "/" and ":" would otherwise name folders.
  */
 export function thumbnailName(bookFilePath: string): string {
-    return bookFilePath.startsWith("content://")
+    return isContentUri(bookFilePath)
         ? decodeIfEncoded(bookFilePath).replace(/[^\w.-]+/g, "_")
         : nameifyPath(bookFilePath);
 }

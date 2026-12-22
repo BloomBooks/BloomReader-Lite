@@ -14,7 +14,7 @@ import java.io.File
  *   its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
- * server. Any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
+ * server. Only the app's WebView is served from them, and any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
  * page's images or a `file://` URL, is refused as the existing Bloom Reader refuses the reader's requests for files
  * outside the book and Bloom Player; Bloom Library's WebView may make any request.
  */
@@ -68,6 +68,7 @@ object AppOrigin {
    */
   fun route(scheme: String?, host: String?, path: String?, inAppWebView: Boolean, folders: Folders): Route {
     val p = path ?: ""
+    if (scheme == "https" && (host == HOST || host == BOOK_HOST) && !inAppWebView) return Route.Refused
     if (scheme == "https" && host == BOOK_HOST) {
       return Route.FromFolder(folders.book, p.removePrefix("/"), forBookOrigin = true)
     }

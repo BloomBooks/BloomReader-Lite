@@ -39,7 +39,7 @@ export const DownloadBar: FunctionComponent<{ onReadNow: (item: BookOrShelf) => 
     useEffect(() => {
         if (!notice) return;
         const timer = setTimeout(
-            () => dispatch({ type: "noticeDone", id: notice.id }),
+            () => dispatch({ type: "noticeDone", notice }),
             notice.failed ? DOWNLOAD_FAILED_MS : SNACKBAR_MS
         );
         return () => clearTimeout(timer);

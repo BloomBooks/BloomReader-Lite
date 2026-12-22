@@ -10,6 +10,7 @@ import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+import type { Imported } from "./openFiles";
 import { canReadTree, listFolder, pickFolder } from "./safFolders";
 
 /**
@@ -36,7 +37,7 @@ export type LostBooksDevice = {
     /** The files in the books folder: each name, with when it last changed. */
     localFiles: () => Map<string, number>;
     /** Adds a book or shelf file to the collection, as a file that the user picked is added. */
-    importFile: (uri: string) => Promise<FileImport>;
+    importFile: (uri: string) => Promise<Imported>;
     /**
      * Whether the books that the app adds from the `Bloom` folder are then deleted from there: in release builds, as
      * the existing Bloom Reader's production builds delete them, and not in its debug, alpha and beta builds.
@@ -51,7 +52,7 @@ export type LostBooksDevice = {
 /** Set once the app has started for the first time. */
 const STARTED_KEY = "lostBooks.started";
 
-export const lostBooksDevice = (importFile: (uri: string) => Promise<FileImport>): LostBooksDevice => ({
+export const lostBooksDevice = (importFile: (uri: string) => Promise<Imported>): LostBooksDevice => ({
     oldBloomFolderExists: () => bloomReaderAndroid?.oldBloomFolderExists() ?? false,
     canReadOldBloomFolder: () => canReadTree(OLD_BLOOM_FOLDER_TREE),
     pickFolder,

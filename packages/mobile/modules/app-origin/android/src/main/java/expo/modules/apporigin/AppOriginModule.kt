@@ -2,6 +2,7 @@ package expo.modules.apporigin
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.MimeTypeMap
@@ -65,12 +66,21 @@ class AppOriginModule : Module() {
     folders: AppOrigin.Folders
   ): WebResourceResponse? {
     val url = request.url
-    return when (val route = AppOrigin.route(url.scheme, url.host, url.path, isAppWebView(webView), folders)) {
-      AppOrigin.Route.PassThrough -> null
-      AppOrigin.Route.Refused -> refused()
-      is AppOrigin.Route.Font ->
-        WebResourceResponse("font/ttf", "utf-8", 200, "OK", emptyMap(), context.assets.open("fonts/Andika/${route.fileName}"))
-      is AppOrigin.Route.FromFolder -> fileResponse(route, request.requestHeaders)
+    val route = AppOrigin.route(url.scheme, url.host, url.path, isAppWebView(webView), folders)
+    // This runs on the WebView's own thread, where an exception would end the app: a file can go between the check that
+    // it exists and its opening, as when another book opens while this one's media loads.
+    return try {
+      when (route) {
+        AppOrigin.Route.PassThrough -> null
+        AppOrigin.Route.Refused -> refused()
+        is AppOrigin.Route.Font ->
+          WebResourceResponse("font/ttf", "utf-8", 200, "OK", emptyMap(), context.assets.open("fonts/Andika/${route.fileName}"))
+        is AppOrigin.Route.FromFolder -> fileResponse(route, request.requestHeaders)
+      }
+    } catch (e: Exception) {
+      Log.w("AppOrigin", "Could not answer $url", e)
+      val headers = if (route is AppOrigin.Route.FromFolder && route.forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap()
+      WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, empty())
     }
   }
 

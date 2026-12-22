@@ -118,6 +118,12 @@ function isOutOfSpace(error: unknown): boolean {
  * repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub` when both have the same
  * `bookInstanceId` (see repeatedDownloadOf).
  */
+/**
+ * What became of a file, and, for one that was added, whether the books folder already had a newer copy of it, which
+ * stays, so that nothing was copied.
+ */
+export type Imported = Arrival & { keptNewer?: true };
+
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book that the book at `path`, named `name`, repeats as a browser's repeated download, when both
     // have the same bookInstanceId; otherwise `name`.
@@ -129,7 +135,7 @@ export function createFileOpener(d: ImportDevice = device) {
         return id && id === (await d.bookIdOf(kept.path, folder)) ? original : name;
     }
 
-    async function importFile(uri: string): Promise<Arrival> {
+    async function importFile(uri: string): Promise<Imported> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
         if (!kind) {
@@ -140,7 +146,7 @@ export function createFileOpener(d: ImportDevice = device) {
         const sentAt = kind === "bundle" ? 0 : d.modifiedOf(uri);
         // The existing Bloom Reader means to keep a newer copy in the books folder ("We already had this book (or a
         // newer version of it)"), though its comparison is the other way round.
-        const keepNewer = async (name: string): Promise<Arrival | undefined> => {
+        const keepNewer = async (name: string): Promise<Imported | undefined> => {
             const kept = d.inBooksFolder(name);
             if (kept && sentAt > 0 && kept.modified > sentAt)
                 return { outcome: "added", item: await d.add(kept.path), keptNewer: true };

@@ -1,4 +1,4 @@
-import { ANDROID_STORE_URL, appFeatureSchema, Handlers } from "bloom-reader-shared/dist/bridge/contract";
+import { appFeatureSchema, Handlers } from "bloom-reader-shared/dist/bridge/contract";
 import { createServer } from "bloom-reader-shared/dist/bridge/server";
 import { Transport } from "bloom-reader-shared/dist/bridge/transport";
 import { version as webVersion } from "../../package.json";
@@ -110,7 +110,7 @@ const mockHandlers: Handlers = {
     getAppVersion: () => ({
         version: webVersion,
         features: [...appFeatureSchema.options],
-        storeUrl: ANDROID_STORE_URL,
+        storeUrl: "https://play.google.com/store/apps/details?id=org.sil.bloom.reader",
     }),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");

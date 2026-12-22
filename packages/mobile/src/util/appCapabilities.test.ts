@@ -1,6 +1,6 @@
-import { ANDROID_STORE_URL, appFeatureSchema } from "@shared/bridge/contract";
+import { appFeatureSchema } from "@shared/bridge/contract";
 import { expect, test } from "vite-plus/test";
-import { appCapabilities } from "./appCapabilities";
+import { ANDROID_STORE_URL, appCapabilities } from "./appCapabilities";
 
 test("Android has every feature of the drawer, as the existing Bloom Reader, and its store page", () => {
     const { features, storeUrl } = appCapabilities("android");

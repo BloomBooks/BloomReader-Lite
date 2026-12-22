@@ -162,22 +162,30 @@ export const BookList: FunctionComponent = () => {
         useArrivals(list, reader !== undefined);
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
 
-    // Whether the offer to add the books in the existing Bloom Reader's Bloom folder shows, as it does once, on the
-    // app's first run, when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`).
-    const [offeringBloomFolder, setOfferingBloomFolder] = useState(false);
+    // The offer to add the books in the existing Bloom Reader's Bloom folder, which shows once, on the app's first run,
+    // when that folder exists and the app may not read it (see the contract's `takeFirstRunOffer`). The request for
+    // the folder for the Stats ID waits until the offer is done, so that the two never show together and the folder
+    // picker opens once; a folder granted here leaves that request nothing to ask.
+    const [firstRunOffer, setFirstRunOffer] = useState<"checking" | "offering" | "searching" | "done">("checking");
     // An effect, because the backend keeps whether the app has run before.
     useMountEffect(() => {
         backend()
             .methods.takeFirstRunOffer()
-            .then(({ offer }) => setOfferingBloomFolder(offer))
-            .catch(warn("Could not check for the Bloom folder."));
+            .then(({ offer }) => setFirstRunOffer(offer ? "offering" : "done"))
+            .catch((e) => {
+                setFirstRunOffer("done");
+                warn("Could not check for the Bloom folder.")(e);
+            });
     });
+    const offeringBloomFolder = firstRunOffer === "offering";
+    const declineBloomFolderOffer = () => setFirstRunOffer("done");
     const acceptBloomFolderOffer = () => {
-        setOfferingBloomFolder(false);
+        setFirstRunOffer("searching");
         backend()
             .methods.importLostBooks({ pickFolder: true })
             .then(showLostBooks)
-            .catch(warn("Could not search for lost books."));
+            .catch(warn("Could not search for lost books."))
+            .finally(declineBloomFolderOffer);
     };
 
     // Starting or ending a selection also ends the highlight of the book that arrived last, as in the existing Bloom
@@ -214,7 +222,7 @@ export const BookList: FunctionComponent = () => {
     useBackHandler(currentShelf !== undefined, closeShelf);
     useBackHandler(selecting, endSelection);
     useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
-    useBackHandler(offeringBloomFolder, () => setOfferingBloomFolder(false));
+    useBackHandler(offeringBloomFolder, declineBloomFolderOffer);
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);
@@ -352,12 +360,12 @@ export const BookList: FunctionComponent = () => {
                     title={intl.formatMessage({ id: "show_books_in_old_bloom_folder" })}
                     message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
                     onOk={acceptBloomFolderOffer}
-                    onCancel={() => setOfferingBloomFolder(false)}
+                    onCancel={declineBloomFolderOffer}
                 >
                     <UseThisFolderPicture />
                 </MessageDialog>
             )}
-            <StatsFolderRequest onLostBooks={showLostBooks} />
+            {firstRunOffer === "done" && <StatsFolderRequest onLostBooks={showLostBooks} />}
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

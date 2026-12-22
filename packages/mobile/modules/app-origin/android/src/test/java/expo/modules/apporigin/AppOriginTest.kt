@@ -71,8 +71,17 @@ class AppOriginTest {
   fun anyOtherPathOfTheAppOriginIsRefused() {
     assertEquals(Route.Refused, route("https://appassets.androidplatform.net/"))
     assertEquals(Route.Refused, route("https://appassets.androidplatform.net/data/shared_prefs/x.xml"))
-    // In any WebView, because the hosts are the app's own.
-    assertEquals(Route.Refused, route("https://appassets.androidplatform.net/other", inAppWebView = false))
+  }
+
+  @Test
+  fun noOtherWebViewIsServedTheAppsOrigins() {
+    assertEquals(Route.Refused, route("https://appassets.androidplatform.net/www/index.html", inAppWebView = false))
+    assertEquals(Route.Refused, route("https://appassets.androidplatform.net/thumbs/Moon.png", inAppWebView = false))
+    assertEquals(
+      Route.Refused,
+      route("https://appassets.androidplatform.net/www/bloom-player/host/fonts/Andika-Regular.ttf", inAppWebView = false)
+    )
+    assertEquals(Route.Refused, route("https://book.appassets.androidplatform.net/Moon.htm", inAppWebView = false))
   }
 
   @Test

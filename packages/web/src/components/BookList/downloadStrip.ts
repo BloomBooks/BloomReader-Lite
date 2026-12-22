@@ -18,10 +18,13 @@ export const DOWNLOAD_FAILED_MS = 3500;
  *   which shows in place of the strip's text for as long as the existing Bloom Reader's toast for it.
  * - `run`: what the downloads did since none ran: whether several ran at once, and the book or shelf added last.
  */
+/** A download's message. Each is a new object, by which the strip tells it from the next one. */
+export type Notice = { added?: BookOrShelf; failed?: true };
+
 export interface StripState {
     downloads: Downloads;
     ready?: { item?: BookOrShelf };
-    notice?: { id: number; added?: BookOrShelf; failed?: true };
+    notice?: Notice;
     run: { several: boolean; added?: BookOrShelf };
 }
 export const emptyStrip: StripState = { downloads: noDownloads, run: { several: false } };
@@ -30,16 +33,14 @@ export type StripEvent =
     | { type: "downloadsChanged"; params: BackendEventParams<"downloadsChanged"> }
     | { type: "cancelled" }
     | { type: "readyDone" }
-    | { type: "noticeDone"; id: number };
-
-let nextNoticeId = 1;
+    | { type: "noticeDone"; notice: Notice };
 
 /** How the strip changes, as the existing Bloom Reader's DownloadsView changes. */
 export function stripReducer(state: StripState, event: StripEvent): StripState {
     switch (event.type) {
         case "downloadsChanged": {
             const { downloads, added, failed } = event.params;
-            const notice = added || failed ? { id: nextNoticeId++, added, failed } : state.notice;
+            const notice = added || failed ? { added, failed } : state.notice;
             const run = {
                 several: state.run.several || downloads.titles.length > 1,
                 added: added ?? state.run.added,
@@ -57,7 +58,7 @@ export function stripReducer(state: StripState, event: StripEvent): StripState {
         case "readyDone":
             return { ...state, ready: undefined, notice: undefined };
         case "noticeDone":
-            return state.notice?.id === event.id ? { ...state, notice: undefined } : state;
+            return state.notice === event.notice ? { ...state, notice: undefined } : state;
     }
 }
 

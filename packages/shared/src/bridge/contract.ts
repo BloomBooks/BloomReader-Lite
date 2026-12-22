@@ -33,8 +33,6 @@ const arrivalSchema = z.discriminatedUnion("outcome", [
     z.object({
         outcome: z.literal("added"),
         item: z.union([bookSchema, shelfSchema]),
-        /** The books folder already had a newer copy of the file, which stays; nothing was copied. */
-        keptNewer: z.literal(true).optional(),
     }),
     z.object({ outcome: z.literal("bundleAdded") }),
     failedImportSchema,
@@ -128,12 +126,6 @@ export const appFeatureSchema = z.enum([
     "readingStats",
 ]);
 export type AppFeature = z.output<typeof appFeatureSchema>;
-
-/**
- * The store page that "Share Bloom Reader app" sends as a link on Android. The existing Bloom Reader sends the page of
- * its production app in every flavor, and so does this app.
- */
-export const ANDROID_STORE_URL = "https://play.google.com/store/apps/details?id=org.sil.bloom.reader";
 
 /**
  * Everything that the frontend (the book list in packages/web) and a backend (the native host in packages/mobile, the

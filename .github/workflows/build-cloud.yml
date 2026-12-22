@@ -72,10 +72,10 @@ jobs:
               working-directory: ./
 
             # Beta and release builds ship the bloom-player that packages/web/package.json chooses, as the existing Bloom
-            # Reader's production builds ship the one that its lockfile pins. The script prints nothing for other channels.
+            # Reader's production builds ship the one that its lockfile pins.
             - name: "Install the bloom-player that beta and release ship"
               if: startsWith(inputs.releaseChannel, 'beta') || startsWith(inputs.releaseChannel, 'release')
-              run: vp add "bloom-player@$(node packages/web/scripts/bloomPlayerForChannel.mts ${{ inputs.releaseChannel }})" --filter bloom-reader-web
+              run: vp add "bloom-player@$(node -p "require('./packages/web/package.json').bloomPlayerForBetaAndRelease")" --filter bloom-reader-web
               working-directory: ./
 
             - name: "Build and check for compile errors"
