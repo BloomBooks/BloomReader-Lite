@@ -25,8 +25,9 @@ const MAX_NAME_ENTRY = 64 * 1024;
  * gives the names of the files written, in the order of the archive. Each file is named by its entry's own name,
  * without any folder, so that no entry can reach outside the folder it is unpacked into. An entry that is not a book or
  * shelf file is skipped. A name that comes again is written again; `createFile` must replace the file. `onUnpacked`
- * hears of each file once it is whole, so that a caller keeps the files written before the archive failed; the file
- * being written when it failed is removed.
+ * hears the names of the whole files each time a file is whole, so that a caller keeps the files written before the
+ * archive failed. The file being written when it failed is removed, and so is its name, when an earlier entry of the
+ * same name was whole.
  *
  * It reads ustar headers, GNU long names, which the existing Bloom Reader writes, and pax paths. It throws when the
  * archive is not a tar archive or ends in the middle of an entry.
@@ -34,7 +35,7 @@ const MAX_NAME_ENTRY = 64 * 1024;
 export async function unpackBundle(
     read: ReadBytes,
     createFile: (name: string) => FileSink | Promise<FileSink>,
-    onUnpacked?: (name: string) => void
+    onUnpacked?: (names: string[]) => void
 ): Promise<string[]> {
     const readExactly = async (length: number) => {
         const bytes = await read(length);
@@ -47,7 +48,7 @@ export async function unpackBundle(
             await readExactly(Math.min(CHUNK, left));
     };
 
-    const names: string[] = [];
+    let names: string[] = [];
     // The name that a GNU long-name entry or a pax header gives the entry after it.
     let nextName: string | undefined;
     for (;;) {
@@ -86,11 +87,17 @@ export async function unpackBundle(
             await sink.close();
             // A part of a file, as on a device that fills up, would take the space that checking the files before
             // it needs.
-            if (!whole) await sink.remove();
+            if (!whole) {
+                await sink.remove();
+                if (names.includes(name)) {
+                    names = names.filter((n) => n !== name);
+                    onUnpacked?.(names);
+                }
+            }
         }
         await skip(padding);
-        if (!names.includes(name)) names.push(name);
-        onUnpacked?.(name);
+        if (!names.includes(name)) names = [...names, name];
+        onUnpacked?.(names);
     }
     return names;
 }

@@ -30,9 +30,9 @@ export type ImportDevice = {
     copy: (uri: string, toPath: string) => Promise<void>;
     /**
      * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and tells `onUnpacked`
-     * of each file once it is whole.
+     * the names of the whole files each time they change.
      */
-    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => Promise<unknown>;
+    unpackBundle: (bundlePath: string, folder: string, onUnpacked: (names: string[]) => void) => Promise<unknown>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
      * undefined when it has none. It may use a new folder in `folder`, and deletes it.
@@ -146,11 +146,11 @@ export function createFileOpener(d: ImportDevice = device) {
 
     // Adds the books and shelves of the bundle at `bundlePath` (see createFileOpener). Its items are not highlighted.
     async function importBundle(bundlePath: string, folder: string, fileName: string): Promise<Imported> {
-        const names: string[] = [];
+        let names: string[] = [];
         let failure: unknown;
         try {
-            await d.unpackBundle(bundlePath, folder, (name) => {
-                if (!names.includes(name)) names.push(name);
+            await d.unpackBundle(bundlePath, folder, (whole) => {
+                names = whole;
             });
             if (names.length === 0) failure = new Error("The bundle holds no books or shelves.");
         } catch (e) {

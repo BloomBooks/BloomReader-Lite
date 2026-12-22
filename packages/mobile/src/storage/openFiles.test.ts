@@ -66,7 +66,7 @@ function fakeDevice() {
             if (!file) throw new Error("The other app took the file back.");
             files.set(toPath, file.content);
         },
-        unpackBundle: (bundlePath: string, folder: string, onUnpacked: (name: string) => void) => {
+        unpackBundle: (bundlePath: string, folder: string, onUnpacked: (names: string[]) => void) => {
             const bundle = files.get(bundlePath)!;
             let offset = 0;
             return unpackBundle(
@@ -370,6 +370,20 @@ describe("a bundle", () => {
             });
         }
         expect(fake.booksFolder()).toEqual([]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("whose book cut off repeats an earlier book's name adds the other books, since the earlier copy is gone", async () => {
+        fake.device.unpackBundle = async (_bundle, folder, onUnpacked) => {
+            fake.files.set(`${folder}/B.bloompub`, bytes("b"));
+            onUnpacked(["A.bloompub"]);
+            onUnpacked(["A.bloompub", "B.bloompub"]);
+            onUnpacked(["B.bloompub"]);
+            throw new Error("The bundle ends in the middle of an entry.");
+        };
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toMatchObject({ outcome: "failed", problem: "unreadableBundle" });
+        expect(fake.booksFolder()).toEqual(["B.bloompub"]);
         expect(fake.leftovers()).toEqual([]);
     });
 
