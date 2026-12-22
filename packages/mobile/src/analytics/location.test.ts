@@ -96,7 +96,7 @@ function fakeDevice({
         permitted,
         hasPermission: async () => device.permitted,
         requestPermission: vi.fn(async () => {}),
-        isLocationEnabled: () => enabled,
+        isLocationEnabled: async () => enabled,
         lastKnownLocations: () => locations,
         keepLocationCurrent: vi.fn(),
         openLocationSettings: vi.fn(),

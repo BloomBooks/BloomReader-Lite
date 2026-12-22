@@ -24,7 +24,7 @@ export type LocationDevice = {
     /** Shows the system's request for ACCESS_FINE_LOCATION. */
     requestPermission: () => Promise<void>;
     /** Whether the device's location service is on. */
-    isLocationEnabled: () => boolean;
+    isLocationEnabled: () => Promise<boolean>;
     /** The last location that each of the device's providers knows, leaving out those that know none. */
     lastKnownLocations: () => ProviderLocation[];
     /** Asks the device for a location every hour, so that the last known location stays recent. */
@@ -155,7 +155,7 @@ export function createLocationAnalytics(d: LocationDevice) {
             const permitted = await d.hasPermission();
             if (permitted) d.keepLocationCurrent();
             const askPermission = !permitted && (await once(REQUESTED_LOCATION_KEY));
-            const askTurnOn = permitted && !d.isLocationEnabled() && (await once(REQUESTED_TURN_ON_GPS_KEY));
+            const askTurnOn = permitted && !(await d.isLocationEnabled()) && (await once(REQUESTED_TURN_ON_GPS_KEY));
             if (askPermission) {
                 const pressed = await d.ask(d.text("share_location"), d.text("request_location"), [
                     d.text("dont_allow"),
@@ -186,7 +186,7 @@ export function createLocationAnalytics(d: LocationDevice) {
                 await d.requestPermission();
                 return;
             }
-            if (!d.isLocationEnabled()) {
+            if (!(await d.isLocationEnabled())) {
                 d.openLocationSettings();
                 return;
             }

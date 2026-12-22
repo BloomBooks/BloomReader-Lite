@@ -3,23 +3,14 @@ package expo.modules.bloomreaderandroid
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
-import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.Environment
-import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
-import android.util.Log
-import android.view.View
 import android.view.inputmethod.InputMethodManager
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
@@ -136,17 +127,6 @@ class BloomReaderAndroidModule : Module() {
       name
     }
 
-    // Whether the device's location service is on, as the existing Bloom Reader reads it (MainActivity.isLocationEnabled).
-    Function("isLocationEnabled") {
-      try {
-        @Suppress("DEPRECATION")
-        Settings.Secure.getInt(context.contentResolver, Settings.Secure.LOCATION_MODE) !=
-          Settings.Secure.LOCATION_MODE_OFF
-      } catch (e: Settings.SettingNotFoundException) {
-        false
-      }
-    }
-
     // The last location that each of the device's location providers knows, leaving out those that know none, as the
     // existing Bloom Reader reads them for each analytics event (ReportAnalyticsTask.setLocations). Empty without the
     // permission. `provider` is the provider asked; `source` is the one that found the location, which may differ for
@@ -173,52 +153,6 @@ class BloomReaderAndroidModule : Module() {
       }
     }
 
-    // Asks for a location every hour from the first of the gps, network and passive providers that the device has, as
-    // the existing Bloom Reader does (MainActivity.requestLocationUpdates). The locations themselves are ignored; the
-    // requests keep the last known location recent. Once for each run of the app.
-    Function("keepLocationCurrent") {
-      if (keepingLocationCurrent || !hasFineLocationPermission()) return@Function
-      val manager = locationManager() ?: return@Function
-      val providers = manager.allProviders
-      val provider = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-        .firstOrNull { it in providers } ?: return@Function
-      try {
-        manager.requestLocationUpdates(provider, 60 * 60 * 1000L, 0f, ignoredLocations, Looper.getMainLooper())
-        keepingLocationCurrent = true
-      } catch (e: Exception) {
-        // A location is not worth stopping the app for.
-        Log.e("locationError", "unable to request location updates", e)
-      }
-    }
-    // Asks Android for the screen's orientation, as the existing Bloom Reader's ReaderActivity does when Bloom Player
-    // reports the book's properties: "portrait" and "landscape" turn only between that orientation and its reverse,
-    // and "any" follows the device, as the existing Bloom Reader's main screen does.
-    AsyncFunction("requestOrientation") { orientation: String ->
-      appContext.throwingActivity.requestedOrientation = when (orientation) {
-        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-        "landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-      }
-    }.runOnQueue(Queues.MAIN)
-
-    // Shows or hides the status bar and the navigation bar, as the existing Bloom Reader's ReaderActivity does with
-    // SYSTEM_UI_FLAG_IMMERSIVE_STICKY: a hidden bar shows for a moment when the user swipes from its edge. Before
-    // Android 11 it uses the same flags, and keeps the decor view's other flags, which edge-to-edge layout sets.
-    AsyncFunction("setSystemBars") { statusBar: Boolean, navigationBar: Boolean ->
-      val window = appContext.throwingActivity.window
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val controller = window.insetsController ?: return@AsyncFunction
-        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        val show = (if (statusBar) WindowInsets.Type.statusBars() else 0) or
-          (if (navigationBar) WindowInsets.Type.navigationBars() else 0)
-        val hide = (WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()) and show.inv()
-        if (show != 0) controller.show(show)
-        if (hide != 0) controller.hide(hide)
-      } else {
-        setSystemUiFlags(window.decorView, statusBar, navigationBar)
-      }
-    }.runOnQueue(Queues.MAIN)
-
     // Hides the on-screen keyboard, as the existing Bloom Reader's BloomLibraryActivity does for Bloom Library's
     // close_keyboard message. Any view's window token names the window; the focused view is the library's WebView.
     AsyncFunction("hideKeyboard") {
@@ -227,28 +161,6 @@ class BloomReaderAndroidModule : Module() {
       val inputMethodManager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
       inputMethodManager.hideSoftInputFromWindow(view.windowToken, 0)
     }.runOnQueue(Queues.MAIN)
-  }
-
-  // The existing Bloom Reader's flags, before Android 11. The decor view's other flags stay as they are.
-  @Suppress("DEPRECATION")
-  private fun setSystemUiFlags(decorView: View, statusBar: Boolean, navigationBar: Boolean) {
-    var flags = 0
-    if (!statusBar) flags = flags or View.SYSTEM_UI_FLAG_FULLSCREEN
-    if (!navigationBar) flags = flags or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-    if (flags != 0) flags = flags or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-    val ours = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-    decorView.systemUiVisibility = (decorView.systemUiVisibility and ours.inv()) or flags
-  }
-
-  private var keepingLocationCurrent = false
-
-  // Android versions before 11 have no default for the last three methods.
-  private val ignoredLocations = object : LocationListener {
-    override fun onLocationChanged(location: Location) {}
-    @Deprecated("Deprecated in Android")
-    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
-    override fun onProviderEnabled(provider: String) {}
-    override fun onProviderDisabled(provider: String) {}
   }
 
   // The root of the removable storage, such as /storage/1DE5-2C02, as the existing Bloom Reader finds it

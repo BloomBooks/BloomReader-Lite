@@ -1,4 +1,4 @@
-import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
+import { readerScreenDevice } from "./readerScreenDevice";
 
 /**
  * The orientations that the reader asks the device for, as the existing Bloom Reader asks Android for them:
@@ -17,17 +17,6 @@ export type ReaderScreenDevice = {
     setSystemBars: (bars: SystemBars) => void;
 };
 
-const device: ReaderScreenDevice = {
-    requestOrientation: (orientation) =>
-        bloomReaderAndroid
-            ?.requestOrientation(orientation)
-            .catch((e: unknown) => console.warn(`Could not ask for the orientation ${orientation}.`, e)),
-    setSystemBars: ({ statusBar, navigationBar }) =>
-        bloomReaderAndroid
-            ?.setSystemBars(statusBar, navigationBar)
-            .catch((e: unknown) => console.warn("Could not show or hide the system bars.", e)),
-};
-
 /**
  * How the screen behaves while a book is open, as the existing Bloom Reader's reader screen (ReaderActivity) behaves.
  *
@@ -42,7 +31,7 @@ const device: ReaderScreenDevice = {
  * When the book closes, the book list follows the device again and shows both bars, as the existing Bloom Reader's
  * main screen does.
  */
-export function createReaderScreen(d: ReaderScreenDevice = device) {
+export function createReaderScreen(d: ReaderScreenDevice = readerScreenDevice) {
     let reading = false;
     let navBarShowing = false;
 

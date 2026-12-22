@@ -1,7 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-
-// The service's own device uses the native module. The tests give it a fake device instead.
-vi.mock("../util/bloomReaderAndroid", () => ({ bloomReaderAndroid: null }));
+import { beforeEach, describe, expect, test } from "vite-plus/test";
 
 import { createReaderScreen, Orientation, ReaderScreen, SystemBars } from "./readerScreen";
 
