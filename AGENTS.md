@@ -39,6 +39,17 @@ New backend logic takes the storage, files and native calls that it uses as a `d
 - `docs/decisions.md` is the one record of decisions, made and pending, including those made in chat. A PR that acts on a decision updates it in the same PR. A decision that Andrew calls a UX question goes in its section "UX questions for the designer" as well as in its own row.
 - `docs/research/` holds the research reports, as they were written. Where one disagrees with `docs/decisions.md`, the decision is right.
 
+## How it works
+
+`docs/how-it-works.md` explains the app in diagrams, each with a line or a table beside it. It describes master as it stands.
+
+- When a commit changes a piece, a rule for the messages between the page and the host, a screen, how a book opens, a way that a book arrives or leaves, or how reading is counted, update the diagram and its table in the same commit. Most commits change none of these, and need not open the page.
+- When a planned part is built, take away its "planned", give it the class of what it now is, and remove its row from the "Planned" part.
+- Every link in a diagram is a verb phrase. Use the words that people and the app use: a diagram holds no file paths, API calls or field names.
+- Write no line breaks in a flowchart's labels; they wrap by themselves.
+- A node's color comes from its class (`:::ui`, `:::host`, `:::planned` and the others in the page's first table), which each diagram defines with `classDef`.
+- GitHub draws zoom buttons over a diagram's top right and bottom right corners. After a change to a diagram, look at it on github.com, and move whatever a button covers.
+
 ## Issue tracker
 
 Work is tracked in YouTrack (https://issues.bloomlibrary.org). A branch's card id is the prefix of its name, such as `BL-12345` in `BL-12345-electron-shell`. Reach YouTrack with the `youtrack-api` skill.
