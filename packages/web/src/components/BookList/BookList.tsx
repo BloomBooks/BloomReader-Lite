@@ -322,6 +322,13 @@ export const BookList: FunctionComponent = () => {
                         }}
                         css={css`
                             text-transform: unset; // Prevent MUI from making it all caps
+                            // The existing Bloom Reader's red_border drawable, and its padding.
+                            &,
+                            &:hover {
+                                border: 1px solid #d65649;
+                            }
+                            border-radius: 7px;
+                            padding: 6px 6px 6px 12px;
                         `}
                         startIcon={<SearchIcon />}
                     >
