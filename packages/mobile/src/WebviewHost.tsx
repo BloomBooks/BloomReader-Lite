@@ -225,8 +225,8 @@ export const WebviewHost: FunctionComponent = () => {
     }, [bloomContext.bookCollection]);
 
     // A new WebView loads the book list afresh, with no book open and no screen that receives books over WiFi.
-    const appWebViewEnded = useCallback(() => {
-        appPageEnded();
+    const appWebViewEnded = useCallback((crashed: boolean) => {
+        appPageEnded(crashed);
         replaceAppWebView();
     }, []);
 

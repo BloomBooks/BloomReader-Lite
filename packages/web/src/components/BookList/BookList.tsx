@@ -88,10 +88,6 @@ export const BookList: FunctionComponent = () => {
 
     // The book that Bloom Player shows over the list, while one is open.
     const [reader, setReader] = useState<{ bookId: string; url: string }>();
-    const closeReader = useCallback(() => {
-        setReader(undefined);
-        backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
-    }, []);
 
     // The shelves opened, from the top level down. Only the part whose shelves the collection has counts, so a shelf
     // that is deleted or has not arrived yet shows its parent, without losing the path before the collection comes.
@@ -108,6 +104,13 @@ export const BookList: FunctionComponent = () => {
         return shelves;
     }, [shelfPath, bookCollection.shelves]);
     const currentShelf = openShelves[openShelves.length - 1];
+    // The shelves of a reopened book's path that the collection lacks, as when one was deleted, go when the book
+    // closes, so that Back at the top level leaves the app.
+    const closeReader = () => {
+        setReader(undefined);
+        setShelfPath((path) => path.slice(0, openShelves.length));
+        backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
+    };
 
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {

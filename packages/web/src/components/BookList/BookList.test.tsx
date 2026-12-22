@@ -53,7 +53,7 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
             getStartFolderRequest: async () => ({ request: "none" as const }),
-            getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+            getOldBloomFolder: async () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
             takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),

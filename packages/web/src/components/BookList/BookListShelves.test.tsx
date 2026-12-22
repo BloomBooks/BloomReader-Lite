@@ -33,7 +33,7 @@ vi.mock("../../api/backend", () => ({
             takeArrivals: async () => [],
             bookClosed: async () => {},
             getStartFolderRequest: async () => ({ request: "none" as const }),
-            getOldBloomFolder: async () => ({ exists: false, hasAccess: false }),
+            getOldBloomFolder: async () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
             takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
@@ -279,6 +279,21 @@ describe("opening a shelf", () => {
             expect(appBar()!.textContent).toContain("Animals");
         }
     );
+
+    test("a book reopened over a shelf that has gone comes back over the top level, whose Back leaves the app", async () => {
+        takeBookToReopen.mockResolvedValueOnce({ bookId: "book-owl", shelfIds: ["gone"] });
+        openBook.mockResolvedValueOnce({ url: "file:///cache/owl/Owl.htm" } as never);
+        vi.useRealTimers();
+        act(() => root.unmount());
+        root = createRoot(container);
+        await showBookList();
+        await act(async () => {});
+        expect(document.querySelector("iframe")).not.toBeNull();
+
+        send("backPressed", {});
+        expect(document.querySelector("iframe")).toBeNull();
+        expect(setHandlesBack).toHaveBeenLastCalledWith({ handles: false });
+    });
 });
 
 describe("deleting a shelf", () => {

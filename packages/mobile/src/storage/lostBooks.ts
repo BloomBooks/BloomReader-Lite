@@ -15,7 +15,7 @@ import { listFolder, pickFolder } from "./safFolders";
 /** What the search for lost books needs from the device. Tests give it a fake. */
 export type LostBooksDevice = {
     /** The `Bloom` folder at the root of the phone's shared storage. */
-    bloomFolder: Pick<BloomFolder, "exists" | "readableUri">;
+    bloomFolder: Pick<BloomFolder, "exists" | "readableUri" | "chosenInPicker">;
     /** Shows the system's folder picker at a folder, and gives the URI of the folder picked, or undefined for none. */
     pickFolder: (initialUri: string) => Promise<string | undefined>;
     /** The URIs of the folders in a folder, and its files. */
@@ -124,6 +124,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         getOldBloomFolder: async () => ({
             exists: d.bloomFolder.exists(),
             hasAccess: (await d.bloomFolder.readableUri()) !== undefined,
+            chosenInPicker: d.bloomFolder.chosenInPicker(),
         }),
 
         /**

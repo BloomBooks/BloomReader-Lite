@@ -15,7 +15,7 @@ function fakeDevice(apiLevel: number, options: { permission?: boolean; grants?: 
             return state.permission;
         }),
         canReadTree: (uri: string) => (options.picked ?? false) && uri === OLD_BLOOM_FOLDER_TREE,
-        create: vi.fn((_url: string) => {}),
+        create: vi.fn(() => {}),
     } satisfies BloomFolderDevice;
     return device;
 }
@@ -34,12 +34,27 @@ describe("how the app reads the Bloom folder, as the existing Bloom Reader decid
     });
 });
 
+test("with the storage permission, reading the folder first makes it, and through the folder picker it does not", async () => {
+    const withPermission = fakeDevice(29, { permission: true });
+    await createBloomFolder(withPermission).readableUri();
+    expect(withPermission.create).toHaveBeenCalledOnce();
+    const picked = fakeDevice(31, { picked: true });
+    await createBloomFolder(picked).readableUri();
+    expect(picked.create).not.toHaveBeenCalled();
+});
+
+test.each([
+    ["chosen in the folder picker", { picked: true }, true],
+    ["read with the storage permission only", { permission: true }, false],
+])("whether the folder was chosen in the folder picker: %s", (_, options, chosen) => {
+    expect(createBloomFolder(fakeDevice(29, options)).chosenInPicker()).toBe(chosen);
+});
+
 describe("asking for the storage permission", () => {
-    test("Android 10 and earlier ask for it, and once it is granted make the folder and read it directly", async () => {
+    test("Android 10 and earlier ask for it, and once it is granted read the folder directly", async () => {
         const device = fakeDevice(29, { grants: true });
         const folder = createBloomFolder(device);
         expect(await folder.requestPermission()).toBe(true);
-        expect(device.create).toHaveBeenCalledExactlyOnceWith(FILES);
         expect(await folder.readableUri()).toBe(FILES);
     });
 

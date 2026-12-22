@@ -166,8 +166,9 @@ export const NavigationDrawer: FunctionComponent<{
             })
             .catch(warnSearchFailed);
 
-    // As in the existing Bloom Reader, "Find lost books" searches the Bloom folder at once when it may, and otherwise
-    // asks for it with the alert and the folder picker, whether or not the folder exists. A search that added nothing
+    // As in the existing Bloom Reader, "Find lost books" searches the Bloom folder at once when the user chose it in the
+    // folder picker, and otherwise asks for it with the alert and the folder picker, whether or not the folder exists
+    // and whatever the storage permission. A search that added nothing
     // and failed at nothing says "No lost books found."
     const findLostBooksIn = (pickFolder: boolean) =>
         importLostBooks(pickFolder)
@@ -179,8 +180,8 @@ export const NavigationDrawer: FunctionComponent<{
     const findLostBooks = () =>
         backend()
             .methods.getOldBloomFolder()
-            .then(({ hasAccess }) => {
-                if (hasAccess) findLostBooksIn(false);
+            .then(({ chosenInPicker }) => {
+                if (chosenInPicker) findLostBooksIn(false);
                 else
                     setDialog({
                         kind: "folderAlert",
