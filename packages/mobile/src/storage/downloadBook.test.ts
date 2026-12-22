@@ -33,7 +33,6 @@ type SystemRecord = SystemDownload & {
 let files: Map<string, string>;
 let folders: Set<string>;
 let system: Map<string, SystemRecord>;
-let forgotten: string[];
 let downloader: ReturnType<typeof createBookDownloader>;
 
 function systemDownload(id: string, url: string, path: string): SystemRecord {
@@ -43,17 +42,15 @@ function systemDownload(id: string, url: string, path: string): SystemRecord {
         finish = () => {
             // Like the DownloadManager, the system puts the whole file at the path only once it has it.
             files.set(path, "the new book");
-            record.state = "completed";
             resolve();
         };
         fail = () => {
-            record.state = "failed";
             reject(new Error("The connection was lost"));
         };
     });
     // A test that never follows a download does not wait for it.
     settled.catch(() => {});
-    const record: SystemRecord = { id, url, path, state: "running", settled, finish, fail, progress: [] };
+    const record: SystemRecord = { id, url, path, settled, finish, fail, progress: [] };
     system.set(id, record);
     return record;
 }
@@ -74,12 +71,9 @@ function transferOf(record: SystemRecord): Transfer {
 
 const fakeDevice: BackgroundDownloadDevice = {
     start: (id, url, path) => transferOf(systemDownload(id, url, path)),
-    list: async () => [...system.values()].map(({ id, url, state }) => ({ id, url, state })),
+    list: async () => [...system.values()].map(({ id, url }) => ({ id, url })),
+    // Like react-native-blob-util's, a download that has ended gives its outcome at once, and the system forgets it.
     attach: (id) => transferOf(system.get(id)!),
-    forget: async (id) => {
-        forgotten.push(id);
-        system.delete(id);
-    },
     writeText: (path, text) => files.set(path, text),
     readText: (path) => files.get(path),
     entryNames: (folder) => {
@@ -128,7 +122,6 @@ beforeEach(() => {
     files = new Map([[bookPath, "the old book"]]);
     folders = new Set();
     system = new Map();
-    forgotten = [];
     checked = [];
     readable = true;
     downloader = createBookDownloader(fakeDevice);
@@ -279,14 +272,13 @@ test("a download whose note is lost is still found, without a page", async () =>
     expect((await downloader.resume()).map(({ sourcePage }) => sourcePage)).toEqual([undefined]);
 });
 
-test("a download that failed while the app was not running is found, fails as it is followed, and is forgotten, leaving the earlier copy of the book as it was", async () => {
+test("a download that failed while the app was not running is found and fails as it is followed, leaving the earlier copy of the book as it was", async () => {
     fromEarlierRun("bl-1", "https://bloomlibrary.org/book/1").fail();
     const found = await downloader.resume();
     expect(found.map(({ url, sourcePage }) => ({ url, sourcePage }))).toEqual([
         { url, sourcePage: "https://bloomlibrary.org/book/1" },
     ]);
     await expect(found[0].follow(bookPath, callbacks())).rejects.toThrow();
-    expect(forgotten).toEqual(["bl-1"]);
     expect([...files]).toEqual([[bookPath, "the old book"]]);
     expect(leftInDownloads()).toEqual([]);
 });
@@ -352,4 +344,13 @@ test("at a start, what a download left before its whole file arrived is deleted,
     system.clear();
     expect(await createBookDownloader(fakeDevice).resume()).toEqual([]);
     expect(leftInDownloads()).not.toContain(id);
+});
+
+test("a found download that is discarded stops, and leaves nothing for the next start", async () => {
+    fromEarlierRun("bl-1", "https://bloomlibrary.org/book/1");
+    const [found] = await downloader.resume();
+    found.discard();
+    expect(system.size).toBe(0);
+    expect(leftInDownloads()).toEqual([]);
+    expect(await createBookDownloader(fakeDevice).resume()).toEqual([]);
 });

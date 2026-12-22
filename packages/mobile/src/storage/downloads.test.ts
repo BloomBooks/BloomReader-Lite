@@ -268,8 +268,16 @@ test("a book whose download no page asked for sends Download Book without a page
 });
 
 /** A download that the device's resume finds, for the URL and the page that asked for it. */
+/** The URLs of the found downloads that the service discarded. */
+let discarded: string[] = [];
+
 function foundDownload(url: string, sourcePage?: string): FoundDownload {
-    return { url, sourcePage, follow: (bookPath, callbacks) => fakeDownload(bookPath, callbacks) };
+    return {
+        url,
+        sourcePage,
+        follow: (bookPath, callbacks) => fakeDownload(bookPath, callbacks),
+        discard: () => void discarded.push(url),
+    };
 }
 
 test("a download that ran on while the app was not following it shows in the progress bar, and once it ends its book is added and sends Download Book with its page", async () => {
@@ -365,16 +373,19 @@ test("once the page is gone, the events wait for the next page to listen", async
 });
 
 test("a download that failed while the app was not running sends that it failed once it is followed", async () => {
-    found = [
-        {
-            url: "https://example.org/b/Spider.bloompub",
-            follow: async () => {
-                throw new Error("The download failed while the app was not running.");
-            },
-        },
-    ];
+    found = [foundDownload("https://example.org/b/Spider.bloompub")];
     await service.resume();
+    running[0].fail();
     await settle();
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
     expect(add).not.toHaveBeenCalled();
+});
+
+test("a download found at the start whose URL names no file is discarded, not shown", async () => {
+    discarded = [];
+    found = [foundDownload("https://example.org/b/")];
+    await service.resume();
+    expect(discarded).toEqual(["https://example.org/b/"]);
+    expect(running).toEqual([]);
+    expect(events).toEqual([]);
 });

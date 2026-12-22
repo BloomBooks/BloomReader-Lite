@@ -193,9 +193,12 @@ export function createDownloadService(
      */
     async function resume(): Promise<void> {
         for (const found of await findDownloads()) {
-            // start() hands the system no download whose URL names no file.
             const target = targetFor(found.url);
-            if (!target) continue;
+            if (!target) {
+                // start() hands the system no download whose URL names no file, so this one is a stray.
+                found.discard();
+                continue;
+            }
             void follow(found.url, target, found.sourcePage, (callbacks) =>
                 found.follow(target.filePath, callbacks)
             );
