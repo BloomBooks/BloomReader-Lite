@@ -61,7 +61,8 @@ const device: BackgroundDownloadDevice = {
     list: () => background.list(),
     attach: (id) => transfer(background.attach(id)),
     forget: (id) => background.forget(id),
-    writeText: (path, text) => new File(path).write(text),
+    // Synchronous, so that the note is on disk before the download goes on: a later start of the app relies on it.
+    writeText: (path, text) => new File(path).writeSync(text),
     readText: (path) => {
         const file = new File(path);
         return file.exists ? file.textSync() : undefined;
@@ -162,6 +163,8 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
                 onTaskCreated({
                     cancel: () => {
                         wasCancelled = true;
+                        // Without its note, a download that the app stops before it has ended is not found again.
+                        d.remove(notePath(id));
                         task.cancel();
                         reject(new Error("Cancelled"));
                     },

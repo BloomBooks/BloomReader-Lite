@@ -221,6 +221,26 @@ test("a download cancelled while its check runs leaves the earlier copy of the b
     expect(leftInDownloads()).toEqual([]);
 });
 
+test("a download cancelled while its check runs is not found at the next start, though the app stopped before the check ended", async () => {
+    let cancel = () => {};
+    void downloader.download(
+        { url, bookPath },
+        callbacks({
+            onTaskCreated: (task) => (cancel = task.cancel),
+            // The check is still unzipping the book when the user cancels, and the app then stops.
+            check: () => {
+                cancel();
+                return new Promise(() => {});
+            },
+        })
+    );
+    only().finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(await createBookDownloader(fakeDevice).resume()).toEqual([]);
+    expect(leftInDownloads()).toEqual([]);
+});
+
 /** A download that an earlier run of the app started, which the system still knows of, with a note when `sourcePage` is given. */
 function fromEarlierRun(id: string, sourcePage?: string): SystemRecord {
     const record = systemDownload(id, url, `${downloadsFolder}/${id}/Spider%20Book.bloompub`);
