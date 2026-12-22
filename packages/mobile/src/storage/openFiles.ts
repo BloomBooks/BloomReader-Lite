@@ -157,24 +157,27 @@ export function createFileOpener(d: ImportDevice = device) {
             failure = e;
         }
         const renamed: string[] = [];
-        for (const name of names) {
-            const path = fileIn(folder, name);
-            const saveAs = savedFileName(name);
-            try {
-                await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
-            } catch (e) {
-                // A check that runs out of space says nothing about the book, so it and the items after it are
-                // left out, not renamed, and the bundle counts as failed for lack of space.
-                if (isOutOfSpace(e)) {
-                    failure = e;
-                    break;
+        // Each item is checked, then moved into the books folder. A failure to move or add one, as on a device that
+        // fills up, ends the bundle there, and the user still hears of the items renamed before it.
+        try {
+            for (const name of names) {
+                const path = fileIn(folder, name);
+                const saveAs = savedFileName(name);
+                try {
+                    await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
+                } catch (e) {
+                    // A check that runs out of space says nothing about the book, so it and the items after it are
+                    // left out, not renamed, and the bundle counts as failed for lack of space.
+                    if (isOutOfSpace(e)) throw e;
+                    logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
+                    await d.moveToBooksFolder(path, `${saveAs}-BAD`);
+                    renamed.push(`${saveAs}-BAD`);
+                    continue;
                 }
-                logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
-                renamed.push(`${saveAs}-BAD`);
-                await d.moveToBooksFolder(path, `${saveAs}-BAD`);
-                continue;
+                await d.add(await d.moveToBooksFolder(path, saveAs));
             }
-            await d.add(await d.moveToBooksFolder(path, saveAs));
+        } catch (e) {
+            failure = e;
         }
         const withRenamed = renamed.length ? { renamed } : {};
         if (failure === undefined) return { outcome: "bundleAdded", ...withRenamed };

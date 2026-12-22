@@ -343,6 +343,24 @@ describe("a bundle", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test("that fails while adding a book still names the items renamed -BAD before the failure", async () => {
+        fake.device.checkShelf.mockRejectedValue(new Error("unreadable"));
+        // The device fills up as the last book, after the shelf, is added.
+        const add = fake.device.add.getMockImplementation()!;
+        fake.device.add.mockImplementation(async (path: string) => {
+            if (path.endsWith("/Big.bloompub")) throw new Error("write failed: ENOSPC (No space left on device)");
+            return add(path);
+        });
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
+        expect(await opener.importFile("content://chat/3")).toEqual({
+            outcome: "failed",
+            fileName: "Shared.bloombundle",
+            problem: "noSpace",
+            renamed: ["animals.bloomshelf-BAD"],
+        });
+        expect(fake.leftovers()).toEqual([]);
+    });
+
     test("that fails partway keeps the books unpacked before it failed, as in the existing Bloom Reader, and checks them without the part of the book it was unpacking", async () => {
         // On a full device, checking a book needs the space that the part of the book cut off would take.
         const partLeft = () => [...fake.files.keys()].some((path) => path.startsWith("file:///cache/") && path.endsWith("/Big.bloompub"));
