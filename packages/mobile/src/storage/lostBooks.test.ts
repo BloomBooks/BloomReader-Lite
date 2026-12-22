@@ -54,6 +54,7 @@ function fakeDevice() {
             exists: () => state.exists,
             readableUri: async () =>
                 state.storagePermission ? BLOOM_FILES : state.canRead ? OLD_BLOOM_FOLDER_TREE : undefined,
+            chosenInPicker: () => state.canRead,
         },
         pickFolder,
         list: (uri) => {
@@ -264,15 +265,15 @@ describe("deleting what was added from the Bloom folder", () => {
 });
 
 describe("the Bloom folder", () => {
-    test("getOldBloomFolder says whether the folder exists and whether the app may read it, through the folder picker or the storage permission", async () => {
-        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: false });
+    test("getOldBloomFolder says whether the folder exists, whether the app may read it, through the folder picker or the storage permission, and whether the user chose it in the picker", async () => {
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: false, chosenInPicker: false });
         fake.state.picked = OLD_BLOOM_FOLDER_TREE;
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [], folders: [] });
         await finder.importLostBooks({ pickFolder: true });
-        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true });
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true, chosenInPicker: true });
         fake.state.canRead = false;
         fake.state.storagePermission = true;
-        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true });
+        expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true, chosenInPicker: false });
     });
 
     test("without access, a search of the Bloom folder is refused and nothing arrives from it", async () => {

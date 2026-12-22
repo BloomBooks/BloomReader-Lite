@@ -23,9 +23,9 @@ export const bloomFolderDevice: BloomFolderDevice = {
         return STORAGE_PERMISSIONS.every((permission) => results[permission] === PermissionsAndroid.RESULTS.GRANTED);
     },
     canReadTree,
-    create: (fileUrl) => {
+    create() {
         try {
-            new Directory(fileUrl).create({ idempotent: true });
+            new Directory(this.fileUrl()).create({ idempotent: true });
         } catch (e) {
             console.warn("Could not make the Bloom folder.", e);
         }

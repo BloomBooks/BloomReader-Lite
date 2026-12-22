@@ -22,7 +22,7 @@ export type BloomFolderDevice = {
     /** Whether the app may read a tree that the folder picker granted. */
     canReadTree(treeUri: string): boolean;
     /** Makes the folder, if it is not there. */
-    create(fileUrl: string): void;
+    create(): void;
 };
 
 // Android 10. Android 11 grants no new storage permission, but keeps the one that a phone upgraded from 10 holds.
@@ -41,22 +41,30 @@ export function createBloomFolder(d: BloomFolderDevice) {
     return {
         exists: (): boolean => d.exists(),
 
-        /** The URI through which the app may read the folder, or undefined when it may not. */
+        /**
+         * The URI through which the app may read the folder, or undefined when it may not. With the storage
+         * permission, it first makes the folder if it is not there, as the existing Bloom Reader makes it whenever it
+         * holds that permission, because older versions of Bloom Editor expect it.
+         */
         async readableUri(): Promise<string | undefined> {
-            if (await holdsStoragePermission()) return d.fileUrl();
+            if (await holdsStoragePermission()) {
+                d.create();
+                return d.fileUrl();
+            }
             return d.canReadTree(OLD_BLOOM_FOLDER_TREE) ? OLD_BLOOM_FOLDER_TREE : undefined;
         },
 
+        /** Whether the user chose the folder in the folder picker, whatever the storage permission. */
+        chosenInPicker: (): boolean => d.canReadTree(OLD_BLOOM_FOLDER_TREE),
+
         /**
          * On Android 10 and earlier, asks for the storage permission, as the existing Bloom Reader asks before it
-         * falls back to the folder picker, and once it is granted makes the folder, which older versions of Bloom
-         * Editor expect. Gives whether the app may now read the folder; false where Android grants no such permission.
+         * falls back to the folder picker. Gives whether the app may now read the folder; false where Android grants
+         * no such permission.
          */
         async requestPermission(): Promise<boolean> {
             if (d.apiLevel <= 0 || d.apiLevel > LAST_TO_GRANT) return false;
-            if (!(await d.requestStoragePermission())) return false;
-            d.create(d.fileUrl());
-            return true;
+            return d.requestStoragePermission();
         },
     };
 }

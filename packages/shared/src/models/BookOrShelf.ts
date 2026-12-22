@@ -195,7 +195,10 @@ export function sortedListForShelf(
     const list = (shelfCollection.shelves as BookOrShelf[]).concat(
         shelfCollection.books
     );
-    return list.sort((a, b) =>
-        naturalCompare(displayName(a, language), displayName(b, language))
-    );
+    // The position breaks ties itself, because the sort of Chrome before 70, which the app still supports, is not
+    // stable.
+    return list
+        .map((item, position) => ({ item, position, name: displayName(item, language) }))
+        .sort((a, b) => naturalCompare(a.name, b.name) || a.position - b.position)
+        .map(({ item }) => item);
 }

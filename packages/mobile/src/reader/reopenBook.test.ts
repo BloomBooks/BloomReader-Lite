@@ -54,18 +54,41 @@ test("a second take in the same run opens nothing, though a book has opened sinc
     expect(await reopener.take()).toBeUndefined();
 });
 
-test("after the page process ends, the new page gets the book that was open, once, also on a fresh start", async () => {
+test("after the system ends the page process, the new page gets the book that was open, once, also on a fresh start", async () => {
     const reopener = createBookReopener(fakeDevice(false));
     expect(await reopener.take()).toBeUndefined();
     await reopener.opened(MOON);
-    reopener.pageEnded();
+    await reopener.pageEnded(false);
     expect(await reopener.take()).toEqual(MOON);
     expect(await reopener.take()).toBeUndefined();
+});
+
+test("after the page crashes, the new page opens no book, and a later start does not either", async () => {
+    const device = fakeDevice(true);
+    const reopener = createBookReopener(device);
+    await reopener.take();
+    await reopener.opened(MOON);
+    await reopener.pageEnded(true);
+    expect(await reopener.take()).toBeUndefined();
+    expect(await createBookReopener(device).take()).toBeUndefined();
 });
 
 test("after the page process ends with no book open, the new page opens none", async () => {
     const reopener = createBookReopener(fakeDevice(false));
     await reopener.take();
-    reopener.pageEnded();
+    await reopener.pageEnded(false);
     expect(await reopener.take()).toBeUndefined();
+});
+
+test("a page that ends on a fresh start, before it asked, does not open the book of an earlier run", async () => {
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    const reopener = createBookReopener(before);
+    await reopener.pageEnded(false);
+    expect(await reopener.take()).toBeUndefined();
+});
+
+test("a book that an earlier build stored as its bare path is opened again, with no shelves", async () => {
+    const device = fakeDevice(true, new Map([[OPEN_BOOK_KEY, MOON.path]]));
+    expect(await createBookReopener(device).take()).toEqual({ path: MOON.path, shelfIds: [] });
 });

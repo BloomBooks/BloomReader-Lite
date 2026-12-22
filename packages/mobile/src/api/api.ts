@@ -54,13 +54,13 @@ function closeBook() {
 
 /**
  * What the host does when the page process of the app's WebView ends, before a new WebView loads the book list afresh:
- * the reading of the open book, if any, ends, with its reading report, and the new book list opens that book again (see
- * takeBookToReopen). The screen that receives books over WiFi is gone.
+ * the reading of the open book, if any, ends, with its reading report, and unless the page crashed, the new book list
+ * opens that book again (see takeBookToReopen). The screen that receives books over WiFi is gone.
  */
-export function appPageEnded() {
+export function appPageEnded(crashed: boolean) {
     wifiReceiver.stop();
     endReading();
-    bookReopener.pageEnded();
+    bookReopener.pageEnded(crashed).catch((e) => console.warn("Could not forget the open book.", e));
 }
 
 /**

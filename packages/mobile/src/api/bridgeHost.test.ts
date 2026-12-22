@@ -36,7 +36,7 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         bookReopener: {
             opened: vi.fn(async (_book: { path: string; shelfIds: string[] }) => {}),
             closed: vi.fn(async () => {}),
-            pageEnded: vi.fn(),
+            pageEnded: vi.fn(async (_crashed: boolean) => {}),
             take: vi.fn(async (): Promise<{ path: string; shelfIds: string[] } | undefined> => undefined),
         },
     },
@@ -249,7 +249,7 @@ test("openBook starts the book's reading time and marks a book open, once the bo
 test("when the app's page process ends with a book open, the book's reading report is sent, no book is open, and WiFi receiving stops", async () => {
     const { client } = hostAndPage();
     await client.methods.openBook({ bookId: bookA, shelfIds: [] });
-    appPageEnded();
+    appPageEnded(false);
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
@@ -265,7 +265,7 @@ test("the reader's screen hears of the book opening, of its properties and of it
     expect(services.readerScreen.navBar).toHaveBeenCalledWith(true);
     await client.methods.bookClosed();
     expect(services.readerScreen.bookClosed).toHaveBeenCalledOnce();
-    appPageEnded();
+    appPageEnded(false);
     expect(services.readerScreen.bookClosed).toHaveBeenCalledTimes(2);
 });
 
@@ -278,9 +278,9 @@ test("openBook keeps the book's path and its shelves to reopen, bookClosed forge
     });
     await client.methods.bookClosed();
     expect(services.bookReopener.closed).toHaveBeenCalledOnce();
-    appPageEnded();
+    appPageEnded(false);
     expect(services.bookReopener.closed).toHaveBeenCalledOnce();
-    expect(services.bookReopener.pageEnded).toHaveBeenCalledOnce();
+    expect(services.bookReopener.pageEnded).toHaveBeenCalledExactlyOnceWith(false);
 });
 
 test.each([

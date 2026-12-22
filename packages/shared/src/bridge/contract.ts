@@ -358,11 +358,13 @@ export const contract = {
          * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it: with the
          * storage permission (see `requestOldBloomFolderPermission`), or because the user chose it in the folder
          * picker. A backend without such a folder says that it does not exist. While the folder exists and the app may
-         * not read it, the book list shows the existing Bloom Reader's "Check for Lost Books" row.
+         * not read it, the book list shows the existing Bloom Reader's "Check for Lost Books" row. `chosenInPicker` says
+         * whether the user chose it in the folder picker, which "Find lost books" needs before it searches the folder
+         * without the picker, as in the existing Bloom Reader.
          */
         getOldBloomFolder: {
             params: z.void(),
-            result: z.object({ exists: z.boolean(), hasAccess: z.boolean() }),
+            result: z.object({ exists: z.boolean(), hasAccess: z.boolean(), chosenInPicker: z.boolean() }),
         },
         /**
          * On Android 10 and earlier, asks the user for the storage permission that lets the app read the `Bloom`

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, test, vi } from "vite-plus/test";
 import type { BookCollection } from "./BookCollection";
 import {
     Book,
@@ -218,4 +218,21 @@ test("sortedListForShelf puts Book 2 before Book 10, and keeps the given order o
         "first",
         "third",
     ]);
+});
+
+test("sortedListForShelf keeps the given order of books with the same title where the sort is not stable, as in Chrome before 70", () => {
+    // A sort that puts items that compare equal in the reverse of their order.
+    const stableSort = Array.prototype.sort;
+    const sort = vi.spyOn(Array.prototype, "sort").mockImplementation(function <T>(this: T[], compare?: (a: T, b: T) => number) {
+        return stableSort.call(this.reverse(), compare) as T[];
+    });
+    try {
+        const collection: BookCollection = {
+            books: [book("first", { title: "Moon" }), book("second", { title: "Moon" }), book("third", { title: "Moon" })],
+            shelves: [],
+        };
+        expect(sortedListForShelf(undefined, collection).map((i) => i.id)).toEqual(["first", "second", "third"]);
+    } finally {
+        sort.mockRestore();
+    }
 });
