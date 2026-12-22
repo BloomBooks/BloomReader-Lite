@@ -23,7 +23,7 @@ The table describes master on 2026-12-22, after [PR 76](https://github.com/Bloom
 | Receiving books over WiFi from Bloom Editor | Not built | How to find Bloom Editor is a research question. |
 | Sharing books | Untried | An iPhone that receives the file does not offer this app for it. |
 | "Share Bloom Reader app" | Not built | Decided: it will share the link to the App Store. |
-| Analytics, location and the Stats ID | Not built | Decided: iOS will send to Segment. Whether to the same sources as Android is open. |
+| Analytics, location and the Stats ID | Not built | Decided: iOS will send to Segment. Whether to the same sources as Android is [deferred](../decisions.md#ios). |
 | Error log that the user can email | Untried | |
 | The app's own origin, so that a book's script cannot reach the book list or the bridge | Not built | |
 | iPad | Partial | The app declares support for the iPad, but only in portrait. |

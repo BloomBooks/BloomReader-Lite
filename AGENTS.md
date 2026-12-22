@@ -36,7 +36,7 @@ New backend logic takes the storage, files and native calls that it uses as a `d
 `PLAN.md` is the roadmap: the order of the targets (Android, iOS, Electron on Windows, and the web later). It has no lists of its own; these files do:
 
 - `docs/targets/android.md`, `docs/targets/ios.md` and `docs/targets/electron.md` each hold a target's feature status, how it differs and why, what nobody has run on a device or emulator, and its to-dos. A PR that changes a feature updates the file of each target that it changes, in the same PR.
-- `docs/decisions.md` is the one record of decisions, made and pending, including those made in chat. A PR that acts on a decision updates it in the same PR.
+- `docs/decisions.md` is the one record of decisions, made and pending, including those made in chat. A PR that acts on a decision updates it in the same PR. A decision that Andrew calls a UX question goes in its section "UX questions for the designer" as well as in its own row.
 - `docs/research/` holds the research reports, as they were written. Where one disagrees with `docs/decisions.md`, the decision is right.
 
 ## Issue tracker
