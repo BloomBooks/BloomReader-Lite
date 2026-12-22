@@ -21,8 +21,8 @@ export function replaceWhenProcessEnds(name: MessageSender, replace: (crashed: b
     };
     return {
         // Android
-        onRenderProcessGone: (event: WebViewRenderProcessGoneEvent) =>
-            event.nativeEvent.didCrash ? ended("crashed", true) : ended("was ended by the system", false),
+        onRenderProcessGone: ({ nativeEvent: { didCrash } }: WebViewRenderProcessGoneEvent) =>
+            ended(didCrash ? "crashed" : "was ended by the system", didCrash),
         // iOS
         onContentProcessDidTerminate: (_event: WebViewTerminatedEvent) => ended("ended", false),
     };

@@ -36,10 +36,10 @@ export const wifiReceiver = createWifiReceiver(wifiDevice(fileOpener.importFile)
     sendEvent(transport, "wifiProgress", progress)
 );
 
-/** Finds the books in the existing Bloom Reader's `Bloom` folder and in a folder that the user picks. */
 /** The `Bloom` folder at the root of the phone's shared storage, and how the app may read it. */
 export const bloomFolder = createBloomFolder(bloomFolderDevice);
 
+/** Finds the books in the existing Bloom Reader's `Bloom` folder and in a folder that the user picks. */
 export const lostBooks = createLostBooksFinder(lostBooksDevice(bloomFolder, fileOpener.importFile));
 
 /** The files that arrived without the book list asking, until it takes them. */

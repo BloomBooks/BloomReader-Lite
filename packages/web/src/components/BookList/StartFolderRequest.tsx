@@ -26,5 +26,5 @@ export const StartFolderRequest: FunctionComponent<{ onLostBooks: (result: LostB
             })
             .catch(warn("Could not check for the Bloom folder."));
     });
-    return alert || null;
+    return alert;
 };
