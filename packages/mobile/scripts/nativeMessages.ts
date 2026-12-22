@@ -43,7 +43,7 @@ export function nativeMessages(
         ["en", ...tags].map((tag) => {
             const xml = existingStrings(tag);
             const all: Record<string, string> = {
-                ...(xml ? androidStringsToIcu(xml) : {}),
+                ...(xml ? androidStringsToIcu(xml, { keepLinks: true }) : {}),
                 ...(tag === "en" ? newMessages : {}),
             };
             return [tag, Object.fromEntries(nativeMessageIds.filter((id) => id in all).map((id) => [id, all[id]]))];

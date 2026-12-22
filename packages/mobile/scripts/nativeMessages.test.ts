@@ -16,11 +16,11 @@ const newStrings = {
     "app.bookList.talkingBook": { message: "Talking Book" },
 };
 
-test("each language gets the native screens' messages that it has, and English has the app's own", () => {
+test("each language gets the native screens' messages that it has, with their links, and English has the app's own", () => {
     expect(nativeMessages(["fr", "sw"], (tag) => xml[tag], newStrings)).toEqual({
         en: {
             need_newer_webview:
-                "In order to use this app, you will need to update the Android System WebView from the Google Play Store and then restart the app.",
+                "In order to use this app, you will need to update the <a>Android System WebView</a> from the Google Play Store and then restart the app.",
             restart: "Restart",
             "app.startup.failed": "Bloom Reader could not start.",
         },

@@ -4,7 +4,8 @@
  * src/l10n/existing-bloom-reader.
  *
  * - Strings marked translatable="false" are skipped.
- * - Markup such as <u> and <a> is dropped; its text is kept.
+ * - Markup such as <u> and <a> is dropped; its text is kept. With `keepLinks`, an <a> becomes the rich-text tag <a>, without
+ *   its href, for a screen that draws the link as the existing Bloom Reader does.
  * - XML entities and Android's escapes (\' \" \n \t \uXXXX) are undone, unescaped double quotes are removed and runs of
  *   white space outside them collapse to one space, as Android's resource compiler does.
  * - %1$s and %1$d become {1}; %s and %d without a number are numbered in order. %% is a percent sign.
@@ -40,9 +41,16 @@ function undoAndroidEscapes(text: string): string {
     return result.trim();
 }
 
+// Stand-ins for the ends of a link while the rest of the markup is dropped and the text escaped.
+const LINK_START = "\u0001";
+const LINK_END = "\u0002";
+
 /** Turns the text of one Android string into an ICU message. */
-export function androidTextToIcu(xmlText: string, inPlural = false): string {
-    const text = undoAndroidEscapes(decodeXml(xmlText.replace(/<[^>]*>/g, "")));
+export function androidTextToIcu(xmlText: string, inPlural = false, keepLinks = false): string {
+    const marked = keepLinks
+        ? xmlText.replace(/<a\b[^>]*>/g, LINK_START).replace(/<\/a\s*>/g, LINK_END)
+        : xmlText;
+    const text = undoAndroidEscapes(decodeXml(marked.replace(/<[^>]*>/g, "")));
     // A run of special characters goes in one pair of quotes: inside quotes, '' is an apostrophe, not the end.
     const special = inPlural ? /[{}<#]+/g : /[{}<]+/g;
     let next = 1;
@@ -54,10 +62,12 @@ export function androidTextToIcu(xmlText: string, inPlural = false): string {
             const explicit = /^%(\d+)\$/.exec(part);
             return `{${explicit ? explicit[1] : next++}}`;
         })
-        .join("");
+        .join("")
+        .replaceAll(LINK_START, "<a>")
+        .replaceAll(LINK_END, "</a>");
 }
 
-export function androidStringsToIcu(xml: string): Record<string, string> {
+export function androidStringsToIcu(xml: string, { keepLinks = false } = {}): Record<string, string> {
     const messages: Record<string, string> = {};
     const body = xml.replace(/<!--[\s\S]*?-->/g, "");
     const element = /<(string|plurals)(?=[\s/>])([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g;
@@ -65,7 +75,7 @@ export function androidStringsToIcu(xml: string): Record<string, string> {
         const name = /\bname="([^"]+)"/.exec(attributes)?.[1];
         if (!name || /\btranslatable="false"/.test(attributes)) continue;
         if (kind === "string") {
-            messages[name] = androidTextToIcu(content);
+            messages[name] = androidTextToIcu(content, false, keepLinks);
             continue;
         }
         const items = [...content.matchAll(/<item\b[^>]*\bquantity="(\w+)"[^>]*>([\s\S]*?)<\/item>/g)];
