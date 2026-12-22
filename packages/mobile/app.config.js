@@ -24,6 +24,9 @@ export default {
     // cannot rotate (src/reader/readerScreen.ts). iOS has no such lock yet, so it stays portrait (see infoPlist below).
     orientation: "default",
     icon: "./assets/BloomIcon.png",
+    // On Android this takes effect only through the package expo-system-ui, whose config plugin writes it into the
+    // native project and whose native code applies it as the app starts. No code imports that package, so it looks
+    // unused in package.json; without it the app would follow the device's dark mode.
     userInterfaceStyle: "light",
     assetBundlePatterns: ["**/*"],
     ios: {

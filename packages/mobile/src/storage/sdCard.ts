@@ -1,8 +1,8 @@
 import { decodeIfEncoded } from "bloom-reader-shared/util/FileUtil";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
-import { errorWithStack, logError } from "../util/ErrorLog";
 import { isBookFile, isShelfFile } from "../util/FileUtil";
+import { filesInTree } from "./filesInTree";
 import { canReadTree, listFolder, pickFolder } from "./safFolders";
 
 /**
@@ -57,18 +57,6 @@ export function createSdCardBooks(d: SdCardDevice) {
         return d.canRead(tree) ? tree : undefined;
     }
 
-    // The files in the folder and all the folders in it, as the existing Bloom Reader searches them. A folder that
-    // cannot be read is logged and skipped.
-    function filesIn(folderUri: string): string[] {
-        try {
-            const listing = d.list(folderUri);
-            return [...listing.files, ...listing.folders.flatMap(filesIn)];
-        } catch (e) {
-            logError(`[sdCard] Could not read ${folderUri}: ${errorWithStack(e)}`);
-            return [];
-        }
-    }
-
     function offer({ privateBooksFolder, bloomExternalVolume }: Card): boolean {
         return !privateBooksFolder && !!bloomExternalVolume && !d.canRead(bloomExternalTree(bloomExternalVolume));
     }
@@ -77,7 +65,8 @@ export function createSdCardBooks(d: SdCardDevice) {
         /** The book and shelf files on the card that the app may read. */
         files(): string[] {
             const root = folder(d.sdCardBooks());
-            return root ? filesIn(root).filter((uri) => isBookFile(uri) || isShelfFile(uri)) : [];
+            // Every folder under it, as the existing Bloom Reader searches them.
+            return root ? filesInTree(d.list, root, "sdCard").filter((uri) => isBookFile(uri) || isShelfFile(uri)) : [];
         },
 
         /** Whether the book list offers "Show Books on SD Card" (see the contract's `getSdCardOffer`). */

@@ -31,12 +31,12 @@ import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
-import { WebviewUtil } from "../util/WebviewUtil";
+import { logAtLevel } from "../util/WebviewUtil";
 import { pages } from "../util/appOriginModule";
 import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
-type HostHandlers = Pick<Handlers, "showBookList" | "openLibrary" | "setHandlesBack" | "setDownloadStripShown">;
+export type HostHandlers = Pick<Handlers, "showBookList" | "openLibrary" | "setHandlesBack" | "setDownloadStripShown">;
 
 const unpackToRead = createBookOpener();
 
@@ -182,9 +182,9 @@ export const bridgeEventHandlers: FrontendEventHandlers = {
             writeToErrorLog(["[WEBVIEW]", message, ...(optionalParams ?? [])].map(logText).join(" "));
         }
         if (optionalParams?.length) {
-            WebviewUtil.log(logLevel, message, ...optionalParams, "[WEBVIEW]");
+            logAtLevel(logLevel, message, ...optionalParams, "[WEBVIEW]");
         } else {
-            WebviewUtil.log(logLevel, "[WEBVIEW]", message);
+            logAtLevel(logLevel, "[WEBVIEW]", message);
         }
     },
 };

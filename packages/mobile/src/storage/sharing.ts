@@ -9,7 +9,7 @@ import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { bundleDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { ensureFolder, safeUnlink } from "../util/FileUtil";
-import { fileIn } from "./openFiles";
+import { fileIn } from "../util/Path";
 
 /**
  * What sharing needs from the device. Tests give it a fake. Paths are file:// URLs, or content:// URIs for books on an

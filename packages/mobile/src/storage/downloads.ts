@@ -14,7 +14,7 @@ import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
-import { fileIn } from "./openFiles";
+import { fileIn } from "../util/Path";
 import { BookDownloader, BookTransfer, createBookDownloader, DownloadCallbacks } from "./downloadBook";
 
 /** Sends the contract's events about downloads to the frontend. */

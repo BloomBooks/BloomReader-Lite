@@ -1,16 +1,15 @@
 import { IS_APP_PAGE, SCRIPT_LAST_LINE } from "bloom-reader-shared/bridge/webView";
 import { MODERN_BROWSER_TEST } from "../reader/consoleErrors";
 
-export class WebviewUtil {
-    // Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
-    // because they use its postToNative.
-    private static JavaScriptInjections = {
-        // The page's bridge transport takes this function off the window as it starts, or when bridgeReady is called
-        // (see createWebViewPageTransport). window.postMessage stays the browser's own, so that what Bloom Player posts
-        // from its frame to the book list arrives there as a "message" event.
-        GivePageItsPost: `
+// Pieces of the injected scripts. GivePageItsPost and PassConsoleLoggingToNative work only inside appScript,
+// because they use its postToNative.
+const JavaScriptInjections = {
+    // The page's bridge transport takes this function off the window as it starts, or when bridgeReady is called
+    // (see createWebViewPageTransport). window.postMessage stays the browser's own, so that what Bloom Player posts
+    // from its frame to the book list arrives there as a "message" event.
+    GivePageItsPost: `
 window.bloomReaderPostToNative = postToNative;`,
-        PassConsoleLoggingToNative: `
+    PassConsoleLoggingToNative: `
         // An Error as text: its name, message and stack. JSON.stringify gives an Error as {}.
         const errorText = (error) => {
             const heading = error.name + ": " + error.message;
@@ -46,10 +45,10 @@ window.bloomReaderPostToNative = postToNative;`,
         });
         window.addEventListener("unhandledrejection", (event) =>
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
-        // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
-        // becomes a bridge request for showBookList, and its close_keyboard one for closeKeyboard, whose responses the
-        // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it.
-        BloomLibraryMessages: `
+    // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
+    // becomes a bridge request for showBookList, and its close_keyboard one for closeKeyboard, whose responses the
+    // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it.
+    BloomLibraryMessages: `
         window.ParentProxy = {
             postMessage: (messageType) => {
                 const method = messageType === "go_home" ? "showBookList"
@@ -60,78 +59,78 @@ window.bloomReaderPostToNative = postToNative;`,
                     : { messageType }));
             },
         };`,
-    };
+};
 
-    /**
-     * The script that goes into each page of the app's WebView, which shows the book list, before its content loads.
-     * react-native-webview puts it only into the page's main frame, not into the frame in which the book list shows
-     * Bloom Player. The app's own pages (IS_APP_PAGE: file://, or the Android app origin) get the bridge, which sends each message wrapped with the app's token
-     * as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's closure, so
-     * the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own console, and
-     * never sees the token.
-     *
-     * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
-     * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
-     * runs it again when each page has loaded. The script does nothing in a page where it has already run, and when it
-     * runs late in one of the app's pages, it tells the page's transport (createWebViewPageTransport), which has kept
-     * the page's messages until then. It is ES2016, which the oldest WebView that the app supports (Chrome 54) parses.
-     * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
-     */
-    public static appScript(bridgeToken: string): string {
-        return `
+/**
+ * The script that goes into each page of the app's WebView, which shows the book list, before its content loads.
+ * react-native-webview puts it only into the page's main frame, not into the frame in which the book list shows
+ * Bloom Player. The app's own pages (IS_APP_PAGE: file://, or the Android app origin) get the bridge, which sends each message wrapped with the app's token
+ * as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's closure, so
+ * the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own console, and
+ * never sees the token.
+ *
+ * react-native-webview runs this as the page starts to load. An old Android System WebView, such as Chrome 69,
+ * starts the new page later than that, so the script runs in the page before it and is lost. The host therefore
+ * runs it again when each page has loaded. The script does nothing in a page where it has already run, and when it
+ * runs late in one of the app's pages, it tells the page's transport (createWebViewPageTransport), which has kept
+ * the page's messages until then. It is ES2016, which the oldest WebView that the app supports (Chrome 54) parses.
+ * @param bridgeToken The app's secret (see bridgeToken.ts). Never log the script that this returns.
+ */
+export function appScript(bridgeToken: string): string {
+    return `
 if (!window.bloomReaderBridgeReady) {
 window.bloomReaderBridgeReady = true;
 if (${IS_APP_PAGE}) {
 const postToNative = (message) =>
     window.ReactNativeWebView.postMessage(JSON.stringify({ bridgeToken: ${JSON.stringify(bridgeToken)}, message }));
-${WebviewUtil.JavaScriptInjections.GivePageItsPost}
-${WebviewUtil.JavaScriptInjections.PassConsoleLoggingToNative}
+${JavaScriptInjections.GivePageItsPost}
+${JavaScriptInjections.PassConsoleLoggingToNative}
 if (window.bloomReader && typeof window.bloomReader.bridgeReady === "function") {
     window.bloomReader.bridgeReady();
 }
 }
 }
 ${SCRIPT_LAST_LINE}`;
-    }
+}
 
-    /**
-     * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
-     * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
-     * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
-     * posting to the book list. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
-     * page where it has already run.
-     */
-    public static libraryScript(): string {
-        return `
+/**
+ * The script that goes into each page of Bloom Library's WebView before its content loads: only ParentProxy, as
+ * the existing Bloom Reader gives it. It holds no token, and it leaves the page's own window.postMessage and
+ * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
+ * posting to the book list. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
+ * page where it has already run.
+ */
+export function libraryScript(): string {
+    return `
 if (!window.bloomReaderBridgeReady) {
 window.bloomReaderBridgeReady = true;
-${WebviewUtil.JavaScriptInjections.BloomLibraryMessages}
+${JavaScriptInjections.BloomLibraryMessages}
 }
 ${SCRIPT_LAST_LINE}`;
-    }
+}
 
-    public static log(
-        logLevel: string,
-        message: any,
-        ...optionalParams: any[]
-    ) {
-        switch (logLevel) {
-            case "debug":
-                console.debug(message, ...optionalParams);
-                break;
-            case "info":
-                console.info(message, ...optionalParams);
-                break;
-            case "warn":
-                console.warn(message, ...optionalParams);
-                break;
-            case "error":
-                console.error(message, ...optionalParams);
-                break;
-            case "log":
-            default:
-                console.log(message, ...optionalParams);
-                break;
-        }
+/** Logs a message of the page's console in the app's own console, at the same level. */
+export function logAtLevel(
+    logLevel: string,
+    message: unknown,
+    ...optionalParams: unknown[]
+) {
+    switch (logLevel) {
+        case "debug":
+            console.debug(message, ...optionalParams);
+            break;
+        case "info":
+            console.info(message, ...optionalParams);
+            break;
+        case "warn":
+            console.warn(message, ...optionalParams);
+            break;
+        case "error":
+            console.error(message, ...optionalParams);
+            break;
+        case "log":
+        default:
+            console.log(message, ...optionalParams);
+            break;
     }
 }

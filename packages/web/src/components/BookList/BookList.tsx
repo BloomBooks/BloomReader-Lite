@@ -176,8 +176,7 @@ export const BookList: FunctionComponent = () => {
             .methods.takeBookToReopen()
             .then(({ bookId, shelfIds }) => {
                 if (!bookId || tapped) return;
-                // The shelves' Back must be in place before the book's, which closes the book first.
-                flushSync(() => setShelfPath(shelfIds.map((id) => ({ id, parentScrollY: 0 }))));
+                setShelfPath(shelfIds.map((id) => ({ id, parentScrollY: 0 })));
                 openBook(bookId, shelfIds);
             })
             .catch(warn("Could not ask for the book to open again."))
@@ -222,15 +221,15 @@ export const BookList: FunctionComponent = () => {
     const selectedItems = selectedKeys.flatMap((key) => list.filter((item) => itemKey(item) === key));
     const selectedItem = selectedItems.length === 1 ? selectedItems[0] : undefined;
 
-    // Android's Back button closes the newest of these, as in the existing Bloom Reader: a dialog before the selection
-    // under it, and the selection before the shelf that it is on, whose parent Back then shows. The drawer and the
-    // bundle being shared register themselves.
+    // Android's Back button closes the highest of these (see the layers in useBackHandler.ts), as in the existing Bloom
+    // Reader: a dialog before the selection under it, and the selection before the shelf that it is on, whose parent
+    // Back then shows. The drawer, the open book and the bundle being shared register themselves.
     useMountEffect(reportHandlesBack);
-    // Active from when the path is set, before the collection has the shelves, so that a reopened book's Back, which
-    // registers later, closes the book before its shelf, however late the collection comes.
-    useBackHandler(shelfPath.length > 0, closeShelf);
-    useBackHandler(selecting, endSelection);
-    useBackHandler(itemToDelete !== undefined, () => setItemToDelete(undefined));
+    // Active from when the path is set, before the collection has the shelves, so that Back also closes a path whose
+    // shelves have not come yet.
+    useBackHandler("shelf", shelfPath.length > 0, closeShelf);
+    useBackHandler("selection", selecting, endSelection);
+    useBackHandler("dialog", itemToDelete !== undefined, () => setItemToDelete(undefined));
 
     const deleteItem = (item: BookOrShelf) => {
         setItemToDelete(undefined);

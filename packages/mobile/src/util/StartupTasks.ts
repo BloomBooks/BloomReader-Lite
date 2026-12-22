@@ -25,7 +25,7 @@ export default async function startupTasks(): Promise<void> {
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
     await allFinished([
         // The book list asks for the books as soon as it shows. Those of the last run are ready then, and the sync with
-        // the books folders follows (see WebviewHost).
+        // the books folders follows (see startHost).
         loadStoredCollection(),
         loadWebBundleAsync(),
         loadBloomPlayerAsync(),

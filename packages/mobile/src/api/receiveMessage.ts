@@ -93,7 +93,7 @@ function fieldOf(data: unknown, name: string): unknown {
 }
 
 /**
- * The app's own pages wrap each message as `{ bridgeToken, message }` (see WebviewUtil.appScript).
+ * The app's own pages wrap each message as `{ bridgeToken, message }` (see appScript in WebviewUtil.ts).
  * Returns the message inside such a wrapper, or the whole data when it is not one, and whether the token is the
  * app's. Nothing here logs the data, because the wrapper holds the token.
  */

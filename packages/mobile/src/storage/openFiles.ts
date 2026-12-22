@@ -8,7 +8,7 @@ import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
-import { Path } from "../util/Path";
+import { fileIn, Path } from "../util/Path";
 import { addFileInTurn, asOneChange } from "./addToCollection";
 import { bookInstanceIdOf, checkBookFile, checkShelfFile } from "./BookStorage";
 
@@ -49,11 +49,6 @@ export type ImportDevice = {
     /** Deletes a file or folder. */
     remove: (path: string) => void;
 };
-
-/** The path of a file in a folder. A name may hold characters that a URL must escape. */
-export function fileIn(folder: string, name: string): string {
-    return Path.join(folder, encodeURIComponent(name));
-}
 
 const device: ImportDevice = {
     nameOf: fileDisplayName,
