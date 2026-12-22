@@ -45,6 +45,9 @@ export default {
     android: {
         package: getPackageIdentifier(),
         intentFilters: getSentFileIntentFilters(),
+        // react-native-blob-util asks for this for its downloads without a notification. The app's downloads show the
+        // DownloadManager's notification, as the existing Bloom Reader's do, so the app does not need it.
+        blockedPermissions: ["android.permission.DOWNLOAD_WITHOUT_NOTIFICATION"],
 
         // ENHANCE: Create the adaptive icon. See instructions here: https://docs.expo.dev/develop/user-interface/app-icons/#android. It's not hard.
         // "adaptiveIcon": {
@@ -62,6 +65,8 @@ export default {
     plugins: [
         "expo-updates",
         "./plugins/withShortObjectPaths",
+        // Adds the AppDelegate method with which iOS hands the app a download that ended while it was not running.
+        "react-native-blob-util",
         [
             "expo-splash-screen",
             {

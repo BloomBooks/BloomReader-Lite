@@ -20,6 +20,7 @@ vi.mock("../../api/backend", () => ({
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             setHandlesBack: async () => {},
             setDownloadStripShown: async () => {},
+            resumeDownloads: async () => {},
             takeArrivals: async () => [],
             takeFirstRunOffer: async () => ({ offer: false }),
             takeStatsFolderRequest: async () => ({ ask: false }),

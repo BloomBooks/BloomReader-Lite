@@ -12,7 +12,6 @@ const { copies, failingCopies, importSampleBooks, files, versionsDone, emptyFold
     emptyFolderExcept: vi.fn((_folder: string, _keep: string) => {}),
 }));
 
-vi.mock("../storage/downloadBook", () => ({ emptyDownloadsFolder: () => {} }));
 vi.mock("../storage/SampleBooks", () => ({ importSampleBooks }));
 vi.mock("./oncePerAppVersion", () => ({
     oncePerAppVersion: async (key: string, task: () => Promise<void>, isStillDone = () => true) => {

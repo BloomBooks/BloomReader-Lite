@@ -57,6 +57,7 @@ vi.mock("../../api/backend", () => ({
             showsLocationCheck: async () => ({ shown: false }),
             setHandlesBack,
             setDownloadStripShown: async () => {},
+            resumeDownloads: async () => {},
             showBookList: showBookListRequest,
             ...reading,
             openFileFromDevice,

@@ -16,7 +16,7 @@ import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
 import { fileIn } from "./openFiles";
-import { downloadBookFile } from "./downloadBook";
+import { BookDownloader, createBookDownloader, DownloadCallbacks } from "./downloadBook";
 
 /** Sends the contract's `downloadsChanged` event to the frontend. */
 export type EmitDownloadsChanged = (params: BackendEventParams<"downloadsChanged">) => void;
@@ -28,20 +28,25 @@ export type DownloadDevice = {
      * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
      */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
-    /** Downloads the file to the path given, as downloadBookFile does. */
-    download: typeof downloadBookFile;
+    /** Downloads the file to the path given, in the system (see createBookDownloader). */
+    download: BookDownloader["download"];
+    /** The downloads that the system ran on while the app was not following them (see createBookDownloader). */
+    resume: BookDownloader["resume"];
     /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
     check: (path: string, kind: "book" | "shelf") => Promise<void>;
     /** Puts the downloaded book or shelf into the collection, as addFile does. */
     add: (path: string) => Promise<{ item: BookOrShelf; meta?: BookMeta }>;
 };
 
+const bookDownloader = createBookDownloader();
+
 const device: DownloadDevice = {
     pathFor: (fileName, extension) => {
         ensureFolder(Locations.BooksFolder);
         return fileIn(Locations.BooksFolder, `${fileName}${extension}`);
     },
-    download: downloadBookFile,
+    download: bookDownloader.download,
+    resume: bookDownloader.resume,
     check: async (path, kind) => {
         if (kind === "shelf") return checkShelfFile(path);
         const folder = newCacheFolder("download-check");
@@ -61,16 +66,21 @@ type Running = {
     cancelled: boolean;
 };
 
+
+/** Where a download from the URL goes, or undefined when the URL names no file. */
+type Target = { title: string; kind: "book" | "shelf"; filePath: string };
+
 /**
  * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
- * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at once, as in the existing
- * Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it starts, as bytes arrive
- * and as it ends. A download that does not finish, or that is not a book or shelf that the app can read, leaves no file
- * behind and any earlier copy as it was (see downloadBookFile).
+ * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at
+ * once, as in the existing Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it
+ * starts, as bytes arrive and as it ends. A download that does not finish, or that is not a book or shelf that the app
+ * can read, leaves no file behind and any earlier copy as it was (see createBookDownloader). The system runs each
+ * download, so it goes on while the app is not running, and `resume` follows it again.
  */
 export function createDownloadService(
     emit: EmitDownloadsChanged,
-    { pathFor, download, check, add }: DownloadDevice = device
+    { pathFor, download, resume: findDownloads, check, add }: DownloadDevice = device
 ) {
     const running = new Set<Running>();
 
@@ -84,34 +94,36 @@ export function createDownloadService(
         };
     };
 
-    /**
-     * Downloads a book or a shelf.
-     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
-     */
-    async function start(url: string, sourcePage?: string): Promise<void> {
+    const targetFor = (url: string): Target | undefined => {
         const fileName = downloadFileName(url);
-        if (!fileName) {
-            console.warn(`[downloads] ${url} names no file.`);
-            emit({ downloads: downloads(), failed: true });
-            return;
-        }
+        if (!fileName) return undefined;
         const kind = isShelfDownload(url) ? "shelf" : "book";
-        const filePath = pathFor(fileName, kind === "shelf" ? ".bloomshelf" : ".bloompub");
-        const entry: Running = {
+        return {
             title: titleFromFileName(fileName),
-            progress: 0,
-            cancelled: false,
+            kind,
+            filePath: pathFor(fileName, kind === "shelf" ? ".bloomshelf" : ".bloompub"),
         };
+    };
+
+    /**
+     * Shows a download in the progress bar until it ends, then adds its book or shelf and tells the frontend.
+     * @param run Runs the download with the callbacks given, and puts the file at the target's path.
+     */
+    async function follow(
+        url: string,
+        { title, kind, filePath }: Target,
+        sourcePage: string | undefined,
+        run: (callbacks: DownloadCallbacks) => Promise<void>
+    ): Promise<void> {
+        const entry: Running = { title, progress: 0, cancelled: false };
         running.add(entry);
         emit({ downloads: downloads() });
 
         let item: BookOrShelf | undefined;
         try {
             // Cancel stops this book until its check ends; once the book has its file in place, it is added.
-            const finished = await download(
-                url,
-                filePath,
-                ({ bytesWritten, totalBytes }) => {
+            await run({
+                onProgress: ({ bytesWritten, totalBytes }) => {
                     // totalBytes is not positive until the server says how long the file is.
                     if (totalBytes <= 0) return;
                     const progress = Math.min(1, bytesWritten / totalBytes);
@@ -120,18 +132,16 @@ export function createDownloadService(
                     entry.progress = progress;
                     emit({ downloads: downloads() });
                 },
-                (task) => {
+                onTaskCreated: (task) => {
                     entry.task = task;
                     if (entry.cancelled) task.cancel();
                 },
-                (downloadedPath) => check(downloadedPath, kind)
-            ).finally(() => running.delete(entry));
-            if (finished) {
-                const added = await add(filePath);
-                // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
-                if (added.meta) trackWithLocation(...downloadBook(added.meta, sourcePage ?? ""));
-                item = added.item;
-            }
+                check: (downloadedPath) => check(downloadedPath, kind),
+            }).finally(() => running.delete(entry));
+            const added = await add(filePath);
+            // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
+            if (added.meta) trackWithLocation(...downloadBook(added.meta, sourcePage ?? ""));
+            item = added.item;
         } catch (e) {
             if (!entry.cancelled) {
                 console.warn(`[downloads] ${url} failed: ${describeError(e)}`);
@@ -143,6 +153,39 @@ export function createDownloadService(
         else emit({ downloads: downloads(), failed: true });
     }
 
+    /**
+     * Downloads a book or a shelf.
+     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
+     */
+    async function start(url: string, sourcePage?: string): Promise<void> {
+        const target = targetFor(url);
+        if (!target) {
+            console.warn(`[downloads] ${url} names no file.`);
+            emit({ downloads: downloads(), failed: true });
+            return;
+        }
+        await follow(url, target, sourcePage, (callbacks) =>
+            download({ url, bookPath: target.filePath, sourcePage }, callbacks)
+        );
+    }
+
+    /**
+     * Follows the downloads that the system ran on while the app was not following them, as the existing Bloom Reader
+     * does each time its screen comes back: one that still runs shows in the progress bar, and one that ended while the
+     * app was not running is added now. A download that this run of the app already follows is not followed twice.
+     * It returns once it has found them, without waiting for them to end.
+     */
+    async function resume(): Promise<void> {
+        for (const found of await findDownloads()) {
+            // start() hands the system no download whose URL names no file.
+            const target = targetFor(found.url);
+            if (!target) continue;
+            void follow(found.url, target, found.sourcePage, (callbacks) =>
+                found.follow(target.filePath, callbacks)
+            );
+        }
+    }
+
     /** Stops every download that is running. */
     function cancelAll(): void {
         for (const entry of running) {
@@ -151,7 +194,7 @@ export function createDownloadService(
         }
     }
 
-    return { start, cancelAll };
+    return { start, resume, cancelAll };
 }
 
 export type DownloadService = ReturnType<typeof createDownloadService>;

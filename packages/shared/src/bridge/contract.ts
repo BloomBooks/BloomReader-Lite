@@ -181,6 +181,17 @@ export const contract = {
             result: z.void(),
         },
         /**
+         * Follows the downloads from Bloom Library that the system ran on while the app was not following them, such as
+         * after the app was ended: each that still runs sends `downloadsChanged` as any download does, and each that
+         * ended while the app was not running is added and sent as `added`. The download strip asks once it hears
+         * `downloadsChanged`. A download that the backend already follows is not followed twice. It answers once the
+         * downloads are found, without waiting for them to end.
+         */
+        resumeDownloads: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
          * Deletes the book from the device: its file, and what the backend keeps of it. The book list hears of the
          * change through `collectionChanged`.
          */

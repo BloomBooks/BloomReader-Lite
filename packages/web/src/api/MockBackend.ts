@@ -95,6 +95,7 @@ const mockHandlers: Handlers = {
 
     // The mock backend downloads nothing.
     cancelDownloads: () => {},
+    resumeDownloads: () => {},
 
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>
