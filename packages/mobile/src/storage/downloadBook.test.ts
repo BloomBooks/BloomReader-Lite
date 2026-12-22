@@ -114,6 +114,9 @@ const only = () => {
     return [...system.values()][0];
 };
 
+/** Lets every task that can run, run. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 /** What is left in the downloads folder, which holds nothing once each download has ended. */
 const leftInDownloads = () => fakeDevice.entryNames(downloadsFolder);
 
@@ -201,6 +204,16 @@ test("a download cancelled while its check runs leaves the earlier copy of the b
     expect(leftInDownloads()).toEqual([]);
 });
 
+test("Cancel during a book's check ends the download at once, without waiting for the check to end", async () => {
+    const transfer = downloader.download({ url, bookPath }, callbacks({ check: () => new Promise(() => {}) }));
+    only().finish();
+    await settled();
+    transfer.cancel();
+    await expect(transfer.done).rejects.toThrow("Cancelled");
+    expect([...files]).toEqual([[bookPath, "the old book"]]);
+    expect(leftInDownloads()).toEqual([]);
+});
+
 test("a download cancelled while its check runs is not found at the next start, though the app stopped before the check ended", async () => {
     const transfer = downloader.download(
         { url, bookPath },
@@ -213,7 +226,7 @@ test("a download cancelled while its check runs is not found at the next start, 
         })
     );
     only().finish();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await expect(transfer.done).rejects.toThrow("Cancelled");
 
     expect(await createBookDownloader(fakeDevice).findDownloads()).toEqual([]);
     expect(leftInDownloads()).toEqual([]);
@@ -252,9 +265,11 @@ test("at a start, a download that ended while the app was not running is found, 
     expect([...files]).toEqual([[bookPath, "the new book"]]);
 });
 
-test("a download whose note is lost is still found, without a page", async () => {
+test("a download that the system still runs but whose note is gone, as after a Cancel that the app stopped before the system took, is stopped, not followed", async () => {
     fromEarlierRun("bl-1");
-    expect((await downloader.findDownloads()).map(({ sourcePage }) => sourcePage)).toEqual([undefined]);
+    expect(await downloader.findDownloads()).toEqual([]);
+    expect(system.size).toBe(0);
+    expect(leftInDownloads()).toEqual([]);
 });
 
 test("a download that failed while the app was not running is found and fails as it is followed, leaving the earlier copy of the book as it was", async () => {
@@ -321,7 +336,6 @@ test("a book whose whole file arrived, but which the app stopped before checking
 
 // The check is unzipping the book when the app stops, by a swipe away or because the check itself crashed it.
 const checkCutOff = () => new Promise<void>(() => {});
-const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("a book whose check was running when the app stopped is checked again at the next start, and then takes its place", async () => {
     void downloader.download({ url, bookPath }, callbacks({ check: checkCutOff }));
@@ -337,7 +351,7 @@ test("a book whose check was running when the app stopped is checked again at th
     expect(leftInDownloads()).toEqual([]);
 });
 
-test("a book whose check was cut off twice is dropped at the next start, and leaves the earlier copy as it was", async () => {
+test("a book whose check was cut off twice fails at the next start without a third check, and leaves the earlier copy as it was", async () => {
     void downloader.download({ url, bookPath }, callbacks({ check: checkCutOff }));
     only().finish();
     await settled();
@@ -345,9 +359,13 @@ test("a book whose check was cut off twice is dropped at the next start, and lea
     void found.follow(bookPath, callbacks({ check: checkCutOff }));
     await settled();
 
-    expect(await createBookDownloader(fakeDevice).findDownloads()).toEqual([]);
+    const again = await createBookDownloader(fakeDevice).findDownloads();
+    expect(again.map((f) => f.url)).toEqual([url]);
+    await expect(again[0].follow(bookPath, callbacks()).done).rejects.toThrow();
+    expect(checked).toEqual([]);
     expect(leftInDownloads()).toEqual([]);
     expect([...files]).toEqual([[bookPath, "the old book"]]);
+    expect(await createBookDownloader(fakeDevice).findDownloads()).toEqual([]);
 });
 
 test("at a start, what a download left before its whole file arrived is deleted, not followed, once the system has forgotten it", async () => {

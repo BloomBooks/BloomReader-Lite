@@ -297,6 +297,15 @@ test("a download that ran on while the app was not following it shows in the pro
     });
 });
 
+test("a download that ran on and fails as it is followed, as one whose check the app's stopping cut off twice, sends that it failed", async () => {
+    const done = Promise.reject(new Error("The app stopped each time that it checked the book."));
+    found = [{ ...foundDownload("https://example.org/b/Spider.bloompub"), follow: () => ({ done, cancel: () => {} }) }];
+    await service.resume();
+    await settle();
+    expect(add).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
+});
+
 test("resume answers once it has found the downloads, without waiting for them to end", async () => {
     found = [foundDownload("https://example.org/b/Spider.bloompub"), foundDownload("https://example.org/b/Animals.bloomshelf")];
     await service.resume();

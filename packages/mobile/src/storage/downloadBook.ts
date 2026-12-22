@@ -114,10 +114,17 @@ type Note = { url: string; sourcePage?: string; checks?: number };
 
 /**
  * How many checks of a downloaded book may begin. A check that the app's stopping cut off, such as by a swipe away
- * while a large book is unzipped, runs once more at the next start; a book whose second check was cut off too is
- * dropped, because the check itself may be what stops the app.
+ * while a large book is unzipped, runs once more at the next start; a book whose second check was cut off too fails
+ * without a third, because the check itself may be what stops the app.
  */
 const MAX_CHECKS = 2;
+
+/** The transfer of a book whose check the app's stopping cut off MAX_CHECKS times: it fails at once. */
+const checkCutOffTwice = (): Transfer => {
+    const done = Promise.reject(new Error("The app stopped each time that it checked the book."));
+    done.catch(() => {});
+    return { done, onProgress: () => {}, cancel: () => {} };
+};
 
 /** The name of a download's note in its folder. */
 const NOTE_NAME = "note.json";
@@ -168,9 +175,10 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         { onProgress, check }: DownloadCallbacks
     ): BookTransfer {
         let task: Transfer | undefined;
-        let wasCancelled = false;
         let rejectCancelled!: (reason: Error) => void;
-        // The cancel ends the wait below itself, in case the system's task is slow to say that it stopped.
+        // The cancel ends the waits below itself, in case the system's task is slow to say that it stopped, and at once
+        // while the book is checked, which takes seconds for a large book. A check left running fails harmlessly once
+        // the download's folder is gone.
         const cancelled = new Promise<never>((_, reject) => (rejectCancelled = reject));
         cancelled.catch(() => {});
         // It runs at once up to its first wait, so the task is there for Cancel as soon as this returns.
@@ -185,9 +193,8 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
                 await Promise.race([task.done, cancelled]);
                 const note = readNote(id);
                 if (note) d.writeText(notePath(id), JSON.stringify({ ...note, checks: (note.checks ?? 0) + 1 }));
-                await check(downloadedPath);
-                // A cancel while the check ran comes after the download has settled, so only this stops the move.
-                if (wasCancelled) throw new Error("Cancelled");
+                // Cancelled first, so that a cancel during a check that then passes still wins.
+                await Promise.race([cancelled, check(downloadedPath)]);
                 await d.move(downloadedPath, bookPath);
             } finally {
                 following.delete(id);
@@ -197,7 +204,6 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         return {
             done,
             cancel: () => {
-                wasCancelled = true;
                 // Without its note, a download that the app stops before it has ended is not found again.
                 d.remove(notePath(id));
                 task?.cancel();
@@ -250,19 +256,32 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         };
         for (const { id, url } of await d.list()) {
             if (following.has(id)) continue;
-            claim(id, { url, sourcePage: readNote(id)?.sourcePage }, () => d.attach(id));
+            const note = readNote(id);
+            if (note) {
+                claim(id, { url, sourcePage: note.sourcePage }, () => d.attach(id));
+                continue;
+            }
+            // `download` writes the note before it hands the download to the system, and Cancel removes it, so a
+            // download without one was cancelled, though the app stopped before the system took the Cancel.
+            const task = d.attach(id);
+            task.done.catch(() => {});
+            task.cancel();
+            d.remove(folderPath(id));
         }
         for (const name of d.entryNames(Locations.DownloadsFolder)) {
             if (following.has(name)) continue;
             // The system lists a download until it hands the app the file, so a folder that it no longer lists, with a
             // note and a file, holds a file that the system finished with. `transferBook`'s check refuses one that is not a
             // whole book, such as the page of an HTTP error on iOS. One whose checks were cut off MAX_CHECKS times is
-            // dropped, because the check may be what stopped the app, and would then stop it at every start.
+            // not checked again, because the check may be what stopped the app, and would then stop it at every start;
+            // it fails as it is followed, so the user hears of it as of any download that fails.
             const note = readNote(name);
             const checkedOut = (note?.checks ?? 0) >= MAX_CHECKS;
-            if (checkedOut) console.warn(`[downloads] The app stopped each time it checked ${name}, which is dropped.`);
-            if (note?.url && !checkedOut && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
-                claim(name, { url: note.url, sourcePage: note.sourcePage }, () => arrived);
+            if (checkedOut) console.warn(`[downloads] The app stopped each time it checked ${name}, which fails.`);
+            if (note?.url && d.entryNames(folderPath(name)).some((entry) => entry !== NOTE_NAME))
+                claim(name, { url: note.url, sourcePage: note.sourcePage }, () =>
+                    checkedOut ? checkCutOffTwice() : arrived
+                );
             else d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
         }
         return found;
