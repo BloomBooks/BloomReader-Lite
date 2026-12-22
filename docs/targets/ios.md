@@ -15,7 +15,7 @@ The table describes master on 2026-12-22, after [PR 76](https://github.com/Bloom
 | Navigation drawer and About dialogs | Done | The drawer leaves out the items that iOS does not have. |
 | Reading a book, turning pages, returning to the list | Done | |
 | Landscape books, and hiding the status bar while reading | Not built | The app is always portrait. |
-| Bloom Library in the app | Partial | It ignores the site's request to hide the on-screen keyboard. |
+| Bloom Library in the app | Partial | Links to other sites still open in the app, and are to open in Safari (decided). It also ignores the site's request to hide the on-screen keyboard. |
 | Downloads | Partial | They work in the front and in the background. However, the user is not always told that a book arrived, and an app update can break a download. See "Downloads" below. |
 | Opening files that other apps send | Not built | |
 | "Open BloomPUB file" and "Open BloomBundle file" in the drawer | Untried | |
@@ -40,7 +40,7 @@ Each row compares the iOS app with this app on Android. Except where a row says 
 | Feature | Android | iOS | Why |
 |---|---|---|---|
 | Book files sent from another app | Opens `.bloompub`, `.bloomd`, `.bloomshelf` and `.bloombundle` files from a file manager, a chat app or email. | iOS never offers this app for a book file, because the app does not declare the file types. The JavaScript that would add the file is there. | Not yet built. |
-| Books from a computer over USB | Bloom Editor copies books to the phone's `Bloom` folder, and the app adds them. | Nothing; the drawer leaves the item out. A tentative item, "Receive books from a computer", would explain the Files app and Finder or Apple Devices. | Platform rule: iOS has no public folder that a computer can write to, only a folder of the app's own that it can show. |
+| Books from a computer over USB | Bloom Editor copies books to the phone's `Bloom` folder, and the app adds them. | Nothing; the drawer leaves the item out. The tentative design is an item "Receive books from a computer": the user saves the book from Bloom Editor as a file, and then drags it onto the app in Finder or Apple Devices, or sends it to the phone and taps it. | Platform rule: iOS has no public folder that a computer can write to, and Bloom Editor cannot send to an iPhone over a cable. |
 | The `Bloom` folder, and finding lost books | "Find lost books" searches the folder that the user picks. | Left out of the drawer. | Platform rule: without a `Bloom` folder, no books are lost in it. |
 | Books on an SD card | Reads books in place from the card. | Left out. | Platform rule: an iPhone has no SD card slot. |
 | Books over WiFi from Bloom Editor | Works, through a Kotlin module. | Nothing; the drawer leaves the item out. | Not yet built. There is also a platform rule: an app hears Bloom Editor's broadcasts only with the multicast entitlement, which Apple grants on request. |
@@ -65,7 +65,7 @@ Each row compares the iOS app with this app on Android. Except where a row says 
 | Message for an error in a book's activity | Shows "There might be a problem with an activity on this page or the next: ...". | Does not show. | Not yet built: react-native-webview on iOS reaches only the page's main frame. |
 | The open book after the system ended the app | Opens again at its first page. | The app starts at the book list. | Not yet built, and of little value: iOS rarely ends an app in use. |
 | WebView version check | Asks the user to update a WebView older than Chrome 54. | None. | Platform rule: the WebView comes with iOS. |
-| A link in Bloom Library to another site | Stays in the app, unless Bloom Library marks it `external=true`. | The same today. Whether it opens in Safari instead is being checked: only if that is standard practice on iOS (tentative). | Decision. |
+| A link in Bloom Library to another site | Stays in the app, as in the existing Bloom Reader, unless Bloom Library marks it `external=true`. | Today the same. It is to open in Safari, unless its host is `bloomlibrary.org` or a subdomain of it. | Decision: Safari is standard practice on iOS, and it keeps "Unrestricted Web Access" out of the age rating. Not yet built. |
 | Hiding the on-screen keyboard when Bloom Library asks | Works. | The request is ignored. | Not yet built. |
 | The library screen's title | Follows every change that the site makes. | Changes only when the site goes to another page. | Not yet built: the patch that reports each title is for Android only. |
 
@@ -108,14 +108,14 @@ Nobody has run these. An item leaves the list when someone has run it on a devic
 
 The order below is the [iOS audit's](../research/research-ios-audit.md#everything-else-in-order), which Andrew has not confirmed. The audit expects the first five to make a TestFlight build. "Before release" in [android.md](android.md#before-release) lists what every target needs as well.
 
-1. The App Store's requirements: a privacy manifest and privacy labels, the export-compliance key, the age rating, screenshots and the remaining metadata. `store.config.json` has the temporary name "BR Preview". `eas.json` must get an `ascAppId` in its iOS submit section once the App Store record for the current bundle identifier, `org.sil.bloom.reader.preview`, exists.
-2. Opening files that other apps send: declare the file types, so that AirDrop and the share sheet offer this app too.
+1. The App Store's requirements: a privacy manifest and privacy labels, the export-compliance key, the age rating, screenshots and the remaining metadata. Links in Bloom Library to other sites must open in Safari before the age rating can say "no" to "Unrestricted Web Access". `store.config.json` has the temporary name "BR Preview". `eas.json` must get an `ascAppId` in its iOS submit section once the App Store record for the current bundle identifier, `org.sil.bloom.reader.preview`, exists.
+2. Opening files that other apps send: declare the file types, so that AirDrop and the share sheet offer this app too, with `LSSupportsOpeningDocumentsInPlace` false, so that iOS gives the app a copy that it can read.
 3. The two download fixes: keep the "complete" message on disk, and patch react-native-blob-util's full path.
 4. Landscape books, the hidden status bar, video in the page, and hiding the on-screen keyboard. The iPad's layout belongs here: keep the iPad unless it adds complexity now and can be added later (decided).
 5. The app's own origin, through a `WKURLSchemeHandler` registered by a patch to react-native-webview, with a custom scheme such as `bloomreader://`, since WebKit refuses handlers for `https`. With it, the app can refuse the reader's requests for files outside the book and Bloom Player.
-6. Analytics, with location and the Stats ID.
+6. Analytics, with location and the Stats ID. The build number must stay a whole number, because the stats database stores it as one. Check one real event from an iPhone for its time zone, which Bloom Library's statistics need.
 7. "Share Bloom Reader app", once the app has an App Store id.
-8. "Receive books from a computer".
+8. "Receive books from a computer". One part cannot wait: the app's own files must move out of its `Documents` folder before the first build in which testers keep books, because the cable route shows that whole folder to the user.
 9. Receiving books over WiFi.
 
 ### Later
