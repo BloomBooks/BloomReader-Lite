@@ -7,8 +7,8 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - Before you build or change anything that a user sees or that affects how books are stored, opened, downloaded or reported, read the matching section of `docs/android-reference/`. Start with `docs/android-reference/README.md`.
 - Copy values from there: sizes, colours, strings, URL parameters, message names. Do not choose your own.
 - When those documents do not answer the question, read the Android source. If it is not at `../BloomReader`, clone it there.
-- When you make this project differ from the Android app on purpose, record the difference and its reason under "Deliberate differences" in `docs/android-reference/README.md`, and add a row with the decision to `docs/android-reference/differences.md`.
-- When your change closes a gap, update the comparison tables in that README, and mark the row in `differences.md` Matched, in the same change.
+- When you make this project differ from the Android app on purpose, record the difference and its reason under "Deliberate differences" in `docs/android-reference/README.md`, and add a row with the decision to "How this app differs from the existing Bloom Reader" in `docs/targets/android.md`.
+- When your change closes a gap, update the comparison tables in that README, and mark the row in `docs/targets/android.md` Matched, in the same change.
 
 ## Running things
 
@@ -33,7 +33,11 @@ New backend logic takes the storage, files and native calls that it uses as a `d
 
 ## Plan
 
-`PLAN.md` lists the work left before shipping to iOS, Android, web and desktop.
+`PLAN.md` is the roadmap: the order of the targets (Android, iOS, Electron on Windows, and the web later). It has no lists of its own; these files do:
+
+- `docs/targets/android.md`, `docs/targets/ios.md` and `docs/targets/electron.md` each hold a target's feature status, how it differs and why, what nobody has run on a device or emulator, and its to-dos. A PR that changes a feature updates the file of each target that it changes, in the same PR.
+- `docs/decisions.md` is the one record of decisions, made and pending, including those made in chat. A PR that acts on a decision updates it in the same PR.
+- `docs/research/` holds the research reports, as they were written. Where one disagrees with `docs/decisions.md`, the decision is right.
 
 ## Issue tracker
 
