@@ -164,20 +164,37 @@ test("events added while a write runs share the one write after it, and each add
     expect(saved()).toEqual(["a", "b", "c", "d"]);
 });
 
-test("a write that fails loses no event: the next write holds its events too", async () => {
+test("the one write of several events is tried again when it fails, so they are saved though no later event comes", async () => {
+    const slow = slowStorage();
+    const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
+
+    const added = Promise.all(["a", "b"].map((name) => q.add(event(name))));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
+    slow.failNextWrite();
+    slow.finishWrite();
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
+    slow.finishWrite();
+    await added;
+
+    expect(saved()).toEqual(["a", "b"]);
+});
+
+test("a write that fails twice loses no event: the next write holds its events too", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const slow = slowStorage();
     const q = createEventQueue({ storage: slow.storage, storageKey: KEY, send });
 
     const first = q.add(event("a"));
-    await vi.waitFor(() => expect(slow.writes).toHaveLength(1));
-    slow.failNextWrite();
-    slow.finishWrite();
+    for (const attempt of [1, 2]) {
+        await vi.waitFor(() => expect(slow.writes).toHaveLength(attempt));
+        slow.failNextWrite();
+        slow.finishWrite();
+    }
     await first;
     expect(saved()).toEqual([]);
 
     const second = q.add(event("b"));
-    await vi.waitFor(() => expect(slow.writes).toHaveLength(2));
+    await vi.waitFor(() => expect(slow.writes).toHaveLength(3));
     slow.finishWrite();
     await second;
 

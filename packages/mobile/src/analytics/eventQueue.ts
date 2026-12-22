@@ -81,11 +81,12 @@ export function createEventQueue({
         (writeToStart ??= writesInTurn(async () => {
             // From here on, a change needs a write of its own, because this one may not hold it.
             writeToStart = undefined;
-            try {
-                await storage.setItem(storageKey, JSON.stringify(list));
-            } catch (e) {
-                console.warn("Could not save the analytics events that wait to be sent.", e);
-            }
+            const write = () => storage.setItem(storageKey, JSON.stringify(list));
+            // A write that fails is tried once more, because it may be the only write of several events, and no
+            // later event may come to cause another.
+            await write()
+                .catch(write)
+                .catch((e) => console.warn("Could not save the analytics events that wait to be sent.", e));
         }));
 
     // Each flush starts when the one before has ended, so that no event is sent twice.
