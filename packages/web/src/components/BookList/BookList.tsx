@@ -26,6 +26,7 @@ import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { MessageDialog } from "../MessageDialog";
+import { UseThisFolderPicture } from "../UseThisFolderPicture";
 import { SdCardRow } from "./SdCardRow";
 import { StatsFolderRequest } from "./StatsFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
@@ -352,7 +353,9 @@ export const BookList: FunctionComponent = () => {
                     message={intl.formatMessage({ id: "request_bloom_permission_lost" })}
                     onOk={acceptBloomFolderOffer}
                     onCancel={() => setOfferingBloomFolder(false)}
-                />
+                >
+                    <UseThisFolderPicture />
+                </MessageDialog>
             )}
             <StatsFolderRequest onLostBooks={showLostBooks} />
             {itemToDelete && (

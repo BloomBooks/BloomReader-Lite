@@ -9,3 +9,13 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 - **Cut:** `expo run:android` from `C:\dev\_worktrees\BloomReader-Lite\<branch>` fails in `:expo-updates:buildCMakeRelWithDebInfo` with `ninja: error: mkdir(...vendor/bspatch): No such file or directory`, because the worktree path makes the object paths of library modules too long. `withShortObjectPaths` only shortens the app module's. A `subst` drive does not help: codegen then fails with "this and base files have different roots".
 - **Idea:** apply `CMAKE_OBJECT_PATH_MAX` to every native library module too (a `subprojects` block in the root `build.gradle` from the plugin), or document building from a short detached worktree such as `C:\w\<name>`.
 - **Context:** BL-17544-android-download; worked around with `git worktree add --detach C:\w\bra`.
+
+## 2026-12-21 — The release APK's R8 step runs out of Metaspace
+- **Cut:** `./gradlew assembleRelease` in `packages/mobile/android` failed in R8 (`minifyReleaseWithR8`) with `java.lang.OutOfMemoryError: Metaspace`. The Gradle daemon's default JVM arguments from `expo prebuild` are too small for this app.
+- **Idea:** have the config plugin write `org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m` into the generated `gradle.properties`.
+- **Context:** BL-17544-rest-serving; worked around by passing `"-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1536m"` to gradlew.
+
+## 2026-12-21 — The emulator hangs while loading its quick-boot snapshot
+- **Cut:** `vp run emulator` in `packages/mobile` sometimes never prints its "has booted" line: the emulator hangs while it loads the AVD's quick-boot snapshot, and adb shows it `offline`.
+- **Idea:** give the emulator script a `--cold` option, or pass `-no-snapshot-load` when the last boot did not finish.
+- **Context:** BL-17544-rest-serving; worked around with `vp run emulator --avd <name> -- -no-snapshot-load`.

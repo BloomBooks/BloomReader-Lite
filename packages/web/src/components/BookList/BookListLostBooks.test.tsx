@@ -147,6 +147,7 @@ describe("the first-run offer", () => {
         await showBookList();
 
         expect(dialog()?.textContent).toContain("Check for Lost Books");
+        expect(dialog()?.querySelector("[data-testid=use-this-folder]")).not.toBeNull();
         expect(dialog()?.textContent).toContain("To find lost books");
         await click("OK");
 
