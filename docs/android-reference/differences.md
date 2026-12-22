@@ -2,7 +2,7 @@
 
 "The existing Bloom Reader" is the Android app that this app is to replace (https://github.com/BloomBooks/BloomReader). This file lists every known difference between the two, grouped by area, with the decision made about each. The other documents in this folder describe what the existing Bloom Reader does; the README's comparison tables say, feature by feature, what this app does, and its "Deliberate differences" give the detail of each difference that this app keeps.
 
-The table describes master at `f5f8d8c`, after the whole BL-17544 stack, including [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71) (background downloads) and [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72), the follow-up to PR 70. A row that names a PR without saying "open" describes merged code.
+The table describes the code with [PR 75](https://github.com/BloomBooks/BloomReader-Lite/pull/75) (USB arrivals while the list shows, and a bundle's repeated downloads) on master at `f5f8d8c`, which has the whole BL-17544 stack, including [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71) (background downloads) and [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72), the follow-up to PR 70. A row that names a PR without saying "open" describes merged code.
 
 ## What each decision means
 
