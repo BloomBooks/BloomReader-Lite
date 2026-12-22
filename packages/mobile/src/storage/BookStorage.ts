@@ -35,6 +35,8 @@ export const OPEN_BOOK_DIR = Locations.OpenBookFolder;
  */
 export function importBookFile(filepath: string): Promise<{ book: StoredBook; meta: BookMeta }> {
     return readBookEntries(filepath, async (entries) => {
+        // As the existing Bloom Reader does when it loads its books, so that a damaged book is not listed.
+        await entries.check();
         const thumbPath = await saveThumbnail(entries, filepath);
         const meta = parseBookMeta(await entries.text("meta.json"));
         const features = await bookFeatures(meta, () => hasAudio(entries));

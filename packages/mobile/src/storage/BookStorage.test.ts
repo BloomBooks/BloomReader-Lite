@@ -181,6 +181,13 @@ test("on Android a book is refused when a file in it is damaged, or its only HTM
     await expect(checkBookFile(noHtml, "")).rejects.toThrow("HTML");
 });
 
+test("on Android a book with a damaged file is not imported, and saves no thumbnail", async () => {
+    const damaged = "file:///documents/Books/Damaged.bloompub";
+    const saved = androidWith({ [damaged]: { "Owl.htm": "", "thumbnail.png": "picture" } }, [damaged]);
+    await expect(importBookFile(damaged)).rejects.toThrow("damaged");
+    expect(saved.size).toBe(0);
+});
+
 test("on Android a book on an SD card, at a content:// URI, is unzipped once, through the content resolver", async () => {
     androidWith({});
     unzippedAssets.length = 0;
