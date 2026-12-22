@@ -75,7 +75,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| bloom-player `^2.20.1` | bloom-player `^2.22.0` |
+| bloom-player `^2.20.1`; alpha builds take the newest `bloom-player@alpha`, and production builds the release that the lockfile pins | Alpha, developer and local builds take the newest `bloom-player@alpha`; beta and release builds install `bloomPlayerForBetaAndRelease` from `packages/web/package.json` (see `PLAN.md`, "Release"). That is 2.23.0-alpha.9 until a release parses in Chrome 54. |
 | The reader is a screen of its own over the book list's | Bloom Player shows in a frame that covers the book list, in the same page (`packages/web/src/components/ReaderFrame.tsx`), so the book list stays loaded underneath, as the existing Bloom Reader's list stays under its reader. Bloom Player posts its messages to the book list, which passes them on to the native host through the bridge. |
 | URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, and `backButtonIcon=arrow`, because in a frame Bloom Player would otherwise show an ellipsis in place of the back arrow |
 | `backButtonClicked` closes the reader | Closes the frame and shows the book list as it was, on the same shelf and scrolled to the same place, as does Android's Back button |

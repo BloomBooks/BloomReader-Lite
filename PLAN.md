@@ -85,6 +85,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 - Windows: a place to publish installers, and the workflow that publishes them.
 - Web: domain, hosting and deployment.
 - Set a real version number and decide how build numbers increase.
+- Choose the bloom-player that beta and release ship. Alpha, developer and local builds take bloom-player's newest alpha; a beta or release build installs the version in `bloomPlayerForBetaAndRelease` in `packages/web/package.json`, as the existing Bloom Reader's production builds ship the release that its lockfile pins. When a beta is cut, set it to the newest bloom-player release that the alpha app has run with, and keep it there for that release's builds. It must pass the web build's `check-browser-support`: no release does yet (2.22.0 does not parse in Chrome 54), so it names the alpha that the app has been tested with, 2.23.0-alpha.9, until bloom-player 2.23.0 is released.
 
 ### Open decision
 
