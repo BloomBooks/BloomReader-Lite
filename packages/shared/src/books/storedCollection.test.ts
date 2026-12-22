@@ -90,6 +90,9 @@ test("mergeIntoCollection keeps a shelf that is not read in place over a new one
     expect(mergeIntoCollection({ books: [], shelves: [own] }, { books: [], shelves: [onCard] }, readInPlace).shelves).toEqual([own]);
     expect(mergeIntoCollection({ books: [], shelves: [onCard] }, { books: [], shelves: [own] }, readInPlace).shelves).toEqual([own]);
     expect(mergeIntoCollection(emptyStoredCollection(), { books: [], shelves: [own, onCard] }, readInPlace).shelves).toEqual([own]);
+    // The card's file, listed before under another id, now has the books folder's shelf's id: its old entry goes.
+    const before = { ...onCard, id: "birds", label: [{ en: "Birds" }] };
+    expect(mergeIntoCollection({ books: [], shelves: [own, before] }, { books: [], shelves: [onCard] }, readInPlace).shelves).toEqual([own]);
 });
 
 test("mergeIntoCollection replaces books by file and shelves by id, and adds the rest", () => {

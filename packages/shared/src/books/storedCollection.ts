@@ -89,7 +89,8 @@ export function emptyStoredCollection(): StoredCollection {
  * The collection with new books and shelves added. Each new book takes the place of a book from the same file, and
  * each new shelf the place of a shelf with the same id or from the same file, since that file now holds only the new shelf.
  * A shelf whose file `readInPlace` picks (one on an SD card) never takes the place of a shelf with its id that is not,
- * so that the books folder's copy of a shelf stays listed while the card's copy is there too.
+ * so that the books folder's copy of a shelf stays listed while the card's copy is there too; the card file's earlier
+ * entry still goes.
  */
 export function mergeIntoCollection(
     collection: StoredCollection,
@@ -103,19 +104,12 @@ export function mergeIntoCollection(
         ],
         collection.books
     );
-    const shelves = newItems.shelves.reduce(
-        (combinedShelves, newShelf) =>
-            readInPlace(newShelf.filepath) &&
-            combinedShelves.some((s) => s.id === newShelf.id && !readInPlace(s.filepath))
-                ? combinedShelves
-                : [
-                      ...combinedShelves.filter(
-                          (s) => s.id !== newShelf.id && s.filepath !== newShelf.filepath
-                      ),
-                      newShelf,
-                  ],
-        collection.shelves
-    );
+    const shelves = newItems.shelves.reduce((combinedShelves, newShelf) => {
+        const others = combinedShelves.filter((s) => s.filepath !== newShelf.filepath);
+        if (readInPlace(newShelf.filepath) && others.some((s) => s.id === newShelf.id && !readInPlace(s.filepath)))
+            return others;
+        return [...others.filter((s) => s.id !== newShelf.id), newShelf];
+    }, collection.shelves);
     return { books, shelves };
 }
 
