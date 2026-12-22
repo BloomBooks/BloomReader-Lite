@@ -1,7 +1,7 @@
-import type { BackendEventName } from "bloom-reader-shared/dist/bridge/contract";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
-import type { BookCollection } from "bloom-reader-shared/dist/models/BookCollection";
-import type { Book } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { BackendEventName } from "bloom-reader-shared/bridge/contract";
+import { Color } from "bloom-reader-shared/constants/Color";
+import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
@@ -22,6 +22,7 @@ const {
     openFileFromDevice,
     setHandlesBack,
     showBookListRequest,
+    openLibrary,
     reading,
 } = vi.hoisted(() => ({
     // The book list and its download bar both listen for some events.
@@ -36,6 +37,7 @@ const {
     openFileFromDevice: vi.fn(),
     setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
     showBookListRequest: vi.fn(async () => {}),
+    openLibrary: vi.fn(async () => {}),
     // What the reader tells the backend.
     reading: {
         trackEvent: vi.fn(async (_params: unknown) => {}),
@@ -50,6 +52,7 @@ vi.mock("../../api/backend", () => ({
         methods: {
             getBookCollection,
             openBook,
+            openLibrary,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
             getStartFolderRequest: async () => ({ request: "none" as const }),
@@ -252,6 +255,48 @@ test("a book that cannot be opened says so in one message, and the book list sta
     expect(row("book-1")).not.toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
 });
+
+const getMoreBooks = () =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Get more books"))!;
+
+test('while a book is being unpacked, a tap on another book, on a shelf or on "Get more books" does nothing, and the first book opens', async () => {
+    const animals = { id: "animals", label: [{ en: "Animals" }], name: "Animals", color: "ffcc00", tags: [] };
+    send("collectionChanged", { books: [moon, spider], shelves: [animals] });
+    let unpacked!: (result: { url: string }) => void;
+    openBook.mockReturnValueOnce(new Promise((resolve) => (unpacked = resolve)));
+    const tap = (key: string) =>
+        act(async () => container.querySelector<HTMLElement>(`[data-item-key="${key}"]`)!.click());
+
+    await tap("book:book-1");
+    await tap("book:book-2");
+    await tap("book:book-1");
+    await tap("shelf:animals");
+    await act(async () => getMoreBooks().click());
+    expect(openLibrary).not.toHaveBeenCalled();
+    expect(openBook.mock.calls).toEqual([[{ bookId: "book-1", shelfIds: [] }]]);
+    expect(row("book-2")).not.toBeNull();
+
+    await act(async () => unpacked({ url: "file:///open/Moon.htm" }));
+    expect(document.querySelector("iframe")?.src).toContain("Moon.htm");
+});
+
+test("after a book that could not be opened, the next tap opens a book", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    openBook.mockRejectedValueOnce(new Error("The book could not be unpacked."));
+    openBook.mockResolvedValueOnce({ url: "file:///open/Moon.htm" });
+    const tap = () => act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+    await tap();
+    await tap();
+    expect(document.querySelector("iframe")?.src).toContain("Moon.htm");
+});
+
+test('"Get more books" asks the backend to open Bloom Library, and the page stays', async () => {
+    const before = window.location.href;
+    await act(async () => getMoreBooks().click());
+    expect(openLibrary).toHaveBeenCalledOnce();
+    expect(window.location.href).toBe(before);
+});
+
 /** Shows the book list again, as the app does when it loads the page. */
 async function reloadBookList() {
     act(() => root.unmount());

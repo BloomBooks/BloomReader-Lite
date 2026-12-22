@@ -1,4 +1,4 @@
-import { type AppFeature, appFeatureSchema } from "@shared/bridge/contract";
+import { type AppFeature, appFeatureSchema } from "bloom-reader-shared/bridge/contract";
 
 /**
  * The store page that "Share Bloom Reader app" sends as a link. The existing Bloom Reader sends the page of its

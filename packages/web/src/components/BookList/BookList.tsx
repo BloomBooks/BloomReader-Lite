@@ -6,17 +6,17 @@ import SearchIcon from "@mui/icons-material/Search";
 import {
     BookCollection,
     emptyBookCollection,
-} from "bloom-reader-shared/dist/models/BookCollection";
+} from "bloom-reader-shared/models/BookCollection";
 import {
     BookOrShelf,
     Shelf,
     isShelf,
     recursiveListForShelf,
     sortedListForShelf,
-} from "bloom-reader-shared/dist/models/BookOrShelf";
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/dist/toBackend/bloomPlayerMessages";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+} from "bloom-reader-shared/models/BookOrShelf";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
+import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/toBackend/bloomPlayerMessages";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { FormattedMessage, useIntl } from "react-intl";
@@ -70,9 +70,6 @@ function bloomPlayerUrl(bookIndexUrl: string): string {
     return readUri;
 }
 
-const libraryUrl = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
-
-// TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
     const intl = useIntl();
     // The keys (see itemKey) of the selected books and shelves. As in the existing Bloom Reader, a long press starts the
@@ -112,8 +109,13 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     };
 
+    // Whether a book is being unpacked, which takes a while for a large one. Until it shows, the list
+    // opens nothing else and selects nothing, so that no other book, shelf or library shows with it, and no book is
+    // deleted while it is unpacked.
+    const [openingBook, setOpeningBook] = useState(false);
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {
+        setOpeningBook(true);
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({ bookId, shelfIds }));
@@ -122,6 +124,8 @@ export const BookList: FunctionComponent = () => {
             console.warn("Could not open the book.", e);
             showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
+        } finally {
+            setOpeningBook(false);
         }
 
         setReader({ bookId, url: bloomPlayerUrl(url) });
@@ -203,6 +207,7 @@ export const BookList: FunctionComponent = () => {
     };
     // A long press on a selected item does nothing, and on another item adds it.
     const longPress = (key: string) => {
+        if (openingBook) return;
         if (!selecting) startSelection(key);
         else if (!selectedKeys.includes(key))
             setSelectedKeys([...selectedKeys, key]);
@@ -232,6 +237,17 @@ export const BookList: FunctionComponent = () => {
         deleted.catch(warn("Could not delete it."));
     };
 
+    const openItem = (item: BookOrShelf) => {
+        if (openingBook) return;
+        if (isShelf(item)) openShelf(item);
+        else openBook(item.id);
+    };
+
+    const openLibrary = () => {
+        if (openingBook) return;
+        backend().methods.openLibrary().catch(warn("Could not open Bloom Library."));
+    };
+
     const longPressHandlers = useLongPress();
 
     const booksJsx = list.map((item) => {
@@ -249,11 +265,7 @@ export const BookList: FunctionComponent = () => {
                 `}
                 {...longPressHandlers(
                     () => longPress(key),
-                    () => {
-                        if (selecting) toggleSelected(key);
-                        else if (isShelf(item)) openShelf(item);
-                        else openBook(item.id);
-                    }
+                    () => (selecting ? toggleSelected(key) : openItem(item))
                 )}
             >
                 {isShelf(item) ? (
@@ -325,9 +337,7 @@ export const BookList: FunctionComponent = () => {
                     <Button
                         variant="outlined"
                         fullWidth
-                        onClick={() => {
-                            window.location.href = libraryUrl;
-                        }}
+                        onClick={openLibrary}
                         css={css`
                             // The existing Bloom Reader's red_border drawable, and its padding.
                             &,
@@ -344,7 +354,7 @@ export const BookList: FunctionComponent = () => {
                 </div>
                 <DownloadBar
                     onAdded={downloadAdded}
-                    onReadNow={(item) => (isShelf(item) ? openShelf(item) : openBook(item.id))}
+                    onReadNow={openItem}
                     reading={reader !== undefined}
                 />
             </div>

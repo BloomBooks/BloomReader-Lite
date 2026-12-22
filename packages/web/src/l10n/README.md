@@ -15,7 +15,7 @@ Both sets load into one react-intl message table (`messages.ts`). A language's m
 
 ## Choosing the language
 
-`matchLocale.ts` walks `navigator.languages` in order. It tries each tag as it is, then without its region (`fr-CA` → `fr`), and either form through the alias table in `languages.json` (`in` → `id`, `fa-AF` → `prs`, `ps` → `pbu`, `zh` → `zh-Hans`; the existing Bloom Reader copies its folders to `values-in`, `values-fa-rAF`, `values-ps-rAF` and `values-zh`, and this app takes Pashto for any `ps` tag, not only `ps-AF`). When nothing matches, the UI is English. `setUpUiLanguage` in `messages.ts` sets `<html lang dir>` from the result when the app starts; Dari (`prs`) and Pashto (`pbu`) are right to left.
+`matchLocale.ts` in `packages/shared/src/i18n` walks `navigator.languages` in order. It tries each tag as it is, then without its region (`fr-CA` → `fr`), and either form through the alias table in `languages.json` (`in` → `id`, `fa-AF` → `prs`, `ps` → `pbu`, `zh` → `zh-Hans`; the existing Bloom Reader copies its folders to `values-in`, `values-fa-rAF`, `values-ps-rAF` and `values-zh`, and this app takes Pashto for any `ps` tag, not only `ps-AF`). When nothing matches, the UI is English. `setUpUiLanguage` in `messages.ts` sets `<html lang dir>` from the result when the app starts; Dari (`prs`) and Pashto (`pbu`) are right to left.
 
 bloom-player and Bloom Library choose their own UI language from `navigator.language`, so they follow the device too. Neither takes the language as a URL parameter, and the existing Bloom Reader passes them none. On iOS, `CFBundleLocalizations` in `packages/mobile/app.config.js` lists the shipped languages, which WKWebView needs before it reports the device's language.
 

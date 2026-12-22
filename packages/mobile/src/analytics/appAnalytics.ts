@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import { uuid as expoUuid } from "expo-modules-core";
+import { uuid as expoUuid } from "expo";
 import { AppState, Dimensions, Platform, ToastAndroid } from "react-native";
 import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
@@ -16,7 +16,7 @@ import {
     installAttributed,
     lifecycleEvent,
 } from "./events";
-import { createReadingReport } from "@shared/analytics/readingReport";
+import { createReadingReport } from "bloom-reader-shared/analytics/readingReport";
 import { createLocationAnalytics, LocationAnalytics } from "./location";
 import { locationDevice } from "./locationDevice";
 import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";
@@ -155,7 +155,7 @@ async function loadAnonymousId(): Promise<string> {
     return id;
 }
 
-/** A random (version 4) UUID, which expo-modules-core makes natively. */
+/** A random (version 4) UUID, which Expo makes natively. */
 const uuid = (): string => expoUuid.v4();
 
 /**

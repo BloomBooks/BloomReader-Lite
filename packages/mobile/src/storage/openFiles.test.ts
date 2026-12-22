@@ -1,5 +1,5 @@
-import { unpackBundle } from "@shared/books/bundle";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+import { unpackBundle } from "bloom-reader-shared/books/bundle";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
@@ -31,7 +31,7 @@ const noSpace = () => new Error("write failed: ENOSPC (No space left on device)"
 
 /**
  * A device whose files are in memory. Any file whose content is "bad" fails its check, and a book whose content starts
- * with "id:" has the rest as its bookInstanceId.
+ * with "id:" has the rest, up to any "|", as its bookInstanceId.
  */
 function fakeDevice() {
     // The files that other apps offer, by URI, with their names and when they last changed (0 when unknown).
@@ -47,7 +47,7 @@ function fakeDevice() {
     };
     const idOf = (path: string) => {
         const text = new TextDecoder().decode(files.get(path));
-        return text.startsWith("id:") ? text.slice(3) : undefined;
+        return text.startsWith("id:") ? text.slice(3).split("|")[0] : undefined;
     };
     const d = {
         nameOf: (uri: string) => sent.get(uri)?.name ?? "",
@@ -117,6 +117,7 @@ function fakeDevice() {
                           tags: [],
                       }
         ),
+        asOneChange: vi.fn(async <T>(task: () => Promise<T>) => task()) as ImportDevice["asOneChange"],
         remove: (path: string) => {
             folders.delete(path);
             for (const file of files.keys())
@@ -285,6 +286,19 @@ describe("a file that another app sends", () => {
         expect(fake.device.add).not.toHaveBeenCalled();
     });
 
+    test("is refused when no folder can be made for it, as on a full device", async () => {
+        fake.send("content://chat/1", "The Moon.bloompub", "a book");
+        fake.device.newFolder = () => {
+            throw noSpace();
+        };
+        await expect(opener.importFile("content://chat/1")).resolves.toEqual({
+            outcome: "failed",
+            fileName: "The Moon.bloompub",
+            problem: "unreadableBook",
+        });
+        expect(fake.booksFolder()).toEqual([]);
+    });
+
     test("that cannot be copied is refused as unreadable", async () => {
         fake.device.nameOf = () => "The Moon.bloompub";
         expect(await opener.importFile("content://gone/1")).toMatchObject({ problem: "unreadableBook" });
@@ -350,6 +364,64 @@ describe("a bundle", () => {
         expect(await opener.importFile("content://chat/4")).toEqual({ outcome: "bundleAdded" });
         expect(Object.fromEntries(fake.booksFolder().map((name) => [name, fake.text(name)]))).toEqual(kept);
         expect(fake.leftovers()).toEqual([]);
+    });
+
+    // Unpacks a bundle that holds these books, by name and bookInstanceId, in this order.
+    const bundleOf = (...books: [name: string, content: string][]) => {
+        fake.device.unpackBundle = async (_bundlePath, folder, onWhole) => {
+            for (const [name, content] of books) {
+                fake.files.set(`${folder}/${encodeURIComponent(name)}`, bytes(content));
+                await onWhole(name);
+            }
+            return books.map(([name]) => name);
+        };
+        fake.send("content://chat/1", "books.bloombundle", "");
+    };
+
+    test.each([
+        ["(1) then the first", [], ["Owl (1)", "Owl"], { "Owl (1)": "Owl (1)" }],
+        ["the first then (1)", [], ["Owl", "Owl (1)"], { Owl: "Owl (1)" }],
+        ["(10) then (2)", [], ["Owl (10)", "Owl (2)"], { "Owl (10)": "Owl (10)" }],
+        ["(2) then (10)", [], ["Owl (2)", "Owl (10)"], { "Owl (2)": "Owl (10)" }],
+        ["(1) then the first, on a phone that has the book", ["Owl"], ["Owl (1)", "Owl"], { Owl: "Owl (1)" }],
+        ["the first then (1), on a phone that has the book", ["Owl"], ["Owl", "Owl (1)"], { Owl: "Owl (1)" }],
+        ["(1) then the first, whose name ends in brackets", [], ["Owl (big) (1)", "Owl (big)"], { "Owl (big) (1)": "Owl (big) (1)" }],
+        ["the first, whose name ends in brackets, then (1)", [], ["Owl (big)", "Owl (big) (1)"], { "Owl (big)": "Owl (big) (1)" }],
+    ])("that holds one book twice, %s, keeps one, the last downloaded", async (_, kept, names, expected) => {
+        // What follows the "|" tells one download from another.
+        for (const name of kept) fake.keep(`${name}.bloompub`, "id:owl-1|kept");
+        bundleOf(...names.map((name): [string, string] => [`${name}.bloompub`, `id:owl-1|${name}`]));
+        expect(await opener.importFile("content://chat/1")).toEqual({ outcome: "bundleAdded" });
+        expect(fake.booksFolder()).toEqual(Object.keys(expected).map((name) => `${name}.bloompub`));
+        for (const [name, content] of Object.entries(expected))
+            expect(fake.text(`${name}.bloompub`)).toBe(`id:owl-1|${content}`);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("that holds two books whose names differ only by a browser's number keeps both when their ids differ", async () => {
+        bundleOf(["Owl (1).bloompub", "id:owl-1"], ["Owl.bloompub", "id:owl-2"]);
+        await opener.importFile("content://chat/1");
+        expect(fake.booksFolder()).toEqual(["Owl (1).bloompub", "Owl.bloompub"]);
+    });
+
+    test("that holds two editions of a book, named apart in brackets, keeps both", async () => {
+        bundleOf(["Owl (French).bloompub", "id:owl-1|French"], ["Owl (Spanish).bloompub", "id:owl-1|Spanish"]);
+        await opener.importFile("content://chat/1");
+        expect(fake.booksFolder()).toEqual(["Owl (French).bloompub", "Owl (Spanish).bloompub"]);
+        expect(fake.text("Owl (French).bloompub")).toBe("id:owl-1|French");
+    });
+
+    test("adds its books as one change to the collection", async () => {
+        const addedWithin: number[] = [];
+        fake.device.asOneChange = async (task) => {
+            const result = await task();
+            addedWithin.push(fake.device.add.mock.calls.length);
+            return result;
+        };
+        bundleOf(["Owl.bloompub", "id:owl"], ["Moon.bloompub", "id:moon"]);
+        await opener.importFile("content://chat/1");
+        expect(addedWithin).toEqual([2]);
+        expect(fake.device.add).toHaveBeenCalledTimes(2);
     });
 
     test("whose book repeats a kept book whose id cannot be read keeps both, and does not rename the bundle's book -BAD", async () => {

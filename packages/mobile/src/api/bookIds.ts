@@ -1,9 +1,9 @@
-import { createBookIds } from "@shared/books/bookIds";
+import { createBookIds } from "bloom-reader-shared/books/bookIds";
 import {
     collectionForFrontend,
     StoredCollection,
-} from "@shared/books/storedCollection";
-import type { BookCollection } from "@shared/models/BookCollection";
+} from "bloom-reader-shared/books/storedCollection";
+import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
 import { isReadInPlace } from "../storage/sdCard";
 
 // The app's book ids, for as long as it runs.

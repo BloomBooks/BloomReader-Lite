@@ -1,5 +1,5 @@
-import { serialQueue } from "@shared/util/serialQueue";
-import type { KeyValueStorage } from "@shared/util/keyValueStorage";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
+import type { KeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 import type { AppBuild } from "./events";
 
 /** Where the queue is kept between runs of the app. AsyncStorage has this shape. */

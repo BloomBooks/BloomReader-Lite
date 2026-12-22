@@ -1,12 +1,14 @@
-import { Handlers, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
-import { createServer } from "bloom-reader-shared/dist/bridge/server";
-import { Transport } from "bloom-reader-shared/dist/bridge/transport";
+import type { Handlers } from "bloom-reader-shared/bridge/contract";
+import { noFeatureHandlers } from "bloom-reader-shared/bridge/noFeatureHandlers";
+import { createServer } from "bloom-reader-shared/bridge/server";
+import { Transport } from "bloom-reader-shared/bridge/transport";
+import { LIBRARY_URL } from "bloom-reader-shared/constants/libraryUrl";
 import { version as webVersion } from "../../package.json";
 import { androidAppVersion } from "./androidAppVersion";
 
 /**
  * Makes local development (on a computer's browser) easier, independent of the backend.
- * Not necessary when you're testing in conjunction with a backend, and definitely don't use it in production.
+ * Not necessary when you're testing in conjunction with a backend. Only a development build has it (see backend.ts).
  * Hack up the handlers to simulate whatever responses you want the backend to provide.
  */
 export function startMockBackend(transport: Transport) {
@@ -21,7 +23,20 @@ const mockBook = {
     htmlFile: "The Moon and the Cap.htm",
 };
 
+/** The handlers for the features that the mock backend lacks, each of which logs that the frontend called it. */
+const loggedNoFeatureHandlers = Object.fromEntries(
+    Object.entries(noFeatureHandlers).map(([method, handler]) => [
+        method,
+        (params: unknown) => {
+            console.debug(`The mock backend does nothing for ${method}.`, params);
+            return (handler as (params: unknown) => unknown)(params);
+        },
+    ])
+) as typeof noFeatureHandlers;
+
 const mockHandlers: Handlers = {
+    ...loggedNoFeatureHandlers,
+
     getBookCollection: () => ({
         books: [
             {
@@ -93,35 +108,22 @@ const mockHandlers: Handlers = {
         throw new Error("The mock backend does not show the book list.");
     },
 
-    // The mock backend downloads nothing.
-    cancelDownloads: () => {},
-    takeDownloads: () => [{ downloads: noDownloads }],
+    // In a tab of its own, as a browser has no app to show Bloom Library in.
+    openLibrary: () => {
+        window.open(LIBRARY_URL, "_blank", "noopener");
+    },
 
     // The mock backend's collection is fixed, so it deletes nothing.
     deleteBook: ({ bookId }) =>
         console.info(`The mock backend does not delete "${bookId}".`),
     deleteShelf: ({ shelfId }) =>
         console.info(`The mock backend does not delete shelf "${shelfId}".`),
-    // A browser has no Back button that the mock backend could answer.
-    setHandlesBack: () => {},
-    // A browser shows the book list alone, so the strip needs no room.
-    setDownloadStripShown: () => {},
-
     // The web app's own version, since a browser has no app to ask. The mock backend stands in for the Android app,
     // so it has every feature that the drawer offers, each of which it only logs, and the Android app's store page.
     getAppVersion: () => androidAppVersion(webVersion),
     openExternally: ({ url }) => {
         window.open(url, "_blank", "noopener");
     },
-    // A browser sends the mock backend no files, and it has no file picker or Bloom folder.
-    takeArrivals: () => [],
-    openFileFromDevice: () => {
-        console.info("The mock backend opens no files.");
-        return { outcome: "none" };
-    },
-    // A browser cannot listen for Bloom Editor.
-    startWifiReceive: () => console.info("The mock backend receives no books over WiFi."),
-    stopWifiReceive: () => {},
     // A browser has no share sheet that the mock backend could show.
     shareBook: ({ bookId }) => console.info(`The mock backend does not share "${bookId}".`),
     shareBundle: ({ bookIds, shelfIds }) => {
@@ -129,40 +131,8 @@ const mockHandlers: Handlers = {
         return { cancelled: false };
     },
     cancelShareBundle: () => {},
-    shareApp: () => console.info("The mock backend does not share the app."),
     shareText: ({ text }) => console.info(`The mock backend does not share: ${text}`),
     emailErrorLog: () => console.info("The mock backend has no error log to email."),
-    // The mock backend sends no analytics, so none wait.
-    sendReadingStats: () => ({ allSent: true }),
-    // A browser has no Bloom folder, and the mock backend no folder picker.
-    getOldBloomFolder: () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
-    requestOldBloomFolderPermission: () => ({ granted: false }),
-    getStartFolderRequest: () => ({ request: "none" }),
-    // The mock backend never ends, so it has no book to open again.
-    takeBookToReopen: () => ({ bookId: null, shelfIds: [] }),
-    importLostBooks: () => {
-        console.info("The mock backend finds no lost books.");
-        return { outcome: "cancelled" };
-    },
-    // The mock backend sends no analytics.
-    trackEvent: ({ event }) => console.info(`The mock backend does not send the analytics event "${event}".`),
-    updateReadingReport: () => {},
-    bookClosed: () => {},
-    // The mock backend sends no analytics, so it keeps no Stats ID, and a browser has no Bloom folder.
-    getStatsId: () => ({ statsId: null }),
-    setStatsId: ({ project, device }) =>
-        console.info(`The mock backend keeps no Stats ID: ${device} (${project})`),
-    // A browser has no device location for the mock backend to show.
-    checkLocationAnalytics: () => console.info("The mock backend has no location to check."),
-    // A computer's browser does not rotate.
-    setBookOrientation: () => {},
-    // Nor has it system bars.
-    setNavBarShowing: () => {},
-    // A computer has no on-screen keyboard to close.
-    closeKeyboard: () => {},
-    // A computer's browser has no SD card for the mock backend to offer.
-    getSdCardOffer: () => ({ offer: false }),
-    showBooksOnSdCard: () => ({ offer: false }),
 };
 
 function mockBookFolder(bookId: string): URL {

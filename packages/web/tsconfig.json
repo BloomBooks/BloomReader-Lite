@@ -2,7 +2,7 @@
     "compilerOptions": {
         "target": "ES2020",
         "useDefineForClassFields": true,
-        "lib": ["ES2020", "DOM", "DOM.Iterable"],
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
         "module": "ESNext",
         "skipLibCheck": true,
 
@@ -20,16 +20,6 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noFallthroughCasesInSwitch": true
-
-        // ENHANCE:
-        // I wish I could use "paths" to alias the package bloom-reader-shared/dist to @shared,
-        // but it doesn't seem to work with Vite. Even after I add it to the vite.config.ts's rollup external array,
-        // well that lets it build okay but the app to load just a blank page when it's loaded into Expo.
-        // (Probably because the rollup external array just makes it acceptable at compile time,
-        // but requires something else to insert the external thing before runtime).
-        // "paths": {
-        //     "@shared/*": ["./node_modules/bloom-reader-shared/dist/*"]
-        // }
     },
     "include": ["src"],
     "references": [{ "path": "./tsconfig.node.json" }]

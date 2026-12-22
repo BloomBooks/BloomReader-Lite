@@ -1,10 +1,10 @@
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemText from "@mui/material/ListItemText";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { FunctionComponent, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 
 /** How long the line waits before it tries again to send the reading stats, while the device is offline. */
 const RETRY_MS = 5000;

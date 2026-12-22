@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
-import { destinationOf, libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
+import { isWebsite, libraryAppCommand, libraryKeyAction, libraryTitle, opensInBrowser } from "./navigation.mjs";
 
-const bookList = "file:///C:/app/resources/web/index.html";
-const book = "file:///C:/app/resources/web/bloom-player/bloomplayer.htm?url=x";
 const library = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
 
-describe("destinationOf", () => {
-    it("shows Bloom Library in the app when the book list goes to a website", () => {
-        expect(destinationOf(bookList, library)).toBe("library");
-    });
-    it("sends a website linked from a book to the browser", () => {
-        expect(destinationOf(book, "https://example.org/")).toBe("browser");
-    });
-    it("lets the app's own pages load in the window", () => {
-        expect(destinationOf(bookList, book)).toBe("app");
-        expect(destinationOf(book, bookList)).toBe("app");
+describe("isWebsite", () => {
+    it("tells a website from the app's own pages", () => {
+        expect(isWebsite("https://example.org/")).toBe(true);
+        expect(isWebsite("http://example.org/")).toBe(true);
+        expect(isWebsite("file:///C:/app/resources/web/bloom-player/bloomplayer.htm?url=x")).toBe(false);
     });
 });
 

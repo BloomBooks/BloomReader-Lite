@@ -1,7 +1,7 @@
 import { parse } from "acorn";
 import vm from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
-import { createWebViewPageTransport, webViewDeliveryScript } from "@shared/bridge/webView";
+import { createWebViewPageTransport, webViewDeliveryScript } from "bloom-reader-shared/bridge/webView";
 import { WebviewUtil } from "./WebviewUtil";
 
 const token = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";

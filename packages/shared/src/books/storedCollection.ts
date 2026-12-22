@@ -58,6 +58,23 @@ export interface StoredShelf {
 
 export type StoredBookOrShelf = StoredBook | StoredShelf;
 
+// What each entry of a stored list must have, without which the collection cannot be used. The other fields may hold
+// anything, because bookForFrontend and shelfForFrontend read them with care.
+const storedBooksSchema = z.array(z.looseObject({ filepath: z.string() }));
+const storedShelvesSchema = z.array(
+    z.looseObject({ filepath: z.string(), ...shelfSchema.pick({ id: true, label: true, color: true }).shape })
+);
+
+/** The books that a stored list's text holds. Throws when the text is damaged. */
+export function parseStoredBooks(text: string): StoredBook[] {
+    return storedBooksSchema.parse(JSON.parse(text)) as unknown as StoredBook[];
+}
+
+/** The shelves that a stored list's text holds. Throws when the text is damaged. */
+export function parseStoredShelves(text: string): StoredShelf[] {
+    return storedShelvesSchema.parse(JSON.parse(text)) as unknown as StoredShelf[];
+}
+
 /**
  * The shelf that a .bloomshelf file's text describes, read as the existing Bloom Reader reads it. Throws when the
  * text is not JSON or has no string `id`. A missing or unreadable colour is white, and a missing label is empty, so

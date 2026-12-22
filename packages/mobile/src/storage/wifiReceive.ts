@@ -3,13 +3,14 @@ import {
     isSameBookVersion,
     parseAdvertisement,
     protocolProblem,
-} from "@shared/books/wifiTransfer";
-import type { FileImport, WifiProgress } from "@shared/bridge/contract";
-import { describeError } from "@shared/bridge/envelope";
+} from "bloom-reader-shared/books/wifiTransfer";
+import type { FileImport, WifiProgress } from "bloom-reader-shared/bridge/contract";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
 import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { wifiDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
@@ -24,7 +25,7 @@ export type WifiDevice = {
     stopListening: () => void;
     /** The path of the file in the books folder for a book of this title, if there is one. */
     bookFileFor: (title: string) => string | undefined;
-    /** The text of the `version.txt` entry in a book file, or undefined when it has none. */
+    /** The text of the `version.txt` entry in a book file, or undefined when it has none. Rejects for a damaged book. */
     versionOf: (bookPath: string) => Promise<string | undefined>;
     /**
      * Starts the HTTP server that takes the book: `receiving` when a book starts to arrive, then `received` with the URI
@@ -126,7 +127,8 @@ export function createWifiReceiver(d: WifiDevice, report: (progress: WifiProgres
         r.checking = true;
         try {
             const bookPath = d.bookFileFor(title);
-            const versionTxt = bookPath === undefined ? undefined : await d.versionOf(bookPath);
+            // A damaged book on the phone has no version to compare, so the one advertised takes its place.
+            const versionTxt = bookPath === undefined ? undefined : await d.versionOf(bookPath).catch(() => undefined);
             if (run !== r) return;
             if (versionTxt !== undefined && isSameBookVersion(versionTxt, version)) {
                 if (!r.announced.has(title)) report({ step: "alreadyHave", title });
@@ -226,7 +228,6 @@ type NativeWifiBookTransfer = {
     sendBookRequest(address: string, message: string): Promise<void>;
     startFileServer(folderUri: string): number;
     stopFileServer(): void;
-    zipEntryText(fileUri: string, entryName: string): Promise<string | null>;
 };
 
 // modules/wifi-book-transfer, which only Android has.
@@ -268,7 +269,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
                 .map((extension) => fileIn(Locations.BooksFolder, title + extension))
                 .find((path) => new File(path).exists),
         versionOf: async (bookPath) =>
-            (await nativeModule().zipEntryText(bookPath, "version.txt")) ?? undefined,
+            (await bloomReaderAndroid?.zipEntryText(bookPath, "version.txt")) ?? undefined,
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());

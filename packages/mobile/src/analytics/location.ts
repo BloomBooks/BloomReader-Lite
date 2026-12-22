@@ -1,4 +1,4 @@
-import type { KeyValueStorage } from "@shared/util/keyValueStorage";
+import type { KeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 import type { AnalyticsEvent } from "./events";
 
 /** The last location that one of Android's location providers knows. */

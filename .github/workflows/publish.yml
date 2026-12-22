@@ -53,15 +53,23 @@ on:
                 required: true
 run-name: Publish ${{ inputs.platform }} - ${{ inputs.releaseChannel }} (${{ inputs.runId }})
 
+permissions:
+    contents: read
+
 jobs:
     publish-mobile:
+        permissions:
+            contents: read
+            actions: read # to download the build that another run made
         name: Publish ${{ inputs.platform }} - ${{ inputs.releaseChannel }}
         runs-on: ubuntu-latest
 
         steps:
             - name: Check for EXPO_TOKEN
+              env:
+                  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
               run: |
-                  if [ -z "${{ secrets.EXPO_TOKEN }}" ]; then
+                  if [ -z "$EXPO_TOKEN" ]; then
                     echo "You must provide an EXPO_TOKEN secret linked to this project's Expo account in this repo's secrets. Learn more: https://docs.expo.dev/eas-update/github-actions"
                     exit 1
                   fi
@@ -70,15 +78,12 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-            # Documentation: https://github.com/marketplace/actions/download-workflow-artifact
             - name: Download artifact
-              id: download-artifact
-              uses: dawidd6/action-download-artifact@a92c7ae74cf1df8810783758581e485ac3aaa309 # v28
-              with:
-                  run_id: ${{ inputs.runId }}
-                  path: ./packages/mobile/artifacts
-                  name: BloomReader-${{ inputs.platform }}-${{ inputs.releaseChannel }}
-                  search_artifacts: true
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  RUN_ID: ${{ inputs.runId }}
+                  ARTIFACT: BloomReader-${{ inputs.platform }}-${{ inputs.releaseChannel }}
+              run: gh run download "$RUN_ID" --name "$ARTIFACT" --dir packages/mobile/artifacts
 
             - name: "Debug: List directory contents"
               run: ls -l artifacts

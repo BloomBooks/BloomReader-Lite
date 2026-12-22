@@ -4,7 +4,7 @@ import { css } from "@emotion/react";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
 import Button from "@mui/material/Button";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";
 import { showMessage } from "../../api/userMessages";

@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createArrivals } from "@shared/books/arrivals";
-import { sendEvent } from "@shared/bridge/server";
+import { createArrivals } from "bloom-reader-shared/books/arrivals";
+import { sendEvent } from "bloom-reader-shared/bridge/server";
+import { frontendCollection } from "../api/bookIds";
+import { subscribeToCollectionChanges } from "../models/BookCollection";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";
@@ -22,6 +24,11 @@ import { writeToErrorLog } from "../util/ErrorLog";
 
 /** Carries the bridge's messages to and from the book list's page. WebviewHost gives it the WebView. */
 export const transport = createWebViewHostTransport();
+
+// The book list follows every change to the collection, so no code that changes it needs to tell the list.
+subscribeToCollectionChanges((collection) =>
+    sendEvent(transport, "collectionChanged", frontendCollection(collection))
+);
 
 /** The downloads from Bloom Library. */
 export const downloads = createDownloadService({
@@ -58,10 +65,13 @@ export const consoleErrors = createConsoleErrorReporter({ log: writeToErrorLog, 
  */
 export const reader = { open: false };
 
+/** Whether Android made the app's activity again from the state that it saved, rather than starting it afresh. */
+export const activityRecreated = () => bloomReaderAndroid?.activityRecreated() ?? false;
+
 /** Brings back the book that was open when Android ended the app's process, or the WebView's page process. */
 export const bookReopener = createBookReopener({
     storage: AsyncStorage,
-    activityRecreated: () => bloomReaderAndroid?.activityRecreated() ?? false,
+    activityRecreated,
     exists: (path) => new File(path).exists,
 });
 

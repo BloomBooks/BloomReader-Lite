@@ -1,4 +1,4 @@
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { useCallback, useState } from "react";
 import { backend } from "../../api/backend";
 import { warn } from "../../api/warn";

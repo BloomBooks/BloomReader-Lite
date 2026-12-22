@@ -1,8 +1,8 @@
 import vm from "node:vm";
-import type { StoredCollection } from "@shared/books/storedCollection";
-import { createClient } from "@shared/bridge/client";
-import { createServer, sendEvent } from "@shared/bridge/server";
-import { createWebViewPageTransport } from "@shared/bridge/webView";
+import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
+import { createClient } from "bloom-reader-shared/bridge/client";
+import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
+import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
@@ -62,7 +62,7 @@ vi.mock("../util/appOriginModule", async () => ({
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
     thumbnailUrl: async (path: string) => thumbnails.get(path),
-    safeOpenBookForReading: async (path: string) =>
+    openBookForReading: async (path: string) =>
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
 vi.mock("../storage/sharing", () => ({ sharing }));
@@ -141,7 +141,8 @@ afterEach(() => {
  */
 function hostAndPage(
     showBookList = vi.fn(),
-    getCollection = (): StoredCollection => storedCollection
+    getCollection = (): StoredCollection => storedCollection,
+    openLibrary = vi.fn()
 ) {
     const window = {
         location: { protocol: "file:" },
@@ -158,6 +159,7 @@ function hostAndPage(
         hostTransport,
         bridgeHandlers(getCollection, {
             showBookList,
+            openLibrary,
             setHandlesBack: vi.fn(),
             setDownloadStripShown: vi.fn(),
         })
@@ -336,6 +338,13 @@ test("a book's thumbnail reaches the page", async () => {
     await expect(
         client.methods.getThumbnail({ bookId: bookA })
     ).resolves.toEqual({ url: "data:image/png;base64,AAAA" });
+});
+
+test("openLibrary calls the host's openLibrary", async () => {
+    const openLibrary = vi.fn();
+    const { client } = hostAndPage(vi.fn(), undefined, openLibrary);
+    await client.methods.openLibrary();
+    expect(openLibrary).toHaveBeenCalledOnce();
 });
 
 test("showBookList calls the host's showBookList", async () => {

@@ -1,8 +1,10 @@
-import type { StoredBook } from "@shared/books/storedCollection";
+import type { StoredBook } from "bloom-reader-shared/books/storedCollection";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
+let getItem: (key: string) => Promise<string | null>;
+let getBookFolderFiles: () => Promise<string[]>;
 
 // The books folders, as a map from each file's URL to its modification time.
 const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = vi.hoisted(
@@ -29,7 +31,7 @@ const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unl
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
     default: {
-        getItem: async (key: string) => stored.get(key) ?? null,
+        getItem: (key: string) => getItem(key),
         setItem: (key: string, value: string) => setItem(key, value),
     },
 }));
@@ -46,7 +48,7 @@ vi.mock("../storage/BookStorage", () => ({
     deleteBooksAndShelves,
     importBookFile,
     importShelfFile,
-    getBookFolderFiles: async () => [...folderFiles.keys()],
+    getBookFolderFiles: () => getBookFolderFiles(),
 }));
 vi.mock("../storage/sdCard", () => ({ isReadInPlace: (path: string) => path.startsWith("content://") }));
 vi.mock("../util/ErrorLog", () => ({
@@ -64,6 +66,8 @@ const {
     getCurrentCollection,
     importBookToCollection,
     importShelfToCollection,
+    loadStoredCollection,
+    saveCollection,
     subscribeToCollectionChanges,
     syncCollectionAndFetch,
 } = await import("./BookCollection");
@@ -81,6 +85,8 @@ beforeEach(() => {
     setItem = async (key, value) => {
         stored.set(key, value);
     };
+    getItem = async (key) => stored.get(key) ?? null;
+    getBookFolderFiles = async () => [...folderFiles.keys()];
 });
 
 test("finishes importing a book only once the collection with the book is stored", async () => {
@@ -201,16 +207,10 @@ test("keeps both books when two imports overlap", async () => {
 });
 
 test("goes on changing the collection after a change fails", async () => {
-    setItem = async () => {
-        throw new Error("storage full");
+    getBookFolderFiles = async () => {
+        throw new Error("The folder cannot be listed.");
     };
-    stored.set("bloomreader.books.books", "not JSON");
-
-    await expect(syncCollectionAndFetch()).rejects.toThrow();
-    stored.clear();
-    setItem = async (key, value) => {
-        stored.set(key, value);
-    };
+    await expect(syncCollectionAndFetch()).rejects.toThrow("listed");
     await importBookToCollection(sampleBook.filepath);
 
     expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([
@@ -227,6 +227,51 @@ test("gives the collection as last changed, the same object until it changes aga
 
     await deleteBookOrShelf(sampleBook as StoredBook);
     expect(getCurrentCollection().books).toEqual([]);
+});
+
+test.each([
+    ["is not JSON", async () => "[{"],
+    ["is not a list", async () => "{}"],
+    ["holds something other than books and shelves", async () => "[null]"],
+    ["holds an entry without its file", async () => '[{"title":"Owl"}]'],
+    [
+        "cannot be read back",
+        async () => {
+            throw new Error("Row too big to fit into CursorWindow");
+        },
+    ],
+])("a stored list that %s is made again from the books folder, over what is in memory", async (_, read) => {
+    folderFiles.set(sampleBook.filepath, 1);
+    getItem = read;
+    const collection = await syncCollectionAndFetch();
+    expect(collection.books).toEqual([sampleBook]);
+    expect(JSON.parse(stored.get("bloomreader.books.books")!)).toEqual([sampleBook]);
+
+    // A book added while the list still cannot be read does not drop the others.
+    const after = await importBookToCollection("file:///Books/Another_Book.bloompub");
+    expect(after.books.map((b) => b.filepath)).toEqual([sampleBook.filepath, "file:///Books/Another_Book.bloompub"]);
+});
+
+test("the stored collection is the current one as soon as it is loaded, before the books folders are read", async () => {
+    stored.set("bloomreader.books.books", JSON.stringify([sampleBook]));
+    await loadStoredCollection();
+    expect(getCurrentCollection()).toEqual({ books: [sampleBook], shelves: [] });
+});
+
+test("books imported to be saved later are stored and told to the listeners once, when they are saved", async () => {
+    const paths = [1, 2, 3].map((n) => `file:///Books/Book${n}.bloompub`);
+    const listener = vi.fn();
+    const unsubscribe = subscribeToCollectionChanges(listener);
+    for (const path of paths) await importBookToCollection(path, "later");
+    expect(stored.size).toBe(0);
+    expect(listener).not.toHaveBeenCalled();
+
+    await saveCollection();
+    await saveCollection();
+    unsubscribe();
+
+    expect(JSON.parse(stored.get("bloomreader.books.books")!).map((b: StoredBook) => b.filepath)).toEqual(paths);
+    expect(listener).toHaveBeenCalledOnce();
 });
 
 describe("on start-up, the collection follows the books folder", () => {

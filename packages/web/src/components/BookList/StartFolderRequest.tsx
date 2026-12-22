@@ -1,5 +1,5 @@
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";

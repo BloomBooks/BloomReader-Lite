@@ -1,5 +1,5 @@
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { useState } from "react";
 import { BloomReaderAppBar } from "../BookList/AppBar";
 import { NavigationDrawer } from "./NavigationDrawer";

@@ -1,4 +1,4 @@
-import { decodeIfEncoded } from "@shared/util/FileUtil";
+import { decodeIfEncoded } from "bloom-reader-shared/util/FileUtil";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { errorWithStack, logError } from "../util/ErrorLog";

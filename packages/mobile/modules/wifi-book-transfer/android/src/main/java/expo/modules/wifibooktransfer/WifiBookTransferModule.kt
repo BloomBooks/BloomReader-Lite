@@ -20,7 +20,6 @@ import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
-import java.util.zip.ZipFile
 
 private const val TAG = "WifiBookTransfer"
 
@@ -141,18 +140,6 @@ class WifiBookTransferModule : Module() {
     Function("stopFileServer") {
       server?.stop()
       server = null
-    }
-
-    // The text of one entry of the zip file at a file:// URI, as UTF-8, or null when the file or the entry is missing
-    // or cannot be read. The existing Bloom Reader reads a book's version.txt this way.
-    AsyncFunction("zipEntryText") { fileUri: String, entryName: String ->
-      try {
-        ZipFile(requireNotNull(Uri.parse(fileUri).path)).use { zip ->
-          zip.getEntry(entryName)?.let { entry -> zip.getInputStream(entry).use { it.readBytes() }.toString(Charsets.UTF_8) }
-        }
-      } catch (e: Exception) {
-        null
-      }
     }
 
     OnDestroy {

@@ -4,6 +4,7 @@ import { BookCollection } from "../models/BookCollection";
 import { createClient } from "./client";
 import { Handlers } from "./contract";
 import { BridgeError } from "./envelope";
+import { noFeatureHandlers } from "./noFeatureHandlers";
 import { createServer, sendEvent } from "./server";
 import { createInProcessTransportPair, Transport } from "./transport";
 import { createWebViewPageTransport, webViewDeliveryScript } from "./webView";
@@ -29,46 +30,21 @@ function collectionWithTitle(title: string): BookCollection {
 
 function handlers(overrides: Partial<Handlers> = {}): Handlers {
     return {
+        ...noFeatureHandlers,
         getBookCollection: async () => collectionWithTitle("A book"),
         getThumbnail: async () => ({ url: "data:image/png;base64,AAAA" }),
         openBook: async ({ bookId }) => ({ url: `file:///open/${bookId}` }),
+        openLibrary: async () => {},
         showBookList: async () => {},
-        cancelDownloads: async () => {},
-        takeDownloads: async () => [],
         deleteBook: async () => {},
         deleteShelf: async () => {},
-        setHandlesBack: async () => {},
-        setDownloadStripShown: async () => {},
         getAppVersion: async () => ({ version: "1.0.0", features: [] }),
         openExternally: async () => {},
-        takeArrivals: async () => [],
-        openFileFromDevice: async () => ({ outcome: "none" }),
-        startWifiReceive: async () => {},
-        stopWifiReceive: async () => {},
         shareBook: async () => {},
         shareBundle: async () => ({ cancelled: false }),
         cancelShareBundle: async () => {},
-        shareApp: async () => {},
         shareText: async () => {},
         emailErrorLog: async () => {},
-        sendReadingStats: async () => ({ allSent: true }),
-        getOldBloomFolder: async () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
-        requestOldBloomFolderPermission: async () => ({ granted: false }),
-        getStartFolderRequest: async () => ({ request: "none" as const }),
-        takeBookToReopen: async () => ({ bookId: null, shelfIds: [] }),
-        importLostBooks: async () => ({ outcome: "cancelled" }),
-        trackEvent: async () => {},
-        updateReadingReport: async () => {},
-        bookClosed: async () => {},
-        getStatsId: async () => ({ statsId: null }),
-        setStatsId: async () => {},
-        checkLocationAnalytics: async () => {},
-        // Reader and storage (BL-17544)
-        setBookOrientation: async () => {},
-        setNavBarShowing: async () => {},
-        closeKeyboard: async () => {},
-        getSdCardOffer: async () => ({ offer: false }),
-        showBooksOnSdCard: async () => ({ offer: false }),
         ...overrides,
     };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { openedFileKind, repeatedDownloadOf, savedFileName } from "./openedFiles";
+import { openedFileKind, downloadOf, repeatedDownloadOf, savedFileName } from "./openedFiles";
 
 describe("openedFileKind", () => {
     test.each([
@@ -53,4 +53,15 @@ describe("repeatedDownloadOf", () => {
     test("is none for a name with no (", () => {
         expect(repeatedDownloadOf("The Moon.bloompub")).toBeUndefined();
     });
+});
+
+test.each([
+    ["Owl.bloompub", "Owl.bloompub", 0],
+    ["Owl (1).bloompub", "Owl.bloompub", 1],
+    ["My Owl(12).bloompub", "My Owl.bloompub", 12],
+    ["Owl (2) and Moon.bloompub", "Owl (2) and Moon.bloompub", 0],
+    ["Owl (big).bloompub", "Owl (big).bloompub", 0],
+    ["Owl (big) (1).bloompub", "Owl (big).bloompub", 1],
+])("downloadOf: %s is a download of %s, number %i", (name, of, number) => {
+    expect(downloadOf(name)).toEqual({ of, number });
 });

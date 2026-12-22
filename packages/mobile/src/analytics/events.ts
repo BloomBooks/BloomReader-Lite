@@ -1,4 +1,4 @@
-import type { BookMeta } from "@shared/books/bookMeta";
+import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
 
 /** An analytics event's name and properties. */
 export type AnalyticsEvent = [event: string, properties: Record<string, unknown>];

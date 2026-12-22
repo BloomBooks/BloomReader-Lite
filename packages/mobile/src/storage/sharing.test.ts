@@ -1,4 +1,4 @@
-import { unpackBundle } from "@shared/books/bundle";
+import { unpackBundle } from "bloom-reader-shared/books/bundle";
 import { describe, expect, test, vi } from "vite-plus/test";
 
 // The sharing's own device uses these. The tests give it a fake device instead.
@@ -9,11 +9,13 @@ vi.mock("react-native", () => ({ Share: {} }));
 vi.mock("../constants/Locations", () => ({
     Locations: { ShareFolder: "file:///cache/tempForSharing" },
 }));
+vi.mock("../util/ErrorLog", () => ({ errorWithStack: String, logError: vi.fn() }));
 vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {}, safeUnlink: () => {} }));
 vi.mock("./openFiles", () => ({
     fileIn: (folder: string, name: string) => `${folder}/${encodeURIComponent(name)}`,
 }));
 
+import { logError } from "../util/ErrorLog";
 import { createSharing, ShareDevice } from "./sharing";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -84,6 +86,10 @@ async function namesIn(bundle: Uint8Array): Promise<string[]> {
     );
 }
 
+// A book in the folder "BloomExternal" of an SD card.
+const CARD_BOOK =
+    "content://com.android.externalstorage.documents/tree/0000-0000%3ABloomExternal/document/0000-0000%3ABloomExternal%2FThe%20Moon.bloompub";
+
 const BUNDLE = "file:///cache/tempForSharing/Pixel%207.bloombundle";
 
 describe("sharing", () => {
@@ -93,6 +99,32 @@ describe("sharing", () => {
         expect(shared).toEqual([
             { path: "file:///books/Moon.bloompub", mimeType: "application/zip", dialogTitle: "Share Moon" },
         ]);
+    });
+
+    test("shares a copy, under the book's own name, of a book that is read in place on an SD card", async () => {
+        const { d, shared, sharedContent } = fakeDevice({ [CARD_BOOK]: "moon" });
+        await createSharing(d).shareBook(CARD_BOOK, "Share The Moon");
+        expect(shared.map((s) => s.path)).toEqual(["file:///cache/tempForSharing/The%20Moon.bloompub"]);
+        expect(new TextDecoder().decode(sharedContent[0])).toBe("moon");
+    });
+
+    test("names a book from an SD card in a bundle by its file's name alone", async () => {
+        const { d, sharedContent } = fakeDevice({ [CARD_BOOK]: "moon", "file:///books/B.bloompub": "b" });
+        await createSharing(d).shareBundle([CARD_BOOK, "file:///books/B.bloompub"], "t");
+        expect(await namesIn(sharedContent[0])).toEqual(["The Moon.bloomd", "B.bloomd"]);
+    });
+
+    test("writes to the error log when the share sheet fails, and when an SD card's book cannot be copied", async () => {
+        const { d, shared } = fakeDevice({ "file:///books/A.bloompub": "a" });
+        d.shareFile = async () => {
+            throw new Error("no sheet");
+        };
+        await createSharing(d).shareBook("file:///books/A.bloompub", "t");
+        await vi.waitFor(() => expect(logError).toHaveBeenLastCalledWith(expect.stringContaining("no sheet")));
+
+        await expect(createSharing(d).shareBook(CARD_BOOK, "t")).rejects.toThrow("no such file");
+        expect(logError).toHaveBeenLastCalledWith(expect.stringContaining("no such file"));
+        expect(shared).toEqual([]);
     });
 
     test("bundles the books and shelves under the device's name, with each file's decoded name, and shares it", async () => {
@@ -128,6 +160,17 @@ describe("sharing", () => {
         };
         const result = await sharing.shareBundle(["file:///books/A.bloompub"], "Share Books via");
         expect(result).toEqual({ cancelled: true });
+        expect(shared).toEqual([]);
+        expect(stored.has(BUNDLE)).toBe(false);
+    });
+
+    test("deletes the bundle and shares nothing when the user cancels as its last bytes are written", async () => {
+        const { d, stored, shared } = fakeDevice({ "file:///books/A.bloompub": "a" });
+        const sharing = createSharing(d);
+        const create = d.createFile;
+        // The file closes only after its last write.
+        d.createFile = (path) => ({ ...create(path), close: () => sharing.cancelBundle() });
+        await expect(sharing.shareBundle(["file:///books/A.bloompub"], "t")).resolves.toEqual({ cancelled: true });
         expect(shared).toEqual([]);
         expect(stored.has(BUNDLE)).toBe(false);
     });

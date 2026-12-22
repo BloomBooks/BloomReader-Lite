@@ -1,8 +1,8 @@
 /** @jsxImportSource @emotion/react **/
 import { css } from "@emotion/react";
 import ShelvesIcon from "@mui/icons-material/Shelves";
-import { shelfCssColor } from "bloom-reader-shared/dist/books/shelfColor";
-import { Shelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { shelfCssColor } from "bloom-reader-shared/books/shelfColor";
+import { Shelf, displayName } from "bloom-reader-shared/models/BookOrShelf";
 import { rowStyles } from "./rowStyles";
 
 /**

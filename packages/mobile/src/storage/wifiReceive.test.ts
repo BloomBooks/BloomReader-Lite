@@ -1,5 +1,5 @@
-import type { FileImport, WifiProgress } from "@shared/bridge/contract";
-import type { Book } from "@shared/models/BookOrShelf";
+import type { FileImport, WifiProgress } from "bloom-reader-shared/bridge/contract";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 
 // The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a
@@ -238,6 +238,16 @@ describe("a book that arrives", () => {
         fake.device.versionOf = async () => "v1";
         for (let i = 0; i < 4; i++) await fake.broadcast(ad);
         expect(progress).toEqual([]);
+        expect(fake.device.sendRequest).toHaveBeenCalledOnce();
+    });
+
+    test("is asked for when the phone's own copy is damaged", async () => {
+        const { fake, receiver } = setUp({ "The Moon": "v1" });
+        fake.device.versionOf = async () => {
+            throw new Error("not a zip");
+        };
+        receiver.start();
+        await fake.broadcast(advertisement({ title: "The Moon", version: "v1" }));
         expect(fake.device.sendRequest).toHaveBeenCalledOnce();
     });
 

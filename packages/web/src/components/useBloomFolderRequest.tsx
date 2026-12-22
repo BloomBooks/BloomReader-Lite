@@ -1,4 +1,4 @@
-import type { LostBooks } from "bloom-reader-shared/dist/bridge/contract";
+import type { LostBooks } from "bloom-reader-shared/bridge/contract";
 import { useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../api/backend";

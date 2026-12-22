@@ -1,4 +1,4 @@
-import { BLOOM_PLAYER_PAGE } from "@shared/toBackend/bloomPlayerMessages";
+import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/toBackend/bloomPlayerMessages";
 
 /**
  * Which messages the app accepts from the page that posted one.

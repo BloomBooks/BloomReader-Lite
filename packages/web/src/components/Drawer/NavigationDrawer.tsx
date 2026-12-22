@@ -9,9 +9,9 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import SwipeableDrawer from "@mui/material/SwipeableDrawer";
-import type { AppFeature, LostBooks, MethodResult } from "bloom-reader-shared/dist/bridge/contract";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
-import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { AppFeature, LostBooks, MethodResult } from "bloom-reader-shared/bridge/contract";
+import { Color } from "bloom-reader-shared/constants/Color";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import {
     FunctionComponent,
     ReactNode,

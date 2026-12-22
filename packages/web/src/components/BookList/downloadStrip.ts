@@ -1,5 +1,5 @@
-import { DownloadChange, Downloads, noDownloads } from "bloom-reader-shared/dist/bridge/contract";
-import { BookOrShelf, displayName } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { DownloadChange, Downloads, noDownloads } from "bloom-reader-shared/bridge/contract";
+import { BookOrShelf, displayName } from "bloom-reader-shared/models/BookOrShelf";
 import type { IntlShape } from "react-intl";
 
 /** How long the message of a download that failed shows: Android's Toast.LENGTH_LONG, as the existing Bloom Reader's. */

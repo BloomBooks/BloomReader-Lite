@@ -1,6 +1,6 @@
-import { shareSelection } from "bloom-reader-shared/dist/books/sharing";
-import type { BookCollection } from "bloom-reader-shared/dist/models/BookCollection";
-import type { BookOrShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import { shareSelection } from "bloom-reader-shared/books/sharing";
+import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { useRef, useState } from "react";
 import { useIntl } from "react-intl";
 import { backend } from "../../api/backend";

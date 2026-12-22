@@ -1,5 +1,5 @@
 import Snackbar from "@mui/material/Snackbar";
-import { useMountEffect } from "bloom-reader-shared/dist/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useSyncExternalStore } from "react";
 import { backend } from "../api/backend";
 import { useBackHandler } from "../api/useBackHandler";

@@ -1,4 +1,4 @@
-import { uuid } from "expo-modules-core";
+import { uuid } from "expo";
 
 /**
  * A secret made at each launch of the app. Only the bridge script that the app injects into its own (file://) pages
@@ -7,7 +7,7 @@ import { uuid } from "expo-modules-core";
  * book's: any script there can post through the bridge script.
  * Android gives the same sender URL ("null") for the app's pages as for a sandboxed iframe or a data: page, so the
  * token is what tells them apart there.
- * The UUIDs come from a cryptographic source: expo-modules-core makes them natively, with `UUID.randomUUID()`
+ * The UUIDs come from a cryptographic source: Expo makes them natively, with `UUID.randomUUID()`
  * (SecureRandom) on Android and `UUID()` on iOS.
  * Never log it, show it or send it anywhere else.
  */

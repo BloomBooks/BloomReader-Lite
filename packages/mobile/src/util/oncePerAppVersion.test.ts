@@ -11,6 +11,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
         setItem: async (key: string, value: string) => {
             stored.set(key, value);
         },
+        removeItem: async (key: string) => void stored.delete(key),
     },
 }));
 vi.mock("expo-constants", () => ({ default: constants }));
@@ -63,5 +64,14 @@ test("a task tied to a value runs again only when the value changes, whatever th
     await oncePerValue("key", "hash-1", task);
     expect(task).toHaveBeenCalledOnce();
     await oncePerValue("key", "hash-2", task);
+    expect(task).toHaveBeenCalledTimes(2);
+});
+
+test("a run that stops while it does the task again leaves it to the next run, though what it made half is there", async () => {
+    await oncePerValue("key", "hash-1", task, () => true);
+    // The app stops during the task, so nothing after it runs.
+    oncePerValue("key", "hash-1", () => new Promise(() => {}), () => false);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await oncePerValue("key", "hash-1", task, () => true);
     expect(task).toHaveBeenCalledTimes(2);
 });

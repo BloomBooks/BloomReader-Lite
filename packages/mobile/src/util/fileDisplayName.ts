@@ -1,4 +1,4 @@
-import { decodeIfEncoded, nameFromPath } from "@shared/util/FileUtil";
+import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { bloomReaderAndroid } from "./bloomReaderAndroid";
 
 /**

@@ -1,13 +1,14 @@
-import { serialQueue } from "@shared/util/serialQueue";
-import { booksAndShelves, booksToImport, FoundFile } from "@shared/books/lostBooks";
-import type { FileImport, LostBooks } from "@shared/bridge/contract";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
-import { decodeIfEncoded } from "@shared/util/FileUtil";
+import { serialQueue } from "bloom-reader-shared/util/serialQueue";
+import { booksAndShelves, booksToImport, FoundFile } from "bloom-reader-shared/books/lostBooks";
+import type { FileImport, LostBooks } from "bloom-reader-shared/bridge/contract";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
+import { decodeIfEncoded } from "bloom-reader-shared/util/FileUtil";
 import Constants from "expo-constants";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+import { asOneChange } from "./addToCollection";
 import type { Imported } from "./openFiles";
 import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
@@ -24,6 +25,8 @@ export type LostBooksDevice = {
     localFiles: () => Map<string, number>;
     /** Adds a book or shelf file to the collection, as a file that the user picked is added. */
     importFile: (uri: string) => Promise<Imported>;
+    /** Runs a task that imports many files, so that they reach the stored collection and the book list as one change. */
+    asOneChange: <T>(task: () => Promise<T>) => Promise<T>;
     /**
      * Whether the books that the app adds from the `Bloom` folder are then deleted from there: in release builds, as
      * the existing Bloom Reader's production builds delete them, and not in its debug, alpha and beta builds.
@@ -71,6 +74,7 @@ export const lostBooksDevice = (
         return files;
     },
     importFile,
+    asOneChange,
     deletesFromBloomFolder: () => !__DEV__ && Constants.expoConfig?.extra?.releaseChannel === "release",
     deleteFile: (uri) => {
         try {
@@ -101,6 +105,16 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     const oneAtATime = serialQueue();
     // When USB_MARKER had last changed as the app last looked in the `Bloom` folder for books that arrived.
     let markerSeen: number | undefined;
+
+    // Whether the app was not allowed to read the `Bloom` folder when it last asked. It asks each time that it comes to
+    // the front, which it also does after the user answers Android's folder picker or permission request.
+    let refused = false;
+
+    async function readableBloomFolder(): Promise<string | undefined> {
+        const bloomUri = await d.bloomFolder.readableUri();
+        refused = !bloomUri;
+        return bloomUri;
+    }
 
     // The files in the folder and all the folders in it. A folder that cannot be read is logged and skipped.
     function filesIn(folderUri: string): FoundFile[] {
@@ -134,15 +148,18 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         const found = booksAndShelves(filesIn(folderUri));
         const toImport = found.length ? booksToImport(found, d.localFiles()) : [];
         // Oldest first, so the last added is the newest.
-        for (const file of toImport) {
-            const result = await d.importFile(file.uri);
-            if (result.outcome === "added") {
-                // A file whose newer copy the books folder already has is not new, so the list does not announce it
-                // each time that the app looks in a folder that keeps its files.
-                if (!result.keptNewer) newest = result.item;
-                if (deleteAdded) d.deleteFile(file.uri);
-            } else if (result.outcome === "failed") failed.push(result);
-        }
+        const importAll = async () => {
+            for (const file of toImport) {
+                const result = await d.importFile(file.uri);
+                if (result.outcome === "added") {
+                    // A file whose newer copy the books folder already has is not new, so the list does not announce it
+                    // each time that the app looks in a folder that keeps its files.
+                    if (!result.keptNewer) newest = result.item;
+                    if (deleteAdded) d.deleteFile(file.uri);
+                } else if (result.outcome === "failed") failed.push(result);
+            }
+        };
+        if (toImport.length) await d.asOneChange(importAll);
         return { outcome: "searched", newest, failed };
     }
 
@@ -161,9 +178,11 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             oneAtATime(async () => {
                 if (pickFolder) {
                     const folder = await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT);
-                    return folder ? importFrom(folder) : { outcome: "cancelled" };
+                    if (!folder) return { outcome: "cancelled" };
+                    if (d.bloomFolder.isBloomFolder(folder)) refused = false;
+                    return importFrom(folder);
                 }
-                const bloomUri = await d.bloomFolder.readableUri();
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) throw new Error("The app may not read the Bloom folder.");
                 return importFrom(bloomUri);
             }),
@@ -176,7 +195,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                const bloomUri = await d.bloomFolder.readableUri();
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) return undefined;
                 return importArrivedFrom(bloomUri, d.markerModified(bloomUri));
             }),
@@ -185,11 +204,13 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          * As importArrived, but only when USB_MARKER has changed since the app last looked, as Bloom Editor changes it
          * each time it copies a book into the folder over USB. Otherwise it lists nothing: it asks only whether the app
          * may read the folder and when the marker changed, so the book list can call it every second, as the existing
-         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver).
+         * Bloom Reader's book list checks the marker (BaseActivity.createFileObserver). While the app may not read the
+         * folder, it asks nothing, because each question is a query that Android refuses and logs.
          */
         importIfUsbArrived: (): Promise<BookOrShelf | undefined> =>
             oneAtATime(async () => {
-                const bloomUri = await d.bloomFolder.readableUri();
+                if (refused) return undefined;
+                const bloomUri = await readableBloomFolder();
                 if (!bloomUri) return undefined;
                 const marker = d.markerModified(bloomUri);
                 return marker === markerSeen ? undefined : importArrivedFrom(bloomUri, marker);

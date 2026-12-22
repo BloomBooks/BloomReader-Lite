@@ -2,11 +2,11 @@ import {
     downloadFileName,
     isShelfDownload,
     titleFromFileName,
-} from "@shared/books/downloadNames";
-import type { BackendEventParams, DownloadChange, Downloads } from "@shared/bridge/contract";
-import { describeError } from "@shared/bridge/envelope";
-import type { BookMeta } from "@shared/books/bookMeta";
-import type { BookOrShelf } from "@shared/models/BookOrShelf";
+} from "bloom-reader-shared/books/downloadNames";
+import type { BackendEventParams, DownloadChange, Downloads } from "bloom-reader-shared/bridge/contract";
+import { describeError } from "bloom-reader-shared/bridge/envelope";
+import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
+import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { trackWithLocation } from "../analytics/analytics";
 import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";

@@ -102,13 +102,9 @@ export default defineConfig({
         assetsDir: "./", // Simpler to generate a flat structure rather than one with subfolders.  But it's okay to delete this if needed. Downstream consumers (e.g. Expo's webBundleAssets) may just need more smarts added to them.
     },
     server: {
-        open: "/?booksUrlRoot=..%2Fmock-data%2FBooks&dev=1", // That is, ../mock-data/Books
+        open: "/?dev=1",
     },
     test: {
         environment: "happy-dom",
-    },
-    optimizeDeps: {
-        // Pre-bundling would cache this package, so that rebuilding packages/shared had no effect on a running dev server.
-        exclude: ["bloom-reader-shared"],
     },
 });

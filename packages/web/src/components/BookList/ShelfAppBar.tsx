@@ -8,9 +8,9 @@ import Toolbar from "@mui/material/Toolbar";
 import {
     shelfCssColor,
     shelfForegroundColor,
-} from "bloom-reader-shared/dist/books/shelfColor";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
-import { Shelf, shelfName } from "bloom-reader-shared/dist/models/BookOrShelf";
+} from "bloom-reader-shared/books/shelfColor";
+import { Color } from "bloom-reader-shared/constants/Color";
+import { Shelf, shelfName } from "bloom-reader-shared/models/BookOrShelf";
 import { useIntl } from "react-intl";
 
 /**

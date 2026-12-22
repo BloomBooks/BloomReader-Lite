@@ -1,4 +1,4 @@
-import { expect, test } from "vite-plus/test";
+import { expect, test, vi } from "vite-plus/test";
 import { createBookReopener, OPEN_BOOK_KEY } from "./reopenBook";
 
 const MOON = { path: "/books/Moon.bloompub", shelfIds: ["animals", "cats"] };
@@ -103,7 +103,9 @@ test("a page that ends on a fresh start, before it asked, does not open the book
     expect(await reopener.take()).toBeUndefined();
 });
 
-test("a book that an earlier build stored as its bare path is opened again, with no shelves", async () => {
-    const device = fakeDevice(true, new Map([[OPEN_BOOK_KEY, MOON.path]]));
-    expect(await createBookReopener(device).take()).toEqual({ path: MOON.path, shelfIds: [] });
+test("a stored book that is damaged opens nothing, and is forgotten", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const stored = new Map([[OPEN_BOOK_KEY, '{"path":"file:///Bo']]);
+    expect(await createBookReopener(fakeDevice(true, stored)).take()).toBeUndefined();
+    expect(stored.size).toBe(0);
 });

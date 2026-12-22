@@ -1,4 +1,4 @@
-import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView";
+import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bridge/webView";
 
 /**
  * What the app shows: the book list, with any book open in Bloom Player's frame over it, or Bloom Library, which covers
@@ -7,17 +7,16 @@ import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "@shared/bridge/webView"
 export type Screen = "book-list" | "library";
 
 /**
- * What the app's WebView does with a page that it is about to load: one of the app's pages loads, as the book list,
- * Bloom Player and the open book's pages do, as `file://` pages or from the app's origins on Android; while a book is
- * open, any other page opens in the device's browser, as a link in a book does in the existing Bloom Reader; otherwise
- * a web page is Bloom Library, which the book list's "Get more books" goes to, and opens in a WebView of its own. Android reports a navigation in Bloom Player's frame as one of the top page, so only
- * whether a book is open tells the two apart.
+ * Whether the app's WebView loads a page itself; any other opens in the device's browser. The app's own pages load: the
+ * book list, Bloom Player and the open book's pages, as `file://` pages or from the app's origins on Android. A website
+ * never does, because a link in a book opens in the browser in the existing Bloom Reader, and because the app's pages
+ * hold the bridge, and a website must not take their place. While a book is open, nor does any other link, such as a
+ * mailto: address.
  */
-export function appNavigation(url: string, readerOpen: boolean): "load" | "device-browser" | "library" {
+export function loadsInApp(url: string, readerOpen: boolean): boolean {
     const { protocol, origin } = new URL(url);
-    if (protocol === "file:" || origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN) return "load";
-    if (readerOpen) return "device-browser";
-    return protocol === "https:" || protocol === "http:" ? "library" : "load";
+    if (protocol === "file:" || origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN) return true;
+    return !readerOpen && protocol !== "https:" && protocol !== "http:";
 }
 
 /**

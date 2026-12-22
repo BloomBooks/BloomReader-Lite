@@ -1,19 +1,13 @@
-import { useMountEffect } from "@shared/util/useMountEffect";
+import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useState } from "react";
 import { Platform, StyleSheet, useWindowDimensions } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import WebView from "react-native-webview";
-import { BloomContext } from "./src/BloomContext";
 import { requestLocationAccess, startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
 import { StartupFailed, WebViewVersionCheck } from "./src/components/NativeScreens";
-import {
-    getCurrentCollection,
-    subscribeToCollectionChanges,
-} from "./src/models/BookCollection";
 import { errorWithStack, logError, writeToErrorLog } from "./src/util/ErrorLog";
 import { logNewAppVersion } from "./src/util/logNewAppVersion";
 import startupTasks from "./src/util/StartupTasks";
@@ -31,7 +25,6 @@ export default function App() {
     const [appIsReady, setAppIsReady] = useState(false);
     // Whether the app could not prepare the book list or Bloom Player, so that its WebView would show nothing.
     const [startupFailed, setStartupFailed] = useState(false);
-    const webviewRef = useRef<WebView<object>>(null);
 
     // Besides height and width, the object also contains scale and fontsize,
     // should we ever have need of them.
@@ -45,12 +38,6 @@ export default function App() {
             width: windowSize.width,
         },
     });
-
-    // The book list follows every change to the collection, so no code that changes it needs to tell the list.
-    const bookCollection = useSyncExternalStore(
-        subscribeToCollectionChanges,
-        getCurrentCollection
-    );
 
     // An effect, because startupTasks prepares storage outside React before the app can show anything,
     // and the cleanup must reset appIsReady when hot reload remounts App.
@@ -103,23 +90,16 @@ export default function App() {
     }
 
     return (
-        <BloomContext.Provider
-            value={{
-                bookCollection,
-                activeWebviewRef: webviewRef,
-            }}
-        >
-            <SafeAreaProvider>
-                <SafeAreaView
-                    style={styles.container}
-                    onLayout={onLayoutRootView}
-                >
-                    {startupFailed ? <StartupFailed /> : <WebviewHost />}
-                    {/* The test is for Android's System WebView, which iOS does not have. */}
-                    {Platform.OS === "android" && <WebViewVersionCheck />}
-                    <StatusBar style="auto" />
-                </SafeAreaView>
-            </SafeAreaProvider>
-        </BloomContext.Provider>
+        <SafeAreaProvider>
+            <SafeAreaView
+                style={styles.container}
+                onLayout={onLayoutRootView}
+            >
+                {startupFailed ? <StartupFailed /> : <WebviewHost />}
+                {/* The test is for Android's System WebView, which iOS does not have. */}
+                {Platform.OS === "android" && <WebViewVersionCheck />}
+                <StatusBar style="auto" />
+            </SafeAreaView>
+        </SafeAreaProvider>
     );
 }

@@ -6,6 +6,9 @@ on:
             - beta
             - release
 
+permissions:
+    contents: read
+
 jobs:
     build:
         uses: ./.github/workflows/build-local.yml

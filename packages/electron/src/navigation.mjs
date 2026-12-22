@@ -1,22 +1,12 @@
 // Decisions about where a page goes, kept apart from Electron so that tests can call them.
 
-/** @param {string} url */
-function isWebsite(url) {
+/**
+ * Whether a URL is a website, which the app's main window never shows: its pages are files.
+ * @param {string} url
+ */
+export function isWebsite(url) {
     const { protocol } = new URL(url);
     return protocol === "http:" || protocol === "https:";
-}
-
-/**
- * Where a navigation of the app's main window should go. A website opened from the book list is Bloom Library (the
- * "Get more books" button), which the app shows under its library bar. In a book, a link to a website goes to the
- * user's browser.
- * @param {string} fromUrl
- * @param {string} toUrl
- * @returns {"app" | "library" | "browser"}
- */
-export function destinationOf(fromUrl, toUrl) {
-    if (!isWebsite(toUrl)) return "app";
-    return new URL(fromUrl).pathname.endsWith("/bloomplayer.htm") ? "browser" : "library";
 }
 
 /**

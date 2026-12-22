@@ -1,5 +1,5 @@
-import type { Arrival, FileImport, LostBooks } from "bloom-reader-shared/dist/bridge/contract";
-import { BookOrShelf, displayName, isShelf } from "bloom-reader-shared/dist/models/BookOrShelf";
+import type { Arrival, FileImport, LostBooks } from "bloom-reader-shared/bridge/contract";
+import { BookOrShelf, displayName, isShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { IntlShape, useIntl } from "react-intl";
 import { backend } from "../../api/backend";

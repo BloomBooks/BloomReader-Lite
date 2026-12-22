@@ -1,4 +1,4 @@
-import { appFeatureSchema, type MethodResult } from "bloom-reader-shared/dist/bridge/contract";
+import { appFeatureSchema, type MethodResult } from "bloom-reader-shared/bridge/contract";
 
 /**
  * What the Android app's backend answers to `getAppVersion` in a beta or release build: every feature of the drawer but

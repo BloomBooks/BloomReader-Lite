@@ -4,7 +4,7 @@ import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import MenuBookIcon from "@mui/icons-material/MenuBook";
 import PhoneAndroidIcon from "@mui/icons-material/PhoneAndroid";
 import CircularProgress from "@mui/material/CircularProgress";
-import { Color } from "bloom-reader-shared/dist/constants/Color";
+import { Color } from "bloom-reader-shared/constants/Color";
 import { useIntl } from "react-intl";
 import { DialogColumn } from "../DialogColumn";
 import { TransferPicture } from "../TransferPicture";

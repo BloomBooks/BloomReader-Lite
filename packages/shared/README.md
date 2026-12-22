@@ -1,7 +1,9 @@
 Code that the frontend (packages/web) and the backends (packages/mobile, the mock backend in packages/web, and later
 packages/electron and a browser backend) share: the book models, the rules for a backend's books, i18n, and the bridge
 between the frontend and a backend.
-The other packages build against `dist`, so run `vp run build` here after a change.
+The other packages, and their tests, import its source by package name, such as `bloom-reader-shared/bridge/contract`
+for `src/bridge/contract.ts` (see `exports` in `package.json`), and compile it themselves. `vp run build` only
+type-checks it.
 
 ## The book rules (src/books)
 
@@ -27,6 +29,8 @@ The models in `src/models` are what the frontend sees: no paths, only ids.
 - `createClient(transport)` gives the frontend one typed async function per method, each with a timeout.
   `createServer(transport, handlers)` gives a backend the parsing, the `try` and the reply: a handler is
   `async (params) => result`. `sendEvent` sends an event to the frontend.
+- `noFeatureHandlers.ts` has the handlers of every feature that a backend may lack, such as receiving over WiFi. A
+  backend spreads them into its own handlers and writes only those of the features that it has.
 - A `Transport` is `{ send(string), onMessage(callback) }`. `transport.ts` has an in-process pair for the mock backend
   and for tests, `webView.ts` the React Native WebView's page half and the script with which the native host
   delivers a message. The native host's half is in packages/mobile/src/api/webViewHostTransport.ts.

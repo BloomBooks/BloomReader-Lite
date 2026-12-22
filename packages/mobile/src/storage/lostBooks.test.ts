@@ -1,4 +1,4 @@
-import type { Book } from "@shared/models/BookOrShelf";
+import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
@@ -10,6 +10,7 @@ vi.mock("../util/ErrorLog", () => ({
     errorWithStack: (e: unknown) => String(e),
 }));
 vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: (uri: string) => uri }));
+vi.mock("./addToCollection", () => ({}));
 vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///books" } }));
 
 const { createLostBooksFinder } = await import("./lostBooks");
@@ -34,6 +35,8 @@ function fakeDevice() {
         releaseBuild: false,
         // When the USB marker last changed; 0 when it is not there.
         marker: 0,
+        // How many files each change to the collection imported.
+        changes: [] as number[],
     };
     const deleteFile = vi.fn((uri: string) => {
         const slash = uri.lastIndexOf("/");
@@ -72,6 +75,12 @@ function fakeDevice() {
         },
         localFiles: () => new Map(state.local),
         importFile,
+        asOneChange: async (task) => {
+            const before = importFile.mock.calls.length;
+            const result = await task();
+            state.changes.push(importFile.mock.calls.length - before);
+            return result;
+        },
         deletesFromBloomFolder: () => state.releaseBuild,
         deleteFile,
         markerModified: () => state.marker,
@@ -104,6 +113,7 @@ describe("finding books in a folder", () => {
 
         expect(fake.pickFolder).toHaveBeenCalledWith(OLD_BLOOM_FOLDER_DOCUMENT);
         expect(imported()).toEqual(["A.bloompub", "B.bloomd", "Shelf.bloomshelf"]);
+        expect(fake.state.changes).toEqual([3]);
         // The newest file is the one that the book list highlights.
         expect(result).toEqual({
             outcome: "searched",
@@ -260,6 +270,36 @@ describe("books that arrive over USB", () => {
         const list = vi.spyOn(fake.device, "list");
         expect(await finder.importIfUsbArrived()).toBeUndefined();
         expect(list).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ["the user chooses the folder in the picker", async () => void (await finder.importLostBooks({ pickFolder: true }))],
+        [
+            "the app comes to the front after the user has granted access",
+            async () => {
+                fake.state.canRead = true;
+                await finder.importArrived();
+            },
+        ],
+        [
+            "a search finds that the user has granted access",
+            async () => {
+                fake.state.canRead = true;
+                await finder.importLostBooks({ pickFolder: false });
+            },
+        ],
+    ])("without access, the checks do not even ask for the folder, until %s", async (_, grant) => {
+        fake.state.canRead = false;
+        fake.state.picked = OLD_BLOOM_FOLDER_TREE;
+        const readableUri = vi.spyOn(fake.device.bloomFolder, "readableUri");
+        await finder.importArrived();
+        await finder.importIfUsbArrived();
+        await finder.importIfUsbArrived();
+        expect(readableUri).toHaveBeenCalledOnce();
+
+        await grant();
+        usbBookArrives("A.bloompub", 600);
+        expect(await finder.importIfUsbArrived()).toEqual({ id: "A.bloompub", title: "A.bloompub" });
     });
 });
 

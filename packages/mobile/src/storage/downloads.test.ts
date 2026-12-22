@@ -1,5 +1,5 @@
-import type { DownloadChange } from "@shared/bridge/contract";
-import type { Book, Shelf } from "@shared/models/BookOrShelf";
+import type { DownloadChange } from "bloom-reader-shared/bridge/contract";
+import type { Book, Shelf } from "bloom-reader-shared/models/BookOrShelf";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
