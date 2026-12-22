@@ -1,6 +1,6 @@
 # Android Bloom Reader: the reference for this project
 
-This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and desktop. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder says otherwise.
+This project exists to take the Android app [Bloom Reader](https://github.com/BloomBooks/BloomReader) to iOS, web and desktop. The Android app is the specification. Where this project and the Android app differ, the Android app is right unless a decision recorded in this folder, in [the target files](../targets) or in [decisions.md](../decisions.md) says otherwise.
 
 ## What is in this folder
 
@@ -12,7 +12,7 @@ Three documents describe what the Android app does, written from its source at c
 | [reader-and-library.md](reader-and-library.md) | The reader screen and its conversation with bloom-player; the Bloom Library browser, downloads, the progress bar and the "book ready" bar |
 | [import-analytics-localization.md](import-analytics-localization.md) | Opening files from other apps, WiFi, USB, bundles, lost books, storage, analytics, settings, Crowdin, build and release |
 
-[differences.md](differences.md) lists every known difference between this app and the existing Bloom Reader, by area, with the decision made about each: matched, kept and why, postponed, or still open.
+[android.md](../targets/android.md#how-this-app-differs-from-the-existing-bloom-reader), among the target files, lists every known difference between this app and the existing Bloom Reader, by area, with the decision made about each: matched, kept and why, postponed, or still open.
 
 Each document ends with a list headed "Not determined from the code". Those items need the running app.
 
@@ -21,7 +21,7 @@ Each document ends with a list headed "Not determined from the code". Those item
 1. Before building or changing a feature, read the section for that feature and copy its values: sizes, colours, strings, URL parameters, message names.
 2. When the documents do not answer a question, read the Android source. Clone it beside this repository: `git clone https://github.com/BloomBooks/BloomReader ../BloomReader`.
 3. When the source does not answer it either (anything the Android theme decides, such as the app bar height and the title text size), look at the running app. See "Seeing the running app" below.
-4. When this project deliberately differs from the Android app, add a row to [differences.md](differences.md), and the difference and its reason to "Deliberate differences" below. When a gap closes, mark its row Matched.
+4. When this project deliberately differs from the Android app, add a row to [android.md](../targets/android.md#how-this-app-differs-from-the-existing-bloom-reader), and the difference and its reason to "Deliberate differences" below. When a gap closes, mark its row Matched.
 5. When the Android app changes, update the documents and the commit id above.
 
 ## Seeing the running app
@@ -77,7 +77,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 | The existing Bloom Reader | This app |
 |---|---|
-| bloom-player `^2.20.1`; alpha builds take the newest `bloom-player@alpha`, and production builds the release that the lockfile pins | Alpha, developer and local builds take the newest `bloom-player@alpha`; beta and release builds take bloom-player's newest release, its `latest` dist-tag, as BloomDesktop and Bloom Library do (see `PLAN.md`, "Release"). No release parses in Chrome 54 yet, so a beta or release build fails the web build's `check-browser-support` until bloom-player 2.23.0 is released. |
+| bloom-player `^2.20.1`; alpha builds take the newest `bloom-player@alpha`, and production builds the release that the lockfile pins | Alpha, developer and local builds take the newest `bloom-player@alpha`; beta and release builds take bloom-player's newest release, its `latest` dist-tag, as BloomDesktop and Bloom Library do (see "Before release" in [android.md](../targets/android.md#before-release)). No release parses in Chrome 54 yet, so a beta or release build fails the web build's `check-browser-support` until bloom-player 2.23.0 is released. |
 | The reader is a screen of its own over the book list's | Bloom Player shows in a frame that covers the book list, in the same page (`packages/web/src/components/ReaderFrame.tsx`), so the book list stays loaded underneath, as the existing Bloom Reader's list stays under its reader. Bloom Player posts its messages to the book list, which passes them on to the native host through the bridge. |
 | URL parameters: `showBackButton=true`, `allowToggleAppBar=true`, `initiallyShowAppBar=false`, `centerVertically=true`, `hideFullScreenButton=true`, `independent=false`, `host=bloomreader` | The same, and `backButtonIcon=arrow`, because in a frame Bloom Player would otherwise show an ellipsis in place of the back arrow |
 | `backButtonClicked` closes the reader | Closes the frame and shows the book list as it was, on the same shelf and scrolled to the same place, as does Android's Back button |
@@ -133,7 +133,7 @@ Checked against this repository on 2026-11-19. "This app" means the code in `pac
 
 ## Decisions needed
 
-These Android features depend on Android itself. Each needs a decision for iOS, web and desktop: build an equivalent, or leave it out.
+These Android features depend on Android itself. Each needs a decision for iOS, web and desktop: build an equivalent, or leave it out. [decisions.md](../decisions.md) records those that have been made since this list was written, and which are still open.
 
 - Receive books via WiFi, which Android has. It needs UDP broadcast and a small HTTP server on the device.
 - Receive books via USB and "Find lost books" on iOS, web and desktop. On Android both use the public `Bloom` folder that a computer can write to. On iOS both items are left out of the drawer for now.
@@ -144,7 +144,7 @@ These Android features depend on Android itself. Each needs a decision for iOS, 
 
 ## Deliberate differences
 
-Each difference below has a row in [differences.md](differences.md), which gives the decision about it (kept, postponed, or still open) and also lists the differences that have since been matched. The bullets here give the detail.
+Each difference below has a row in [android.md](../targets/android.md#how-this-app-differs-from-the-existing-bloom-reader), which gives the decision about it (kept, postponed, or still open) and also lists the differences that have since been matched. The bullets here give the detail.
 
 - On iOS and Android, Bloom Library's WebView lies over the book list's WebView on one screen, whereas the existing Bloom Reader gives the library a screen of its own. The book list stays loaded underneath, so it keeps its download strip and the book it highlights, and the strip shows in the room that the library leaves at the bottom while the strip shows. Messages from both WebViews go through one gate, which checks the page that posted each and a per-launch secret (see "Bloom Library and downloads" above).
 - When Android ends the app's process in the background with Bloom Library open, the user comes back to the book list rather than to Bloom Library. The existing Bloom Reader recreates its Bloom Library screen. Here Bloom Library lies over the book list in the same screen, so bringing it back means keeping its history outside the process, which is left until a user needs it.
@@ -154,7 +154,7 @@ Each difference below has a row in [differences.md](differences.md), which gives
 - A download's messages, "<title> added or updated" and "A problem occurred while downloading that book.", show in the download strip, in place of its text, where the existing Bloom Reader shows them as toasts. The strip is the one part of the book list that shows below Bloom Library, so a message there is seen on either screen.
 - READ NOW, in the bar that says that a download is complete, leaves Bloom Library, and the book opens over the book list, so Back from the book goes to the book list. In the existing Bloom Reader the reader opens over the library, and Back goes back to the library. Here Bloom Player shows in a frame of the book list's WebView, which the library covers.
 - Any Pashto device language (`ps`, `ps-AF`, `ps-PK`) shows the Pashto (`pbu`) strings, where the existing Bloom Reader shows them only for `ps-AF` (its `values-ps-rAF` copy) and English for the rest. A Pashto reader is better served by Pashto than by English.
-- The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in `PLAN.md` lists what that takes. The existing Bloom Reader's name is translated for bn, hi, my, pbu, prs, ru and zh; this app is "BR Preview" in every language, because those translations say "Bloom Reader" and would give the preview the existing app's name. It is to take them when it is renamed (see `PLAN.md`, "Release").
+- The phone app is called "BR Preview" and its identifier is `org.sil.bloom.reader.preview`, where the Android app is "Bloom Reader", `org.sil.bloom.reader`. A phone build of this project therefore installs beside the Android app and cannot replace or touch it. The web app, which no store lists, already has the title "Bloom Reader". Both change when this app is ready to replace the Android one; "Release" in [android.md](../targets/android.md#release) lists what that takes. The existing Bloom Reader's name is translated for bn, hi, my, pbu, prs, ru and zh; this app is "BR Preview" in every language, because those translations say "Bloom Reader" and would give the preview the existing app's name. It is to take them when it is renamed (see "Release" in [android.md](../targets/android.md#release)).
 - The drawer items whose features this app does not have yet are shown disabled, where the existing Bloom Reader's work. Each is enabled when its feature is built.
 - The drawer leaves out the items whose feature the backend lacks: "Receive books via WiFi", "Receive books via USB", "Share Bloom Reader app", "Find lost books" and the reading stats line. The frontend asks the backend which it has, with its version (`getAppVersion`). Android has them all, as the existing Bloom Reader does; iOS has none of them yet. The existing Bloom Reader runs only on Android, so it never leaves any out.
 - The Stats ID's `deviceId.json` is read only from the `Bloom` folder. The existing Bloom Reader also looks in its own books folder, where its first version 3 releases moved the file; this app has never moved the file.

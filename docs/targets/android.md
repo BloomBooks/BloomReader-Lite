@@ -1,10 +1,50 @@
-# How this app differs from the existing Bloom Reader
+# Android
 
-"The existing Bloom Reader" is the Android app that this app is to replace (https://github.com/BloomBooks/BloomReader). This file lists every known difference between the two, grouped by area, with the decision made about each. The other documents in this folder describe what the existing Bloom Reader does; the README's comparison tables say, feature by feature, what this app does, and its "Deliberate differences" give the detail of each difference that this app keeps.
+This file is the record of the Android app: what is built, how it differs from the existing Bloom Reader, what nobody has run yet, and what is left to do. A PR that changes a feature updates this file. "The existing Bloom Reader" is the Android app that this app is to replace (https://github.com/BloomBooks/BloomReader); "Android" here means only the platform.
 
-The table describes the code with the PR of branch `BL-17544-audit-fixes` (the fixes from the code audits) on master at `ac06a06`, which has [PR 75](https://github.com/BloomBooks/BloomReader-Lite/pull/75) (USB arrivals while the list shows, and a bundle's repeated downloads) and the whole BL-17544 stack, including [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71) (background downloads) and [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72), the follow-up to PR 70. A row that names a PR without saying "open" describes merged code.
+Android comes first: it is brought close to feature complete, which means matching the existing Bloom Reader, before the work on [iOS](ios.md) and then [Electron on Windows](electron.md). [PLAN.md](../../PLAN.md) has the order, and [decisions.md](../decisions.md) has the decisions, made and pending.
 
-## What each decision means
+Work that every target needs, such as localization and the rules for beta and release builds, is listed here, because Android needs it first.
+
+## Feature status
+
+The table describes master on 2026-12-22, after [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76). "Done" means that the feature matches the existing Bloom Reader, except where "How this app differs from the existing Bloom Reader" below has a row about it.
+
+| Feature | Status | What is missing, or worth knowing |
+|---|---|---|
+| Book list, thumbnails, sorting, sample book | Done | |
+| Shelves | Done | |
+| Selecting and deleting books | Done | |
+| Navigation drawer and About dialogs | Partial | The Release Notes are still the existing Bloom Reader's. On an old WebView the drawer covers the whole width; [PR 77](https://github.com/BloomBooks/BloomReader-Lite/pull/77), not merged yet, fixes that. |
+| Reading a book | Done | |
+| Orientation while reading | Done | The app turns with the device, and a book that cannot rotate is locked to its own orientation. |
+| System bars | Partial | On master a white strip stays where the status bar was while a book is open, and the status bar is white on the book list. PR 77 fixes both. |
+| Opening the same book again after Android ended the app | Done | The book opens at its first page. Bloom Library does not open again. |
+| Bloom Library in the app | Partial | Every build opens the alpha site. A link to another site stays in the app, unless Bloom Library marks it `external=true`, which opens it in the browser. |
+| Downloads, also in the background | Done | Android's DownloadManager runs them, so they go on when the app is swiped away. |
+| Opening files that other apps send, and Bloom bundles | Partial | A file sent after Android ended the app in the background is not added. PR 77 fixes that. |
+| Receiving books over WiFi from Bloom Editor | Done | |
+| Receiving books over USB, the `Bloom` folder, and finding lost books | Done | The app uses the storage permission on Android 10 and earlier, and the folder picker from Android 11. |
+| Books on an SD card | Done | Books in `BloomExternal` are read in place, but each is unzipped into a temporary folder to be read. |
+| Sharing books | Done | |
+| Sharing the app itself | Partial | Sharing the APK fails on a phone that installed the app from Google Play, because it is then in several parts. The link works, and gives the existing Bloom Reader's page. |
+| Analytics, location and the Stats ID | Done | Whether preview builds should go to the test source is open. |
+| Error log that the user can email | Done | |
+| The app's own origin, so that a book's script cannot reach the book list or the bridge | Done | A Kotlin module (`packages/mobile/modules/app-origin`) answers the requests. |
+| UI in the device's language | Partial | The few strings that only this app has are in English only. |
+| Right-to-left layout for Dari and Pashto | Deferred | Until before release. |
+| Translations of the app's name | Deferred | Until before release, with the real name. |
+| Moving the books that the existing Bloom Reader holds on a phone into this app | Deferred | Until this app is about to replace it. |
+| Updates over the air | Not built | `expo-updates` is configured, but the app does not check for updates. Whether to use them is open. |
+| Crash reports of the app's own | Deferred | Google Play reports crashes. |
+
+## How this app differs from the existing Bloom Reader
+
+"The existing Bloom Reader" is the Android app that this app is to replace (https://github.com/BloomBooks/BloomReader). This file lists every known difference between the two, grouped by area, with the decision made about each. The documents in [android-reference](../android-reference/README.md) describe what the existing Bloom Reader does; the README's comparison tables there say, feature by feature, what this app does, and its "Deliberate differences" give the detail of each difference that this app keeps.
+
+The tables describe master after [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76). A row that names a PR without saying "open" describes merged code.
+
+### What each decision means
 
 - **Matched**: this app now does what the existing Bloom Reader does. The row stays so that nobody brings the difference back by accident.
 - **Kept**: this app keeps its own behavior, for the reason given:
@@ -15,9 +55,9 @@ The table describes the code with the PR of branch `BL-17544-audit-fixes` (the f
 - **Postponed**: decided later, either *before release* or once it *needs research*.
 - **Open**: no decision is recorded yet. An agent chose the behavior when it built the feature, and the developer has not ruled on it.
 
-When this app is made to differ from the existing Bloom Reader on purpose, add a row here, and give the detail under "Deliberate differences" in [README.md](README.md). When a gap closes, change the row's decision to Matched.
+When this app is made to differ from the existing Bloom Reader on purpose, add a row here, and give the detail under "Deliberate differences" in [android-reference/README.md](../android-reference/README.md). When a gap closes, change the row's decision to Matched.
 
-## Book list
+### Book list
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -29,7 +69,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | The sample book is copied in again after every update to a higher version code, so a user who deleted it gets it back with each update. | Copied in on the first start, and again only when the sample book itself has changed (the hash of the bundled file), whether by a store update or over the air. | Kept: better; a user who deleted it keeps it deleted. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/mobile/src/storage/SampleBooks.ts` |
 | Deleting a book leaves its cached thumbnail. | Also deletes the thumbnail and the unpacked copy of the book opened last. | Kept: better; nothing uses them once the book is gone. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50) |
 
-## Selection and delete
+### Selection and delete
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -37,14 +77,14 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | Dialog buttons are not forced to capitals. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | A long press lasts the system's long-press time (400 ms from Android 12, and a user's accessibility setting can change it). | 500 ms. | Kept: no real choice; a page in a WebView cannot read the system's setting. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50) |
 
-## Shelves
+### Shelves
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
 | Going back to a parent shelf keeps its scroll position. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | The shelf app bar's text colour comes from an integer rule that makes light grey shelves white. | The same rule. | Matched. | [PR 55](https://github.com/BloomBooks/BloomReader-Lite/pull/55) |
 
-## Navigation drawer
+### Navigation drawer
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -55,7 +95,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | The reading-stats line polls every second. | Tries again every 5 seconds while the drawer is open and the service cannot be reached. | Kept: simplicity; this app's queue always knows whether events wait. | [PR 60](https://github.com/BloomBooks/BloomReader-Lite/pull/60) |
 | "Check Location Analytics" in alpha and debug builds; its alert's OK is on the left. | The same item in the builds that send to the test source; OK is on the right. | Matched; the button's side is kept, no real choice: React Native's alert puts a single button on the right. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69), [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70) |
 
-## Reader
+### Reader
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -68,16 +108,16 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | After Android ends the app's process, a Bloom Library screen that was open comes back, with its history. | The user comes back to the book list. | Kept: convenience; Bloom Library lies over the list in the same screen, so restoring it means keeping its history outside the process, which is not easy. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70) |
 | A book that cannot be opened leaves an empty reader. | Says "Unable to open book" and stays on the book list. | Kept: better. | [PR 52](https://github.com/BloomBooks/BloomReader-Lite/pull/52) |
 | Writes the console errors of Bloom Player to the system log from the moment its page loads. | Logs Bloom Player's console errors from when its page has loaded; Bloom Library's are not logged. | Kept: no real choice; the book list reaches the frame's console only then, and the app injects nothing into a remote page. | [PR 61](https://github.com/BloomBooks/BloomReader-Lite/pull/61), [PR 68](https://github.com/BloomBooks/BloomReader-Lite/pull/68) |
-| A toast for a console error from a book's activity. | The same message on Android, in the snackbar. Not on iOS, where react-native-webview reaches only the main frame. | Matched on Android; iOS postponed (needs a native change; `PLAN.md`). | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `modules/app-origin` |
+| A toast for a console error from a book's activity. | The same message on Android, in the snackbar. Not on iOS, where react-native-webview reaches only the main frame. | Matched on Android; iOS postponed (needs a native change; [ios.md](ios.md)). | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `modules/app-origin` |
 | A separate screen, so TalkBack and a keyboard cannot reach the book list under a book or under the download bar. | The list is `aria-hidden` under a book, but its controls stay in a hardware keyboard's Tab order; while a download runs, TalkBack can reach the covered rows. | Kept: as is, unless a later change makes fixing it simpler. | [PR 49](https://github.com/BloomBooks/BloomReader-Lite/pull/49), [PR 68](https://github.com/BloomBooks/BloomReader-Lite/pull/68) |
 
-## Bloom Library and downloads
+### Bloom Library and downloads
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
 | Bloom Library is a screen of its own. | Bloom Library opens in its own WebView over the book list, which stays loaded; the download strip shows below the library. | Kept: better; the list keeps its download strip and highlight. | [PR 49](https://github.com/BloomBooks/BloomReader-Lite/pull/49) |
 | The library screen's title follows the page. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
-| Beta and release builds use bloomlibrary.org; alpha and debug builds use alpha.bloomlibrary.org. | Every build uses alpha.bloomlibrary.org. | Postponed to before release (`PLAN.md`). | `packages/shared/src/constants/libraryUrl.ts` |
+| Beta and release builds use bloomlibrary.org; alpha and debug builds use alpha.bloomlibrary.org. | Every build uses alpha.bloomlibrary.org. | Postponed to before release (see "Before release"). | `packages/shared/src/constants/libraryUrl.ts` |
 | A download runs in Android's DownloadManager and goes on after the app stops. | The same, through react-native-blob-util: the DownloadManager on Android, a background URLSession on iOS. | Matched. | [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71); `packages/mobile/src/storage/downloadBook.ts` |
 | The download's notification is titled "Downloading <name>", and its description is the Bloom Library page; the request carries no cookies. | Titled with the book's file name, such as `Spider.bloompub`, with no description; the request carries the WebView's cookies for the book's host, which Bloom Library's books do not need. | Kept: convenience; the library has no title option, so matching needs a change to it or native code of our own. | [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71) |
 | Looks for finished downloads each time its book list or library screen comes back to the front. | Looks once per start; while the app runs it follows its own downloads to their end. | Kept: simplicity; nothing is missed. | [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71) |
@@ -91,14 +131,14 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | READ NOW opens the reader over the library, so Back returns to the library. | READ NOW leaves Bloom Library and opens the book over the book list, so Back goes to the book list. | Kept: no real choice; Bloom Player shows in a frame of the book list, which the library covers. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | A download that ends while a book is open is announced with a sound, a toast and a highlight. | The same. | Matched. | [PR 68](https://github.com/BloomBooks/BloomReader-Lite/pull/68), [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 
-## Messages
+### Messages
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
 | Android toasts, drawn over whatever screen is in front. | A 2-second snackbar at the bottom of the book list, on every platform; a download's messages show in the download strip; the message for a book found in the `Bloom` folder waits until the list shows. | Kept: better; iOS, the web and the desktop have no system toasts, and one look serves every platform. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `UserMessages.tsx` |
 | A "Failed to import book." dialog for a book sent from another app, toasts for other failures, and an "Adding…" toast for each entry of a bundle. | A dialog with OK for every file that cannot be added; no "Adding…" toasts. | Kept: better; the user must act on the failure. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 
-## Opening files that other apps send, and bundles
+### Opening files that other apps send, and bundles
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -113,7 +153,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | Writes each bundle entry under its full path. | Saves each entry by its own name, without a folder, and skips entries that are not books or shelves. | Kept: better; a bundle cannot write outside the books folder. | [PR 57](https://github.com/BloomBooks/BloomReader-Lite/pull/57) |
 | Unzips each sent book once. | Copies a bundle into the cache before unpacking it. | Kept: simplicity. | [PR 57](https://github.com/BloomBooks/BloomReader-Lite/pull/57) |
 
-## Receiving books over WiFi
+### Receiving books over WiFi
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -126,7 +166,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | Only OK closes the WiFi screen. | A tap outside the dialog closes it, as OK does. | Kept: convenience; MUI dialogs close on such a tap. | [PR 58](https://github.com/BloomBooks/BloomReader-Lite/pull/58) |
 | The screen shows the picture `get_book_from_wifi.png`. | Four Material icons, with the same description for screen readers. | Kept: simplicity; this project adds no image files for icons. | [PR 58](https://github.com/BloomBooks/BloomReader-Lite/pull/58) |
 
-## The `Bloom` folder, USB, lost books and the SD card
+### The `Bloom` folder, USB, lost books and the SD card
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -140,7 +180,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | Reads the Stats ID's `deviceId.json` from the `Bloom` folder and from its own books folder, and sends one read as the drawer opens only at the next start. | Reads it only from the `Bloom` folder, and sends it at once wherever it was read. | Kept: simplicity; this app never moved the file into its own folder. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `packages/mobile/src/analytics/statsId.ts` |
 | Its books in its private folder (`<filesDir>/books`) are its own. | This app cannot read them: Android lets no other app read that folder. | Postponed to before release: moving books from the existing Bloom Reader when this app replaces it. | [PR 62](https://github.com/BloomBooks/BloomReader-Lite/pull/62); README "Decisions needed" |
 
-## Sharing
+### Sharing
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -151,7 +191,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | The share dialogs show the PNG pictures `share_apk` and `share_books`. | Material icons. | Kept: simplicity; this project adds no image files for icons. | [PR 59](https://github.com/BloomBooks/BloomReader-Lite/pull/59) |
 | Bundles books under their own names. | Two books whose names differ only in the case of `.bloompub` go into a bundle as `Moon.bloomd` and `Moon (2).bloomd`, so a receiver that has another `Moon (2).bloompub` loses it. | Matched: a bundle's numbered name takes the place of the book with the same `bookInstanceId`, as `FixDuplicate` does, and goes back to its own name when the book of that name is another book. An unrelated `Moon (2).bloompub` on the receiving phone is still replaced, as in the existing Bloom Reader. | [PR 59](https://github.com/BloomBooks/BloomReader-Lite/pull/59), [PR 75](https://github.com/BloomBooks/BloomReader-Lite/pull/75) |
 
-## Analytics
+### Analytics
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -164,7 +204,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | "Application Updated" when the build number changes. | When the version or the build number changes. | Kept: better; it also covers an update over the air. | [PR 60](https://github.com/BloomBooks/BloomReader-Lite/pull/60) |
 | Saves the reading report only when Bloom Player sends one. | Also saves it, with its reading time, when the app goes to the background. | Kept: better; a book that never closed still has its time read. | [PR 60](https://github.com/BloomBooks/BloomReader-Lite/pull/60) |
 
-## Start-up, the WebView and serving
+### Start-up, the WebView and serving
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
@@ -173,34 +213,101 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | The WebView warning shows "Android System WebView" as a blue link, in the device's languages. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `NativeScreens.tsx` |
 | Restart ends the process and schedules a new start. | The same. | Matched. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/mobile/src/util/restartApp.ts` |
 | (No such step.) | "Bloom Reader could not start…" when the app cannot prepare its pages. | Kept: better; the WebView would otherwise show an empty page. | [PR 52](https://github.com/BloomBooks/BloomReader-Lite/pull/52) |
-| Serves the Andika fonts, and refuses requests for files outside the book and the player. | The same on Android, from the app's own origin. On iOS the fonts are copied beside Bloom Player once per app version, and the WebView may read any file in the cache. | Matched on Android; iOS postponed (needs a scheme handler; `PLAN.md`). | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `modules/app-origin` |
-| No updates over the air. | `expo-updates` is configured, but builds do not check for an update as they start; whether to ship updates over the air, and the runtime version policy, are not decided. | Postponed, needs research. | `PLAN.md` "Open decision" |
+| Serves the Andika fonts, and refuses requests for files outside the book and the player. | The same on Android, from the app's own origin. On iOS the fonts are copied beside Bloom Player once per app version, and the WebView may read any file in the cache. | Matched on Android; iOS postponed (needs a scheme handler; [ios.md](ios.md)). | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69); `modules/app-origin` |
+| No updates over the air. | `expo-updates` is configured, but builds do not check for an update as they start; whether to ship updates over the air, and the runtime version policy, are not decided. | Postponed, needs research. | [decisions.md](../decisions.md#over-the-air-updates) |
 
-## How it is built
+### How it is built
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
 | A native Android app in Java. | A web UI in a WebView over an Expo app; Expo packages and maintained libraries first, and native code (`modules/bloom-reader-android`, `modules/wifi-book-transfer`, `modules/app-origin`) only where nothing else does the job. | Kept: better; the same UI serves iOS, desktop and the web. | [PR 65](https://github.com/BloomBooks/BloomReader-Lite/pull/65), [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | The library's WebView has only `ParentProxy`. | Two WebViews, each with its own message handler; the app's pages carry a per-launch secret, checked by one gate. | Kept: better; a book's script cannot reach the bridge. | [PR 49](https://github.com/BloomBooks/BloomReader-Lite/pull/49), [PR 63](https://github.com/BloomBooks/BloomReader-Lite/pull/63) |
-| Errors go to the system log; Google Play reports crashes. | Errors also go to the app's error log; crashes still reach the team only through Google Play. | Kept: better (see "Email error log"); a crash-reporting service such as Sentry may be considered later (`PLAN.md`). | [PR 61](https://github.com/BloomBooks/BloomReader-Lite/pull/61) |
-| Release builds ship the bloom-player that its lockfile pins. | Alpha builds take the newest `bloom-player@alpha`; beta and release builds take bloom-player's newest release, as BloomDesktop and Bloom Library do. | Kept: simplicity; one rule for every Bloom app. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70); `PLAN.md` "Release" |
+| Errors go to the system log; Google Play reports crashes. | Errors also go to the app's error log; crashes still reach the team only through Google Play. | Kept: better (see "Email error log"); a crash-reporting service such as Sentry may be considered later (see "Later"). | [PR 61](https://github.com/BloomBooks/BloomReader-Lite/pull/61) |
+| Release builds ship the bloom-player that its lockfile pins. | Alpha builds take the newest `bloom-player@alpha`; beta and release builds take bloom-player's newest release, as BloomDesktop and Bloom Library do. | Kept: simplicity; one rule for every Bloom app. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70); "Before release" |
 
-## Localization
+### Localization
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
 | 15 languages besides English, with all their translations, not only approved ones. | The same strings and languages. | Matched. | [PR 48](https://github.com/BloomBooks/BloomReader-Lite/pull/48) |
 | Pashto strings only for `ps-AF`. | For any `ps` tag. | Kept: better; a Pashto reader is better served by Pashto than English. | [PR 48](https://github.com/BloomBooks/BloomReader-Lite/pull/48) |
-| Android lays out right-to-left for Dari and Pashto. | MUI does not mirror its components yet. | Postponed to before release (`PLAN.md` "Localization"). | `PLAN.md` |
-| The app's name is translated for bn, hi, my, pbu, prs, ru and zh. | "BR Preview" in every language. | Postponed to before release, with the real name. | `PLAN.md` "Release" |
-| Its strings are translated in Crowdin. | The few strings that only this app has are in English only, until the app gets a Crowdin file of its own. | Postponed to before release (`PLAN.md` "Localization"). | `packages/web/src/l10n/strings.en.json` |
+| Android lays out right-to-left for Dari and Pashto. | MUI does not mirror its components yet. | Postponed to before release (see "Localization through Crowdin"). | "Localization through Crowdin" |
+| The app's name is translated for bn, hi, my, pbu, prs, ru and zh. | "BR Preview" in every language. | Postponed to before release, with the real name. | "Release" |
+| Its strings are translated in Crowdin. | The few strings that only this app has are in English only, until the app gets a Crowdin file of its own. | Postponed to before release (see "Localization through Crowdin"). | `packages/web/src/l10n/strings.en.json` |
 
-## Identity and release
+### Identity and release
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
-| "Bloom Reader", `org.sil.bloom.reader`, on Google Play. | "BR Preview", `org.sil.bloom.reader.preview`, which installs beside the existing Bloom Reader; nothing is published to a store yet. | Kept until release, when this app takes the existing Bloom Reader's name and id (`PLAN.md` "Release"). | `packages/mobile/app.config.js` |
+| "Bloom Reader", `org.sil.bloom.reader`, on Google Play. | "BR Preview", `org.sil.bloom.reader.preview`, which installs beside the existing Bloom Reader; nothing is published to a store yet. | Kept until release, when this app takes the existing Bloom Reader's name and id (see "Release"). | `packages/mobile/app.config.js` |
 
-## Other platforms
+### Other platforms
 
-The existing Bloom Reader runs only on Android, so each of its Android-only features needs a decision for iOS, the desktop and the web: build an equivalent, or leave it out. Those are listed under "Decisions needed" in [README.md](README.md), and they are postponed until each platform's turn (see `PLAN.md`). Until then the drawer leaves out the items that a platform's backend lacks.
+The existing Bloom Reader runs only on Android, so each of its Android-only features needs a decision for iOS, the desktop and the web: build an equivalent, or leave it out. Those are listed under "Decisions needed" in [android-reference/README.md](../android-reference/README.md), and they are postponed until each platform's turn (see [PLAN.md](../../PLAN.md), [ios.md](ios.md) and [electron.md](electron.md)). Until then the drawer leaves out the items that a platform's backend lacks.
+
+## What has been run, and what has not
+
+The app has run on Android emulators, as release builds and as a developer build. A release build has also run on ten real phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, where the logo and the sample book appeared on every launch (`first-launch.yaml`).
+
+Nobody has run these. An item leaves the list when someone has run it on a device or emulator, or when Andrew accepts leaving it untested:
+
+- The Restart screen for a WebView older than the minimum.
+- Deleting a release channel's books from the `Bloom` folder.
+- Several downloads at once.
+- A download that fails with an error from the server, rather than a lost connection.
+- "Email error log" with its attachment.
+- Installing a shared APK on a phone that is offline. This needs two real phones.
+- What Files by Google and Quick Share send when Google Play installed the app in several parts. This needs two real phones.
+- Whether a book gets the Andika font when it asks for it by file name, such as `Andika-Bold.woff2`. The author of the [Electron plan](../research/plan-electron.md#bloom-player) read the code and believes that Android does not serve it.
+- A developer build on a physical phone, checking book unzip and the safe-area layout.
+
+## To do
+
+### Next, to match the existing Bloom Reader
+
+- Review and merge [PR 77](https://github.com/BloomBooks/BloomReader-Lite/pull/77), which fixes what an exploratory test found: the reading area, the status bar's color (`#4E4E4E` in the existing Bloom Reader), sent files, the drawer and the offline library.
+- Make "Share Bloom Reader app" work for installs from Google Play, or accept that it fails. [decisions.md](../decisions.md#app-sharing) has the open questions.
+- Run what the section above lists.
+
+### Before release
+
+These apply to every target's beta and release builds, except where an item names Android.
+
+- Open Bloom Library's production site, https://bloomlibrary.org/app-hosted-v1/langs, in beta and release builds, as the existing Bloom Reader does. Its alpha and debug builds use https://alpha.bloomlibrary.org/app-hosted-v1/langs, which this app uses in every build (`packages/shared/src/constants/libraryUrl.ts`).
+- Wait for bloom-player 2.23.0 before the first beta. Beta and release builds take bloom-player's newest release (the `latest` dist-tag), and the web build's `check-browser-support` refuses one that does not parse in Chrome 54. No release does yet (2.22.0 does not), so a beta or release build fails until 2.23.0 is released. Alpha, developer and local builds take the newest alpha.
+- Run the cloud build and publish workflows, which have not been run since they were updated.
+- Set a real version number, and decide how build numbers increase.
+- Write this app's own Release Notes.
+- Android: make an adaptive icon. The current icon is cropped.
+
+### Localization through Crowdin
+
+The web UI's strings are react-intl messages, and the UI language follows the device; `packages/web/src/l10n/README.md` describes how. The app is set up for Crowdin, but nothing is pushed to Crowdin yet.
+
+- The existing Bloom Reader's strings are only read: a script exports its Crowdin file (id 67) for each shipped language, and a converter turns that Android `strings.xml` into react-intl messages at build time. Nothing is added to the existing Bloom Reader or to its repository.
+- New strings live in this repo as ICU messages in `packages/web/src/l10n/strings.en.json`, English only, and are not uploaded anywhere.
+- Close to publishing, the app gets a Crowdin file of its own. That cutover means: a Crowdin manager creates the file (such as `BloomReader/strings.json`); the strings that the app uses from file 67 move, with their ids, into `strings.en.json` beside the new strings, which then becomes the one English source file uploaded to Crowdin; its translations are seeded from file 67 by translation-memory pre-translation; the download writes `strings.<language>.json` beside it; upload and download scripts replace the export script and the converter; and the shipped languages and the approved-only question are decided again from the translators' progress.
+- MUI does not mirror its own components for Dari and Pashto yet (in the "Get more books" button the icon touches the text, because MUI puts the icon's margin on its left side). That needs MUI's right-to-left setup, a theme direction and an Emotion cache with `stylis-plugin-rtl`.
+
+### Release
+
+- Switch the app identifier from `org.sil.bloom.reader.preview` to `org.sil.bloom.reader`, the existing Bloom Reader's, and generate credentials. To reach its users as an update, this app needs that same identifier, the same signing key, a higher version code, and a way to pick up the books that they already have.
+- Bring in the books that the existing Bloom Reader holds on a phone. This app can add those still in the `Bloom` folder, but not those in the existing Bloom Reader's private storage.
+- Google Play: the whole submission, which has not been started.
+- Rename the app: set `baseAppName` in `packages/mobile/app.config.js` to "Bloom Reader", and give Android the existing Bloom Reader's translations of the name for bn, hi, my, pbu, prs, ru and zh, with Expo's `locales` (`android.app_name`), read from the `app_name` strings in `packages/web/src/l10n/existing-bloom-reader` for each shipped language and its aliases in `packages/web/src/l10n/languages.json`, with the build's suffix, such as " (Dev)". Until then the app is "BR Preview" in every language.
+
+### Testing
+
+- Unit tests for each backend's handlers of the bridge's methods, beyond mobile's.
+- End-to-end tests on each platform that cover the same flows: first launch with the sample book, open and read, download from Bloom Library, delete, bookshelves, language switch.
+- Choose a tool for each target: a browser driver for web, an Electron driver for desktop, and a device-level tool for iOS and Android that can see inside the WebView.
+- Run them in CI, and decide which checks run on pull requests for all platforms together.
+- The Maestro flows in `packages/mobile/e2e` each hard-code the app id, so renaming the app can miss one (PR 31 did). Read the id from one place, such as a Maestro environment variable that the runner sets from `app.config.js`.
+
+### Later
+
+- Crash reports. The app sends none of its own, so its crashes and their stack traces reach the team only through the stores' crash reports. Consider Sentry, which would report them from every phone, with its DSN in the app config.
+- Try react-native-zip-archive for reading single files from a book, in place of our Kotlin code.
+- The WebView's `originWhitelist` is `*`. On Android this is safe enough, because the app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether the book list is the page shown (`bridgeAccess.ts`), and checks each message against the bridge's contract (`packages/shared/src/bridge`). The app's pages and the open book also have origins of their own. [ios.md](ios.md) says what iOS still lacks.
+- The WebView version check (`WebViewVersionCheck` in `packages/mobile/src/components/NativeScreens.tsx`) mounts a hidden 1-pixel WebView at each start only to read the WebView's user agent. `Constants.getWebViewUserAgentAsync()` from expo-constants cannot stand in for it: on Android (expo-constants 58) it returns `System.getProperty("http.agent")`, the Dalvik HTTP agent, which has neither `; wv)` nor a Chrome version, so every phone would fail the check. Revisit when expo-constants returns the WebView's own user agent on Android (`WebSettings.getDefaultUserAgent`), or when the app drops the check.
+- Reevaluate oxlint versus ESLint once typescript-eslint supports TypeScript 7 and higher. Oxlint comes with vite+ and works with TypeScript 7, but ESLint has more rules and plugins, and Expo provides a ready-made config for it.
