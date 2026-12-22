@@ -209,8 +209,12 @@ export const WebviewHost: FunctionComponent = () => {
         Linking.getInitialURL()
             .then(sentFiles.appStarted)
             .catch((e) => console.warn("Could not read the file that started the app.", e));
-        sentFiles.received();
-        const subscription = Linking.addEventListener("url", ({ url }) => sentFiles.received(url));
+        const received = (url?: string) =>
+            sentFiles
+                .received(url)
+                .catch((e) => console.warn("Could not add the files that other apps sent.", e));
+        received();
+        const subscription = Linking.addEventListener("url", ({ url }) => received(url));
         return () => subscription.remove();
     });
 

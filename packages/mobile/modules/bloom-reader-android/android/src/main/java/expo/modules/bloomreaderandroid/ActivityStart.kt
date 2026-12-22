@@ -8,13 +8,11 @@ import android.content.Intent
  */
 object ActivityStart {
   /** Whether Android recreated the activity from its saved state, as after it ended the process in the background. */
-  @JvmStatic
   var recreated = false
 
   private val sentUrls = mutableListOf<String>()
 
   /** Keeps the URL of the file that an intent opens, until the app takes it. */
-  @JvmStatic
   fun newIntent(intent: Intent) {
     val url = intent.data?.toString() ?: return
     if (intent.action == Intent.ACTION_VIEW) synchronized(sentUrls) { sentUrls.add(url) }
