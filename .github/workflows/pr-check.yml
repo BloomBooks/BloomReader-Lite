@@ -1,5 +1,5 @@
-# Checks that every package type-checks and compiles. It runs no tests, lint, emulator or EAS build.
-# `vp run -r build` is the whole check, because every package's build script runs tsc.
+# Checks that every package type-checks, compiles, lints and passes its unit tests, and runs the unit tests of the
+# Android app's own Kotlin modules. It runs no emulator or EAS build.
 name: PR Check
 on:
     pull_request:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
     check:
-        name: Type check and build
+        name: Build, lint and test
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
@@ -35,3 +35,46 @@ jobs:
 
             - name: Type check and build every package
               run: vp run -r build
+
+            - name: Lint
+              run: vp run lint
+
+            - name: Test
+              run: vp run test
+
+    # The modules' JVM tests need Gradle and the Android SDK, which the runner's image has, but no emulator.
+    kotlin-tests:
+        name: Kotlin unit tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Setup Vite+
+              uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+              with:
+                  node-version-file: .node-version
+                  cache: true
+                  run-install: false
+
+            - name: Install dependencies
+              run: vp install --frozen-lockfile
+
+            - name: Generate the Android project
+              run: npx expo prebuild --platform android --no-install
+              working-directory: packages/mobile
+              env:
+                  RELEASE_CHANNEL: alpha
+
+            - name: Run the modules' unit tests
+              run: ./gradlew :app-origin:testDebugUnitTest :bloom-reader-android:testDebugUnitTest
+              working-directory: packages/mobile/android
+
+            - name: Upload the test reports
+              if: failure()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: kotlin-test-reports
+                  path: packages/mobile/modules/*/android/build/reports/tests
+                  retention-days: 14

@@ -10,7 +10,7 @@ const iosWebRoot =
     "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/www";
 const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/www";
 /** The top page's URL while the WebView shows the book list. */
-const bookList = (webRoot: string) => `${webRoot}/index.html?booksUrlRoot=x`;
+const bookList = (webRoot: string) => `${webRoot}/index.html?x=y`;
 const bloomPlayer = (webRoot: string) => `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
 describe("bridgeAccess with what Android gives for file:// pages", () => {
@@ -87,8 +87,8 @@ describe("bridgeAccess with what Android gives for the app origin", () => {
 
 describe("bridgeAccess with what iOS gives", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
-        [`${iosWebRoot}/index.html?booksUrlRoot=x`, true, "full"],
-        [`${iosWebRoot}/index.html?booksUrlRoot=x`, false, "none"],
+        [`${iosWebRoot}/index.html?x=y`, true, "full"],
+        [`${iosWebRoot}/index.html?x=y`, false, "none"],
         // A frame that is not the book list's page gets nothing, even while the book list is on top.
         [`${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "none"],
         [`${iosWebRoot}/`, true, "none"],

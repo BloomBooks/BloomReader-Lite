@@ -9,8 +9,14 @@ on:
                 required: true
 run-name: Publish Android to Beta (${{ inputs.runId }})
 
+permissions:
+    contents: read
+
 jobs:
     publish:
+        permissions:
+            contents: read
+            actions: read # to download the build that another run made
         uses: ./.github/workflows/publish.yml
         secrets: inherit
         with:

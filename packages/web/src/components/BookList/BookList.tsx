@@ -70,9 +70,6 @@ function bloomPlayerUrl(bookIndexUrl: string): string {
     return readUri;
 }
 
-const libraryUrl = "https://alpha.bloomlibrary.org/app-hosted-v1/langs";
-
-// TODO: This class needs to be renamed.
 export const BookList: FunctionComponent = () => {
     const intl = useIntl();
     // The keys (see itemKey) of the selected books and shelves. As in the existing Bloom Reader, a long press starts the
@@ -112,8 +109,13 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     };
 
+    // Whether a book is being unpacked, which takes a while for a large one. Until it shows, a tap on the list does
+    // nothing, so that a second tap cannot open another book, or a shelf, under it.
+    const [openingBook, setOpeningBook] = useState(false);
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {
+        if (openingBook) return;
+        setOpeningBook(true);
         let url: string;
         try {
             ({ url } = await backend().methods.openBook({ bookId, shelfIds }));
@@ -122,6 +124,8 @@ export const BookList: FunctionComponent = () => {
             console.warn("Could not open the book.", e);
             showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
+        } finally {
+            setOpeningBook(false);
         }
 
         setReader({ bookId, url: bloomPlayerUrl(url) });
@@ -232,6 +236,13 @@ export const BookList: FunctionComponent = () => {
         deleted.catch(warn("Could not delete it."));
     };
 
+    const tap = (item: BookOrShelf) => {
+        if (openingBook) return;
+        if (selecting) toggleSelected(itemKey(item));
+        else if (isShelf(item)) openShelf(item);
+        else openBook(item.id);
+    };
+
     const longPressHandlers = useLongPress();
 
     const booksJsx = list.map((item) => {
@@ -249,11 +260,7 @@ export const BookList: FunctionComponent = () => {
                 `}
                 {...longPressHandlers(
                     () => longPress(key),
-                    () => {
-                        if (selecting) toggleSelected(key);
-                        else if (isShelf(item)) openShelf(item);
-                        else openBook(item.id);
-                    }
+                    () => tap(item)
                 )}
             >
                 {isShelf(item) ? (
@@ -325,9 +332,9 @@ export const BookList: FunctionComponent = () => {
                     <Button
                         variant="outlined"
                         fullWidth
-                        onClick={() => {
-                            window.location.href = libraryUrl;
-                        }}
+                        onClick={() =>
+                            backend().methods.openLibrary().catch(warn("Could not open Bloom Library."))
+                        }
                         css={css`
                             // The existing Bloom Reader's red_border drawable, and its padding.
                             &,

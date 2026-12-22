@@ -20,7 +20,6 @@ export interface IProps {
     isHighlighted?: boolean;
 }
 
-// export default class BookListItem extends React.PureComponent<IProps, IState> {
 export const BookListItem: FunctionComponent<IProps> = (props) => {
     const [thumbnailUrl, setThumbnailUrl] = useState<string | undefined>();
     const { id: bookId, hasThumbnail, modifiedAt } = props.book;
@@ -37,7 +36,6 @@ export const BookListItem: FunctionComponent<IProps> = (props) => {
                 });
                 setThumbnailUrl(url);
             } catch (e) {
-                // TODO: I guess you could set it to a placeholder error image
                 console.warn(
                     `The thumbnail of book "${bookId}" was not found. Reason: ${describeError(e)}`
                 );

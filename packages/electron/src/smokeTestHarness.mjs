@@ -159,7 +159,7 @@ function clickBarButton(bar, label) {
     return bar.webContents.executeJavaScript(`document.querySelector('[aria-label="${label}"]').click();`);
 }
 
-/** Clicks "Get more books", which sets window.location to Bloom Library, and returns the library's bar once it loads. */
+/** Clicks "Get more books", which asks the main process to open Bloom Library, and returns the library's bar once it loads. */
 /** @param {BrowserWindow} window */
 async function openLibrary(window) {
     await window.webContents.executeJavaScript(`

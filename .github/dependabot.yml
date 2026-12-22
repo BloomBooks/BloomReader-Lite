@@ -12,3 +12,15 @@ updates:
       open-pull-requests-limit: 0
       ignore:
           - dependency-name: bloom-player
+    # eas-cli's own pnpm project (see tools/eas/pnpm-workspace.yaml).
+    - package-ecosystem: npm
+      directory: /tools/eas
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 0
+    # The actions that the workflows use, pinned by commit hash with the version in a comment.
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+      open-pull-requests-limit: 0

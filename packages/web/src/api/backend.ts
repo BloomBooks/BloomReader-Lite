@@ -5,13 +5,12 @@ import {
 } from "bloom-reader-shared/bridge/transport";
 import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { getQueryParam } from "../util/UrlUtil";
-import { startMockBackend } from "./MockBackend";
 
 let client: BridgeClient | undefined;
 
 /**
  * The frontend's connection to its backend. The first call chooses the transport:
- * - with `dev=1` in the URL, the mock backend in this page (a computer's browser, for development);
+ * - with `dev=1` in the URL of a development build, the mock backend in this page (a computer's browser);
  * - otherwise the native host of the React Native WebView.
  */
 export function backend(): BridgeClient {
@@ -20,10 +19,17 @@ export function backend(): BridgeClient {
 }
 
 function chooseTransport(): Transport {
-    if (getQueryParam("dev") === "1") {
-        const [frontend, mockBackend] = createInProcessTransportPair();
-        startMockBackend(mockBackend);
-        return frontend;
-    }
+    // Vite replaces DEV with false in the build that ships, which then leaves the mock backend out.
+    if (import.meta.env.DEV && getQueryParam("dev") === "1") return mockBackendTransport();
     return createWebViewPageTransport();
+}
+
+/** A transport to the mock backend, which holds what the frontend sends until the mock backend has loaded. */
+function mockBackendTransport(): Transport {
+    const [frontend, mockBackend] = createInProcessTransportPair();
+    const started = import("./MockBackend").then(({ startMockBackend }) => startMockBackend(mockBackend));
+    return {
+        ...frontend,
+        send: (message) => void started.then(() => frontend.send(message)),
+    };
 }
