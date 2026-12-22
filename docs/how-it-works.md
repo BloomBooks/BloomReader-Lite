@@ -93,19 +93,17 @@ flowchart LR
     BL["Bloom Library"]:::outside
   end
   H["Mobile host"]:::host
-  X["Dropped, and logged"]:::bad
 
   BP -- "shows" --> B
   BP -- "reports reading and Back to" --> L
   L -- "may ask for anything in the contract from" --> H
   BL -- "may ask only to close itself or to hide the keyboard, from" --> H
-  B -- "posts messages that are" --> X
+  B -- "has every message dropped by" --> H
 
   classDef ui fill:#d1e0ce,stroke:#2f7d45,color:#2b2618
   classDef player fill:#ddd7e7,stroke:#6553b8,color:#2b2618
   classDef host fill:#d9e4ef,stroke:#2a78d6,color:#2b2618
   classDef outside fill:#f9f5ea,stroke:#cdbd96,color:#2b2618,stroke-dasharray:4 3
-  classDef bad fill:#f4d9d3,stroke:#c43a3a,color:#2b2618
 ```
 
 | Platform | Where the pages and the open book come from today                                                                      |
