@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
+vi.mock("expo-constants", () => ({ default: {} }));
 vi.mock("expo-file-system", () => ({ Directory: class {}, File: class {} }));
 vi.mock("../util/ErrorLog", () => ({
     logError: vi.fn(),
