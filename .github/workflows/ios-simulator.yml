@@ -19,6 +19,13 @@ on:
                     - all
                     - read-sample-book
                     - download-book
+            runner:
+                type: choice
+                description: "Which macOS image to run on. A run on xcode-27 starts itself again on macos-26 when no xcode-27 machine takes it."
+                default: xcode-27
+                options:
+                    - xcode-27
+                    - macos-26
 
 permissions:
     contents: read
@@ -35,11 +42,42 @@ env:
     RESULTS: ${{ github.workspace }}/ios-simulator-results
 
 jobs:
+    # Some days no machine in the xcode-27 pool takes the simulator job, and GitHub fails it after 15 minutes of waiting.
+    # So when the simulator job is still waiting after WAIT_SECONDS, this job starts the workflow again on macos-26 (the
+    # macOS 26 image, a different pool), with the same tests, and cancels this run. The run fails only if both pools are full.
+    fallback:
+        name: Fall back to macos-26 if no xcode-27 machine starts
+        if: inputs.runner == 'xcode-27'
+        runs-on: ubuntu-24.04
+        timeout-minutes: 15
+        permissions:
+            actions: write # to read this run's jobs, start the workflow again and cancel this run
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            TESTS: ${{ inputs.tests }}
+            WAIT_SECONDS: 300
+        steps:
+            - name: Wait for an xcode-27 machine
+              run: |
+                  for ((waited = 0; waited < WAIT_SECONDS; waited += 30)); do
+                      sleep 30
+                      status=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+                          --jq '.jobs[] | select(.name | startswith("Run in the iPhone simulator")) | .status') || continue # A failed query is asked again at the next turn
+                      case "$status" in
+                          queued | pending | requested | waiting | "") ;;
+                          *) echo "An xcode-27 machine took the simulator job, which is now $status."; exit 0 ;;
+                      esac
+                  done
+                  echo "::warning::No xcode-27 machine took the simulator job in $WAIT_SECONDS seconds, so the workflow starts again on macos-26 and this run is cancelled."
+                  gh workflow run ios-simulator.yml --ref "$GITHUB_REF_NAME" -f tests="$TESTS" -f runner=macos-26
+                  gh run cancel "$GITHUB_RUN_ID"
+
     simulator:
-        name: Run in the iPhone simulator
-        # This image ships the simulator that SIMULATOR names. Not macos-latest or macos-26: both name the macOS 26 arm64
-        # image, whose pool in December 2026 cancelled runs that waited 15 minutes for a machine.
-        runs-on: xcode-27
+        name: Run in the iPhone simulator on ${{ inputs.runner }}
+        # Both images ship the simulator that SIMULATOR names. The cache key holds the Xcode version, so each image
+        # caches its own build of the app.
+        runs-on: ${{ inputs.runner }}
         timeout-minutes: 75
         defaults:
             run:
