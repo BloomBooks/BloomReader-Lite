@@ -43,6 +43,34 @@ test("with the storage permission, reading the folder first makes it, and throug
     expect(picked.create).not.toHaveBeenCalled();
 });
 
+test("the folder is made at most once in a run", async () => {
+    const device = fakeDevice(29, { permission: true });
+    const folder = createBloomFolder(device);
+    await folder.readableUri();
+    await folder.canRead();
+    expect(device.create).toHaveBeenCalledOnce();
+});
+
+test.each([
+    ["with the storage permission, a file in the folder", { permission: true }, `${FILES}/deviceId.json`],
+    [
+        "through the folder picker, a document of its tree",
+        { picked: true },
+        `${OLD_BLOOM_FOLDER_TREE}/document/primary%3ABloom%2FdeviceId.json`,
+    ],
+    ["without access, nothing", {}, undefined],
+])("the URI of a file in the folder: %s", async (_, options, uri) => {
+    expect(await createBloomFolder(fakeDevice(29, options)).fileUri("deviceId.json")).toBe(uri);
+});
+
+test.each([
+    [FILES, true],
+    [OLD_BLOOM_FOLDER_TREE, true],
+    ["content://com.android.externalstorage.documents/tree/primary%3ADownload", false],
+])("whether %s is the Bloom folder", (uri, isIt) => {
+    expect(createBloomFolder(fakeDevice(29)).isBloomFolder(uri)).toBe(isIt);
+});
+
 test.each([
     ["chosen in the folder picker", { picked: true }, true],
     ["read with the storage permission only", { permission: true }, false],

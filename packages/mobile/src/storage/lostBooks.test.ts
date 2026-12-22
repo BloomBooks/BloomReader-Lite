@@ -49,11 +49,14 @@ function fakeDevice() {
         if (state.picked) state.canRead ||= state.picked === OLD_BLOOM_FOLDER_TREE;
         return state.picked;
     });
+    const readableUri = async () =>
+        state.storagePermission ? BLOOM_FILES : state.canRead ? OLD_BLOOM_FOLDER_TREE : undefined;
     const device: LostBooksDevice = {
         bloomFolder: {
             exists: () => state.exists,
-            readableUri: async () =>
-                state.storagePermission ? BLOOM_FILES : state.canRead ? OLD_BLOOM_FOLDER_TREE : undefined,
+            readableUri,
+            canRead: async () => (await readableUri()) !== undefined,
+            isBloomFolder: (uri) => uri === OLD_BLOOM_FOLDER_TREE || uri === BLOOM_FILES,
             chosenInPicker: () => state.canRead,
         },
         pickFolder,

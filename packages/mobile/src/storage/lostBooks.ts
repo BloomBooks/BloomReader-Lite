@@ -9,13 +9,13 @@ import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import type { Imported } from "./openFiles";
-import { BloomFolder, OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } from "./bloomFolder";
+import { BloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
 
 /** What the search for lost books needs from the device. Tests give it a fake. */
 export type LostBooksDevice = {
     /** The `Bloom` folder at the root of the phone's shared storage. */
-    bloomFolder: Pick<BloomFolder, "exists" | "readableUri" | "chosenInPicker">;
+    bloomFolder: Pick<BloomFolder, "exists" | "readableUri" | "canRead" | "isBloomFolder" | "chosenInPicker">;
     /** Shows the system's folder picker at a folder, and gives the URI of the folder picked, or undefined for none. */
     pickFolder: (initialUri: string) => Promise<string | undefined>;
     /** The URIs of the folders in a folder, and its files. */
@@ -94,13 +94,9 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     }
 
     // Adds the books and shelves in the folder that the books folder lacks or has older, and in a release build deletes
-    // each that it added from the `Bloom` folder, `bloomUri` being the URI through which the app reads that.
-    async function importFrom(
-        folderUri: string,
-        bloomUri: string | undefined
-    ): Promise<Extract<LostBooks, { outcome: "searched" }>> {
-        const isBloomFolder = folderUri === bloomUri || folderUri === OLD_BLOOM_FOLDER_TREE;
-        const deleteAdded = isBloomFolder && d.deletesFromBloomFolder();
+    // each that it added from the `Bloom` folder.
+    async function importFrom(folderUri: string): Promise<Extract<LostBooks, { outcome: "searched" }>> {
+        const deleteAdded = d.bloomFolder.isBloomFolder(folderUri) && d.deletesFromBloomFolder();
         let newest: BookOrShelf | undefined;
         const failed: Extract<FileImport, { outcome: "failed" }>[] = [];
         // The books folder is listed only when there is something that it might lack, which is seldom, since the app
@@ -123,7 +119,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     return {
         getOldBloomFolder: async () => ({
             exists: d.bloomFolder.exists(),
-            hasAccess: (await d.bloomFolder.readableUri()) !== undefined,
+            hasAccess: await d.bloomFolder.canRead(),
             chosenInPicker: d.bloomFolder.chosenInPicker(),
         }),
 
@@ -133,10 +129,13 @@ export function createLostBooksFinder(d: LostBooksDevice) {
          */
         importLostBooks: ({ pickFolder }: { pickFolder: boolean }): Promise<LostBooks> =>
             oneAtATime(async () => {
+                if (pickFolder) {
+                    const folder = await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT);
+                    return folder ? importFrom(folder) : { outcome: "cancelled" };
+                }
                 const bloomUri = await d.bloomFolder.readableUri();
-                if (!pickFolder && !bloomUri) throw new Error("The app may not read the Bloom folder.");
-                const folder = pickFolder ? await d.pickFolder(OLD_BLOOM_FOLDER_DOCUMENT) : bloomUri;
-                return folder ? importFrom(folder, bloomUri) : { outcome: "cancelled" };
+                if (!bloomUri) throw new Error("The app may not read the Bloom folder.");
+                return importFrom(bloomUri);
             }),
 
         /**
@@ -149,7 +148,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
             oneAtATime(async () => {
                 const bloomUri = await d.bloomFolder.readableUri();
                 if (!bloomUri) return undefined;
-                const { newest } = await importFrom(bloomUri, bloomUri);
+                const { newest } = await importFrom(bloomUri);
                 return newest;
             }),
     };

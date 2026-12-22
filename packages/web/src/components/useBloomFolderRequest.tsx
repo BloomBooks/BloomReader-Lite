@@ -6,11 +6,15 @@ import { warn } from "../api/warn";
 import { FolderAlert } from "./FolderAlert";
 
 /**
- * Gets the app access to the `Bloom` folder and adds the books in it, as the existing Bloom Reader's GetFromBloomFolder
- * does: on Android 10 and earlier the backend first asks for the storage permission, and once it is granted the folder
- * is searched at once; otherwise, or when the user refuses, the alert "Select Bloom directory" says why, with `message`,
- * and closing it in any way opens the folder picker, whose folder is then searched. `request` starts it, and `alert`
- * is the alert to render.
+ * Searches for lost books, as the existing Bloom Reader does, and hands each search's result to `onSearched`:
+ * - `search(pickFolder)` searches the Bloom folder, or with `pickFolder` the folder that the user picks.
+ * - `pick(message)` shows the alert "Select Bloom directory", which says why with `message`; closing it in any way
+ *   opens the folder picker, whose folder is then searched.
+ * - `request(message)` gets the app access to the `Bloom` folder, as the existing Bloom Reader's GetFromBloomFolder
+ *   does: on Android 10 and earlier the backend first asks for the storage permission, and once it is granted the
+ *   folder is searched at once; otherwise, or when the user refuses, it goes on as `pick`.
+ *
+ * `alert` is the alert to render.
  */
 export function useBloomFolderRequest(onSearched: (result: LostBooks) => void) {
     const intl = useIntl();
@@ -20,12 +24,13 @@ export function useBloomFolderRequest(onSearched: (result: LostBooks) => void) {
             .methods.importLostBooks({ pickFolder })
             .then(onSearched)
             .catch(warn("Could not search the Bloom folder."));
+    const pick = (alertMessage: string) => setMessage(alertMessage);
     const request = (alertMessage: string) =>
         backend()
             .methods.requestOldBloomFolderPermission()
-            .then(({ granted }) => (granted ? search(false) : setMessage(alertMessage)))
+            .then(({ granted }) => (granted ? search(false) : pick(alertMessage)))
             .catch(warn("Could not ask for the Bloom folder."));
-    const alert = message !== undefined && (
+    const alert = message === undefined ? null : (
         <FolderAlert
             title={intl.formatMessage({ id: "select_bloom_directory" })}
             message={message}
@@ -35,5 +40,5 @@ export function useBloomFolderRequest(onSearched: (result: LostBooks) => void) {
             }}
         />
     );
-    return { request, alert };
+    return { search, pick, request, alert };
 }

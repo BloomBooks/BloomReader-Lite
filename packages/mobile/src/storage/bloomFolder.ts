@@ -38,20 +38,40 @@ const LAST_TO_KEEP = 30;
 export function createBloomFolder(d: BloomFolderDevice) {
     const holdsStoragePermission = async () =>
         d.apiLevel > 0 && d.apiLevel <= LAST_TO_KEEP && (await d.hasStoragePermission());
+    let created = false;
+
+    /**
+     * The URI through which the app may read the folder, or undefined when it may not. With the storage permission,
+     * it first makes the folder if it is not there, once per run, as the existing Bloom Reader makes it whenever it
+     * holds that permission, because older versions of Bloom Editor expect it.
+     */
+    async function readableUri(): Promise<string | undefined> {
+        if (await holdsStoragePermission()) {
+            if (!created) d.create();
+            created = true;
+            return d.fileUrl();
+        }
+        return d.canReadTree(OLD_BLOOM_FOLDER_TREE) ? OLD_BLOOM_FOLDER_TREE : undefined;
+    }
+
     return {
-        exists: (): boolean => d.exists(),
+        exists: d.exists,
+        readableUri,
+        canRead: async (): Promise<boolean> => (await readableUri()) !== undefined,
+
+        /** Whether a folder URI is the `Bloom` folder, read either way. */
+        isBloomFolder: (uri: string): boolean => uri === OLD_BLOOM_FOLDER_TREE || uri === d.fileUrl(),
 
         /**
-         * The URI through which the app may read the folder, or undefined when it may not. With the storage
-         * permission, it first makes the folder if it is not there, as the existing Bloom Reader makes it whenever it
-         * holds that permission, because older versions of Bloom Editor expect it.
+         * The URI of a file directly in the folder, through which the app may read it, or undefined when the app may
+         * not read the folder. Through the folder picker's tree, it is a document of that tree; Android's shared
+         * storage compares those names without regard to case.
          */
-        async readableUri(): Promise<string | undefined> {
-            if (await holdsStoragePermission()) {
-                d.create();
-                return d.fileUrl();
-            }
-            return d.canReadTree(OLD_BLOOM_FOLDER_TREE) ? OLD_BLOOM_FOLDER_TREE : undefined;
+        async fileUri(name: string): Promise<string | undefined> {
+            const folder = await readableUri();
+            if (folder === OLD_BLOOM_FOLDER_TREE)
+                return `${OLD_BLOOM_FOLDER_TREE}/document/${encodeURIComponent(`primary:Bloom/${name}`)}`;
+            return folder && `${folder}/${name}`;
         },
 
         /** Whether the user chose the folder in the folder picker, whatever the storage permission. */
