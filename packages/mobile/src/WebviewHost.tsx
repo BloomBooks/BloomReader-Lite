@@ -9,6 +9,7 @@ import {
     FileDownloadEvent,
     ShouldStartLoadRequest,
     WebViewNavigation,
+    WebViewProgressEvent,
 } from "react-native-webview/lib/WebViewTypes";
 import { createServer, sendEvent } from "@shared/bridge/server";
 import { BloomContext } from "./BloomContext";
@@ -16,6 +17,7 @@ import { appPageEnded, bridgeEventHandlers, bridgeHandlers } from "./api/api";
 import { frontendCollection } from "./api/bookIds";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
+import { libraryTitle } from "./util/libraryTitle";
 import { Locations } from "./constants/Locations";
 import {
     arrivals,
@@ -334,15 +336,17 @@ export const WebviewHost: FunctionComponent = () => {
                                     open && {
                                         ...open,
                                         canGoBack: event.canGoBack,
-                                        // Until a page has a title, Android gives its address.
-                                        title:
-                                            event.title &&
-                                            !event.url.endsWith(event.title)
-                                                ? event.title
-                                                : "Bloom Reader",
+                                        title: libraryTitle(event.title, event.url),
                                     }
                             );
                         }}
+                        // On Android each new title of the page comes as progress (see the patch to
+                        // react-native-webview in patches/), also when the site changes it without a navigation.
+                        onLoadProgress={({ nativeEvent }: WebViewProgressEvent) =>
+                            setLibrary(
+                                (open) => open && { ...open, title: libraryTitle(nativeEvent.title, nativeEvent.url) }
+                            )
+                        }
                         onMessage={onMessageFrom("library")}
                         {...replaceWhenProcessEnds("library", replaceLibraryWebView)}
                         onShouldStartLoadWithRequest={(

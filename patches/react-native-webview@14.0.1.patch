@@ -27,6 +27,19 @@ index 1b5c4c9f83159f15f710851e52558944b592d113..5e569b3905ce9f1fb7452a2e3777b2e0
          if (ReactBuildConfig.DEBUG) {
              return super.onConsoleMessage(message);
          }
+@@ -121,5 +137,12 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+     }
+ 
++    /** A page's title can change without a navigation, as in a single-page site, so each change goes out as progress. */
++    @Override
++    public void onReceivedTitle(WebView webView, String title) {
++        super.onReceivedTitle(webView, title);
++        onProgressChanged(webView, webView.getProgress());
++    }
++
+     @Override
+     public void onProgressChanged(WebView webView, int newProgress) {
+         super.onProgressChanged(webView, newProgress);
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
 index 80c68034b193a47bedb56ca527352de9548e8ac6..f59f48e0359dd134e40bf8d85c76a86b3832f3db 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
