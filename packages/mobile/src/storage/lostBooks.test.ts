@@ -10,6 +10,7 @@ vi.mock("../util/ErrorLog", () => ({
     errorWithStack: (e: unknown) => String(e),
 }));
 vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: (uri: string) => uri }));
+vi.mock("./addToCollection", () => ({}));
 vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///books" } }));
 
 const { createLostBooksFinder } = await import("./lostBooks");
@@ -34,6 +35,8 @@ function fakeDevice() {
         releaseBuild: false,
         // When the USB marker last changed; 0 when it is not there.
         marker: 0,
+        // How many files each change to the collection imported.
+        changes: [] as number[],
     };
     const deleteFile = vi.fn((uri: string) => {
         const slash = uri.lastIndexOf("/");
@@ -72,6 +75,12 @@ function fakeDevice() {
         },
         localFiles: () => new Map(state.local),
         importFile,
+        asOneChange: async (task) => {
+            const before = importFile.mock.calls.length;
+            const result = await task();
+            state.changes.push(importFile.mock.calls.length - before);
+            return result;
+        },
         deletesFromBloomFolder: () => state.releaseBuild,
         deleteFile,
         markerModified: () => state.marker,
@@ -104,6 +113,7 @@ describe("finding books in a folder", () => {
 
         expect(fake.pickFolder).toHaveBeenCalledWith(OLD_BLOOM_FOLDER_DOCUMENT);
         expect(imported()).toEqual(["A.bloompub", "B.bloomd", "Shelf.bloomshelf"]);
+        expect(fake.state.changes).toEqual([3]);
         // The newest file is the one that the book list highlights.
         expect(result).toEqual({
             outcome: "searched",

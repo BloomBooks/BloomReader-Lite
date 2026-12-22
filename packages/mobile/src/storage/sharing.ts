@@ -151,6 +151,8 @@ export function createSharing(d: ShareDevice = device) {
             } finally {
                 sink.close();
             }
+            // The user may cancel while the last bytes are written.
+            if (run.cancelled) throw CANCELLED;
         } catch (e) {
             d.remove(bundlePath);
             if (e === CANCELLED) return { cancelled: true };

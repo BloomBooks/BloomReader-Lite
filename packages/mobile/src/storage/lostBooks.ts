@@ -8,6 +8,7 @@ import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
+import { asOneChange } from "./addToCollection";
 import type { Imported } from "./openFiles";
 import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
@@ -24,6 +25,8 @@ export type LostBooksDevice = {
     localFiles: () => Map<string, number>;
     /** Adds a book or shelf file to the collection, as a file that the user picked is added. */
     importFile: (uri: string) => Promise<Imported>;
+    /** Runs a task that imports many files, so that they reach the stored collection and the book list as one change. */
+    asOneChange: <T>(task: () => Promise<T>) => Promise<T>;
     /**
      * Whether the books that the app adds from the `Bloom` folder are then deleted from there: in release builds, as
      * the existing Bloom Reader's production builds delete them, and not in its debug, alpha and beta builds.
@@ -71,6 +74,7 @@ export const lostBooksDevice = (
         return files;
     },
     importFile,
+    asOneChange,
     deletesFromBloomFolder: () => !__DEV__ && Constants.expoConfig?.extra?.releaseChannel === "release",
     deleteFile: (uri) => {
         try {
@@ -134,15 +138,18 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         const found = booksAndShelves(filesIn(folderUri));
         const toImport = found.length ? booksToImport(found, d.localFiles()) : [];
         // Oldest first, so the last added is the newest.
-        for (const file of toImport) {
-            const result = await d.importFile(file.uri);
-            if (result.outcome === "added") {
-                // A file whose newer copy the books folder already has is not new, so the list does not announce it
-                // each time that the app looks in a folder that keeps its files.
-                if (!result.keptNewer) newest = result.item;
-                if (deleteAdded) d.deleteFile(file.uri);
-            } else if (result.outcome === "failed") failed.push(result);
-        }
+        const importAll = async () => {
+            for (const file of toImport) {
+                const result = await d.importFile(file.uri);
+                if (result.outcome === "added") {
+                    // A file whose newer copy the books folder already has is not new, so the list does not announce it
+                    // each time that the app looks in a folder that keeps its files.
+                    if (!result.keptNewer) newest = result.item;
+                    if (deleteAdded) d.deleteFile(file.uri);
+                } else if (result.outcome === "failed") failed.push(result);
+            }
+        };
+        if (toImport.length) await d.asOneChange(importAll);
         return { outcome: "searched", newest, failed };
     }
 

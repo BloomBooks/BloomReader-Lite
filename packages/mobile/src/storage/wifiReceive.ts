@@ -10,6 +10,7 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
+import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { wifiDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
@@ -226,7 +227,6 @@ type NativeWifiBookTransfer = {
     sendBookRequest(address: string, message: string): Promise<void>;
     startFileServer(folderUri: string): number;
     stopFileServer(): void;
-    zipEntryText(fileUri: string, entryName: string): Promise<string | null>;
 };
 
 // modules/wifi-book-transfer, which only Android has.
@@ -268,7 +268,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
                 .map((extension) => fileIn(Locations.BooksFolder, title + extension))
                 .find((path) => new File(path).exists),
         versionOf: async (bookPath) =>
-            (await nativeModule().zipEntryText(bookPath, "version.txt")) ?? undefined,
+            (await bloomReaderAndroid?.zipEntryText(bookPath, "version.txt")) ?? undefined,
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());

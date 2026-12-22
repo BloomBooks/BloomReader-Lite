@@ -45,7 +45,7 @@ test.each([
     ["https://book.appassets.androidplatform.net/activities/Unit%201/index.html", true, "load"],
     // Another subdomain is not the app's.
     ["https://other.appassets.androidplatform.net/x", true, "device-browser"],
-    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "library"],
+    ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false, "device-browser"],
     // A link in the book that is open.
     ["https://example.org/more", true, "device-browser"],
     ["http://example.org/more", true, "device-browser"],

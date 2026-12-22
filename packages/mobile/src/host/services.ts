@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createArrivals } from "bloom-reader-shared/books/arrivals";
 import { sendEvent } from "bloom-reader-shared/bridge/server";
+import { frontendCollection } from "../api/bookIds";
+import { subscribeToCollectionChanges } from "../models/BookCollection";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
 import { createWebViewHostTransport } from "../api/webViewHostTransport";
 import { createReaderScreen } from "../reader/readerScreen";
@@ -22,6 +24,11 @@ import { writeToErrorLog } from "../util/ErrorLog";
 
 /** Carries the bridge's messages to and from the book list's page. WebviewHost gives it the WebView. */
 export const transport = createWebViewHostTransport();
+
+// The book list follows every change to the collection, so no code that changes it needs to tell the list.
+subscribeToCollectionChanges((collection) =>
+    sendEvent(transport, "collectionChanged", frontendCollection(collection))
+);
 
 /** The downloads from Bloom Library. */
 export const downloads = createDownloadService({

@@ -30,6 +30,16 @@ interface StoredCollectionWithNewBook extends StoredCollection {
     meta: BookMeta;
 }
 
+/**
+ * Makes the stored collection the current one, so that the book list's first answer has the books that the app knew
+ * when it last ran, before syncCollectionAndFetch has read the books folders.
+ */
+export function loadStoredCollection(): Promise<void> {
+    return changeCollection(async () => {
+        currentCollection = await getBookCollection();
+    });
+}
+
 export function syncCollectionAndFetch(): Promise<StoredCollection> {
     return changeCollection(async () => {
         let collection = await getBookCollection();
@@ -39,8 +49,24 @@ export function syncCollectionAndFetch(): Promise<StoredCollection> {
     });
 }
 
+/**
+ * Whether a change is stored and told to the listeners now, or waits for saveCollection, so that many changes made
+ * together are stored and told once.
+ */
+type SaveWhen = "now" | "later";
+
+/** Stores the changes made with "later", if there are any that no later change has stored, and tells the listeners. */
+export function saveCollection(): Promise<void> {
+    return changeCollection(async () => {
+        if (hasUnsavedChanges) await writeCollection(currentCollection);
+    });
+}
+
 /** Reads a book file into the collection, and gives the collection with the book, once it is stored. */
-export function importBookToCollection(filepath: string): Promise<StoredCollectionWithNewBook> {
+export function importBookToCollection(
+    filepath: string,
+    save: SaveWhen = "now"
+): Promise<StoredCollectionWithNewBook> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         // The caller may spell the path of a file that the collection holds in another way, which would list it twice.
@@ -50,7 +76,7 @@ export function importBookToCollection(filepath: string): Promise<StoredCollecti
             books: [book],
             shelves: [],
         });
-        await writeCollection(collection);
+        await writeCollection(collection, save);
         return { ...collection, newBook: book, meta };
     });
 }
@@ -60,7 +86,7 @@ export function importBookToCollection(filepath: string): Promise<StoredCollecti
  * file of the shelf it replaces is deleted, so that the old copy does not come back when the folder is next read,
  * unless it is read in place on an SD card, as the existing Bloom Reader deletes nothing outside its own folder.
  */
-export function importShelfToCollection(filepath: string): Promise<StoredShelf> {
+export function importShelfToCollection(filepath: string, save: SaveWhen = "now"): Promise<StoredShelf> {
     return changeCollection(async () => {
         const stored = await getBookCollection();
         const shelf = await BookStorage.importShelfFile(
@@ -70,7 +96,8 @@ export function importShelfToCollection(filepath: string): Promise<StoredShelf> 
             .filter((s) => s.id === shelf.id && s.filepath !== shelf.filepath && !isReadInPlace(s.filepath))
             .forEach((old) => safeUnlink(old.filepath));
         await writeCollection(
-            mergeIntoCollection(stored, { books: [], shelves: [shelf] })
+            mergeIntoCollection(stored, { books: [], shelves: [shelf] }),
+            save
         );
         return shelf;
     });
@@ -166,14 +193,20 @@ async function collectionFromFolderFiles(
     );
 }
 
-export async function getBookCollection(): Promise<StoredCollection> {
+async function getBookCollection(): Promise<StoredCollection> {
+    if (hasUnsavedChanges) return currentCollection;
     return {
-        books: (await readList(BOOK_LIST_KEY)) as StoredBook[],
-        shelves: (await readList(SHELF_LIST_KEY)) as StoredShelf[],
+        books: await readList(BOOK_LIST_KEY, currentCollection.books),
+        shelves: await readList(SHELF_LIST_KEY, currentCollection.shelves),
     };
 }
 
-async function writeCollection(collection: StoredCollection): Promise<void> {
+async function writeCollection(collection: StoredCollection, when: SaveWhen = "now"): Promise<void> {
+    if (when === "later") {
+        currentCollection = collection;
+        hasUnsavedChanges = true;
+        return;
+    }
     try {
         await Promise.all([
             writeList(BOOK_LIST_KEY, collection.books),
@@ -184,19 +217,19 @@ async function writeCollection(collection: StoredCollection): Promise<void> {
     }
     // Even when saving failed, the collection in memory is the one to show.
     currentCollection = collection;
+    hasUnsavedChanges = false;
     for (const listener of listeners) listener(collection);
 }
 
 type CollectionListener = (collection: StoredCollection) => void;
 const listeners = new Set<CollectionListener>();
 
-// The collection as last written, empty until the first write.
+// The collection as last changed, empty until loadStoredCollection or the first change.
 let currentCollection: StoredCollection = emptyStoredCollection();
+// Whether the current collection has changes that are neither stored nor told to the listeners (see SaveWhen).
+let hasUnsavedChanges = false;
 
-/**
- * Returns the collection as last written. It is the same object until the collection changes, as
- * useSyncExternalStore requires.
- */
+/** Returns the collection as last changed. */
 export function getCurrentCollection(): StoredCollection {
     return currentCollection;
 }
@@ -214,9 +247,21 @@ export function subscribeToCollectionChanges(
     };
 }
 
-async function readList(key: string): Promise<StoredBookOrShelf[]> {
-    const listJson = await AsyncStorage.getItem(key);
-    return listJson ? JSON.parse(listJson) : [];
+/**
+ * The list stored under a key, empty when there is none. AsyncStorage may fail to read a value back, and a value may be
+ * damaged. Neither may keep the books out of the list, so the list in memory, which is empty as the app starts, then
+ * takes its place, and syncCollectionAndFetch adds what it lacks from the books folders.
+ */
+async function readList<T extends StoredBookOrShelf>(key: string, inMemory: T[]): Promise<T[]> {
+    try {
+        const listJson = await AsyncStorage.getItem(key);
+        const list: unknown = listJson ? JSON.parse(listJson) : [];
+        if (!Array.isArray(list)) throw new Error("It is not a list.");
+        return list;
+    } catch (err) {
+        logError(`Could not read ${key}: ${errorWithStack(err)}`);
+        return inMemory;
+    }
 }
 
 async function writeList(key: string, list: object[]): Promise<void> {

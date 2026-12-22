@@ -19,15 +19,15 @@ export type BookReopenerDevice = {
 /** The book to open again, and the shelves that were open under it, from the top level down, by id. */
 export type BookToReopen = { path: string; shelfIds: string[] };
 
-/** A stored book: JSON, or the bare path that earlier builds stored, with no shelves. */
-function parseStored(stored: string): BookToReopen {
+/** The stored book, or undefined when the value stored is damaged. */
+function parseStored(stored: string): BookToReopen | undefined {
     try {
         const book = JSON.parse(stored) as BookToReopen;
         if (typeof book?.path === "string" && Array.isArray(book.shelfIds)) return book;
-    } catch {
-        // An earlier build's bare path.
+    } catch (e) {
+        console.warn("Could not read the book to open again.", e);
     }
-    return { path: stored, shelfIds: [] };
+    return undefined;
 }
 
 /**
@@ -91,7 +91,7 @@ export function createBookReopener(device: BookReopenerDevice) {
             if (stored === null) return undefined;
             await device.storage.removeItem(OPEN_BOOK_KEY);
             const book = parseStored(stored);
-            return device.activityRecreated() && device.exists(book.path) ? book : undefined;
+            return book && device.activityRecreated() && device.exists(book.path) ? book : undefined;
         },
     };
 }

@@ -16,7 +16,7 @@ vi.mock("../util/bloomReaderAndroid", () => ({
     },
 }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { name: "Bloom Reader", extra: {} } } }));
-vi.mock("expo-modules-core", () => ({ uuid: { v4: () => Math.random().toString(36).slice(2) } }));
+vi.mock("expo", () => ({ uuid: { v4: () => Math.random().toString(36).slice(2) } }));
 vi.mock("react-native", () => ({
     Platform: platform,
     AppState: { currentState: "active", addEventListener },

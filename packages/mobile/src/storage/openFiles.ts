@@ -1,5 +1,5 @@
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import { openedFileKind, repeatedDownloadOf, savedFileName } from "bloom-reader-shared/books/openedFiles";
+import { openedFileKind, repeatedDownloadOf, repeatNumber, savedFileName } from "bloom-reader-shared/books/openedFiles";
 import type { Arrival, FileImport } from "bloom-reader-shared/bridge/contract";
 import { describeError } from "bloom-reader-shared/bridge/envelope";
 import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
@@ -9,7 +9,7 @@ import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { Path } from "../util/Path";
-import { addFile } from "./addToCollection";
+import { addFileInTurn, asOneChange } from "./addToCollection";
 import { bookInstanceIdOf, checkBookFile, checkShelfFile } from "./BookStorage";
 
 /** What the file opener needs from the device. Tests give it a fake. Paths are file:// URLs. */
@@ -44,6 +44,8 @@ export type ImportDevice = {
     moveToBooksFolder: (path: string, name: string) => Promise<string>;
     /** Puts the book or shelf file into the collection, as its name says it is, and gives it as the frontend sees it. */
     add: (path: string) => Promise<BookOrShelf>;
+    /** Runs a task that adds many files, so that they reach the stored collection and the book list as one change. */
+    asOneChange: <T>(task: () => Promise<T>) => Promise<T>;
     /** Deletes a file or folder. */
     remove: (path: string) => void;
 };
@@ -105,7 +107,8 @@ const device: ImportDevice = {
         await new File(path).move(new File(savedPath), { overwrite: true });
         return savedPath;
     },
-    add: async (path) => (await addFile(path)).item,
+    add: async (path) => (await addFileInTurn(path)).item,
+    asOneChange,
     remove: safeUnlink,
 };
 
@@ -131,9 +134,10 @@ function isOutOfSpace(error: unknown): boolean {
  * openedFileKind).
  *
  * A book named as a browser names a repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub`
- * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. One more
- * rule of the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder
- * that is newer than the file sent stays, and the file is not copied.
+ * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. When a
+ * bundle holds several downloads of one book, the last download is the one kept, whatever their order. One more rule of
+ * the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder that is
+ * newer than the file sent stays, and the file is not copied.
  */
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
@@ -175,10 +179,10 @@ export function createFileOpener(d: ImportDevice = device) {
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
-        // Each name that a repeated download of this bundle took, with the name and id that it came with and where it
-        // was saved. A book of the bundle under that name itself, with another id, sends the repeat back to its own
-        // name, so that the bundle, in whatever order it holds them, keeps both.
-        const repeats = new Map<string, { name: string; bookId?: string; path: string }>();
+        // The bundle's books that are in the books folder: the name and id that each came with, and the name and path
+        // that it was saved under.
+        const added: { name: string; bookId?: string; savedAs: string; path: string }[] = [];
+        const downloadName = (name: string) => repeatedDownloadOf(name) ?? name;
         try {
             await d.unpackBundle(bundlePath, folder, async (name) => {
                 count++;
@@ -186,15 +190,25 @@ export function createFileOpener(d: ImportDevice = device) {
                 const saveAs = savedFileName(name);
                 const checked = await readable(name, path, folder, fileName);
                 if (checked) {
-                    const named = await nameToSave(saveAs, checked.bookId, folder);
-                    const repeat = repeats.get(named);
-                    if (named === saveAs && repeat && repeat.bookId !== checked.bookId) {
-                        repeats.delete(named);
-                        await d.add(await d.moveToBooksFolder(repeat.path, repeat.name));
+                    const { bookId } = checked;
+                    // Another download of this book in this bundle. The later download has the higher number.
+                    const other = added.find(
+                        (b) => bookId && b.bookId === bookId && downloadName(b.name) === downloadName(saveAs)
+                    );
+                    if (other && repeatNumber(saveAs) < repeatNumber(other.name)) return d.remove(path);
+                    const savedAs = other?.savedAs ?? (await nameToSave(saveAs, bookId, folder));
+                    // A repeated download that took the name of this book, which is another book, goes back to its own
+                    // name, so that the bundle keeps both in whatever order it holds them.
+                    const displaced = added.find((b) => b !== other && b.savedAs === savedAs && b.name !== savedAs);
+                    if (displaced) {
+                        displaced.path = await d.moveToBooksFolder(displaced.path, displaced.name);
+                        displaced.savedAs = displaced.name;
+                        await d.add(displaced.path);
                     }
-                    const saved = await d.moveToBooksFolder(path, named);
-                    if (named !== saveAs) repeats.set(named, { name: saveAs, bookId: checked.bookId, path: saved });
-                    await d.add(saved);
+                    const saved = { name: saveAs, bookId, savedAs, path: await d.moveToBooksFolder(path, savedAs) };
+                    if (other) Object.assign(other, saved);
+                    else added.push(saved);
+                    await d.add(saved.path);
                     return;
                 }
                 const bad = `${saveAs}-BAD`;
@@ -219,7 +233,6 @@ export function createFileOpener(d: ImportDevice = device) {
             console.warn(`[openFiles] ${fileName} is not a Bloom Reader file.`);
             return { outcome: "failed", fileName, problem: "notBloomFile" };
         }
-        const folder = d.newFolder();
         const sentAt = kind === "bundle" ? 0 : d.modifiedOf(uri);
         // The existing Bloom Reader means to keep a newer copy in the books folder ("We already had this book (or a
         // newer version of it)"), though its comparison is the other way round.
@@ -228,17 +241,19 @@ export function createFileOpener(d: ImportDevice = device) {
             if (kept && sentAt > 0 && kept.modified > sentAt)
                 return { outcome: "added", item: await d.add(kept.path), keptNewer: true };
         };
+        let folder: string | undefined;
         try {
             const copy = savedFileName(fileName);
             const keptCopy = await keepNewer(copy);
             if (keptCopy) return keptCopy;
-            const copyPath = fileIn(folder, copy);
+            const importFolder = (folder = d.newFolder());
+            const copyPath = fileIn(importFolder, copy);
             await d.copy(uri, copyPath);
-            if (kind === "bundle") return await importBundle(copyPath, folder, fileName);
+            if (kind === "bundle") return await d.asOneChange(() => importBundle(copyPath, importFolder, fileName));
             // The bookInstanceId of a book, which its check reads.
-            const bookId = kind === "shelf" ? (await d.checkShelf(copyPath), undefined) : await d.checkBook(copyPath, folder);
+            const bookId = kind === "shelf" ? (await d.checkShelf(copyPath), undefined) : await d.checkBook(copyPath, importFolder);
             // A book may be saved under the name of the book that it repeats.
-            const name = kind === "book" ? await nameToSave(copy, bookId, folder) : copy;
+            const name = kind === "book" ? await nameToSave(copy, bookId, importFolder) : copy;
             const keptOriginal = name !== copy ? await keepNewer(name) : undefined;
             if (keptOriginal) return keptOriginal;
             return { outcome: "added", item: await d.add(await d.moveToBooksFolder(copyPath, name)) };
@@ -248,7 +263,7 @@ export function createFileOpener(d: ImportDevice = device) {
             if (kind === "bundle") problem = isOutOfSpace(e) ? "noSpace" : "unreadableBundle";
             return { outcome: "failed", fileName, problem };
         } finally {
-            d.remove(folder);
+            if (folder !== undefined) d.remove(folder);
         }
     }
 

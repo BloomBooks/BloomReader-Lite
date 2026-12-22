@@ -54,3 +54,8 @@ export function repeatedDownloadOf(name: string): string | undefined {
     const original = `${base}.bloompub`;
     return original === name ? undefined : original;
 }
+
+/** The number that a browser gave a repeated download, such as 1 for `Book (1).bloompub`; 0 for any other name. */
+export function repeatNumber(name: string): number {
+    return Number(/\((\d+)\)\.\w+$/.exec(name)?.[1] ?? 0);
+}

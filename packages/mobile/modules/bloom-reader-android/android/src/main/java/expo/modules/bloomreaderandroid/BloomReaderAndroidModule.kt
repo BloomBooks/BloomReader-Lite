@@ -178,6 +178,15 @@ class BloomReaderAndroidModule : Module() {
       }
     }
 
+    // Reading a book's zip file at a file:// URI without unpacking it (see ZipEntries): the names of its files, a check
+    // that every entry can be read, the text of one entry, and one entry saved as a file.
+    AsyncFunction("zipEntryNames") { fileUri: String -> ZipEntries.names(fileAt(fileUri)) }
+    AsyncFunction("checkZip") { fileUri: String -> ZipEntries.check(fileAt(fileUri)) }
+    AsyncFunction("zipEntryText") { fileUri: String, entryName: String -> ZipEntries.text(fileAt(fileUri), entryName) }
+    AsyncFunction("saveZipEntry") { fileUri: String, entryName: String, toFileUri: String ->
+      ZipEntries.save(fileAt(fileUri), entryName, fileAt(toFileUri))
+    }
+
     // Starts the app again in a new process, as the existing Bloom Reader's NeedNewerWebViewActivity.restartClicked does:
     // an alarm launches the app 100 ms from now, and this process ends at once. Only a new process loads the WebView
     // that the user has just updated.
@@ -220,6 +229,9 @@ class BloomReaderAndroidModule : Module() {
       }
     }
   }
+
+  // The file that a file:// URI names, percent-escapes decoded.
+  private fun fileAt(uri: String) = File(requireNotNull(Uri.parse(uri).path))
 
   private fun locationManager() = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 

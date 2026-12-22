@@ -203,6 +203,14 @@ export const contract = {
             result: z.object({ bookId: z.string().nullable(), shelfIds: z.array(z.string()) }),
         },
         /**
+         * Opens Bloom Library over the book list, for "Get more books". The backend chooses its address, since which
+         * site a build uses is the backend's to know.
+         */
+        openLibrary: {
+            params: z.void(),
+            result: z.void(),
+        },
+        /**
          * Closes Bloom Library, which covers the book list. Bloom Library asks for this with its `go_home` message,
          * which the native host's script turns into this request.
          */

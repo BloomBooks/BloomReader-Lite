@@ -132,6 +132,17 @@ describe("sharing", () => {
         expect(stored.has(BUNDLE)).toBe(false);
     });
 
+    test("deletes the bundle and shares nothing when the user cancels as its last bytes are written", async () => {
+        const { d, stored, shared } = fakeDevice({ "file:///books/A.bloompub": "a" });
+        const sharing = createSharing(d);
+        const create = d.createFile;
+        // The file closes only after its last write.
+        d.createFile = (path) => ({ ...create(path), close: () => sharing.cancelBundle() });
+        await expect(sharing.shareBundle(["file:///books/A.bloompub"], "t")).resolves.toEqual({ cancelled: true });
+        expect(shared).toEqual([]);
+        expect(stored.has(BUNDLE)).toBe(false);
+    });
+
     test("deletes the bundle, shares nothing and rejects when a file cannot be read", async () => {
         const { d, stored, shared } = fakeDevice({ "file:///books/A.bloompub": "a" });
         d.open = () => {

@@ -18,11 +18,11 @@ import {
     readerScreen,
     wifiReceiver,
 } from "../host/services";
-import * as Linking from "expo-linking";
+import { openInDeviceBrowser } from "../host/openInDeviceBrowser";
 import * as MailComposer from "expo-mail-composer";
 import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
 import * as BookStorage from "../storage/BookStorage";
-import { safeOpenBookForReading } from "../storage/BookStorage";
+import { createBookOpener } from "../storage/openBook";
 import { sdCardBooks } from "../storage/sdCard";
 import { sharing } from "../storage/sharing";
 import { Platform } from "react-native";
@@ -31,13 +31,14 @@ import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
-import { findHtmFile } from "../util/FileUtil";
 import { WebviewUtil } from "../util/WebviewUtil";
 import { pages } from "../util/appOriginModule";
 import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
 
 /** The requests that WebviewHost answers itself, because they change what it shows. */
-type HostHandlers = Pick<Handlers, "showBookList" | "setHandlesBack" | "setDownloadStripShown">;
+type HostHandlers = Pick<Handlers, "showBookList" | "openLibrary" | "setHandlesBack" | "setDownloadStripShown">;
+
+const unpackToRead = createBookOpener();
 
 /** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
 function endReading() {
@@ -119,18 +120,12 @@ export function bridgeHandlers(
         getStatsId: async () => ({ statsId: (await statsId.get()) ?? null }),
         setStatsId: (id) => statsId.set(id),
         checkLocationAnalytics: () => checkLocationAnalytics(),
-        // As in the existing Bloom Reader, a link that no app can open does nothing.
-        openExternally: async ({ url }) => {
-            try {
-                await Linking.openURL(url);
-            } catch (e) {
-                console.warn(`Could not open ${url}.`, e);
-            }
-        },
+        openExternally: ({ url }) => openInDeviceBrowser(url),
         getThumbnail: async ({ bookId }) => {
-            const thumbPath = findBook(bookId)?.thumbPath;
-            if (!thumbPath) throw new Error("The book has no thumbnail.");
-            return { url: pages.thumbnailUrl(thumbPath) ?? (await BookStorage.thumbnailUrl(thumbPath)) };
+            const book = findBook(bookId);
+            if (!book?.thumbPath) throw new Error("The book has no thumbnail.");
+            const url = pages.thumbnailUrl(book.thumbPath, book.modifiedAt);
+            return { url: url ?? (await BookStorage.thumbnailUrl(book.thumbPath)) };
         },
         // The collection's listeners send the frontend the collection without the book.
         deleteBook: async ({ bookId }) => {
@@ -170,13 +165,12 @@ export function bridgeHandlers(
         emailErrorLog: () => emailErrorLog(MailComposer.composeAsync, errorLogFile()),
         openBook: async ({ bookId, shelfIds }) => {
             const bookPath = bookPathFor(bookId);
-            const unzippedBookFolder = await safeOpenBookForReading(bookPath);
-            const htmFilename = findHtmFile(unzippedBookFolder);
+            const { folder, htmlFile } = await unpackToRead(bookPath);
             readingReport.bookOpened();
             readerScreen.bookOpened();
             reader.open = true;
             bookReopener.opened({ path: bookPath, shelfIds }).catch((e) => console.warn("Could not keep the open book's path.", e));
-            return { url: pages.openBookFileUrl(unzippedBookFolder, htmFilename) };
+            return { url: pages.openBookFileUrl(folder, htmlFile) };
         },
     };
 }

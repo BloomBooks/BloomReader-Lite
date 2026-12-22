@@ -12,8 +12,12 @@ export type AppPages = {
     webRoot: string;
     /** The URL of a file of the open book, which is unpacked in `openBookFolder`. */
     openBookFileUrl(openBookFolder: string, fileName: string): string;
-    /** The URL of a stored thumbnail, or undefined where it must go to the page as a data: URL. */
-    thumbnailUrl(thumbPath: string): string | undefined;
+    /**
+     * The URL of a stored thumbnail, or undefined where it must go to the page as a data: URL. A book keeps its
+     * thumbnail's file name when a new version of the book replaces it, so the URL also holds when the book changed, or
+     * the page would show the old thumbnail that it has in its cache.
+     */
+    thumbnailUrl(thumbPath: string, bookModifiedAt: number): string | undefined;
 };
 
 /**
@@ -39,9 +43,10 @@ export function appPages(origin: string | undefined, webRootFolder: string): App
         servedByOrigin: true,
         webRoot: `${origin}/www`,
         openBookFileUrl: (_folder, fileName) => `${ANDROID_BOOK_ORIGIN}/${encodeURIComponent(fileName)}`,
-        thumbnailUrl: (thumbPath) => {
+        thumbnailUrl: (thumbPath, bookModifiedAt) => {
             // A file:// URL holds the name percent-encoded, which must not be encoded twice.
-            return `${origin}/thumbs/${encodeURIComponent(decodeIfEncoded(nameFromPath(thumbPath)))}`;
+            const name = encodeURIComponent(decodeIfEncoded(nameFromPath(thumbPath)));
+            return `${origin}/thumbs/${name}?v=${bookModifiedAt}`;
         },
     };
 }
