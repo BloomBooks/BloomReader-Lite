@@ -46,16 +46,19 @@ export function createBookReopener(device: BookReopenerDevice) {
     // The path of the book that the page reopened after the system ended the page before it, while it is open. iOS
     // does not say whether a page crashed, so a book whose page ends again is not reopened again, lest it end every page.
     let reopenedPath: string | undefined;
+    // Whether the book of the run before is no longer wanted: the page has asked for it, or a book has opened or closed.
     let startTaken = false;
     return {
         /** Keeps the book that has just opened, and the shelves open under it. */
         opened(book: BookToReopen): Promise<void> {
+            startTaken = true;
             current = book;
             if (book.path !== reopenedPath) reopenedPath = undefined;
             return device.storage.setItem(OPEN_BOOK_KEY, JSON.stringify(book));
         },
         /** Forgets the book that has just closed. */
         closed(): Promise<void> {
+            startTaken = true;
             current = undefined;
             reopenedPath = undefined;
             return device.storage.removeItem(OPEN_BOOK_KEY);
@@ -73,7 +76,8 @@ export function createBookReopener(device: BookReopenerDevice) {
         },
         /**
          * The book to open again: once after each end of the page process, the book that was open then; and once per
-         * run of the app, the book that was open when the process ended, if Android recreated the activity. Undefined
+         * run of the app, before any other book opens or closes, the book that was open when the process ended, if
+         * Android recreated the activity. Undefined
          * otherwise, and when the book file is gone. Forgets the book either way.
          */
         async take(): Promise<BookToReopen | undefined> {

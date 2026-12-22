@@ -649,6 +649,16 @@ describe("as the list appears, the book that the backend gives to reopen", () =>
         expect(src.searchParams.has("start-page")).toBe(false);
     });
 
+    test("does not open when the user has tapped a book before the backend gave it", async () => {
+        let give!: (book: { bookId: string; shelfIds: string[] }) => void;
+        takeBookToReopen.mockReturnValue(new Promise((resolve) => (give = resolve)));
+        openBook.mockResolvedValue({ url: "file:///cache/open/moon/Moon.htm" });
+        await showBookListAfresh();
+        await act(async () => (row("book-1") as HTMLElement).click());
+        await act(async () => give({ bookId: "book-2", shelfIds: [] }));
+        expect(openBook).toHaveBeenCalledExactlyOnceWith({ bookId: "book-1", shelfIds: [] });
+    });
+
     test("when there is none, leaves the list showing", async () => {
         await showBookListAfresh();
         expect(takeBookToReopen).toHaveBeenCalled();

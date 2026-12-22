@@ -68,6 +68,9 @@ export const reader = { open: false };
 /** Whether Android made the app's activity again from the state that it saved, rather than starting it afresh. */
 export const activityRecreated = () => bloomReaderAndroid?.activityRecreated() ?? false;
 
+/** The files that other apps have sent since the last call, on Android (see sentFiles.ts). */
+export const takeSentUrls = () => bloomReaderAndroid?.takeSentUrls();
+
 /** Brings back the book that was open when Android ended the app's process, or the WebView's page process. */
 export const bookReopener = createBookReopener({
     storage: AsyncStorage,

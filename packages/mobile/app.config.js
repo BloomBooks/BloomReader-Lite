@@ -68,7 +68,7 @@ export default {
         "./plugins/withShortObjectPaths",
         // Adds the AppDelegate method with which iOS hands the app a download that ended while it was not running.
         "react-native-blob-util",
-        "./plugins/withActivityRecreated",
+        "./plugins/withActivityStart",
         "./plugins/withLegacyStorage",
         // Dark navigation buttons, because the app is white behind them.
         ["expo-navigation-bar", { style: "dark" }],

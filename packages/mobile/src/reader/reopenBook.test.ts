@@ -47,6 +47,25 @@ test("a book that was closed before the process ended is not opened again", asyn
     expect(await createBookReopener(device).take()).toBeUndefined();
 });
 
+test("a book that the user opens before the page asks takes the place of the one that was open, and is kept", async () => {
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    const device = fakeDevice(true, before.stored);
+    const reopener = createBookReopener(device);
+    await reopener.opened({ path: "/books/Sun.bloompub", shelfIds: [] });
+    expect(await reopener.take()).toBeUndefined();
+    expect(device.stored.get(OPEN_BOOK_KEY)).toContain("Sun");
+});
+
+test("a book that closes before the page asks, as when another app sends a file, is not opened again", async () => {
+    const before = fakeDevice(false);
+    await createBookReopener(before).opened(MOON);
+    const reopener = createBookReopener(fakeDevice(true, before.stored));
+    const closed = reopener.closed();
+    expect(await reopener.take()).toBeUndefined();
+    await closed;
+});
+
 test("a second take in the same run opens nothing, though a book has opened since", async () => {
     const reopener = createBookReopener(fakeDevice(true));
     expect(await reopener.take()).toBeUndefined();

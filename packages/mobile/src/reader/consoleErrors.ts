@@ -8,7 +8,7 @@ export type ConsoleError = { message: string; line: number; source: string };
  * @vitejs/plugin-legacy writes one into index.html, and one, with the file's name first, into the modern build itself.
  * Their error is the test's answer: the page then runs its legacy build.
  */
-export const MODERN_BROWSER_TEST = /^data:text\/javascript,.*if\(!import\.meta\.resolve\)/;
+const MODERN_BROWSER_TEST = /^data:text\/javascript,.*if\(!import\.meta\.resolve\)/;
 
 /**
  * Handles each console error that a frame of the app's WebView logs (modules/app-origin reports them from every frame),

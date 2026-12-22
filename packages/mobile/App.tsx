@@ -1,9 +1,10 @@
+import { Color } from "bloom-reader-shared/constants/Color";
 import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as React from "react";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Platform, StyleSheet, useWindowDimensions } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { type Edge, SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { requestLocationAccess, startAnalytics } from "./src/analytics/appAnalytics";
 import { WebviewHost } from "./src/WebviewHost";
@@ -22,7 +23,13 @@ SplashScreen.preventAutoHideAsync();
 // Once for each start of the app, as the existing Bloom Reader sets its analytics up when its process starts.
 startAnalytics();
 
+const ANDROID = Platform.OS === "android";
+const TOP: Edge[] = ["top"];
 const ALL_BUT_TOP: Edge[] = ["right", "bottom", "left"];
+const NO_EDGES: Edge[] = [];
+// While the status bar is hidden, Android 11 (API 30) and later give a top inset only for a camera cutout. Earlier
+// versions still give the status bar's height.
+const HIDDEN_STATUS_BAR_HAS_INSET = ANDROID && Number(Platform.Version) < 30;
 
 export default function App() {
     const reading = useSyncExternalStore(readerScreen.subscribe, readerScreen.isReading);
@@ -37,10 +44,15 @@ export default function App() {
     const styles = StyleSheet.create({
         container: {
             flex: 1,
-            backgroundColor: "white", // Without this, it is black behind the status bar's dark icons when the device is in dark mode
+            // White, because the icons of iOS's status bar and Android's navigation bar are dark even when the device is
+            // in dark mode. While a book is open on Android, black beside a camera cutout, as in the existing Bloom Reader.
+            backgroundColor: ANDROID && reading ? "black" : "white",
             height: windowSize.height, // Setting the width/height seems to be necessary for WebView to show up
             width: windowSize.width,
         },
+        // Behind Android's status bar, the existing Bloom Reader's colorPrimaryDark.
+        statusBar: { backgroundColor: reading ? "black" : Color.primaryDark },
+        content: { flex: 1 },
     });
 
     // An effect, because startupTasks prepares storage outside React before the app can show anything,
@@ -97,15 +109,22 @@ export default function App() {
         <SafeAreaProvider>
             <SafeAreaView
                 style={styles.container}
-                // On Android the status bar is hidden while a book is open, and the book gets its area, with any camera
-                // cutout in it.
-                edges={Platform.OS === "android" && reading ? ALL_BUT_TOP : undefined}
+                edges={ANDROID ? ALL_BUT_TOP : undefined}
                 onLayout={onLayoutRootView}
             >
-                {startupFailed ? <StartupFailed /> : <WebviewHost />}
-                {/* The test is for Android's System WebView, which iOS does not have. */}
-                {Platform.OS === "android" && <WebViewVersionCheck />}
-                <StatusBar style="auto" />
+                {/* The status bar is hidden while a book is open, and the book gets its area. */}
+                {ANDROID && (
+                    <SafeAreaView
+                        style={styles.statusBar}
+                        edges={HIDDEN_STATUS_BAR_HAS_INSET && reading ? NO_EDGES : TOP}
+                    />
+                )}
+                <View style={styles.content}>
+                    {startupFailed ? <StartupFailed /> : <WebviewHost />}
+                    {/* The test is for Android's System WebView, which iOS does not have. */}
+                    {ANDROID && <WebViewVersionCheck />}
+                </View>
+                <StatusBar style={ANDROID ? "light" : "auto"} />
             </SafeAreaView>
         </SafeAreaProvider>
     );

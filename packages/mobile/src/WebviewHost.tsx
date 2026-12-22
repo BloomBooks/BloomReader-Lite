@@ -23,12 +23,14 @@ import { Locations } from "./constants/Locations";
 import {
     activityRecreated,
     arrivals,
+    bookReopener,
     consoleErrors,
     downloads,
     fileOpener,
     lostBooks,
     reader,
     readerScreen,
+    takeSentUrls,
     transport,
     wifiReceiver,
 } from "./host/services";
@@ -195,15 +197,19 @@ export const WebviewHost: FunctionComponent = () => {
             importFile: fileOpener.importFile,
             fileSent: arrivals.fileSent,
             activityRecreated,
+            takeSentUrls,
             storage: AsyncStorage,
             showBookList: () => {
                 showBookList();
+                // The page may not have loaded yet, or not have asked yet for a book to open again.
+                bookReopener.closed().catch((e) => console.warn("Could not forget the open book.", e));
                 sendEvent(transport, "closeBook", {});
             },
         });
         Linking.getInitialURL()
             .then(sentFiles.appStarted)
             .catch((e) => console.warn("Could not read the file that started the app.", e));
+        sentFiles.received();
         const subscription = Linking.addEventListener("url", ({ url }) => sentFiles.received(url));
         return () => subscription.remove();
     });

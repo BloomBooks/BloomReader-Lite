@@ -23,6 +23,8 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     inFirebaseTestLab(): boolean;
     /** Whether Android recreated the app's activity from its saved state, rather than starting it afresh. */
     activityRecreated(): boolean;
+    /** The URLs that other apps have opened the app with since the last call, apart from the one that first started it. */
+    takeSentUrls(): string[];
     /**
      * Where the books on a removable SD card are: the file:// URL of the folder "Books" in the app's own folder there,
      * or else the card's volume id when it has a folder "BloomExternal" at its root (see storage/sdCard.ts).

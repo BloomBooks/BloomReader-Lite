@@ -1,4 +1,6 @@
 import { parse } from "acorn";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 import { describe, expect, test } from "vite-plus/test";
 import { createWebViewPageTransport, webViewDeliveryScript } from "bloom-reader-shared/bridge/webView";
@@ -40,6 +42,7 @@ function fakePageWithoutBridge(
         },
         postMessage: ownPostMessage,
         bloomReaderPostToNative: undefined as ((message: string) => void) | undefined,
+        __vite_is_modern_browser: undefined as boolean | undefined,
         ParentProxy: undefined as
             | { postMessage: (data: string) => void }
             | undefined,
@@ -47,12 +50,13 @@ function fakePageWithoutBridge(
     const ownConsole = { log: () => {} };
     // The page's script elements that load its modern build, which the scripts look for by this selector.
     const document = {
+        readyState: "loading",
         querySelectorAll: (selector: string) =>
             selector === 'script[type="module"][src]' ? [{ src: MODERN_BUILD }] : [],
     };
     const context = vm.createContext({ window, document, console: ownConsole });
     const runBridgeScript = () => vm.runInContext(script, context);
-    return { window, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
+    return { window, document, context, received, ownPostMessage, ownConsole, listeners, runBridgeScript };
 }
 
 /** A page's window, as far as the injected scripts use it, in the WebView that the script goes into. */
@@ -97,31 +101,50 @@ describe("the script injected before a page loads", () => {
         });
     });
 
-    describe("on a WebView too old for the page's modern build", () => {
-        const errorEvent = (page: ReturnType<typeof fakePage>, script: string, filename: string) => {
-            // Made in the page's own realm, as the page's errors are.
-            const error = vm.runInContext(script, page.context);
-            page.listeners.get("error")!({ error, message: String(error), filename });
-            return page.received;
+    describe("an error in the page's modern build", () => {
+        const MODERN_TEST =
+            'data:text/javascript,"index-Q66j7-3P.js";if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';
+        const fail = (page: ReturnType<typeof fakePage>, filename: string) =>
+            page.listeners.get("error")!({ error: null, message: "Unexpected token ?", filename });
+        /** The page's load event, by which @vitejs/plugin-legacy has set its variable if the modern build can run. */
+        const load = (page: ReturnType<typeof fakePage>, canRunModernBuild: boolean) => {
+            if (canRunModernBuild) page.window.__vite_is_modern_browser = true;
+            page.document.readyState = "complete";
+            page.listeners.get("load")?.({});
         };
-        const parseError = (name: string) => `var e = new ${name}("Unexpected token ?"); e.stack = "${name}: Unexpected token ?"; e`;
-        const thrown = 'var e = new SyntaxError("bad JSON"); e.stack = "SyntaxError: bad JSON\\n    at JSON.parse (<anonymous>)"; e';
 
-        test.each(["", '"index-Q66j7-3P.js";'])("the error of a test for a modern browser (%s) does not reach native", (name) => {
-            const script = `data:text/javascript,${name}if(!import.meta.resolve)throw Error("import.meta.resolve not supported")`;
-            expect(errorEvent(fakePage("file:"), parseError("Error"), script)).toEqual([]);
+        test.each([MODERN_TEST, MODERN_BUILD])("does not reach native from a WebView too old for that build (%s)", (file) => {
+            const page = fakePage("file:");
+            fail(page, file);
+            load(page, false);
+            expect(page.received).toEqual([]);
         });
 
-        test("the error of parsing the modern build does not reach native", () => {
-            expect(errorEvent(fakePage("file:"), parseError("SyntaxError"), MODERN_BUILD)).toEqual([]);
+        test("reaches native from a WebView that can run that build", () => {
+            const page = fakePage("file:");
+            fail(page, MODERN_BUILD);
+            load(page, true);
+            expect(page.received).toHaveLength(1);
         });
 
-        test.each([
-            ["an error of parsing another file", parseError("SyntaxError"), "https://appassets.androidplatform.net/www/index-legacy.js"],
-            ["a SyntaxError that the modern build throws as it runs", thrown, MODERN_BUILD],
-            ["any other error of the modern build", parseError("TypeError"), MODERN_BUILD],
-        ])("%s still reaches native", (_name, script, filename) => {
-            expect(errorEvent(fakePage("file:"), script, filename)).toHaveLength(1);
+        test("reaches native at once after the page has loaded", () => {
+            const page = fakePage("file:");
+            load(page, true);
+            fail(page, MODERN_BUILD);
+            expect(page.received).toHaveLength(1);
+        });
+
+        test("is told from an error in the legacy build, which reaches native from an old WebView", () => {
+            const page = fakePage("file:");
+            fail(page, "https://appassets.androidplatform.net/www/index-legacy.js");
+            expect(page.received).toHaveLength(1);
+        });
+
+        test("is recognized by what @vitejs/plugin-legacy writes into the page", () => {
+            const plugin = readFileSync(createRequire(import.meta.url).resolve("@vitejs/plugin-legacy"), "utf8");
+            expect(plugin).toContain('"__vite_is_modern_browser"');
+            expect(plugin).toContain("`data:text/javascript,");
+            expect(plugin).toContain("if(!import.meta.resolve)");
         });
     });
 

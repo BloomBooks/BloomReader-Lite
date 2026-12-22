@@ -112,6 +112,9 @@ class BloomReaderAndroidModule : Module() {
     // background and the user came back to the app, rather than starting it afresh.
     Function("activityRecreated") { ActivityStart.recreated }
 
+    // The URLs that other apps have opened the app with since the last call, apart from the one that first started it.
+    Function("takeSentUrls") { ActivityStart.takeSentUrls() }
+
     // Whether the app runs in Firebase Test Lab, as Google Play's pre-launch report runs it. Test Lab says so in the
     // system setting "firebase.test.lab", which the existing Bloom Reader reads the same way
     // (BloomReaderApplication.IsRunningInFirebaseTestLab). No other module reads Android's system settings.

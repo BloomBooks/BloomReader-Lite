@@ -1,5 +1,5 @@
 import { BookFeatures } from "../models/BookOrShelf";
-import { decodeIfEncoded, nameFromPath } from "../util/FileUtil";
+import { decodedFileName } from "../util/FileUtil";
 import type { StoredBook } from "./storedCollection";
 
 /** What the collection takes from a book's meta.json. */
@@ -89,10 +89,7 @@ export function hasAudioSentences(html: string): boolean {
 export function bookTitle(title: string | undefined, filepath: string): string {
     return (
         title ||
-        decodeIfEncoded(nameFromPath(filepath)).replace(
-            /\.(bloompub|bloomd)$/i,
-            ""
-        )
+        decodedFileName(filepath).replace(/\.(bloompub|bloomd)$/i, "")
     );
 }
 

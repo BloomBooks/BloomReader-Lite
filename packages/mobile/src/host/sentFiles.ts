@@ -23,6 +23,11 @@ export type SentFilesDevice = {
      * that first started it.
      */
     activityRecreated: () => boolean;
+    /**
+     * The URLs that have opened the app since the last call, apart from the one that first started it. Undefined on a
+     * platform that gives each of them only in its event.
+     */
+    takeSentUrls: () => string[] | undefined;
     /** Where START_FILE_DONE_KEY is kept, so that it outlives the app's process. */
     storage: RemovableKeyValueStorage;
     /** Brings the book list to the front: closes Bloom Library and the book that is open. */
@@ -39,6 +44,12 @@ export function createSentFiles(d: SentFilesDevice) {
             .importFile(url)
             .then(d.fileSent)
             .catch((e) => console.warn("Could not add a file that another app sent.", e));
+    // As in the existing Bloom Reader, the book list comes to the front.
+    const receive = async (url: string): Promise<void> => {
+        if (!isSentFile(url)) return;
+        d.showBookList();
+        await add(url);
+    };
     return {
         /**
          * The URL that started the app, if any. As the existing Bloom Reader (alreadyOpenedFileFromIntent), it does not
@@ -55,11 +66,13 @@ export function createSentFiles(d: SentFilesDevice) {
             await add(url);
             await d.storage.setItem(START_FILE_DONE_KEY, url).catch(failed);
         },
-        /** A URL that opened the app while it ran. As in the existing Bloom Reader, the book list comes to the front. */
-        received: async (url: string): Promise<void> => {
-            if (!isSentFile(url)) return;
-            d.showBookList();
-            await add(url);
+        /**
+         * Adds the files that have opened the app since it first started. Call it for each event of such a URL, with the
+         * URL, and once as the app starts: when Android ended the app in the background and another app then sends a
+         * file, the file comes before anything listens for the event.
+         */
+        received: async (url?: string): Promise<void> => {
+            await Promise.all((d.takeSentUrls() ?? (url ? [url] : [])).map(receive));
         },
     };
 }
