@@ -130,10 +130,10 @@ function isOutOfSpace(error: unknown): boolean {
  * of a bundle is checked and added before the next is unpacked. The name of the file chooses what to do with it (see
  * openedFileKind).
  *
- * Two more rules of the existing Bloom Reader apply to a single book or shelf, not to a bundle's. A copy in the books
- * folder that is newer than the file sent stays, and the file is not copied. And a book named as a browser names a
- * repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub` when both have the same
- * `bookInstanceId` (see repeatedDownloadOf).
+ * A book named as a browser names a repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub`
+ * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. One more
+ * rule of the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder
+ * that is newer than the file sent stays, and the file is not copied.
  */
 export function createFileOpener(d: ImportDevice = device) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
@@ -145,16 +145,21 @@ export function createFileOpener(d: ImportDevice = device) {
         return id === (await d.bookIdOf(kept.path, folder)) ? original : name;
     }
 
-    // Whether the bundle's book or shelf `name`, unpacked at `path`, can be read. A check that runs out of space says
-    // nothing about the item, so it throws, and the item and the ones after it are left out, not renamed.
-    async function readable(name: string, path: string, folder: string, fileName: string): Promise<boolean> {
+    // The name under which the bundle's book or shelf `name`, unpacked at `path`, is saved, or undefined when it cannot
+    // be read. A check that runs out of space says nothing about the item, so it throws, and the item and the ones after
+    // it are left out, not renamed.
+    async function readableAs(name: string, path: string, folder: string, fileName: string): Promise<string | undefined> {
+        const saveAs = savedFileName(name);
         try {
-            await (openedFileKind(name) === "shelf" ? d.checkShelf(path) : d.checkBook(path, folder));
-            return true;
+            if (openedFileKind(name) === "shelf") {
+                await d.checkShelf(path);
+                return saveAs;
+            }
+            return await nameToSave(saveAs, await d.checkBook(path, folder), folder);
         } catch (e) {
             if (isOutOfSpace(e)) throw e;
             logError(`[openFiles] ${name} in ${fileName} cannot be read: ${errorWithStack(e)}`);
-            return false;
+            return undefined;
         }
     }
 
@@ -169,13 +174,14 @@ export function createFileOpener(d: ImportDevice = device) {
             await d.unpackBundle(bundlePath, folder, async (name) => {
                 count++;
                 const path = fileIn(folder, name);
-                const saveAs = savedFileName(name);
-                if (await readable(name, path, folder, fileName)) {
+                const saveAs = await readableAs(name, path, folder, fileName);
+                if (saveAs) {
                     await d.add(await d.moveToBooksFolder(path, saveAs));
                     return;
                 }
-                await d.moveToBooksFolder(path, `${saveAs}-BAD`);
-                renamed.push(`${saveAs}-BAD`);
+                const bad = `${savedFileName(name)}-BAD`;
+                await d.moveToBooksFolder(path, bad);
+                renamed.push(bad);
             });
             if (count === 0) failure = new Error("The bundle holds no books or shelves.");
         } catch (e) {

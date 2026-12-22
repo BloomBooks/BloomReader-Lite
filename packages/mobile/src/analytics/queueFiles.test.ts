@@ -1,0 +1,65 @@
+import { beforeEach, expect, test, vi } from "vite-plus/test";
+
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
+vi.mock("expo-file-system", () => ({ File: class {}, Paths: { document: { uri: "file:///documents" } } }));
+vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {} }));
+
+const { createQueueFiles } = await import("./queueFiles");
+const { createEventQueue } = await import("./eventQueue");
+
+let files: Map<string, string>;
+let earlier: Map<string, string>;
+let device: import("./queueFiles").QueueFilesDevice;
+
+beforeEach(() => {
+    files = new Map();
+    earlier = new Map();
+    device = {
+        read: async (name) => files.get(name) ?? null,
+        write: async (name, text) => {
+            files.set(name, text);
+        },
+        earlier: {
+            getItem: async (key) => earlier.get(key) ?? null,
+            setItem: async (key, value) => {
+                earlier.set(key, value);
+            },
+            removeItem: vi.fn(async (key: string) => {
+                earlier.delete(key);
+            }),
+        },
+    };
+});
+
+const event = (n: number) => ({
+    messageId: `m${n}`,
+    event: "Pages Read",
+    // About the size of a Pages Read with its location, as queued.
+    properties: { padding: "x".repeat(2000) },
+    timestamp: "2026-12-19T00:00:00.000Z",
+    build: { version: "0.1.0", build: "1" },
+});
+
+test("a full queue of 1000 events, too big for one AsyncStorage value, is kept whole in its file and read back by the next run", async () => {
+    const storage = createQueueFiles(device);
+    const queue = createEventQueue({ storage, storageKey: "queue", send: async () => {} });
+    for (let n = 0; n < 1001; n++) await queue.add(event(n));
+    expect(files.get("queue")!.length).toBeGreaterThan(2 * 1024 * 1024);
+    expect(earlier.size).toBe(0);
+
+    const nextRun = createEventQueue({ storage: createQueueFiles(device), storageKey: "queue", send: async () => {} });
+    expect(await nextRun.size()).toBe(1000);
+});
+
+test("a queue that an earlier build kept in AsyncStorage is read, and moves to its file when it is next saved", async () => {
+    earlier.set("queue", JSON.stringify([event(1)]));
+    const storage = createQueueFiles(device);
+    const queue = createEventQueue({ storage, storageKey: "queue", send: async () => {} });
+    expect(await queue.size()).toBe(1);
+    await queue.add(event(2));
+    await queue.add(event(3));
+    expect(JSON.parse(files.get("queue")!).map((e: { messageId: string }) => e.messageId)).toEqual(["m1", "m2", "m3"]);
+    expect(earlier.has("queue")).toBe(false);
+    // AsyncStorage is cleared once in a run, not at every save.
+    expect(device.earlier.removeItem).toHaveBeenCalledOnce();
+});

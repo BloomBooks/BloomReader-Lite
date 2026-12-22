@@ -89,5 +89,5 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 
 ### Open decision
 
-- Whether to ship updates over the air with `expo-updates`. It is configured, and [TODO.md](TODO.md) links it to asset errors on Android.
+- Whether to ship updates over the air with `expo-updates`. It is configured, but builds do not check for an update as they start (`checkAutomatically: "NEVER"`), and [TODO.md](TODO.md) links it to asset errors on Android. The runtime version policy is part of this decision.
 - On iOS: whether "Share Bloom Reader app" becomes a link to the App Store, and whether "Receive books via USB" and "Find lost books" exist there at all. The backend says which drawer items it has (`getAppVersion`), so the drawer leaves out what is decided against.

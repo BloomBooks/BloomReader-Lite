@@ -35,6 +35,15 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
     },
 }));
 vi.mock("../util/appVersion", () => ({ appVersion: () => "0.2.0" }));
+// The queue kept with the other stored values, in place of its file (see queueFiles.test.ts).
+vi.mock("./queueFiles", () => ({
+    createQueueFiles: () => ({
+        getItem: async (key: string) => stored.get(key) ?? null,
+        setItem: async (key: string, value: string) => {
+            stored.set(key, value);
+        },
+    }),
+}));
 // The Stats ID kept with the other stored values, without a Bloom folder.
 vi.mock("./statsIdDevice", async () => {
     const { identify } = await import("./analytics");
