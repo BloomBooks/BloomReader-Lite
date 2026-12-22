@@ -1,4 +1,5 @@
-import { DownloadProgress, DownloadTask, File } from "expo-file-system";
+import { nameFromPath } from "@shared/util/FileUtil";
+import { File } from "expo-file-system";
 import { background, config } from "react-native-blob-util";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, listEntryNames, safeUnlink } from "../util/FileUtil";
@@ -71,7 +72,7 @@ const device: BackgroundDownloadDevice = {
     move: (from, to) => new File(from).move(new File(to), { overwrite: true }),
 };
 
-/** What a download needs to know of the book, which a later start of the app finds in the download's note. */
+/** What a download needs to know of the book. Of these, only `sourcePage` goes in the download's note: a later start gets the URL from the system, and the book's path from the URL. */
 export type DownloadRequest = {
     url: string;
     /** Where the book goes once it has arrived and passed its check. */
@@ -80,11 +81,12 @@ export type DownloadRequest = {
     sourcePage?: string;
 };
 
-/** The callbacks of one download, as expo-file-system's download task has them. */
+/** The callbacks of one download. */
 export type DownloadCallbacks = {
-    onProgress: (progress: DownloadProgress) => void;
+    /** `total` is not positive until the server says how long the file is. */
+    onProgress: (written: number, total: number) => void;
     /** Gives the download's Cancel. */
-    onTaskCreated: (task: Pick<DownloadTask, "cancel">) => void;
+    onTaskCreated: (task: { cancel: () => void }) => void;
     /** Throws unless the downloaded file, at the path that it is given, can be read. */
     check: (downloadedPath: string) => Promise<void>;
 };
@@ -103,19 +105,19 @@ export type FoundDownload = {
  * download goes on while the app is in the background or not running, and one that ended while the app was not running
  * is found by `resume` at its next start.
  *
- * Each download has an id, a folder `bl-downloads/<id>/` that receives the file under the book's own name (the
- * DownloadManager's notification shows that name), and a note `bl-downloads/<id>.json` with the Bloom Library page that
- * asked for it, which a later start of the app has no other way to know.
+ * Each download has an id and a folder `bl-downloads/<id>/`, which receives the file under the book's own name (the
+ * DownloadManager's notification shows that name) and holds a note, `note.json`, with the Bloom Library page that asked
+ * for it, which a later start of the app has no other way to know.
  */
 export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     let downloadCount = 0;
     /** The ids of the downloads that this run of the app follows, so that `resume` does not follow one twice. */
     const following = new Set<string>();
 
-    const notePath = (id: string) => Path.join(Locations.DownloadsFolder, `${id}.json`);
     const folderPath = (id: string) => Path.join(Locations.DownloadsFolder, id);
-    const stagingPath = (id: string, bookPath: string) =>
-        Path.join(folderPath(id), bookPath.substring(bookPath.lastIndexOf("/") + 1));
+    const notePath = (id: string) => Path.join(folderPath(id), "note.json");
+    // The name stays encoded, as it is in `bookPath`.
+    const stagingPath = (id: string, bookPath: string) => Path.join(folderPath(id), nameFromPath(bookPath));
 
     /**
      * Follows a download to its end. The book takes the place of the file at `bookPath` only once the whole book has
@@ -131,7 +133,7 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
     ): Promise<void> {
         const downloadedPath = stagingPath(id, bookPath);
         try {
-            task.onProgress((bytesWritten, totalBytes) => onProgress({ bytesWritten, totalBytes }));
+            task.onProgress(onProgress);
             let wasCancelled = false;
             // The cancel ends the wait here itself, in case the system's task is slow to say that it stopped.
             const cancelled = new Promise<never>((_, reject) =>
@@ -152,7 +154,6 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
         } finally {
             following.delete(id);
             d.remove(folderPath(id));
-            d.remove(notePath(id));
         }
     }
 
@@ -173,17 +174,20 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
      */
     async function resume(): Promise<FoundDownload[]> {
         d.ensureFolder(Locations.DownloadsFolder);
-        const found = (await d.list()).filter(({ id }) => !following.has(id));
-        const toFollow = found.filter(({ state }) => state !== "failed");
+        const toFollow: SystemDownload[] = [];
+        for (const download of await d.list()) {
+            if (following.has(download.id)) continue;
+            if (download.state !== "failed") {
+                toFollow.push(download);
+                continue;
+            }
+            console.warn(`[downloads] A download (${download.id}) failed while the app was not running.`);
+            d.forget(download.id).catch((e) => console.warn(`[downloads] Could not forget ${download.id}.`, e));
+        }
         // Claimed before anything else can run, so that a second call does not follow these too.
         for (const { id } of toFollow) following.add(id);
         for (const name of d.entryNames(Locations.DownloadsFolder)) {
-            if (!following.has(name.replace(/\.json$/, "")))
-                d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
-        }
-        for (const { id } of found.filter(({ state }) => state === "failed")) {
-            console.warn(`[downloads] A download (${id}) failed while the app was not running.`);
-            await d.forget(id).catch((e) => console.warn(`[downloads] Could not forget ${id}.`, e));
+            if (!following.has(name)) d.remove(Path.join(Locations.DownloadsFolder, encodeURIComponent(name)));
         }
         return toFollow.map(({ id, url }) => {
             let sourcePage: string | undefined;

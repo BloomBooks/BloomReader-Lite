@@ -7,7 +7,6 @@ import type { BackendEventParams, Downloads } from "@shared/bridge/contract";
 import { describeError } from "@shared/bridge/envelope";
 import type { BookMeta } from "@shared/books/bookMeta";
 import type { BookOrShelf } from "@shared/models/BookOrShelf";
-import type { DownloadTask } from "expo-file-system";
 import { trackWithLocation } from "../analytics/analytics";
 import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
@@ -62,12 +61,11 @@ const device: DownloadDevice = {
 type Running = {
     title: string;
     progress: number;
-    task?: Pick<DownloadTask, "cancel">;
+    task?: { cancel: () => void };
     cancelled: boolean;
 };
 
-
-/** Where a download from the URL goes, or undefined when the URL names no file. */
+/** Where a download goes, and what the progress bar calls it. */
 type Target = { title: string; kind: "book" | "shelf"; filePath: string };
 
 /**
@@ -94,6 +92,7 @@ export function createDownloadService(
         };
     };
 
+    /** Where a download from the URL goes, or undefined when the URL names no file. */
     const targetFor = (url: string): Target | undefined => {
         const fileName = downloadFileName(url);
         if (!fileName) return undefined;
@@ -125,10 +124,9 @@ export function createDownloadService(
             let ran: Promise<void>;
             try {
                 ran = run({
-                    onProgress: ({ bytesWritten, totalBytes }) => {
-                        // totalBytes is not positive until the server says how long the file is.
-                        if (totalBytes <= 0) return;
-                        const progress = Math.min(1, bytesWritten / totalBytes);
+                    onProgress: (written, total) => {
+                        if (total <= 0) return;
+                        const progress = Math.min(1, written / total);
                         // The bar shows whole percents, so a smaller step is not worth a message.
                         if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
                         entry.progress = progress;

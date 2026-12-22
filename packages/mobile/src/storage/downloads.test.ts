@@ -1,5 +1,4 @@
 import type { Book, Shelf } from "@shared/models/BookOrShelf";
-import type { DownloadProgress } from "expo-file-system";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
@@ -38,6 +37,8 @@ let events: Parameters<EmitDownloadsChanged>[0][];
 let add: ReturnType<typeof vi.fn<DownloadDevice["add"]>>;
 let check: ReturnType<typeof vi.fn<DownloadDevice["check"]>>;
 let service: ReturnType<typeof createDownloadService>;
+/** The fake device that `service` uses. */
+let device: DownloadDevice;
 
 function book(bookPath: string): Book {
     return {
@@ -61,7 +62,7 @@ function fakeDownload(
     return new Promise<void>((resolve, reject) => {
         const download: FakeDownload = {
             bookPath,
-            progress: (bytesWritten, totalBytes) => onProgress({ bytesWritten, totalBytes } as DownloadProgress),
+            progress: onProgress,
             // Like createBookDownloader's, the downloaded file is checked before it takes the book's place.
             finish: () => checkDownload("file:///downloads/1.bloompub").then(resolve, reject),
             fail: () => reject(new Error("The connection was lost")),
@@ -93,13 +94,14 @@ beforeEach(() => {
     const emit: EmitDownloadsChanged = (params) => {
         events.push(params);
     };
-    service = createDownloadService(emit, {
+    device = {
         pathFor: (fileName, extension) => `file:///books/${encodeURIComponent(fileName)}${extension}`,
         download: ({ bookPath }, callbacks) => fakeDownload(bookPath, callbacks),
         resume: async () => found,
         check,
         add,
-    });
+    };
+    service = createDownloadService(emit, device);
 });
 
 function shelf(shelfPath: string): Shelf {
@@ -310,20 +312,12 @@ test("Cancel stops a download that ran on while the app was not following it, to
 });
 
 test("a download that the device cannot even start sends that it failed and leaves the progress bar", async () => {
-    const throwing = createDownloadService(
-        (params) => {
-            events.push(params);
+    const throwing = createDownloadService((params) => void events.push(params), {
+        ...device,
+        download: () => {
+            throw new Error("The disk is full");
         },
-        {
-            pathFor: (fileName, extension) => `file:///books/${fileName}${extension}`,
-            download: () => {
-                throw new Error("The disk is full");
-            },
-            resume: async () => [],
-            check,
-            add,
-        }
-    );
+    });
     await throwing.start("https://example.org/b/Spider.bloompub");
     expect(events.at(-1)).toEqual({ downloads: { titles: [], progress: 0 }, failed: true });
 });

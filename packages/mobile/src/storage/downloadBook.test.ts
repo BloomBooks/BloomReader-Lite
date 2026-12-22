@@ -139,7 +139,7 @@ test("a download is handed to the system, into a folder of its own under the boo
     const { id, path, url: systemUrl } = only();
     expect(systemUrl).toBe(url);
     expect(path).toBe(`${downloadsFolder}/${id}/Spider%20Book.bloompub`);
-    expect(JSON.parse(files.get(`${downloadsFolder}/${id}.json`)!)).toEqual({
+    expect(JSON.parse(files.get(`${downloadsFolder}/${id}/note.json`)!)).toEqual({
         sourcePage: "https://bloomlibrary.org/book/1",
     });
 });
@@ -148,7 +148,7 @@ test("a download reports the system's progress", () => {
     const progress: number[][] = [];
     void downloader.download(
         { url, bookPath },
-        callbacks({ onProgress: ({ bytesWritten, totalBytes }) => progress.push([bytesWritten, totalBytes]) })
+        callbacks({ onProgress: (written, total) => progress.push([written, total]) })
     );
     only().progress.forEach((report) => report(50, 200));
     expect(progress).toEqual([[50, 200]]);
@@ -224,7 +224,7 @@ test("a download cancelled while its check runs leaves the earlier copy of the b
 function fromEarlierRun(id: string, sourcePage?: string): SystemRecord {
     const record = systemDownload(id, url, `${downloadsFolder}/${id}/Spider%20Book.bloompub`);
     folders.add(`${downloadsFolder}/${id}`);
-    if (sourcePage) files.set(`${downloadsFolder}/${id}.json`, JSON.stringify({ sourcePage }));
+    if (sourcePage) files.set(`${downloadsFolder}/${id}/note.json`, JSON.stringify({ sourcePage }));
     return record;
 }
 
@@ -236,7 +236,7 @@ test("at a start, a download that still runs is found with the page that asked f
     ]);
 
     const progress: number[] = [];
-    const done = found[0].follow(bookPath, callbacks({ onProgress: ({ bytesWritten }) => progress.push(bytesWritten) }));
+    const done = found[0].follow(bookPath, callbacks({ onProgress: (written) => progress.push(written) }));
     record.progress.forEach((report) => report(10, 100));
     record.finish();
     await done;
@@ -280,12 +280,12 @@ test("resume deletes what downloads left that will not end, and keeps the files 
     fromEarlierRun("bl-earlier", "https://bloomlibrary.org/book/1");
     // Left by a download that the system no longer knows of.
     files.set(`${downloadsFolder}/bl-gone/Moon.bloompub`, "part of a book");
-    files.set(`${downloadsFolder}/bl-gone.json`, "{}");
+    files.set(`${downloadsFolder}/bl-gone/note.json`, "{}");
     // Left by a download of an earlier version of the app, which downloaded without the system.
     files.set(`${downloadsFolder}/7.bloompub`, "part of a book");
 
     await downloader.resume();
-    expect(leftInDownloads().sort()).toEqual(["bl-earlier", "bl-earlier.json", id, `${id}.json`].sort());
+    expect(leftInDownloads().sort()).toEqual(["bl-earlier", id].sort());
 });
 
 test("a download whose note cannot be written rejects, and hands nothing to the system", async () => {
