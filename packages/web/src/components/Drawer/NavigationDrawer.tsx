@@ -79,8 +79,8 @@ interface DrawerItem {
  * lines about the reading stats and the Stats ID on a backend that sends no analytics; until the backend has said which
  * it has, they are left out too.
  *
- * It closes when the user taps outside it, swipes it away, presses Android's Back button, chooses an item or opens the header's link. Back also
- * closes the dialog that an item opened.
+ * It closes when the user taps outside it, swipes it away, presses Android's Back button, chooses an item or opens
+ * the header's link. Back also closes the dialog that an item opened.
  */
 export const NavigationDrawer: FunctionComponent<{
     open: boolean;
