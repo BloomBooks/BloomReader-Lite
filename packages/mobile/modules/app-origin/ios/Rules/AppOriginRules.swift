@@ -46,10 +46,17 @@ enum AppOriginRules {
     }
     guard host == Self.host else { return .refused }
     for (prefix, folder) in [("/www/", folders.webRoot), ("/thumbs/", folders.thumbs)] where path.hasPrefix(prefix) {
+      // A book names its thumbnail, so only a picture is served: a page here would run as one of the app's own.
+      if prefix == "/thumbs/" && !pictureExtensions.contains(extensionOf(path)) { return .refused }
       return .fromFolder(folder: folder, relativePath: String(path.dropFirst(prefix.count)), forBookOrigin: false)
     }
     return .refused
   }
+
+  /// The pictures that a thumbnail may be.
+  private static let pictureExtensions: Set = ["png", "jpg", "jpeg", "gif", "webp", "bmp"]
+
+  private static func extensionOf(_ path: String) -> String { (path as NSString).pathExtension.lowercased() }
 
   /// The path of the file at `relativePath` in the folder, or nil when there is no such file or the path leads out of
   /// the folder, such as with "..", which a URL can carry encoded as `..%2F`, or through a link.
@@ -110,8 +117,21 @@ enum AppOriginRules {
   /// `fallback`. The fonts that Bloom Player asks for have names with no extension.
   static func mimeType(path: String, fallback: (String) -> String? = { _ in nil }) -> String {
     if path.hasPrefix(fontsPath) { return "font/ttf" }
-    let fileExtension = (path as NSString).pathExtension.lowercased()
+    let fileExtension = extensionOf(path)
     return mimeTypes[fileExtension] ?? fallback(fileExtension) ?? "application/octet-stream"
+  }
+
+  /// Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
+  /// runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
+  /// file for an activity. An activity that has a frame of its own runs there, on the book's origin.
+  private static let pageHeaders = ["Content-Security-Policy": "script-src 'self'"]
+
+  /// The headers that the answer for a file carries, besides those about its content. The book list's page goes without
+  /// the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other path gets it, so that a book
+  /// cannot show Bloom Player without it by spelling its URL in another way.
+  static func headers(relativePath: String, forBookOrigin: Bool) -> [String: String] {
+    if forBookOrigin { return bookOriginHeaders }
+    return relativePath == "index.html" ? [:] : pageHeaders
   }
 
   /// The headers that every response of the book's origin carries, so that the app's pages may read it, and so that

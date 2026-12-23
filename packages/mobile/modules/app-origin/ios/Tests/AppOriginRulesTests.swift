@@ -38,6 +38,26 @@ final class AppOriginRulesTests: XCTestCase {
       .fromFolder(folder: "/files/thumbs", relativePath: "The Moon.png", forBookOrigin: false))
   }
 
+  func testABooksThumbnailThatIsNoPictureIsRefused() {
+    for name in ["1a2b.html", "1a2b.svg", "1a2b", "1a2b.png/x.htm"] {
+      XCTAssertEqual(route("app", "/thumbs/" + name), .refused, name)
+    }
+  }
+
+  func testBloomPlayersPageRunsOnlyTheAppsOwnScripts() {
+    func policy(_ host: String, _ path: String) -> String? {
+      guard case .fromFolder(_, let relativePath, let forBookOrigin) = route(host, path) else { return "refused" }
+      return AppOriginRules.headers(relativePath: relativePath, forBookOrigin: forBookOrigin)["Content-Security-Policy"]
+    }
+    // Another spelling of the same file must not lose the policy.
+    for path in ["bloom-player/bloomplayer.htm", "x/../bloom-player/bloomplayer.htm", "/bloom-player/bloomplayer.htm"] {
+      XCTAssertEqual(policy("app", "/www/" + path), "script-src 'self'", path)
+    }
+    // The book list's page has scripts of its own in its HTML, and an activity in a frame of its own runs its scripts.
+    XCTAssertNil(policy("app", "/www/index.html"))
+    XCTAssertNil(policy("book", "/activities/index.html"))
+  }
+
   func testTheOpenBookComesFromItsOwnOrigin() {
     XCTAssertEqual(
       route("book", "/activities/Unit 1/index.html"),

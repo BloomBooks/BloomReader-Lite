@@ -59,7 +59,7 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
           break
         }
       }
-      let headers = forBookOrigin ? AppOriginRules.bookOriginHeaders : [:]
+      let headers = AppOriginRules.headers(relativePath: relativePath, forBookOrigin: forBookOrigin)
       let rangeHeader = task.request.value(forHTTPHeaderField: "Range")
       reading.async {
         guard let file = AppOriginRules.file(in: folder, at: relativePath),

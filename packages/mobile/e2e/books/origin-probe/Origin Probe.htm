@@ -12,10 +12,13 @@
     </style>
 </head>
 <body data-l1="en" data-l2="" data-l3="" data-media="bloomReader">
-    <div class="bloom-page cover coverColor frontCover outsideFrontCover Device16x9Landscape bloom-monolingual side-right" id="origin-probe-cover" data-xmatter-page="frontCover" data-page-number="">
+    <div class="bloom-page cover coverColor frontCover outsideFrontCover Device16x9Landscape bloom-monolingual side-right bloom-interactive-page" data-activity="own" id="origin-probe-cover" data-xmatter-page="frontCover" data-page-number="">
         <div class="marginBox">
             <div class="bloom-translationGroup"><div class="bloom-editable bloom-visibility-code-on bloom-content1" lang="en" contenteditable="false"><p>A landscape book</p></div></div>
             <iframe src="activities/probe/index.html"></iframe>
+            <!-- Each way that a book's script could run in Bloom Player's page, with own.js, tells the activity that it did. -->
+            <img hidden src="missing.png" onerror="setInterval(() => document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('handler', '*')), 200)" />
+            <iframe hidden srcdoc="<script>setInterval(() => parent.document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('frame', '*')), 200)</script>"></iframe>
         </div>
     </div>
     <div class="bloom-page numberedPage Device16x9Landscape bloom-monolingual side-left" id="origin-probe-1" data-page-number="1">

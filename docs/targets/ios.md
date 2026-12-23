@@ -87,6 +87,7 @@ The bridge is the channel through which the app's pages ask the native code to d
 |---|---|---|---|
 | Where the app's pages and the open book come from | Each has an `https` origin of its own. | Each has an origin of its own under the scheme `bloomreader:`. | Platform rule: WebKit lets no app answer for `https`. |
 | Requests for files outside the book and the player | Refused with a 403. | The same for the app's own scheme; WebKit's content blocker refuses the requests to servers, and a book is served only once the blocker is in place. | Same result; WebKit does not let an app answer a request to a server. |
+| Scripts that a book has in its HTML, or brings as an activity's `.js` file | They run in Bloom Player's page until [PR 85](https://github.com/BloomBooks/BloomReader-Lite/pull/85) merges, as in the existing Bloom Reader. | Bloom Player's page runs neither, by the content security policy that PR 85 gives Android and the desktop. An activity in a frame of its own, as Bloom's widgets are, works. | Safer: that page shares its origin with the book list, so such a script could delete and open books. Bloom Player's source says that no shipped activity needs one. |
 
 ## What has been run, and what has not
 
@@ -97,17 +98,18 @@ On 2026-12-22, for [PR 84](https://github.com/BloomBooks/BloomReader-Lite/pull/8
 - A download that went on after the test tool had ended the app: the next start showed it on its way, and then added and highlighted the book. That is not a force-quit, which cancels the download.
 - A landscape book that cannot rotate: the screen turned, and the status bar hid.
 
-The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `packages/mobile/e2e` on the same code, and showed these working:
+The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `packages/mobile/e2e` on the PR's final code, and showed these working:
 
 - `read-sample-book` and `download-book`.
-- In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound.
+- In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound. No script in the book's HTML ran, nor did its activity's `.js` file. This landscape book filled the turned screen, and the book list was upright after it.
+- In `pick-file`, the drawer's "Open BloomPUB file" added a book from the Files app, and the share sheet offered the book under its own name.
 
 Nobody has run these. An item leaves the list when someone has run it on a device or simulator, or when Andrew accepts leaving it untested:
 
 - Force-quitting the app from the app switcher during a download, to see whether the failure message shows. The test tool cannot open the app switcher on an iPhone, so it needs a person.
 - Updating the app during a download.
 - Sending a book to the app by AirDrop, from Mail or from a chat app.
-- Shelves, selecting and deleting books, and sharing.
+- Shelves, selecting and deleting books, and sending a shared book on to another device.
 - The drawer's "Open BloomBundle file" and "Email error log".
 - Links that open in the browser: one marked `external=true`, one in a book, and one from Bloom Library to another site, which opens in Safari.
 - Video in a book.

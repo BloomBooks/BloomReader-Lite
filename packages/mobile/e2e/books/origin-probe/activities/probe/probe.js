@@ -29,6 +29,15 @@ const partOf = async (src, range) => {
     return response.status === 206 && text === "234" ? text : undefined;
 };
 
+/** The scripts of the book's page that ran in Bloom Player's page, each of which goes on telling this one. */
+const scriptsThatRan = new Set();
+addEventListener("message", ({ data }) => {
+    if (["handler", "frame", "activity"].includes(data)) scriptsThatRan.add(data);
+});
+const scripts = new Promise((resolve) => setTimeout(resolve, 5000)).then(
+    () => `scripts ${[...scriptsThatRan, scriptsThatRan.size ? "RAN" : "blocked"].join(" ")}`
+);
+
 Promise.all([
     mustNot("player", () => parent.document.title),
     mustNot("list", () => top.document.title),
@@ -40,6 +49,7 @@ Promise.all([
     must("file", () => fetch("digits.txt").then((r) => (r.ok ? r.text() : undefined))),
     must("range", () => partOf("digits.txt", "bytes=2-4")),
     must("sound", () => soundLength("sound.mp3")),
+    scripts,
 ]).then((found) => {
     document.getElementById("results").textContent = `Found: ${found.join(", ")}.`;
 });
