@@ -2,7 +2,7 @@ import { htmlFileOfBook } from "bloom-reader-shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import { Locations } from "../constants/Locations";
-import { Path } from "./Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 const cacheFolderCounts: Record<string, number> = {};
 
@@ -83,6 +83,12 @@ export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     }
 
     await new File(asset.localUri).copy(new File(to), { overwrite: true });
+}
+
+/** When a file last changed, in milliseconds since 1970, 0 when the device cannot tell, or undefined when there is none. */
+export function modifiedAt(path: string): number | undefined {
+    const info = new File(path).info();
+    return info.exists ? (info.modificationTime ?? 0) : undefined;
 }
 
 /** Whether a file or folder is at the path. */

@@ -1,50 +1,17 @@
-import {
-    downloadFileName,
-    isShelfDownload,
-    titleFromFileName,
-} from "bloom-reader-shared/books/downloadNames";
-import type { BackendEventParams, DownloadChange, Downloads } from "bloom-reader-shared/bridge/contract";
-import { describeError } from "bloom-reader-shared/bridge/envelope";
-import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
-import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
+import type { DownloadDevice } from "bloom-reader-shared/backend/downloads";
+import { fileIn, Path } from "bloom-reader-shared/util/Path";
 import { trackWithLocation } from "../analytics/analytics";
 import { downloadBook } from "../analytics/events";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
-import { Path } from "../util/Path";
 import { addFile } from "./addToCollection";
 import { checkBookFile, checkShelfFile } from "./BookStorage";
-import { fileIn } from "../util/Path";
-import { BookDownloader, BookTransfer, createBookDownloader, DownloadCallbacks } from "./downloadBook";
-
-/** Sends the contract's events about downloads to the frontend. */
-export type DownloadEvents = {
-    /** Sends `downloadsChanged`. */
-    changed: (params: BackendEventParams<"downloadsChanged">) => void;
-    /** Sends `downloadsEnded`. */
-    ended: () => void;
-};
-
-/** What the download service needs from the device. Tests give it a fake. */
-export type DownloadDevice = {
-    /**
-     * The path in the books folder of the file for a name from downloadFileName, with the extension given. The name is
-     * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
-     */
-    pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
-    /** Downloads the file to the path given, in the system (see createBookDownloader). */
-    download: BookDownloader["download"];
-    /** The downloads that the system ran on, or that failed, while the app was not following them (see createBookDownloader). */
-    findDownloads: BookDownloader["findDownloads"];
-    /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
-    check: (path: string, kind: "book" | "shelf") => Promise<void>;
-    /** Puts the downloaded book or shelf into the collection, as addFile does. */
-    add: (path: string) => Promise<{ item: BookOrShelf; meta?: BookMeta }>;
-};
+import { createBookDownloader } from "./downloadBook";
 
 const bookDownloader = createBookDownloader();
 
-const device: DownloadDevice = {
+/** What createDownloadService needs, on a phone. */
+export const downloadDevice: DownloadDevice = {
     pathFor: (fileName, extension) => {
         ensureFolder(Locations.BooksFolder);
         return fileIn(Locations.BooksFolder, `${fileName}${extension}`);
@@ -61,174 +28,5 @@ const device: DownloadDevice = {
         }
     },
     add: addFile,
+    track: (meta, sourcePage) => trackWithLocation(...downloadBook(meta, sourcePage)),
 };
-
-type Running = {
-    title: string;
-    progress: number;
-    transfer?: BookTransfer;
-    cancelled: boolean;
-};
-
-/** Where a download goes, and what the progress bar calls it. */
-type Target = { title: string; kind: "book" | "shelf"; filePath: string };
-
-/**
- * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
- * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at
- * once, as in the existing Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it
- * starts, as bytes arrive and as it ends. A download that does not finish, or that is not a book or shelf that the app
- * can read, leaves no file behind and any earlier copy as it was (see createBookDownloader). The system runs each
- * download, so it goes on while the app is not running, and `resume` follows it again.
- *
- * The end of a download that added a book or failed waits until the page takes it (see `take`), because a page that is
- * not loaded, such as while the app starts, hears nothing.
- */
-export function createDownloadService(
-    events: DownloadEvents,
-    { pathFor, download, findDownloads, check, add }: DownloadDevice = device
-) {
-    const running = new Set<Running>();
-    /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
-    const ended: DownloadChange[] = [];
-
-    /** Tells the page of the downloads as they are, which it hears only while it is loaded. */
-    function changed(): void {
-        events.changed({ downloads: downloads() });
-    }
-
-    /** Keeps the end of a download until the page takes it, and tells the page that it waits. */
-    function end(change: Omit<DownloadChange, "downloads">): void {
-        ended.push({ downloads: downloads(), ...change });
-        events.ended();
-    }
-
-    const downloads = (): Downloads => {
-        const all = [...running];
-        return {
-            titles: all.map((d) => d.title),
-            progress: all.length
-                ? all.reduce((sum, d) => sum + d.progress, 0) / all.length
-                : 0,
-        };
-    };
-
-    /** Where a download from the URL goes, or undefined when the URL names no file. */
-    const targetFor = (url: string): Target | undefined => {
-        const fileName = downloadFileName(url);
-        if (!fileName) return undefined;
-        const kind = isShelfDownload(url) ? "shelf" : "book";
-        return {
-            title: titleFromFileName(fileName),
-            kind,
-            filePath: pathFor(fileName, kind === "shelf" ? ".bloomshelf" : ".bloompub"),
-        };
-    };
-
-    /**
-     * Shows a download in the progress bar until it ends, then adds its book or shelf and tells the frontend.
-     * @param run Runs the download with the callbacks given, and puts the file at the target's path.
-     */
-    async function showAndAdd(
-        url: string,
-        { title, kind, filePath }: Target,
-        sourcePage: string | undefined,
-        run: (callbacks: DownloadCallbacks) => BookTransfer
-    ): Promise<void> {
-        const entry: Running = { title, progress: 0, cancelled: false };
-        running.add(entry);
-        changed();
-
-        let item: BookOrShelf | undefined;
-        try {
-            // Cancel stops this book until its check ends; once the book has its file in place, it is added.
-            let ran: Promise<void>;
-            try {
-                entry.transfer = run({
-                    onProgress: (written, total) => {
-                        if (total <= 0) return;
-                        const progress = Math.min(1, written / total);
-                        // The bar shows whole percents, so a smaller step is not worth a message.
-                        if (Math.floor(progress * 100) === Math.floor(entry.progress * 100)) return;
-                        entry.progress = progress;
-                        changed();
-                    },
-                    check: (downloadedPath) => check(downloadedPath, kind),
-                });
-                ran = entry.transfer.done;
-            } catch (e) {
-                // A device that throws at once, before it gives a transfer, still takes the download off the bar.
-                ran = Promise.reject(e);
-            }
-            // Off the bar as soon as it settles, so that when Cancel stops several, each end shows none still running.
-            await ran.finally(() => running.delete(entry));
-            const added = await add(filePath);
-            // As in the existing Bloom Reader, "Download Book" is sent once the book is in the collection.
-            if (added.meta) trackWithLocation(...downloadBook(added.meta, sourcePage ?? ""));
-            item = added.item;
-        } catch (e) {
-            if (!entry.cancelled) {
-                console.warn(`[downloads] ${url} failed: ${describeError(e)}`);
-            }
-        }
-
-        if (item) end({ added: item });
-        else if (entry.cancelled) changed();
-        else end({ failed: true });
-    }
-
-    /**
-     * Downloads a book or a shelf.
-     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
-     */
-    async function start(url: string, sourcePage?: string): Promise<void> {
-        const target = targetFor(url);
-        if (!target) {
-            console.warn(`[downloads] ${url} names no file.`);
-            end({ failed: true });
-            return;
-        }
-        await showAndAdd(url, target, sourcePage, (callbacks) =>
-            download({ url, bookPath: target.filePath, sourcePage }, callbacks)
-        );
-    }
-
-    /**
-     * Follows the downloads that the system ran on while the app was not running, which the native host asks for as it
-     * starts: one that still runs shows in the progress bar, one that ended is added now, and one that failed says so.
-     * A download that this run of the app already follows is not followed twice.
-     */
-    async function resume(): Promise<void> {
-        for (const found of await findDownloads()) {
-            const target = targetFor(found.url);
-            if (!target) {
-                // start() hands the system no download whose URL names no file, so this one is a stray.
-                found.discard();
-                continue;
-            }
-            void showAndAdd(found.url, target, found.sourcePage, (callbacks) =>
-                found.follow(target.filePath, callbacks)
-            );
-        }
-    }
-
-    /**
-     * Each download that ended since the page last took them, then the downloads as they are (see the contract's
-     * `takeDownloads`).
-     */
-    function take(): DownloadChange[] {
-        return [...ended.splice(0), { downloads: downloads() }];
-    }
-
-    /** Stops every download that is running. */
-    function cancelAll(): void {
-        for (const entry of running) {
-            entry.cancelled = true;
-            entry.transfer?.cancel();
-        }
-    }
-
-    return { start, resume, take, cancelAll };
-}
-
-export type DownloadService = ReturnType<typeof createDownloadService>;

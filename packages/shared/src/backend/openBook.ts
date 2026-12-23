@@ -1,6 +1,4 @@
-import { serialQueue } from "bloom-reader-shared/util/serialQueue";
-import { findHtmFile } from "../util/FileUtil";
-import { openBookForReading } from "./BookStorage";
+import { serialQueue } from "../util/serialQueue";
 
 /** What opening a book needs from the device. Tests give it a fake. */
 export type BookOpenerDevice = {
@@ -10,13 +8,11 @@ export type BookOpenerDevice = {
     htmlFileIn: (folder: string) => string;
 };
 
-const device: BookOpenerDevice = { unpack: openBookForReading, htmlFileIn: findHtmFile };
-
 /**
  * Makes the function that unpacks a book to read it. Every book goes into the same folder, so requests run one at a
  * time: two at once would mix their files, or delete each other's. The last book asked for is the one that stays.
  */
-export function createBookOpener(d: BookOpenerDevice = device) {
+export function createBookOpener(d: BookOpenerDevice) {
     const oneAtATime = serialQueue();
     return (bookPath: string): Promise<{ folder: string; htmlFile: string }> =>
         oneAtATime(async () => {

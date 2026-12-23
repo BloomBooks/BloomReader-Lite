@@ -1,7 +1,7 @@
 import type { KeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 import { File, Paths } from "expo-file-system";
 import { ensureFolder } from "../util/FileUtil";
-import { Path } from "../util/Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 /** What `createQueueFiles` needs from the device. Tests give it a fake. */
 export type QueueFilesDevice = {

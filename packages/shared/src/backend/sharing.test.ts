@@ -1,22 +1,9 @@
-import { unpackBundle } from "bloom-reader-shared/books/bundle";
+import { unpackBundle } from "../books/bundle";
 import { describe, expect, test, vi } from "vite-plus/test";
 
-// The sharing's own device uses these. The tests give it a fake device instead.
-vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
-vi.mock("expo-file-system", () => ({ File: class {}, FileMode: {} }));
-vi.mock("expo-sharing", () => ({}));
-vi.mock("react-native", () => ({ Share: {} }));
-vi.mock("../constants/Locations", () => ({
-    Locations: { ShareFolder: "file:///cache/tempForSharing" },
-}));
-vi.mock("../util/ErrorLog", () => ({ errorWithStack: String, logError: vi.fn() }));
-vi.mock("../util/FileUtil", () => ({ ensureFolder: () => {}, safeUnlink: () => {} }));
-vi.mock("./openFiles", () => ({
-    fileIn: (folder: string, name: string) => `${folder}/${encodeURIComponent(name)}`,
-}));
-
-import { logError } from "../util/ErrorLog";
 import { createSharing, ShareDevice } from "./sharing";
+
+const logError = vi.fn();
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -27,6 +14,7 @@ function fakeDevice(files: Record<string, string>) {
     // What each shared file held when the share sheet was shown.
     const sharedContent: Uint8Array[] = [];
     const d: ShareDevice = {
+        shareFolder: "file:///cache/tempForSharing",
         shareFile: async (path, options) => {
             shared.push({ path, ...options });
             sharedContent.push(stored.get(path)!);
@@ -69,6 +57,7 @@ function fakeDevice(files: Record<string, string>) {
         remove: (path) => {
             stored.delete(path);
         },
+        logError,
     };
     return { d, stored, shared, sharedContent };
 }

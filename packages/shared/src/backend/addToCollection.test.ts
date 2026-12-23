@@ -1,6 +1,8 @@
 import { expect, test, vi } from "vite-plus/test";
+import { createAddToCollection } from "./addToCollection";
+import type { BookCollectionStore } from "./bookCollection";
 
-const { importBookToCollection, importShelfToCollection, saveCollection } = vi.hoisted(() => ({
+const { importBookToCollection, importShelfToCollection, saveCollection } = {
     saveCollection: vi.fn(async () => {}),
     importBookToCollection: vi.fn(async (filepath: string, _save?: string) => ({
         books: [],
@@ -15,11 +17,12 @@ const { importBookToCollection, importShelfToCollection, saveCollection } = vi.h
         color: "ffcc00",
         modifiedAt: 2,
     })),
-}));
-vi.mock("../models/BookCollection", () => ({ importBookToCollection, importShelfToCollection, saveCollection }));
-vi.mock("../api/bookIds", () => ({ bookIdFor: (path: string) => `id of ${path}` }));
-
-import { addFile, addFileInTurn, asOneChange } from "./addToCollection";
+};
+const { addFile, addFileInTurn, asOneChange } = createAddToCollection(
+    // The fake books have only the fields that these tests read.
+    { importBookToCollection, importShelfToCollection, saveCollection } as unknown as BookCollectionStore,
+    (path) => `id of ${path}`
+);
 
 test("a .bloompub is added as a book, with its meta.json", async () => {
     const added = await addFile("file:///books/The%20Moon.bloompub");

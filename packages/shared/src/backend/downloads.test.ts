@@ -1,24 +1,17 @@
-import type { DownloadChange } from "bloom-reader-shared/bridge/contract";
-import type { Book, Shelf } from "bloom-reader-shared/models/BookOrShelf";
+import type { DownloadChange } from "../bridge/contract";
+import type { Book, Shelf } from "../models/BookOrShelf";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
-// The service's own device uses these. The tests give it a fake device instead.
-vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
-vi.mock("../constants/Locations", () => ({ Locations: {} }));
-vi.mock("../models/BookCollection", () => ({
-    importBookToCollection: () => {},
-    importShelfToCollection: () => {},
-}));
-vi.mock("../util/FileUtil", () => ({}));
-vi.mock("./downloadBook", () => ({ createBookDownloader: () => ({}) }));
-vi.mock("./BookStorage", () => ({}));
-vi.mock("./openFiles", () => ({}));
-const { trackWithLocation: track } = vi.hoisted(() => ({ trackWithLocation: vi.fn() }));
-vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
+import {
+    BookTransfer,
+    createDownloadService,
+    DownloadCallbacks,
+    DownloadDevice,
+    DownloadEvents,
+    FoundDownload,
+} from "./downloads";
 
-import { downloadBook } from "../analytics/events";
-import type { BookTransfer, DownloadCallbacks, FoundDownload } from "./downloadBook";
-import { createDownloadService, DownloadDevice, DownloadEvents } from "./downloads";
+const track = vi.fn<DownloadDevice["track"]>();
 
 /** A download that the test finishes, fails or reports progress for. */
 type FakeDownload = {
@@ -98,6 +91,7 @@ beforeEach(() => {
         findDownloads: async () => found,
         check,
         add,
+        track,
     };
     service = createDownloadService(
         pageThatTakes(() => service),
@@ -250,14 +244,14 @@ test("a downloaded book sends Download Book, naming the Bloom Library page that 
 
     addedBook(book("file:///books/Spider.bloompub"));
     await done;
-    expect(track.mock.calls).toEqual([downloadBook(meta, page)]);
+    expect(track.mock.calls).toEqual([[meta, page]]);
 });
 
 test("a book whose download no page asked for sends Download Book without a page, and a shelf sends nothing", async () => {
     const bookDone = service.start("https://example.org/b/Spider.bloompub");
     running[0].finish();
     await bookDone;
-    expect(track.mock.calls).toEqual([downloadBook(meta, "")]);
+    expect(track.mock.calls).toEqual([[meta, ""]]);
 
     const shelfDone = service.start("https://example.org/b/Animals.bloomshelf");
     running[1].finish();
@@ -290,7 +284,7 @@ test("a download that ran on while the app was not following it shows in the pro
     await settle();
     expect(running[0].bookPath).toBe("file:///books/Spider%2BBook.bloompub");
     expect(check).toHaveBeenCalledWith("file:///downloads/1.bloompub", "book");
-    expect(track.mock.calls).toEqual([downloadBook(meta, page)]);
+    expect(track.mock.calls).toEqual([[meta, page]]);
     expect(events.at(-1)).toEqual({
         added: book("file:///books/Spider%2BBook.bloompub"),
         downloads: { titles: [], progress: 0 },

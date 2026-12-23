@@ -1,22 +1,11 @@
+import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
 import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
 import { unzip, unzipAssets } from "react-native-zip-archive";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { listFileNames, safeUnlink } from "../util/FileUtil";
-import { Path } from "../util/Path";
-
-/** The files in a book, each named as in the book's zip: `meta.json`, or `audio/a.mp3` for one in the audio folder. */
-export type BookEntries = {
-    /** The names of the files at the top of the book and in its audio folder. */
-    names: string[];
-    /** The text of a file, or undefined when the book has none of that name. */
-    text: (name: string) => Promise<string | undefined>;
-    /** Saves a file of the book at a path, in place of any file there. */
-    save: (name: string, toPath: string) => Promise<void>;
-    /** Throws unless every file in the book can be read. */
-    check: () => Promise<void>;
-};
+import { Path } from "bloom-reader-shared/util/Path";
 
 /** Whether a path is a content:// URI, such as a book on an SD card that the Storage Access Framework gives. */
 const isContentUri = (path: string) => path.startsWith("content://");

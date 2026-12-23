@@ -16,7 +16,7 @@ vi.mock("../constants/Locations", () => ({ Locations: { BooksFolder: "file:///bo
 const { createLostBooksFinder } = await import("./lostBooks");
 const { OLD_BLOOM_FOLDER_DOCUMENT, OLD_BLOOM_FOLDER_TREE } = await import("./bloomFolder");
 type LostBooksDevice = import("./lostBooks").LostBooksDevice;
-type Imported = import("./openFiles").Imported;
+type Imported = import("bloom-reader-shared/backend/openFiles").Imported;
 
 const PICKED = "content://docs/tree/sdcard%3ABooks";
 // The Bloom folder as an app with the storage permission reads it.

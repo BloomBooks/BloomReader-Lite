@@ -1,16 +1,7 @@
-import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
+import { unpackBundle } from "../books/bundle";
+import type { BookOrShelf } from "../models/BookOrShelf";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-
-// The opener's own device uses these. The tests give it a fake device instead.
-vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
-vi.mock("expo-file-system", () => ({ File: class {}, FileMode: {} }));
-vi.mock("../constants/Locations", () => ({ Locations: {} }));
-vi.mock("../models/BookCollection", () => ({}));
-vi.mock("../util/FileUtil", () => ({ safeUnlink: () => {} }));
-vi.mock("../util/fileDisplayName", () => ({ fileDisplayName: () => "" }));
-vi.mock("./BookStorage", () => ({ bookInstanceIdOf: () => {}, checkBookFile: () => {}, checkShelfFile: () => {} }));
 
 import { createFileOpener, ImportDevice } from "./openFiles";
 
@@ -18,7 +9,7 @@ import { createFileOpener, ImportDevice } from "./openFiles";
 // "animals.bloomshelf", "readme.txt" and "sub/Big.bloompub".
 const gnuBundle = new Uint8Array(
     readFileSync(
-        new URL("../../../shared/src/books/fixtures/gnu-long-names.bloombundle", import.meta.url)
+        new URL("../books/fixtures/gnu-long-names.bloombundle", import.meta.url)
     )
 );
 const LONG_BOOK =
@@ -123,6 +114,7 @@ function fakeDevice() {
             for (const file of files.keys())
                 if (file.startsWith(`${path}/`)) files.delete(file);
         },
+        logError: () => {},
     } satisfies ImportDevice;
     /** The names of the files in the books folder. */
     const booksFolder = () =>

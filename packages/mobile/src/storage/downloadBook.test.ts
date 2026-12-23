@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vite-plus/test";
+import type { DownloadCallbacks } from "bloom-reader-shared/backend/downloads";
 
 // The downloader's own device uses these. The tests give it a fake device instead.
 vi.mock("expo-file-system", () => ({ File: class {} }));
@@ -11,7 +12,6 @@ vi.mock("../constants/Locations", () => ({
 import {
     BackgroundDownloadDevice,
     createBookDownloader,
-    DownloadCallbacks,
     SystemDownload,
     Transfer,
 } from "./downloadBook";

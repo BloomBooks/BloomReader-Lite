@@ -1,0 +1,171 @@
+import { BookMeta, bookFeatures, hasAudioSentences, parseBookMeta, storedBook } from "../books/bookMeta";
+import { htmlFileOfBook, htmlFileToRead } from "../books/htmlFile";
+import { parseShelfFile, StoredBook, StoredBookOrShelf, StoredShelf } from "../books/storedCollection";
+import { isShelf } from "../models/BookOrShelf";
+
+/** The files in a book, each named as in the book's zip: `meta.json`, or `audio/a.mp3` for one in the audio folder. */
+export type BookEntries = {
+    /** The names of the files at the top of the book and in its audio folder. */
+    names: string[];
+    /** The text of a file, or undefined when the book has none of that name. */
+    text: (name: string) => Promise<string | undefined>;
+    /** Saves a file of the book at a path, in place of any file there. */
+    save: (name: string, toPath: string) => Promise<void>;
+    /** Throws unless every file in the book can be read. */
+    check: () => Promise<void>;
+};
+
+/** What reading the book files needs from the device. Tests give it a fake. Paths are file:// URLs, or content:// URIs on Android. */
+export type BookStorageDevice = {
+    /** The folder of the books' cached thumbnails. */
+    thumbsFolder: string;
+    /** The folder that the open book is unpacked in. */
+    openBookFolder: string;
+    /**
+     * Calls `read` with the files in a book. A device that must unzip the book to read it unzips it into
+     * `unzipFolder`, when that is given, and deletes the folder afterwards.
+     */
+    readBook: <T>(bookPath: string, read: (book: BookEntries) => Promise<T>, unzipFolder?: string) => Promise<T>;
+    /** Unzips a book into a folder, and gives the folder's path. */
+    unzip: (bookPath: string, folder: string) => Promise<string>;
+    readText: (path: string) => Promise<string>;
+    /** When a file last changed, in milliseconds since 1970, 0 when the device cannot tell, or undefined when there is none. */
+    modifiedAt: (path: string) => number | undefined;
+    /** Makes a folder, if it is missing. */
+    ensureFolder: (folder: string) => void;
+    /** Deletes a file or folder. */
+    remove: (path: string) => void;
+};
+
+const topLevel = (names: string[]) => names.filter((name) => !name.includes("/"));
+
+/** Reads, checks, unpacks and deletes the files of books and shelves. */
+export function createBookStorage(d: BookStorageDevice) {
+    /**
+     * Caches the book's thumbnail and reads what the collection stores about it. It gives the book's meta.json too, for
+     * what the collection does not store.
+     */
+    function importBookFile(filepath: string): Promise<{ book: StoredBook; meta: BookMeta }> {
+        return d.readBook(filepath, async (entries) => {
+            // As the existing Bloom Reader does when it loads its books, so that a damaged book is not listed.
+            await entries.check();
+            const thumbPath = await saveThumbnail(entries, filepath);
+            const meta = parseBookMeta(await entries.text("meta.json"));
+            const features = await bookFeatures(meta, () => hasAudio(entries));
+            const modifiedAt = d.modifiedAt(filepath);
+            if (modifiedAt === undefined) throw new Error("File does not exist: " + filepath);
+            return { book: storedBook({ filepath, meta, features, thumbPath, modifiedAt }), meta };
+        });
+    }
+
+    /**
+     * Throws unless the file is a book that the reader can open: a whole zip with the HTML file that opening a book looks
+     * for. As in the existing Bloom Reader, its meta.json may be missing or unreadable (see parseBookMeta). It gives the
+     * `bookInstanceId` in its meta.json, or undefined when it has none. A file can be checked before it takes the place of
+     * a book. `unzipFolder` is for a book that must be unzipped (see BookStorageDevice).
+     */
+    function checkBookFile(filepath: string, unzipFolder: string): Promise<string | undefined> {
+        return d.readBook(
+            filepath,
+            async (entries) => {
+                if (!htmlFileOfBook(topLevel(entries.names))) throw new Error("The book has no HTML file.");
+                await entries.check();
+                return parseBookMeta(await entries.text("meta.json")).bookInstanceId;
+            },
+            unzipFolder
+        );
+    }
+
+    /**
+     * The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be read. `unzipFolder`
+     * is for a book that must be unzipped (see BookStorageDevice).
+     */
+    async function bookInstanceIdOf(filepath: string, unzipFolder: string): Promise<string | undefined> {
+        try {
+            const json = await d.readBook(filepath, (entries) => entries.text("meta.json"), unzipFolder);
+            return parseBookMeta(json).bookInstanceId;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** Throws unless the file is a shelf that importShelfFile can read. */
+    async function checkShelfFile(filepath: string): Promise<void> {
+        parseShelfFile(await d.readText(filepath));
+    }
+
+    // Parses shelf file and return Shelf based on contents
+    async function importShelfFile(filepath: string): Promise<StoredShelf> {
+        const fileContents = parseShelfFile(await d.readText(filepath));
+        const modifiedAt = d.modifiedAt(filepath);
+        if (modifiedAt === undefined) throw new Error("filepath does not exist: " + filepath);
+        return { ...fileContents, filepath, modifiedAt };
+    }
+
+    /** Unzips a book into the folder of the open book, in place of the book opened before, and gives the folder's path. */
+    function openBookForReading(bookFilePath: string): Promise<string> {
+        d.remove(d.openBookFolder);
+        return d.unzip(bookFilePath, d.openBookFolder);
+    }
+
+    async function hasAudio(entries: BookEntries): Promise<boolean> {
+        if (!entries.names.some((name) => name.startsWith("audio/"))) return false;
+        // review: do we need this somewhat expensive further check? I don't think Bloom publishes audio that isn't used.
+        const htmlFileName = htmlFileToRead(topLevel(entries.names));
+        return hasAudioSentences((htmlFileName && (await entries.text(htmlFileName))) ?? "");
+    }
+
+    /**
+     * Deletes each item's file and each book's thumbnail. It also deletes the unpacked copy of the book opened last, which
+     * may be one of the deleted books; opening any book makes that copy again, so nothing is lost when it was another.
+     */
+    function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
+        items.forEach((item) => {
+            d.remove(item.filepath);
+            if (!isShelf(item) && item.thumbPath) d.remove(item.thumbPath);
+        });
+        d.remove(d.openBookFolder);
+    }
+
+    async function saveThumbnail(entries: BookEntries, bookFilePath: string): Promise<string | undefined> {
+        const thumbFilename = topLevel(entries.names).find((name) => name.startsWith("thumbnail."));
+        if (!thumbFilename) return undefined;
+        d.ensureFolder(d.thumbsFolder);
+        const thumbExtension = thumbFilename.slice(thumbFilename.lastIndexOf("."));
+        const outPath = `${d.thumbsFolder}/${thumbnailName(bookFilePath)}${thumbExtension}`;
+        await entries.save(thumbFilename, outPath);
+        return outPath;
+    }
+
+    return {
+        importBookFile,
+        checkBookFile,
+        bookInstanceIdOf,
+        checkShelfFile,
+        importShelfFile,
+        openBookForReading,
+        deleteBooksAndShelves,
+    };
+}
+
+export type BookStorage = ReturnType<typeof createBookStorage>;
+
+/**
+ * The name, without an extension, of a book's cached thumbnail: a hash of the book's whole path or URI. A name made
+ * from the path itself could hold "/" and ":", and could be longer than the 255 bytes that a file's name may have,
+ * as a long title in a script of several bytes a letter is, once the folder's path is added.
+ */
+export function thumbnailName(bookFilePath: string): string {
+    return hashOf(bookFilePath, FNV_OFFSET_BASIS) + hashOf(bookFilePath, FNV_PRIME);
+}
+
+const FNV_OFFSET_BASIS = 0x811c9dc5;
+const FNV_PRIME = 0x01000193;
+
+// FNV-1a over the string's UTF-16 code units, from the given start, as 8 hex digits. Two different starts give 64
+// bits, enough that no two books share a thumbnail.
+function hashOf(text: string, start: number): string {
+    let hash = start;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), FNV_PRIME);
+    return (hash >>> 0).toString(16).padStart(8, "0");
+}

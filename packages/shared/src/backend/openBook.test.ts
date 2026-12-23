@@ -1,8 +1,4 @@
-import { expect, test, vi } from "vite-plus/test";
-
-vi.mock("../util/FileUtil", () => ({ findHtmFile: () => "" }));
-vi.mock("./BookStorage", () => ({ openBookForReading: async () => "" }));
-
+import { expect, test } from "vite-plus/test";
 import { createBookOpener } from "./openBook";
 
 /** A device with the one folder that every book is unpacked into, a file at a time. */

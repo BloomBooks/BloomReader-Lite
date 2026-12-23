@@ -10,7 +10,7 @@ import { importSampleBooks, sampleBooksHash } from "../storage/SampleBooks";
 import { allFinished } from "./allFinished";
 import { copyAssetAsync, emptyFolderExcept, ensureFolder, pathExists, safeUnlink } from "./FileUtil";
 import { oncePerAppVersion, oncePerValue } from "./oncePerAppVersion";
-import { Path } from "./Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 /**
  * Prepares what the app shows. It rejects when the app cannot show the book list or Bloom Player, which is when the

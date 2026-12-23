@@ -1,5 +1,6 @@
-import type { StoredBook } from "bloom-reader-shared/books/storedCollection";
+import type { StoredBook } from "../books/storedCollection";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { type CollectionDevice, createBookCollection } from "./bookCollection";
 
 const stored = new Map<string, string>();
 let setItem: (key: string, value: string) => Promise<void>;
@@ -7,59 +8,25 @@ let getItem: (key: string) => Promise<string | null>;
 let getBookFolderFiles: () => Promise<string[]>;
 
 // The books folders, as a map from each file's URL to its modification time.
-const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = vi.hoisted(
-    () => ({
-        folderFiles: new Map<string, number>(),
-        unlinked: [] as string[],
-        deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
-        importBookFile: vi.fn(async (filepath: string) => {
-            if (filepath.includes("bad")) throw new Error("not a zip");
-            return {
-                book: { filepath, title: "The Moon and the Cap" },
-                meta: { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" },
-            };
-        }),
-        importShelfFile: vi.fn(async (filepath: string) => ({
-            filepath,
-            id: "animals",
-            label: [{ en: "Animals" }],
-            color: "ffcc00",
-            modifiedAt: 2,
-        })),
-    })
-);
-
-vi.mock("@react-native-async-storage/async-storage", () => ({
-    default: {
-        getItem: (key: string) => getItem(key),
-        setItem: (key: string, value: string) => setItem(key, value),
-    },
-}));
-vi.mock("expo-file-system", () => ({
-    File: class {
-        constructor(private uri: string) {}
-        info() {
-            const modificationTime = folderFiles.get(this.uri);
-            return { exists: modificationTime !== undefined, modificationTime };
-        }
-    },
-}));
-vi.mock("../storage/BookStorage", () => ({
-    deleteBooksAndShelves,
-    importBookFile,
-    importShelfFile,
-    getBookFolderFiles: () => getBookFolderFiles(),
-}));
-vi.mock("../storage/sdCard", () => ({ isReadInPlace: (path: string) => path.startsWith("content://") }));
-vi.mock("../util/ErrorLog", () => ({
-    errorWithStack: String,
-    logError: () => {},
-}));
-vi.mock("../util/FileUtil", () => ({
-    isBookFile: (path: string) => !path.endsWith(".bloomshelf"),
-    isShelfFile: (path: string) => path.endsWith(".bloomshelf"),
-    safeUnlink: (path: string) => unlinked.push(path),
-}));
+const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = {
+    folderFiles: new Map<string, number>(),
+    unlinked: [] as string[],
+    deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
+    importBookFile: vi.fn(async (filepath: string) => {
+        if (filepath.includes("bad")) throw new Error("not a zip");
+        return {
+            book: { filepath, title: "The Moon and the Cap" },
+            meta: { title: "The Moon and the Cap", allTitles: {}, bloomdVersion: 1, bookInstanceId: "a1" },
+        };
+    }),
+    importShelfFile: vi.fn(async (filepath: string) => ({
+        filepath,
+        id: "animals",
+        label: [{ en: "Animals" }],
+        color: "ffcc00",
+        modifiedAt: 2,
+    })),
+};
 
 const {
     deleteBookOrShelf,
@@ -70,7 +37,21 @@ const {
     saveCollection,
     subscribeToCollectionChanges,
     syncCollectionAndFetch,
-} = await import("./BookCollection");
+} = createBookCollection({
+    storage: {
+        getItem: (key) => getItem(key),
+        setItem: (key, value) => setItem(key, value),
+    },
+    // The fake books have only the fields that these tests read.
+    importBookFile: importBookFile as unknown as CollectionDevice["importBookFile"],
+    importShelfFile,
+    deleteBooksAndShelves,
+    bookFolderFiles: () => getBookFolderFiles(),
+    modifiedAt: (path) => folderFiles.get(path),
+    isReadInPlace: (path) => path.startsWith("content://"),
+    remove: (path) => void unlinked.push(path),
+    logError: () => {},
+});
 
 const sampleBook = {
     filepath: "file:///Books/The_Moon_and_the_Cap.bloompub",

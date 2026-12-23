@@ -1,5 +1,5 @@
 import { Paths } from "expo-file-system";
-import { Path } from "../util/Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 /** The app's folders, each as a file:// URL. */
 export const Locations = {
