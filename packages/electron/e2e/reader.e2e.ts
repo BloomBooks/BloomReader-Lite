@@ -1,4 +1,5 @@
 import { expect, SAMPLE_TITLE, test } from "./app";
+import { bookOf } from "../src/testBooks";
 import { readableBook, writeFile } from "./books";
 
 test("turns the pages, and Back returns to the list", async ({ app }) => {
@@ -81,6 +82,28 @@ test("a script in a book's page does not run with the rights of the app's pages"
     await app.page.waitForTimeout(1000);
     const marks = await app.page.evaluate(() => document.body.getAttributeNames().filter((n) => /from-book/.test(n)));
     expect(marks).toEqual([]);
+});
+
+test("Bloom Player's own quiz runs, though the book's scripts do not", async ({ startApp, dataFolder }) => {
+    const text = (words: string) => `<div class="bloom-translationGroup">
+        <div class="bloom-editable bloom-content1 bloom-visibility-code-on" lang="en"><p>${words}</p></div></div>`;
+    const page = (id: string, attributes: string, content: string) =>
+        `<div id="${id}" ${attributes}><div class="marginBox">${content}</div></div>`;
+    const quiz = 'class="bloom-page Device16x9Portrait bloom-interactive-page" data-activity="simple-checkbox-quiz"';
+    const choice = `<div class="checkbox-and-textbox-choice correct-answer">
+        <input class="styled-check-box" type="checkbox">${text("Right")}</div>`;
+    // Bloom Player starts an activity as the user turns to its page.
+    const pages = page("page1", 'class="bloom-page Device16x9Portrait"', text("Start")) + page("page2", quiz, choice);
+    const book = bookOf("Quiz", { "Quiz.htm": `<!doctype html><html><body>${pages}</body></html>` });
+    const app = await startApp(writeFile(`${dataFolder}/files`, "Quiz.bloompub", book));
+    await app.expectBookShown("Start");
+    await app.player.locator("body").press("ArrowRight");
+    await app.expectBookShown("Right");
+    const answer = app.player.locator(".swiper-slide-active .checkbox-and-textbox-choice");
+    await expect(async () => {
+        await answer.click();
+        await expect(answer.locator("input")).toBeChecked({ timeout: 300 });
+    }).toPass({ timeout: 10_000 });
 });
 
 test("a frame of a book cannot show the app's pages", async ({ startApp, dataFolder }) => {
