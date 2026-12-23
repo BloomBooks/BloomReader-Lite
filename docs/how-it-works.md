@@ -43,7 +43,7 @@ flowchart TB
   UI -- "shows the open book in" --> BP
   UI -- "on Windows, asks for books and actions from" --> E
   UI -- "on a phone, asks for books and actions from" --> H
-  BP -- "asks for each file of the open book from" --> H
+  BP -- "on a phone, asks for each file of the open book from" --> H
   BP -- "on Windows, asks for each file of the open book from" --> E
   E -- "shows, and downloads books from" --> BL
   E -- "keeps books, and extracts the open book's files, in" --> F
@@ -164,6 +164,7 @@ sequenceDiagram
   P->>L: taps a book
   L->>H: asks to open the book
   H->>F: closes the book opened before, if it is still open, and deletes its files
+  Note right of F: holds files of one book at a time
   H->>H: opens the book's zip, and looks for its page
   alt the book cannot be opened, or has no page to show
     H-->>L: answers with an error
