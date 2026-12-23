@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 import WebKit
 
-/// Answers the requests of the app's WebView for the app's own scheme, by AppOriginRules.
+/// Answers the requests of one app WebView for the app's own scheme, by AppOriginRules.
 ///
 /// WebKit starts and stops each request on the main thread, and raises an exception for an answer to a request that it
 /// has stopped. So every answer is given on the main thread, and only while the request is in `running`. The files are
@@ -15,18 +15,50 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
   /// The requests that WebKit still waits for. It keeps each task, so that no later one can have the same identity.
   private var running: [ObjectIdentifier: WKURLSchemeTask] = [:]
 
+  /// Whether the open book is served. A book's script must not run before WebKit refuses the web view's requests to
+  /// servers, so the book's requests wait until then, and are refused if WebKit does not take the rule.
+  private enum Book {
+    case held([WKURLSchemeTask])
+    case served
+    case refused
+  }
+  private var book = Book.held([])
+
   init(folders: AppOriginRules.Folders) {
     self.folders = folders
   }
 
+  /// Answers the book's requests that waited, and those to come: with its files, or with a refusal. Call it on the main
+  /// thread.
+  func releaseBook(serve: Bool) {
+    guard case .held(let waiting) = book else { return }
+    book = serve ? .served : .refused
+    for task in waiting where isRunning(task) { start(task) }
+  }
+
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
     running[ObjectIdentifier(task)] = task
+    start(task)
+  }
+
+  private func start(_ task: WKURLSchemeTask) {
     guard let url = task.request.url else { return finish(task, error: URLError(.badURL)) }
     let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.path ?? ""
     switch AppOriginRules.route(host: url.host, path: path, folders: folders) {
     case .refused:
       answer(task, url, status: 403)
     case .fromFolder(let folder, let relativePath, let forBookOrigin):
+      if forBookOrigin {
+        switch book {
+        case .held(let waiting):
+          book = .held(waiting + [task])
+          return
+        case .refused:
+          return answer(task, url, status: 403)
+        case .served:
+          break
+        }
+      }
       let headers = forBookOrigin ? AppOriginRules.bookOriginHeaders : [:]
       let rangeHeader = task.request.value(forHTTPHeaderField: "Range")
       reading.async {

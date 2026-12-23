@@ -16,13 +16,17 @@ function isSentFile(url: string): boolean {
 /**
  * Whether a URL that opened the app is the copy of a sent file that iOS made for it, in the Inbox of the app's Documents
  * folder, which iOS leaves for the app to delete. iOS may give either of its two paths to the folder, one through
- * /private.
+ * /private. Only a file right in the Inbox counts, because the app deletes what counts.
  * @param documentsFolder The file:// URL of the app's Documents folder. No other app's file is in it on Android.
  */
 export function isInboxCopy(url: string, documentsFolder: string): boolean {
     const pathOf = (fileUrl: string) => fileUrl.replace(/^file:\/\/(\/private(?=\/var\/))?/, "");
     const inbox = `${pathOf(documentsFolder).replace(/\/$/, "")}/Inbox/`;
-    return url.startsWith("file:") && pathOf(url).startsWith(inbox);
+    if (!url.startsWith("file:") || !pathOf(url).startsWith(inbox)) return false;
+    const name = pathOf(url).slice(inbox.length);
+    const leadsElsewhere = /\/|%2f/i.test(name);
+    const isFolder = /^(\.|%2e)*$/i.test(name);
+    return !leadsElsewhere && !isFolder;
 }
 
 /** What the handling of sent files needs. startHost gives it the app's own; tests give it fakes. */

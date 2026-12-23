@@ -144,6 +144,11 @@ test.each([
     // Not a copy: a file elsewhere, which may be the user's own.
     [`${iosDocuments}Moon.bloompub`, iosDocuments, false],
     ["file:///private/var/mobile/Library/Mobile%20Documents/Inbox/Moon.bloompub", iosDocuments, false],
+    // Paths that lead out of the Inbox, or name a folder.
+    [`${iosDocuments}Inbox/../Books/Moon.bloompub`, iosDocuments, false],
+    [`${iosDocuments}Inbox/..%2FBooks%2FMoon.bloompub`, iosDocuments, false],
+    [`${iosDocuments}Inbox/%2E%2E`, iosDocuments, false],
+    [`${iosDocuments}Inbox/`, iosDocuments, false],
     ["file:///sdcard/Documents/Inbox/Moon.bloompub", "file:///data/user/0/org.sil.bloom.reader.preview/files/", false],
     ["content://chat/Documents/Inbox/1", iosDocuments, false],
 ])("%s, with the app's documents in %s, is the system's copy: %s", (url, documents, isCopy) => {

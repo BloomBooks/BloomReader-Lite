@@ -16,8 +16,7 @@ public final class AppOriginModule: Module {
 
     // Starts serving the origins from the three folders, given as file:// URLs, and gives the origin of the app's pages.
     Function("install") { (webRoot: URL, thumbs: URL, book: URL) -> String in
-      let handler = AppOriginSchemeHandler(
-        folders: AppOriginRules.Folders(webRoot: webRoot.path, thumbs: thumbs.path, book: book.path))
+      let folders = AppOriginRules.Folders(webRoot: webRoot.path, thumbs: thumbs.path, book: book.path)
       self.stop()
       // With no queue, it runs at once on the main thread, where the web view is about to be made.
       self.observer = NotificationCenter.default.addObserver(
@@ -26,8 +25,9 @@ public final class AppOriginModule: Module {
         guard let view = notification.object as? UIView, Self.isAppWebView(view),
           let configuration = notification.userInfo?["configuration"] as? WKWebViewConfiguration
         else { return }
+        let handler = AppOriginSchemeHandler(folders: folders)
         configuration.setURLSchemeHandler(handler, forURLScheme: AppOriginRules.scheme)
-        Self.blockServers(in: configuration.userContentController)
+        Self.blockServers(in: configuration.userContentController) { blocked in handler.releaseBook(serve: blocked) }
       }
       return AppOriginRules.origin
     }
@@ -48,7 +48,8 @@ public final class AppOriginModule: Module {
     return component.value(forKey: "nativeId") as? String == AppOriginRules.appWebViewId
   }
 
-  private static func blockServers(in controller: WKUserContentController) {
+  /// - Parameter done: Told, on the main thread, whether WebKit now refuses the web view's requests to servers.
+  private static func blockServers(in controller: WKUserContentController, done: @escaping (Bool) -> Void) {
     WKContentRuleListStore.default().compileContentRuleList(
       forIdentifier: "app-origin", encodedContentRuleList: AppOriginRules.blockServers
     ) { rules, error in
@@ -57,6 +58,7 @@ public final class AppOriginModule: Module {
       } else {
         NSLog("AppOrigin: could not refuse the requests to servers. %@", String(describing: error))
       }
+      done(rules != nil)
     }
   }
 }
