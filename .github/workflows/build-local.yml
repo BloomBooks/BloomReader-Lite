@@ -28,7 +28,9 @@ jobs:
     build-mobile:
         name: ${{ matrix.platform }} binaries
         if: ${{ always() }}
-        runs-on: ${{ matrix.platform == 'ios' && 'macos-latest' || 'ubuntu-latest' }}
+        # An Intel Mac, because GitHub cancels a job that waits 15 minutes for a machine, and at times all its arm64 Macs
+        # are busy. macos-26-intel has the same Xcode as the arm64 image macos-26.
+        runs-on: ${{ matrix.platform == 'ios' && 'macos-26-intel' || 'ubuntu-latest' }}
         defaults:
             run:
                 working-directory: packages/mobile
