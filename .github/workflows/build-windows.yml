@@ -52,7 +52,7 @@ jobs:
 
             # Without the test of the real Bloom Library, which fails when the site is down and the app is fine.
             - name: Test the packaged app
-              run: vp run e2e --grep-invert @internet
+              run: vp run e2e --grep-invert '@internet'
               working-directory: packages/electron
 
             - name: Upload the tests' output

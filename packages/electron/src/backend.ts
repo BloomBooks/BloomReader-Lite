@@ -27,6 +27,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { APP_ORIGIN, BOOK_ORIGIN } from "./appScheme";
 import {
+    createBundleNames,
     ensureFolder,
     fileNamed,
     fileNames,
@@ -35,7 +36,6 @@ import {
     readBook,
     remove,
     unzipBook,
-    windowsFileName,
 } from "./bookFiles";
 import { type DownloaderDevice, type DownloadItem, takeDownload } from "./downloader";
 
@@ -138,6 +138,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         copy: (from, to) => fs.promises.copyFile(fileURLToPath(from), fileURLToPath(to)),
         unpackBundle: async (bundle, folder, onWhole) => {
             const file = await fs.promises.open(fileURLToPath(bundle));
+            const nameOnWindows = createBundleNames();
             try {
                 await unpackBundle(
                     async (length) => {
@@ -145,7 +146,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                         return buffer.subarray(0, bytesRead);
                     },
                     async (name) => {
-                        const toPath = fileURLToPath(fileIn(folder, windowsFileName(name)));
+                        const toPath = fileURLToPath(fileIn(folder, nameOnWindows(name)));
                         const to = await fs.promises.open(toPath, "w");
                         return {
                             write: (bytes) => to.writeFile(bytes),
@@ -153,7 +154,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                             remove: () => fs.promises.rm(toPath, { force: true }),
                         };
                     },
-                    (name) => onWhole(windowsFileName(name))
+                    (name) => onWhole(nameOnWindows(name))
                 );
             } finally {
                 await file.close();

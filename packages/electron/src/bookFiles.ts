@@ -10,15 +10,48 @@ import yauzl, { type Entry, type ZipFile } from "yauzl";
 // The shared flows name each file by a percent-encoded file:// URL. The functions here take and give such URLs, unless a
 // name says "path".
 
+function allowedName(name: string, inPlaceOf: (forbidden: string) => string): string {
+    // eslint-disable-next-line no-control-regex -- Windows forbids these characters.
+    const allowed = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, inPlaceOf);
+    return /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(allowed) ? `_${allowed}` : allowed;
+}
+
 /**
  * A name that Windows can give a file. A download's URL and a bundle made on a phone may use characters that Windows
  * forbids, and a ":" would even write to a hidden stream of another file. Windows also keeps some names, such as "CON",
  * for its devices, whatever the extension.
  */
-export function windowsFileName(name: string): string {
-    // eslint-disable-next-line no-control-regex -- Windows forbids these characters.
-    const allowed = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_");
-    return /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(allowed) ? `_${allowed}` : allowed;
+export const windowsFileName = (name: string) => allowedName(name, () => "_");
+
+/**
+ * Gives each name of one bundle its Windows name. Names that are different on a phone can be the same on Windows, such
+ * as "What?" and "What_", so a later one gets a number, as a browser numbers a repeated download. The bundle's import
+ * then keeps both, unless they are the same book (see createFileOpener).
+ */
+export function createBundleNames(): (name: string) => string {
+    const given = new Map<string, string>();
+    return (name) => {
+        const known = given.get(name);
+        if (known) return known;
+        const { name: base, ext } = path.parse(windowsFileName(name));
+        const taken = new Set([...given.values()].map((other) => other.toLowerCase()));
+        let free = base + ext;
+        for (let i = 2; taken.has(free.toLowerCase()); i++) free = `${base} (${i})${ext}`;
+        given.set(name, free);
+        return free;
+    };
+}
+
+/**
+ * Where a file of a book is in the book's folder. The book's pages ask for the file by its own name, so the scheme finds
+ * it with this function too. A character that Windows forbids is written as in a URL, so that two files stay two.
+ */
+export function unzippedPath(nameInBook: string): string {
+    const encoded = (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`;
+    return nameInBook
+        .split("/")
+        .map((part) => allowedName(part, encoded))
+        .join("/");
 }
 
 /**
@@ -113,7 +146,7 @@ export function unzipBook(book: string, folder: string): Promise<void> {
     const folderPath = fileURLToPath(folder);
     return withZip(book, async (zip, entries) => {
         for (const [name, entry] of entries) {
-            const toPath = path.join(folderPath, ...name.split("/").map(windowsFileName));
+            const toPath = path.join(folderPath, unzippedPath(name));
             await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
             await pipeline(checkedBytes(zip, entry), fs.createWriteStream(toPath));
         }

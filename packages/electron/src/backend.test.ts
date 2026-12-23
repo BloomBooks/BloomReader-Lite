@@ -199,6 +199,24 @@ describe("opening files", () => {
         expect(booksOnDisk()).toEqual(["Owl.bloompub", "Sample.bloompub", "What_.bloompub"]);
     });
 
+    test("two books of a bundle whose names are the same on Windows are both kept, also when the bundle is opened again", async () => {
+        const book = (title: string) =>
+            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId: `id-${title}` }) });
+        const bundle = await bundleOf({
+            "What?.bloompub": book("Question"),
+            "What_.bloompub": book("Line"),
+            "WHAT_.bloompub": book("Capitals"),
+        });
+        const file = userFile("Mine.bloombundle", bundle);
+        for (let i = 0; i < 2; i++) {
+            await backend.openFiles([file]);
+            expect(await listed()).toEqual(["Capitals", "Line", "Question", "Sample"]);
+            expect(booksOnDisk()).toHaveLength(4);
+        }
+        await start();
+        expect(await listed()).toEqual(["Capitals", "Line", "Question", "Sample"]);
+    });
+
     test.each([
         ["photo.jpg", "notBloomFile"],
         ["Broken.bloompub", "unreadableBook"],

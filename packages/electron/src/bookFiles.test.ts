@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { fileFor, type ServedFolders } from "./appScheme";
 import { fileNamed, readBook, unzipBook, windowsFileName } from "./bookFiles";
 import { newTestFolder, zipOf } from "./testBooks";
 
@@ -49,6 +50,16 @@ test("a book is unzipped with its folders", async () => {
     await unzipBook(write("Book.bloompub", zipOf(files)), urlOf("open/1"));
     const unzipped = (name: string) => fs.readFileSync(path.join(folder, "open", "1", name), "utf8");
     for (const [name, content] of Object.entries(files)) expect(unzipped(name)).toBe(content);
+});
+
+test("a book finds each file by the name that its pages use, though Windows forbids it", async () => {
+    const pictures = { "picture?.png": "one", "picture_.png": "two", "audio/a:b.mp3": "sound", "con.css": "style", "100%.png": "all" };
+    await unzipBook(write("Book.bloompub", zipOf(pictures)), urlOf("open/1"));
+    const folders = { openBooks: path.join(folder, "open") } as ServedFolders;
+    for (const [name, content] of Object.entries(pictures)) {
+        const url = new URL(`bloomreader://book/1/${name.split("/").map(encodeURIComponent).join("/")}`);
+        expect(fs.readFileSync(fileFor(url, folders)!, "utf8")).toBe(content);
+    }
 });
 
 test("a zip that would write outside its folder is refused", async () => {
