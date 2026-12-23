@@ -68,11 +68,16 @@ test("a script in a book's page does not run with the rights of the app's pages"
     const mark = (way: string) => `window.top.document.body.setAttribute('data-from-book-${way}', '')`;
     const html = `<img src="missing.png" onerror="${mark("handler")}">
         <iframe srcdoc="<script>${mark("frame")}</script>"></iframe>
-        <iframe src="javascript:${mark("address")}"></iframe>`;
+        <iframe src="javascript:${mark("address")}"></iframe>
+        <iframe id="widget" src="activities/widget.html"></iframe>`;
     const ownActivity = `${mark("activity")}; export const activityRequirements = () => ({}); export default class {}`;
-    const book = readableBook("Scripts", [], html, { "own.js": ownActivity }, "own");
+    // An activity with a frame of its own has the book's origin there, and goes on working.
+    const widget = "<body><script>document.body.textContent = 'The widget runs.'</script></body>";
+    const files = { "own.js": ownActivity, "activities/widget.html": widget };
+    const book = readableBook("Scripts", [], html, files, "own");
     const app = await startApp(writeFile(`${dataFolder}/files`, "Scripts.bloompub", book));
     await app.expectBookShown("Scripts");
+    await expect(app.player.frameLocator("#widget").locator("body")).toHaveText("The widget runs.");
     await app.page.waitForTimeout(1000);
     const marks = await app.page.evaluate(() => document.body.getAttributeNames().filter((n) => /from-book/.test(n)));
     expect(marks).toEqual([]);
