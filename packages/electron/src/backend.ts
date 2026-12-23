@@ -31,6 +31,7 @@ import {
     fileNamed,
     fileNames,
     modifiedAt,
+    nameKey,
     newFolderIn,
     readBook,
     remove,
@@ -133,7 +134,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             const modified = modifiedAt(file);
             return modified === undefined ? undefined : { path: file, modified };
         },
-        nameKey: (name) => name.toLowerCase(),
+        nameKey,
         bookIdOf: (file) => bookStorage.bookInstanceIdOf(file, ""),
         copy: (from, to) => fs.promises.copyFile(fileURLToPath(from), fileURLToPath(to)),
         unpackBundle: async (bundle, folder, onWhole) => {

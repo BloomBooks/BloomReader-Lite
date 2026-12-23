@@ -96,7 +96,8 @@ export function fileFor(url: URL, folders: ServedFolders): string | undefined {
 const PAGE_HEADERS = { "Content-Security-Policy": `script-src 'self' blob: ${BOOK_ORIGIN}` };
 /**
  * The book list's page goes without the policy, because it has scripts in its HTML; it shows no HTML of a book. Every
- * other URL of the app's origin gets the policy, so that a book cannot show Bloom Player without it by spelling its URL in another way.
+ * other URL of the app's origin gets the policy, so that a book cannot show Bloom Player without it by spelling its URL
+ * in another way.
  */
 const BOOK_LIST_PATH = "/index.html";
 

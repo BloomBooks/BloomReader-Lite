@@ -243,7 +243,8 @@ describe("opening files", () => {
             userFile("Reserved.bloombundle", await bundleOf({ "con.bloompub": bookWithId("Fifth", "fifth") })),
         ]);
         expect(await listed()).toEqual(["Fifth", "Fourth", "New cat", "Sample"]);
-        expect(booksOnDisk()).toHaveLength(4);
+        const files = ["Cat.bloompub", "Owl.bloompub", "Sample.bloompub", windowsFileName("CON.bloompub")];
+        expect(booksOnDisk()).toEqual(files);
     });
 
     test("of two downloads of one book in a bundle, the later is kept, though it comes first and their capitals differ", async () => {
@@ -255,8 +256,13 @@ describe("opening files", () => {
         expect(await listed()).toEqual(["New cat", "Sample"]);
     });
 
-    test("a repeated download in a bundle gives its name back to another book, though their capitals differ", async () => {
-        await backend.openFiles([userFile("Owl.bloompub", bookWithId("Old owl", "owl"))]);
+    test("Greek names that differ only in capitals are one book, and ß is not SS", async () => {
+        for (const name of ["οδος", "ΟΔΟΣ", "Maß", "MASS"]) await backend.openFiles([userFile(`${name}.bloompub`, bookOf(name))]);
+        expect(await listed()).toEqual(["MASS", "Maß", "Sample", "ΟΔΟΣ"]);
+    });
+
+    test.each(["Owl", "owl", "OWL"])("a repeated download in a bundle gives its name back to another book, also when the list has %s", async (name) => {
+        await backend.openFiles([userFile(`${name}.bloompub`, bookWithId("Old owl", "owl"))]);
         const bundle = await bundleOf({
             "Owl (1).bloompub": bookWithId("New owl", "owl"),
             "OWL.bloompub": bookWithId("Other", "other"),
