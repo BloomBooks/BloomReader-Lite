@@ -53,20 +53,18 @@ enum AppOriginRules {
 
   /// The path of the file at `relativePath` in the folder, or nil when there is no such file or the path leads out of
   /// the folder, such as with "..", which a URL can carry encoded as `..%2F`, or through a link.
-  /// - Parameter prepare: Called with the path below the folder, with no ".." in it, before this looks for the file.
-  static func file(in folder: String, at relativePath: String, prepare: (String) -> Void = { _ in }) -> String? {
-    guard let path = withoutDots(relativePath) else { return nil }
-    prepare(path)
+  static func file(in folder: String, at relativePath: String) -> String? {
     var isDirectory: ObjCBool = false
-    guard let root = canonical(folder), let file = canonical(root + "/" + path),
+    guard let root = canonical(folder), let file = canonical(root + "/" + relativePath),
       file.hasPrefix(root + "/"),
       FileManager.default.fileExists(atPath: file, isDirectory: &isDirectory), !isDirectory.boolValue
     else { return nil }
     return file
   }
 
-  /// The path with each "." and ".." worked out, or nil when it climbs above where it starts.
-  private static func withoutDots(_ path: String) -> String? {
+  /// The path with each "." and ".." worked out, or nil when it climbs above where it starts. Unlike `canonical`, it
+  /// also takes the path of a file that is not there yet.
+  static func withoutDots(_ path: String) -> String? {
     var parts: [Substring] = []
     for part in path.split(separator: "/") where part != "." {
       if part != ".." {

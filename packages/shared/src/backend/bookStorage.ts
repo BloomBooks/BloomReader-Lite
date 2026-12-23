@@ -122,23 +122,25 @@ export function createBookStorage(d: BookStorageDevice) {
     /** Opens a book to be read, in place of the book opened before. The last book asked for is the one that stays open. */
     function openBookForReading(bookFilePath: string): Promise<OpenedBook> {
         return oneAtATime(async () => {
-            await closeOpenBook();
+            await closeNow();
             const folderName = String(++lastOpening);
             try {
                 const names = await d.openBook(bookFilePath, fileIn(d.openBookFolder, folderName));
                 return { folderName, htmlFile: htmlFileIn(names) };
             } catch (e) {
-                await closeOpenBook();
+                await closeNow();
                 throw e;
             }
         });
     }
 
-    /** Closes the open book, if one is open, and deletes the files extracted from it. */
-    async function closeOpenBook(): Promise<void> {
+    async function closeNow(): Promise<void> {
         await d.closeBook();
         d.remove(d.openBookFolder);
     }
+
+    /** Closes the open book, if one is open, and deletes the files extracted from it. */
+    const closeOpenBook = () => oneAtATime(closeNow);
 
     async function hasAudio(entries: BookEntries): Promise<boolean> {
         if (!entries.names.some((name) => name.startsWith("audio/"))) return false;
@@ -148,12 +150,12 @@ export function createBookStorage(d: BookStorageDevice) {
     }
 
     /**
-     * Deletes each item's file and each book's thumbnail. It first closes the book opened last, which may be one of the
-     * deleted books. No book shows while the user deletes one, so nothing is lost when it was another.
+     * Deletes each item's file and each book's thumbnail. It first closes the open book, if one is open, which may
+     * be one of the deleted books. No book shows while the user deletes one, so nothing is lost when it was another.
      */
     function deleteBooksAndShelves(items: StoredBookOrShelf[]): Promise<void> {
         return oneAtATime(async () => {
-            await closeOpenBook();
+            await closeNow();
             items.forEach((item) => {
                 d.remove(item.filepath);
                 if (!isShelf(item) && item.thumbPath) d.remove(item.thumbPath);
@@ -178,6 +180,7 @@ export function createBookStorage(d: BookStorageDevice) {
         checkShelfFile,
         importShelfFile,
         openBookForReading,
+        closeOpenBook,
         deleteBooksAndShelves,
     };
 }

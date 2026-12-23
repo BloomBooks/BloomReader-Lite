@@ -28,8 +28,9 @@ final class BookZip {
   func check() throws {
     // ZIPFoundation leaves out the files that come after a damaged place in the list, and says nothing.
     let count = try Self.entryCount(of: archive.url)
-    guard count == nil || count == Array(archive).count else { throw Problem(errorDescription: "The zip's list of files is damaged.") }
-    for entry in entries.values { try read(entry) { _ in } }
+    let all = Array(archive)
+    guard count == nil || count == all.count else { throw Problem(errorDescription: "The zip's list of files is damaged.") }
+    for entry in all where entry.type == .file { try read(entry) { _ in } }
   }
 
   func has(_ name: String) -> Bool { entries[name] != nil }
@@ -42,12 +43,10 @@ final class BookZip {
     return String(decoding: bytes, as: UTF8.self)
   }
 
-  /// Saves one file at a path, in place of any file there, which stays as it was when the file cannot be read. Gives
-  /// false when the zip has no such file.
+  /// Saves one file at a path, in place of any file there, which stays as it was when the file cannot be read.
   /// - Parameter partial: The path of the file until it is whole, on the same disk.
-  @discardableResult
-  func save(_ name: String, to path: String, partial: String) throws -> Bool {
-    guard let entry = entries[name] else { return false }
+  func save(_ name: String, to path: String, partial: String) throws {
+    guard let entry = entries[name] else { throw Problem(errorDescription: "The zip has no \(name).") }
     defer { unlink(partial) }
     guard FileManager.default.createFile(atPath: partial, contents: nil),
       let file = FileHandle(forWritingAtPath: partial)
@@ -59,7 +58,6 @@ final class BookZip {
     guard rename(partial, path) == 0 else {
       throw Problem(errorDescription: "Could not save \(name): \(String(cString: strerror(errno)))")
     }
-    return true
   }
 
   /// Gives `use` the bytes of a file, a part at a time, and throws when they are not what was zipped.

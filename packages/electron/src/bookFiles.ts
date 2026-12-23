@@ -43,8 +43,7 @@ function withCode(fileName: string, original: string): string {
 
 /**
  * Where a file of a book is in the book's folder. The book's pages ask for the file by its own name, so the scheme finds
- * it with this function too. It leaves a path that it gave as it is, because the book's first page is asked for by the
- * name that it has in the folder. It keeps "." and "..", so that the scheme can refuse a path that leads out of the folder.
+ * it with this function too. It keeps "." and "..", so that the scheme can refuse a path that leads out of the folder.
  */
 export function unzippedPath(nameInBook: string): string {
     return nameInBook

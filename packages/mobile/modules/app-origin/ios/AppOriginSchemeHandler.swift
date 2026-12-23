@@ -84,14 +84,13 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
   private func file(in folder: String, at relativePath: String, forBookOrigin: Bool) -> String? {
     // First without extracting, so that a video's later requests do not wait while another file is extracted.
     if let file = AppOriginRules.file(in: folder, at: relativePath) { return file }
-    guard forBookOrigin else { return nil }
-    return AppOriginRules.file(in: folder, at: relativePath) { path in
-      do {
-        try self.openBook.extract(path)
-      } catch {
-        NSLog("AppOrigin: could not extract %@. %@", path, String(describing: error))
-      }
+    guard forBookOrigin, let path = AppOriginRules.withoutDots(relativePath) else { return nil }
+    do {
+      try openBook.extract(path)
+    } catch {
+      NSLog("AppOrigin: could not extract %@. %@", path, String(describing: error))
     }
+    return AppOriginRules.file(in: folder, at: path)
   }
 
   func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {

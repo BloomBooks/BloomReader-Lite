@@ -91,17 +91,16 @@ object AppOrigin {
     return if (scheme in LOCAL_SCHEMES) Route.PassThrough else Route.Refused
   }
 
+  /** The file at `relativePath` in the folder, or null when there is no such file or `pathIn` gives none. */
+  fun fileIn(folder: File, relativePath: String): File? = pathIn(folder, relativePath)?.takeIf { it.isFile }
+
   /**
-   * The file at `relativePath` in the folder, or null when there is no such file or the path leads out of the folder,
-   * such as with "..", which a URL can carry encoded as `..%2F`.
-   * @param prepare Called with the canonical path in the folder, before this looks whether a file is there.
+   * The canonical path of `relativePath` in the folder, whether or not a file is there, or null when it leads out of the
+   * folder, such as with "..", which a URL can carry encoded as `..%2F`.
    */
-  fun fileIn(folder: File, relativePath: String, prepare: (File) -> Unit = {}): File? {
+  fun pathIn(folder: File, relativePath: String): File? {
     val root = folder.canonicalFile
-    val file = File(root, relativePath).canonicalFile
-    if (!file.path.startsWith(root.path + File.separator)) return null
-    prepare(file)
-    return file.takeIf { it.isFile }
+    return File(root, relativePath).canonicalFile.takeIf { it.path.startsWith(root.path + File.separator) }
   }
 
   sealed interface RangeAnswer {

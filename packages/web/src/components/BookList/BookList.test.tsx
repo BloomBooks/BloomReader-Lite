@@ -244,7 +244,7 @@ test("the progress bar shows while a download runs, and goes when it is cancelle
 
 test("a book that cannot be opened says so in one message, and the book list stays", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    openBook.mockRejectedValue(new Error("The book could not be unpacked."));
+    openBook.mockRejectedValue(new Error("The book could not be opened."));
     const before = window.location.href;
     await act(async () =>
         container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click()
@@ -259,11 +259,11 @@ test("a book that cannot be opened says so in one message, and the book list sta
 const getMoreBooks = () =>
     [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Get more books"))!;
 
-test('while a book is being unpacked, a tap on another book, on a shelf or on "Get more books" does nothing, and the first book opens', async () => {
+test('while a book is being opened, a tap on another book, on a shelf or on "Get more books" does nothing, and the first book opens', async () => {
     const animals = { id: "animals", label: [{ en: "Animals" }], name: "Animals", color: "ffcc00", tags: [] };
     send("collectionChanged", { books: [moon, spider], shelves: [animals] });
-    let unpacked!: (result: { url: string }) => void;
-    openBook.mockReturnValueOnce(new Promise((resolve) => (unpacked = resolve)));
+    let opened!: (result: { url: string }) => void;
+    openBook.mockReturnValueOnce(new Promise((resolve) => (opened = resolve)));
     const tap = (key: string) =>
         act(async () => container.querySelector<HTMLElement>(`[data-item-key="${key}"]`)!.click());
 
@@ -276,13 +276,13 @@ test('while a book is being unpacked, a tap on another book, on a shelf or on "G
     expect(openBook.mock.calls).toEqual([[{ bookId: "book-1", shelfIds: [] }]]);
     expect(row("book-2")).not.toBeNull();
 
-    await act(async () => unpacked({ url: "file:///open/Moon.htm" }));
+    await act(async () => opened({ url: "file:///open/Moon.htm" }));
     expect(document.querySelector("iframe")?.src).toContain("Moon.htm");
 });
 
 test("after a book that could not be opened, the next tap opens a book", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    openBook.mockRejectedValueOnce(new Error("The book could not be unpacked."));
+    openBook.mockRejectedValueOnce(new Error("The book could not be opened."));
     openBook.mockResolvedValueOnce({ url: "file:///open/Moon.htm" });
     const tap = () => act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
     await tap();
@@ -657,13 +657,13 @@ describe("a file that opens as it arrives", () => {
         expect(reading.bookClosed).toHaveBeenCalledOnce();
     });
 
-    test("it shows, not a book that the user chose before it and that takes longer to unpack", async () => {
-        let unpacked!: (result: { url: string }) => void;
-        openBook.mockReturnValueOnce(new Promise((resolve) => (unpacked = resolve)));
+    test("it shows, not a book that the user chose before it and that takes longer to open", async () => {
+        let opened!: (result: { url: string }) => void;
+        openBook.mockReturnValueOnce(new Promise((resolve) => (opened = resolve)));
         await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
         openBook.mockResolvedValueOnce({ url: "bloomreader://book/2/Spider.htm" });
         await arrive({ outcome: "added", item: spider, open: true });
-        await act(async () => unpacked({ url: "bloomreader://book/1/Moon.htm" }));
+        await act(async () => opened({ url: "bloomreader://book/1/Moon.htm" }));
         expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
     });
 

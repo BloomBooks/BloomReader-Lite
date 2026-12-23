@@ -13,6 +13,7 @@ export const {
     checkShelfFile,
     importShelfFile,
     openBookForReading,
+    closeOpenBook,
     deleteBooksAndShelves,
 } = createBookStorage({
     thumbsFolder: Locations.ThumbsFolder,

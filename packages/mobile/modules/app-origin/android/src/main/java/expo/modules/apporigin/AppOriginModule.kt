@@ -112,8 +112,8 @@ class AppOriginModule : Module() {
 
   private fun fileResponse(route: AppOrigin.Route.FromFolder, requestHeaders: Map<String, String>): WebResourceResponse {
     val extraHeaders = AppOrigin.headersFor(route)
-    val file = AppOrigin.fileIn(route.folder, route.relativePath) { if (route.forBookOrigin) openBook.extract(it) }
-      ?: return notFound(route.forBookOrigin)
+    if (route.forBookOrigin) AppOrigin.pathIn(route.folder, route.relativePath)?.let(openBook::extract)
+    val file = AppOrigin.fileIn(route.folder, route.relativePath) ?: return notFound(route.forBookOrigin)
     val length = file.length()
     val mime = AppOrigin.mimeType(file.name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
     val rangeHeader = requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value

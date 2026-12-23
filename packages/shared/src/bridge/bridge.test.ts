@@ -86,7 +86,7 @@ describe("a request", () => {
         const { client } = connect(
             handlers({
                 openBook: async () => {
-                    throw new Error("The book could not be unpacked.");
+                    throw new Error("The book could not be opened.");
                 },
             })
         );
@@ -94,7 +94,7 @@ describe("a request", () => {
         await expect(call).rejects.toBeInstanceOf(BridgeError);
         await expect(call).rejects.toMatchObject({
             code: "handler-error",
-            message: "The book could not be unpacked.",
+            message: "The book could not be opened.",
         });
     });
 

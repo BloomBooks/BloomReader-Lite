@@ -159,15 +159,6 @@ describe("reading", () => {
         return (name) => new URL(name, url).href;
     }
 
-    test("a file of a book is extracted when it is asked for, and no other is", async () => {
-        const fileOf = await readMoon("sound");
-        const [opening] = fs.readdirSync(folder("OpenBooks"));
-        const extracted = () => fs.readdirSync(path.join(folder("OpenBooks"), opening), { recursive: true }).sort();
-        expect(extracted()).toEqual(["Moon.htm"]);
-        expect(await served(fileOf("audio/a.mp3"))).toBe("sound");
-        expect(extracted()).toEqual(["Moon.htm", "audio", path.join("audio", "a.mp3")]);
-    });
-
     test("the open book can be deleted", async () => {
         const fileOf = await readMoon("sound");
         await client.methods.deleteBook({ bookId: (await bookNamed("Moon")).id });

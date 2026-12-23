@@ -48,9 +48,7 @@ public final class AppOriginModule: Module {
     AsyncFunction("checkZip") { (file: URL) in try BookZip(file).check() }.runOnQueue(Self.zipQueue)
     AsyncFunction("zipEntryText") { (file: URL, name: String) in try BookZip(file).text(name) }.runOnQueue(Self.zipQueue)
     AsyncFunction("saveZipEntry") { (file: URL, name: String, toFile: URL) in
-      guard try BookZip(file).save(name, to: toFile.path, partial: toFile.path + ".partial") else {
-        throw BookZip.Problem(errorDescription: "The zip has no \(name).")
-      }
+      try BookZip(file).save(name, to: toFile.path, partial: toFile.path + ".partial")
     }.runOnQueue(Self.zipQueue)
 
     // Opens the book whose files the book's origin then serves, extracted into a folder as the web view asks for them,

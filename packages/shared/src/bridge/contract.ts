@@ -446,7 +446,8 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * The book that `openBook` opened is no longer shown. Its reading progress, if Bloom Player reported any,
+         * The book that `openBook` opened is no longer shown, so its zip closes, and the files extracted from it are
+         * deleted. Its reading progress, if Bloom Player reported any,
          * goes now, with the time that the book was open while the app was in front, as the existing Bloom Reader sends
          * it when its reader screen closes.
          */

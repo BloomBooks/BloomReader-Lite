@@ -40,7 +40,8 @@ final class OpenBookTests: XCTestCase {
 
   /// The text that the web view gets for a path under the book's origin, or nil when it gets no file.
   private func served(_ path: String) -> String? {
-    guard let file = AppOriginRules.file(in: root.path, at: path, prepare: { try? book.extract($0) }) else { return nil }
+    if let path = AppOriginRules.withoutDots(path) { try? book.extract(path) }
+    guard let file = AppOriginRules.file(in: root.path, at: path) else { return nil }
     return try? String(contentsOfFile: file, encoding: .utf8)
   }
 
@@ -58,9 +59,9 @@ final class OpenBookTests: XCTestCase {
 
     let target = temp.appendingPathComponent("a.png").path
     try "old".write(toFile: target, atomically: true, encoding: .utf8)
-    XCTAssertFalse(try book.save("none.png", to: target, partial: target + ".partial"))
+    XCTAssertThrowsError(try book.save("none.png", to: target, partial: target + ".partial"))
     XCTAssertEqual(try String(contentsOfFile: target, encoding: .utf8), "old")
-    XCTAssertTrue(try book.save("meta.json", to: target, partial: target + ".partial"))
+    try book.save("meta.json", to: target, partial: target + ".partial")
     XCTAssertEqual(try String(contentsOfFile: target, encoding: .utf8), "{\"title\":\"বই\"}")
     XCTAssertFalse(FileManager.default.fileExists(atPath: target + ".partial"))
   }

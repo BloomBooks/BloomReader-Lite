@@ -80,6 +80,14 @@ describe("opening a book", () => {
         expect(opened()).toBe("owl");
     });
 
+    test("closing the open book deletes its files", async () => {
+        const { storage, did } = fakeDevice({ moon });
+        await storage.openBookForReading("moon");
+        did.length = 0;
+        await storage.closeOpenBook();
+        expect(did).toEqual(["close moon", "remove /open"]);
+    });
+
     test("deleting books closes the open book first, and deletes its files", async () => {
         const { storage, did } = fakeDevice({ moon });
         await storage.openBookForReading("moon");

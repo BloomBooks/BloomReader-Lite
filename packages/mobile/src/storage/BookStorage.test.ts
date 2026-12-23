@@ -78,8 +78,6 @@ vi.mock("react-native-zip-archive", () => ({
         unzippedAssets.push(from);
         extracted.push(to);
         if (brokenZips.has(from)) throw new Error("The zip is damaged.");
-        // Like react-native-zip-archive, gives the folder as a path, not a URL.
-        return to.replace(/^file:\/\//, "");
     },
 }));
 

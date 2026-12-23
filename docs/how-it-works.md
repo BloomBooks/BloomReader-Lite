@@ -163,7 +163,7 @@ sequenceDiagram
   participant F as The open book's folder
   P->>L: taps a book
   L->>H: asks to open the book
-  H->>F: closes the book opened before, and deletes its files
+  H->>F: closes the book opened before, if it is still open, and deletes its files
   H->>H: opens the book's zip, and looks for its page
   alt the book cannot be opened, or has no page to show
     H-->>L: answers with an error
@@ -185,6 +185,7 @@ sequenceDiagram
     BP->>L: says that Back was tapped
     L->>L: closes Bloom Player, with the list as it was left
     L->>H: says that the book closed
+    H->>F: closes the book's zip, and deletes the files extracted from it
     H->>H: on a phone, stops the reading time, and on Android queues the report for Segment
   end
 ```

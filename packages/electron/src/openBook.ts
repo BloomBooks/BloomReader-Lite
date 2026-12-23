@@ -28,27 +28,17 @@ export function createOpenBook() {
     let current: Open | undefined;
     let extractionCount = 0;
 
-    function extractFile(book: Open, key: string): Promise<void> {
-        const entry = book.entries.get(key);
-        const before = book.extracted.get(key);
-        if (before || !entry) return before ?? Promise.resolve();
-        const extraction = (async () => {
-            const toPath = path.join(book.folderPath, unzippedPath(entry.fileName));
-            // Beside the book's folder, so that no file that is only partly there has the name of one of the book's.
-            const partialPath = `${book.folderPath}.partial-${++extractionCount}`;
-            try {
-                await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
-                await saveEntry(book.zip, entry, partialPath);
-                await fs.promises.rename(partialPath, toPath);
-            } catch (e) {
-                // A later request tries again, as after the disk was full.
-                book.extracted.delete(key);
-                await fs.promises.rm(partialPath, { force: true });
-                throw e;
-            }
-        })();
-        book.extracted.set(key, extraction);
-        return extraction;
+    async function extractTo(book: Open, entry: Entry, filePath: string): Promise<void> {
+        // Beside the book's folder, so that no file that is only partly there has the name of one of the book's.
+        const partialPath = `${book.folderPath}.partial-${++extractionCount}`;
+        try {
+            await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+            await saveEntry(book.zip, entry, partialPath);
+            await fs.promises.rename(partialPath, filePath);
+        } catch (e) {
+            await fs.promises.rm(partialPath, { force: true });
+            throw e;
+        }
     }
 
     return {
@@ -103,7 +93,19 @@ export function createOpenBook() {
          * the open book's, and throws when the file is damaged.
          */
         extract: async (filePath: string): Promise<void> => {
-            if (current) await extractFile(current, pathKey(filePath));
+            const book = current;
+            const key = pathKey(filePath);
+            const entry = book?.entries.get(key);
+            if (!book || !entry) return;
+            const extraction = book.extracted.get(key) ?? extractTo(book, entry, filePath);
+            book.extracted.set(key, extraction);
+            try {
+                await extraction;
+            } catch (e) {
+                // A later request tries again, as after the disk was full.
+                book.extracted.delete(key);
+                throw e;
+            }
         },
     };
 }
