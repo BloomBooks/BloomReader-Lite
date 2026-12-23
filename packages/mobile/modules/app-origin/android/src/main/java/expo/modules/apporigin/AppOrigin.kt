@@ -44,6 +44,9 @@ object AppOrigin {
   /** Schemes that a page uses without a request to any server or file, which the WebView handles itself. */
   private val LOCAL_SCHEMES = setOf("data", "blob", "about")
 
+  /** The pictures that a thumbnail may be. */
+  private val PICTURE = Regex(""".*\.(?:png|jpe?g|gif|webp|bmp)""", RegexOption.IGNORE_CASE)
+
   /** The folders that the origins serve. */
   data class Folders(val webRoot: File, val thumbs: File, val book: File)
 
@@ -78,7 +81,10 @@ object AppOrigin {
         return if (file != null) Route.Font(file) else Route.Refused
       }
       if (p.startsWith("/www/")) return Route.FromFolder(folders.webRoot, p.removePrefix("/www/"), false)
-      if (p.startsWith("/thumbs/")) return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
+      // A book names its thumbnail, so only a picture is served: a page here would run as one of the app's own.
+      if (p.startsWith("/thumbs/") && PICTURE.matches(p)) {
+        return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
+      }
       return Route.Refused
     }
     return if (scheme in LOCAL_SCHEMES) Route.PassThrough else Route.Refused
@@ -142,6 +148,25 @@ object AppOrigin {
   fun mimeType(fileName: String, fallback: (String) -> String? = { null }): String {
     val extension = fileName.substringAfterLast('.', "").lowercase()
     return MIME_TYPES[extension] ?: fallback(extension) ?: "application/octet-stream"
+  }
+
+  /**
+   * Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
+   * runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
+   * file for an activity. An activity that has a frame of its own runs there, on the book's origin. The desktop's
+   * appScheme.ts has the same policy.
+   */
+  private val PAGE_HEADERS = mapOf("Content-Security-Policy" to "script-src 'self'")
+
+  /**
+   * The headers that the answer for a file carries, besides those about its content. The book list's page goes without
+   * the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other path gets it, so that
+   * a book cannot show Bloom Player without it by spelling its URL in another way.
+   */
+  fun headersFor(route: Route.FromFolder): Map<String, String> = when {
+    route.forBookOrigin -> BOOK_ORIGIN_HEADERS
+    route.relativePath == "index.html" -> emptyMap()
+    else -> PAGE_HEADERS
   }
 
   /** The headers that every response of the book's origin carries, so that the app's pages may read it. */

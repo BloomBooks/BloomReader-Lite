@@ -86,18 +86,35 @@ export function fileFor(url: URL, folders: ServedFolders): string | undefined {
     return inFolder(folders.web, urlPath);
 }
 
+/**
+ * Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
+ * runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
+ * file for an activity. An activity that has a frame of its own runs there, on the book's origin. AppOrigin.kt has the
+ * same policy on Android.
+ */
+const PAGE_HEADERS = { "Content-Security-Policy": "script-src 'self'" };
+/**
+ * The book list's page goes without the policy, because it has scripts in its HTML; it shows no HTML of a book. Every
+ * other URL gets the policy, so that a book cannot show Bloom Player without it by spelling its URL in another way.
+ */
+const BOOK_LIST_PATH = "/index.html";
+
+const BOOK_HEADERS = {
+    // Bloom Player, on the app's origin, reads the book's files with scripts.
+    "Access-Control-Allow-Origin": APP_ORIGIN,
+    "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range",
+};
+
+function headersFor({ host, pathname }: URL): Record<string, string> | undefined {
+    if (host === "book") return BOOK_HEADERS;
+    return pathname === BOOK_LIST_PATH ? undefined : PAGE_HEADERS;
+}
+
 /** Makes the function that answers every request for the scheme. */
 export function createSchemeHandler(folders: ServedFolders) {
     return async (request: Request): Promise<Response> => {
         const url = new URL(request.url);
-        // Bloom Player, on the app's origin, reads the book's files with scripts.
-        const headers =
-            url.host === "book"
-                ? {
-                      "Access-Control-Allow-Origin": APP_ORIGIN,
-                      "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range",
-                  }
-                : undefined;
+        const headers = headersFor(url);
         const file = fileFor(url, folders);
         return file ? serveFile(file, request, headers) : new Response(null, { status: 403, headers });
     };

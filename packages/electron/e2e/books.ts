@@ -22,14 +22,20 @@ function silentMinute(): Buffer {
     return Buffer.concat([header, Buffer.alloc(size, 128)]);
 }
 
-/** The bytes of a book of one page that Bloom Player shows, with its title for text, and with a sound in it. */
-export function readableBook(title: string, tags: string[] = []): Buffer {
-    const page = `<div class="bloom-page Device16x9Portrait" id="page1" data-page-number="1"><div class="marginBox">
+/**
+ * The bytes of a book of one page that Bloom Player shows, with its title for text, and with a sound in it.
+ * @param html More of the page.
+ * @param more More of the book's files, by name.
+ * @param activity The name of the page's activity. Bloom Player looks in the book for the script of one that it does not know.
+ */
+export function readableBook(title: string, tags: string[] = [], html = "", more: Record<string, string> = {}, activity = ""): Buffer {
+    const page = `<div class="bloom-page Device16x9Portrait ${activity && "bloom-interactive-page"}" id="page1" data-page-number="1" ${activity && `data-activity="${activity}"`}><div class="marginBox">
         <div class="bloom-translationGroup"><div class="bloom-editable bloom-content1 bloom-visibility-code-on" lang="en">
-        <p>${title}</p></div></div></div></div>`;
+        <p>${title}</p></div></div>${html}</div></div>`;
     const files = {
         [`${title}.htm`]: `<!doctype html><html><head><title>${title}</title></head><body>${page}</body></html>`,
         "audio/silence.wav": silentMinute(),
+        ...more,
     };
     return bookOf(title, files, tags);
 }

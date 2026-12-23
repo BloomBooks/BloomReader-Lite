@@ -63,6 +63,21 @@ test("a script in a book cannot take the window off the book list", async ({ app
     expect(shown).toEqual({ url: listUrl, book: true });
 });
 
+test("a script in a book's page does not run with the rights of the app's pages", async ({ startApp, dataFolder }) => {
+    // Each way in marks the book list's page, which only a page of the app's own origin can reach.
+    const mark = (way: string) => `window.top.document.body.setAttribute('data-from-book-${way}', '')`;
+    const html = `<img src="missing.png" onerror="${mark("handler")}">
+        <iframe srcdoc="<script>${mark("frame")}</script>"></iframe>
+        <iframe src="javascript:${mark("address")}"></iframe>`;
+    const ownActivity = `${mark("activity")}; export const activityRequirements = () => ({}); export default class {}`;
+    const book = readableBook("Scripts", [], html, { "own.js": ownActivity }, "own");
+    const app = await startApp(writeFile(`${dataFolder}/files`, "Scripts.bloompub", book));
+    await app.expectBookShown("Scripts");
+    await app.page.waitForTimeout(1000);
+    const marks = await app.page.evaluate(() => document.body.getAttributeNames().filter((n) => /from-book/.test(n)));
+    expect(marks).toEqual([]);
+});
+
 test("F11 fills the screen, and Escape leaves it", async ({ app }) => {
     const isFullScreen = () =>
         app.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
