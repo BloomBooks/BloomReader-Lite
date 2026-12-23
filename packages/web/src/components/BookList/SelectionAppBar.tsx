@@ -11,12 +11,12 @@ import { useIntl } from "react-intl";
 
 /**
  * The bar that covers the app bar while books are selected, as the existing Bloom Reader's action mode does. It shows
- * no title and no count. Share is always offered. `onDelete` is given only when Delete applies, that is, when one item is
- * selected.
+ * no title and no count. `onShare` is given only when the backend can share books, and `onDelete` only when Delete
+ * applies, that is, when one item is selected.
  */
 export function SelectionAppBar(props: {
     onClose: () => void;
-    onShare: () => void;
+    onShare?: () => void;
     onDelete?: () => void;
 }) {
     const intl = useIntl();
@@ -41,13 +41,15 @@ export function SelectionAppBar(props: {
                     `}
                 />
                 {/* The existing Bloom Reader's menu has Share before Delete. */}
-                <IconButton
-                    color="inherit"
-                    aria-label={intl.formatMessage({ id: "share" })}
-                    onClick={props.onShare}
-                >
-                    <ShareIcon />
-                </IconButton>
+                {props.onShare && (
+                    <IconButton
+                        color="inherit"
+                        aria-label={intl.formatMessage({ id: "share" })}
+                        onClick={props.onShare}
+                    >
+                        <ShareIcon />
+                    </IconButton>
+                )}
                 {props.onDelete && (
                     <IconButton
                         color="inherit"

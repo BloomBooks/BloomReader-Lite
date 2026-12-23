@@ -84,7 +84,7 @@ class AppOriginModule : Module() {
   }
 
   private fun fileResponse(route: AppOrigin.Route.FromFolder, requestHeaders: Map<String, String>): WebResourceResponse {
-    val extraHeaders = if (route.forBookOrigin) AppOrigin.BOOK_ORIGIN_HEADERS else emptyMap()
+    val extraHeaders = AppOrigin.headersFor(route)
     val file = AppOrigin.fileIn(route.folder, route.relativePath) ?: return notFound(route.forBookOrigin)
     val length = file.length()
     val mime = AppOrigin.mimeType(file.name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }

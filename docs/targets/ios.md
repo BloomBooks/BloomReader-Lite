@@ -45,7 +45,7 @@ Each row compares the iOS app with this app on Android. Except where a row says 
 | Books on an SD card | Reads books in place from the card. | Left out. | Platform rule: an iPhone has no SD card slot. |
 | Books over WiFi from Bloom Editor | Works, through a Kotlin module. | Nothing; the drawer leaves the item out. | Not yet built. There is also a platform rule: an app hears Bloom Editor's broadcasts only with the multicast entitlement, which Apple grants on request. |
 | Reading a book's title and picture as it is added | Reads single files straight from the zip, through Kotlin code. | Unzips the whole book into a temporary folder, so a downloaded book is unzipped twice. | Not yet built: iOS has no native code for it. |
-| Where the app keeps its books | In the app's private files folder. | In `Library/Application Support`, not in `Documents`. | Decision to confirm: a later cable route would show all of `Documents` to the user. |
+| Where the app keeps its books | In the app's private files folder. | In `Library/Application Support`, which goes into the user's iCloud backup. `Documents` stays empty. Books of earlier alpha builds are not moved there. | Decided by Andrew: a later import through the Files app or a cable will show all of `Documents` to the user, and no TestFlight build has existed yet. |
 
 ### Downloads
 
@@ -87,8 +87,7 @@ The bridge is the channel through which the app's pages ask the native code to d
 |---|---|---|---|
 | Where the app's pages and the open book come from | Each has an `https` origin of its own. | Each has an origin of its own under the scheme `bloomreader:`. | Platform rule: WebKit lets no app answer for `https`. |
 | Requests for files outside the book and the player | Refused with a 403. | The same for the app's own scheme; WebKit's content blocker refuses the requests to servers, and a book is served only once the blocker is in place. | Same result; WebKit does not let an app answer a request to a server. |
-| Scripts that are written into a book's HTML, such as an `onerror` | They run in Bloom Player's page until [PR 85](https://github.com/BloomBooks/BloomReader-Lite/pull/85) merges, as in the existing Bloom Reader. | A content security policy keeps them from running, as PR 85 does on Android and the desktop. | Safer: that page shares its origin with the book list, so such a script could delete and open books. |
-| A `.js` file that a book brings for an activity | Bloom Player's page runs it. | The same, so such a file can still delete and open books. An activity in a frame of its own, as Bloom's widgets are, cannot. | Decision: books keep their own activities, even though that leaves a security hole. |
+| Scripts in a book | Bloom Player's page runs a `.js` file that a book brings for an activity, and no script that is written into a book's HTML, such as an `onerror`. | The same, so such a file can still delete and open books. An activity in a frame of its own, as Bloom's widgets are, cannot. | Decision: books keep their own activities, even though that leaves a security hole. |
 
 ## What has been run, and what has not
 
@@ -129,6 +128,7 @@ The order below is the [iOS audit's](../research/research-ios-audit.md#everythin
 ### Later
 
 - The message for an error in a book's activity, which needs a native change to react-native-webview.
+- Leave the thumbnails and partly downloaded files out of the user's iCloud backup, because the app can make them again. Today they go into it with the books, which stay in it (decided by Andrew).
 - Opening the same book again after iOS ended the app.
 - Reading a book without unzipping all of it, through native code or react-native-zip-archive.
 - `CFBundleDisplayName` in the languages that have a translation of the app's name, with the change of name.

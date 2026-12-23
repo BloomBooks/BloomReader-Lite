@@ -21,6 +21,12 @@ export const noFeatureHandlers = {
     stopWifiReceive: () => {},
     // No installer of the app to share.
     shareApp: () => {},
+    // No sharing of books and shelves, and no error log to email.
+    shareBook: () => {},
+    shareBundle: () => ({ cancelled: true }),
+    cancelShareBundle: () => {},
+    shareText: () => {},
+    emailErrorLog: () => {},
     // No `Bloom` folder, no folder picker and no SD card.
     getOldBloomFolder: () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
     requestOldBloomFolderPermission: () => ({ granted: false }),

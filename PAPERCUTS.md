@@ -24,3 +24,8 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 - **Cut:** `./gradlew assembleRelease` right after `npx expo prebuild --platform android --clean` failed three times in `:expo-modules-core:bundleLibCompileToJarRelease` with `Unable to delete file '...expo-modules-core\android\build\intermediates\compile_library_classes_jar\release\bundleLibCompileToJarRelease\classes.jar'`. The Gradle daemon of the previous build in the same checkout still held the file open. Stopping that daemon (its `~/.gradle/daemon/<version>/daemon-<pid>.out.log` names the checkout) and running Gradle again built the APK each time.
 - **Idea:** have the APK build script run `./gradlew --stop` (or pass `--no-daemon`) before `assembleRelease`, or build with `--no-daemon` on Windows.
 - **Context:** BL-17544-rest-serving, building release APKs from the scratch worktree `C:\w\rs`.
+
+## 2026-12-23 — Playwright's own process sometimes crashes in the desktop's tests
+- **Cut:** a full run of `vp run e2e` in `packages/electron` sometimes fails one test with `worker process exited unexpectedly (code=3221226505, signal=null)`: the Node.js process that runs the tests ends as the test starts the app, with no message and no entry in Windows' event log. It hit different tests, and the next runs pass. It also leaves a `BR Preview.exe` running, which locks `release/win-unpacked`, so the next `vp run package` fails with `EPERM`.
+- **Idea:** try another Node.js release (seen on 24.15.0), or have Windows keep a dump of `node.exe` to learn the cause. Until then, run again, and stop the leftover app by the `bloom-reader-e2e-` folder in its command line.
+- **Context:** BL-17544-electron-m1, PR 85.

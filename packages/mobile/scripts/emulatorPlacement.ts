@@ -1,5 +1,5 @@
 // How scripts/startEmulator.ts starts the Android emulator for one setting of BLOOM_AUTOMATION_MONITOR. The setting is
-// read by packages/electron's windowPlacement.mjs, which says what its values mean, so that one setting places the
+// read by packages/electron's windowPlacement.ts, which says what its values mean, so that one setting places the
 // windows of BloomDesktop, the desktop app and the emulator:
 //
 //   a monitor number     the emulator's window opens near the top left of that monitor
@@ -9,9 +9,9 @@
 // Kept apart from the launcher so that tests can call it.
 
 import path from "path";
-import { monitorsLeftToRight, monitorVariable, parseMonitorSetting } from "../../electron/src/windowPlacement.mjs";
+import { monitorsLeftToRight, monitorVariable, parseMonitorSetting } from "../../electron/src/windowPlacement.ts";
 
-export { monitorVariable, opensOffEveryMonitor } from "../../electron/src/windowPlacement.mjs";
+export { monitorVariable, opensOffEveryMonitor } from "../../electron/src/windowPlacement.ts";
 
 type Rectangle = { x: number; y: number; width: number; height: number };
 /** A monitor's whole area and the part of it that the taskbar leaves free, in the desktop's coordinates. */

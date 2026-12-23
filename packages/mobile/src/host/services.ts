@@ -1,4 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createDownloadService } from "bloom-reader-shared/backend/downloads";
+import { createFileOpener } from "bloom-reader-shared/backend/openFiles";
 import { createArrivals } from "bloom-reader-shared/books/arrivals";
 import { sendEvent } from "bloom-reader-shared/bridge/server";
 import { createConsoleErrorReporter } from "../reader/consoleErrors";
@@ -7,11 +9,11 @@ import { createReaderScreen } from "../reader/readerScreen";
 import { createBookReopener } from "../reader/reopenBook";
 import { File } from "expo-file-system";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
-import { createDownloadService } from "../storage/downloads";
+import { downloadDevice } from "../storage/downloads";
 import { createBloomFolder } from "../storage/bloomFolder";
 import { bloomFolderDevice } from "../storage/bloomFolderDevice";
 import { createLostBooksFinder, lostBooksDevice } from "../storage/lostBooks";
-import { createFileOpener } from "../storage/openFiles";
+import { importDevice } from "../storage/openFiles";
 import { createWifiReceiver, wifiDevice } from "../storage/wifiReceive";
 import { writeToErrorLog } from "../util/ErrorLog";
 
@@ -25,13 +27,16 @@ import { writeToErrorLog } from "../util/ErrorLog";
 export const transport = createWebViewHostTransport();
 
 /** The downloads from Bloom Library. */
-export const downloads = createDownloadService({
-    changed: (params) => sendEvent(transport, "downloadsChanged", params),
-    ended: () => sendEvent(transport, "downloadsEnded", {}),
-});
+export const downloads = createDownloadService(
+    {
+        changed: (params) => sendEvent(transport, "downloadsChanged", params),
+        ended: () => sendEvent(transport, "downloadsEnded", {}),
+    },
+    downloadDevice
+);
 
 /** Adds the files that other apps send and that the user picks. */
-export const fileOpener = createFileOpener();
+export const fileOpener = createFileOpener(importDevice);
 
 /** Receives books from Bloom Editor over WiFi. */
 export const wifiReceiver = createWifiReceiver(wifiDevice(fileOpener.importFile), (progress) =>

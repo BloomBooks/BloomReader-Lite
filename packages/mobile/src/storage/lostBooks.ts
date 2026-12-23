@@ -1,3 +1,4 @@
+import type { Imported } from "bloom-reader-shared/backend/openFiles";
 import { serialQueue } from "bloom-reader-shared/util/serialQueue";
 import { booksAndShelves, booksToImport, FoundFile } from "bloom-reader-shared/books/lostBooks";
 import type { FileImport, LostBooks } from "bloom-reader-shared/bridge/contract";
@@ -10,7 +11,6 @@ import { errorWithStack, logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
 import { asOneChange } from "./addToCollection";
 import { filesInTree } from "./filesInTree";
-import type { Imported } from "./openFiles";
 import { BloomFolder, fileInBloomFolder, OLD_BLOOM_FOLDER_DOCUMENT } from "./bloomFolder";
 import { listFolder, pickFolder } from "./safFolders";
 

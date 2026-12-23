@@ -15,6 +15,6 @@ test("an Android build without the location check has every other feature", () =
     );
 });
 
-test("iOS has none of them yet, and no store page to send", () => {
-    expect(appCapabilities("ios", true)).toEqual({ features: [] });
+test("iOS shares books and emails the error log, and has none of the others yet, nor a store page to send", () => {
+    expect(appCapabilities("ios", true)).toEqual({ features: ["shareBooks", "emailErrorLog"] });
 });

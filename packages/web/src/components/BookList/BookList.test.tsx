@@ -617,6 +617,78 @@ describe("a book open in Bloom Player's frame", () => {
     });
 });
 
+describe("a file that opens as it arrives", () => {
+    const playerUrl = () =>
+        new URL(document.querySelector("iframe")!.getAttribute("src")!, "bloomreader://app/index.html");
+    const bookShown = () => playerUrl().searchParams.get("url");
+    const arrive = (...arrivals: object[]) => {
+        takeArrivals.mockResolvedValueOnce(arrivals);
+        return act(async () => send("arrivalsWaiting", {}));
+    };
+
+    test("a book that is added opens, and is highlighted under it without a sound or a message", async () => {
+        openBook.mockResolvedValue({ url: "bloomreader://book/1/Spider.htm" });
+        await arrive({ outcome: "added", item: spider, open: true });
+        send("collectionChanged", collection(moon, spider));
+        expect(openBook.mock.calls).toEqual([[{ bookId: "book-2", shelfIds: [] }]]);
+        expect(bookShown()).toBe("bloomreader://book/1/Spider.htm");
+        expect(highlighted("book-2")).toBe(true);
+        expect(play).not.toHaveBeenCalled();
+        expect(showMessage).not.toHaveBeenCalled();
+    });
+
+    test("a book that is not in the collection opens by the id that the backend gives", async () => {
+        openBook.mockResolvedValue({ url: "bloomreader://book/1/Source.htm" });
+        await arrive({ outcome: "opened", bookId: "book-7" });
+        expect(openBook.mock.calls).toEqual([[{ bookId: "book-7", shelfIds: [] }]]);
+        expect(bookShown()).toBe("bloomreader://book/1/Source.htm");
+    });
+
+    test("it opens in place of the book that shows, which the backend closes first", async () => {
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/1/Moon.htm" });
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/2/Spider.htm" });
+        takeArrivals.mockResolvedValueOnce([{ outcome: "added", item: spider, open: true }]);
+        await act(async () => {
+            for (const event of ["closeBook", "arrivalsWaiting"])
+                listeners.get(event)?.forEach((listener) => listener({}));
+        });
+        expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
+        expect(reading.bookClosed).toHaveBeenCalledOnce();
+    });
+
+    test("it shows, not a book that the user chose before it and that takes longer to unpack", async () => {
+        let unpacked!: (result: { url: string }) => void;
+        openBook.mockReturnValueOnce(new Promise((resolve) => (unpacked = resolve)));
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/2/Spider.htm" });
+        await arrive({ outcome: "added", item: spider, open: true });
+        await act(async () => unpacked({ url: "bloomreader://book/1/Moon.htm" }));
+        expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
+    });
+
+    test("it takes the place of a book that came to show while the file was being added", async () => {
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/1/Moon.htm" });
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/2/Spider.htm" });
+        // The backend sent its closeBook before the first book showed, so nothing has closed that book.
+        await arrive({ outcome: "added", item: spider, open: true });
+        expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
+        expect(reading.bookClosed).toHaveBeenCalledOnce();
+    });
+});
+
+test.each([
+    [true, "true", "false"],
+    [undefined, "false", "true"],
+])("with inWindow %s, Bloom Player's bar shows from the start: %s, and has no full-screen button: %s", async (inWindow, showsBar, hidesButton) => {
+    openBook.mockResolvedValue({ url: "bloomreader://book/1/Moon.htm", inWindow });
+    await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+    const params = new URL(document.querySelector("iframe")!.getAttribute("src")!, "bloomreader://app/").searchParams;
+    expect(params.get("initiallyShowAppBar")).toBe(showsBar);
+    expect(params.get("hideFullScreenButton")).toBe(hidesButton);
+});
+
 test("READ NOW in the download strip leaves Bloom Library and opens the book that was downloaded", async () => {
     openBook.mockResolvedValue({ url: "file:///books/Spider/Spider.htm" });
     send("downloadsChanged", { downloads: { titles: ["Spider"], progress: 0.5 } });

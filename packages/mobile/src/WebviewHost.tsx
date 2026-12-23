@@ -15,7 +15,7 @@ import { appPageEnded } from "./api/api";
 import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
 import { LibraryUnavailable } from "./components/NativeScreens";
-import { libraryTitle } from "./util/libraryTitle";
+import { libraryTitle } from "bloom-reader-shared/util/libraryTitle";
 import { arrivals, downloads, reader, transport } from "./host/services";
 import { startHost } from "./host/startHost";
 import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";

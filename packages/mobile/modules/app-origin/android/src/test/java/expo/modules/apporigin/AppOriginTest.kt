@@ -42,6 +42,29 @@ class AppOriginTest {
   }
 
   @Test
+  fun aBooksThumbnailThatIsNoPictureIsRefused() {
+    for (name in listOf("1a2b.html", "1a2b.svg", "1a2b", "1a2b.png/x.htm")) {
+      assertEquals(name, Route.Refused, route("https://appassets.androidplatform.net/thumbs/$name"))
+    }
+  }
+
+  @Test
+  fun bloomPlayersPageRunsScriptFilesOfTheAppAndTheBookAndNoneInTheHtml() {
+    fun policy(url: String) = AppOrigin.headersFor(route(url) as Route.FromFolder)["Content-Security-Policy"]
+    // Another spelling of the same file must not lose the policy.
+    for (path in listOf("bloom-player/bloomplayer.htm", "x/../bloom-player/bloomplayer.htm", "/bloom-player/bloomplayer.htm")) {
+      assertEquals(
+        path,
+        "script-src 'self' blob: https://book.appassets.androidplatform.net",
+        policy("https://appassets.androidplatform.net/www/$path")
+      )
+    }
+    // The book list's page has scripts of its own in its HTML, and an activity in a frame of its own runs its scripts.
+    assertNull(policy("https://appassets.androidplatform.net/www/index.html"))
+    assertNull(policy("https://book.appassets.androidplatform.net/activities/index.html"))
+  }
+
+  @Test
   fun theOpenBookComesFromItsOwnOrigin() {
     assertEquals(
       Route.FromFolder(folders.book, "activities/Unit 1/index.html", forBookOrigin = true),

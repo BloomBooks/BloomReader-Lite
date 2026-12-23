@@ -7,23 +7,29 @@
     "author": "SIL Global",
     "homepage": "https://github.com/BloomBooks/BloomReader-Lite",
     "repository": "https://github.com/BloomBooks/BloomReader-Lite",
-    "main": "src/index.mjs",
+    "main": "dist/main.mjs",
     "type": "module",
     "private": true,
     "scripts": {
-        "build": "tsc",
-        "build-web": "vp run --filter bloom-reader-web... build",
-        "dev": "vp run build-web && electron . --automation --dont-disturb",
-        "start": "electron .",
-        "package": "vp run build-web && electron-builder --win --publish never",
-        "smoke-test": "node scripts/smokeTest.mjs",
+        "build": "tsc && vp pack",
+        "build-app": "vp run --filter bloom-reader-web... build && vp pack",
+        "dev": "vp run build-app && electron . --automation --dont-disturb",
+        "start": "vp pack && electron .",
+        "package": "vp run build-app && electron-builder --win --publish never",
+        "e2e": "playwright test",
         "test": "vp test run"
     },
     "devDependencies": {
+        "@playwright/test": "1.66.0",
+        "@types/node": "catalog:",
+        "@types/yauzl": "^3.4.0",
+        "bloom-reader-shared": "workspace:*",
         "bloom-reader-web": "workspace:*",
         "electron": "45.7.0",
         "electron-builder": "^26.18.1",
-        "@types/node": "catalog:",
-        "typescript": "catalog:"
+        "electron-store": "^12.0.0",
+        "typescript": "catalog:",
+        "vite-plus": "catalog:",
+        "yauzl": "^3.4.0"
     }
 }
