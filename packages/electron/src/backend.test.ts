@@ -168,6 +168,8 @@ describe("reading", () => {
     });
 
     test("once the user has closed a book, another program can replace its file", async () => {
+        // Has the book open by its own name, by which Windows lets no file replace it until its zip is closed.
+        vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EXDEV"));
         await readMoon("sound");
         await client.methods.bookClosed();
         fs.renameSync(userFile("New.bloompub", bookOf("New")), path.join(folder("Books"), "Moon.bloompub"));

@@ -19,6 +19,8 @@ afterEach(async () => {
     fs.rmSync(folder, { recursive: true });
 });
 
+/** Has books open by their own names, by which Windows lets no file replace them until their zips are closed. */
+const openByOwnName = () => vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EXDEV"));
 const openFolder = () => path.join(folder, "open");
 /** Opens a book of these files, or of these bytes, as the opening "1". */
 function open(book: Record<string, string | Buffer> | Buffer): Promise<string[]> {
@@ -101,6 +103,7 @@ test("a file that could not be written is extracted when it is next asked for", 
 });
 
 test("closing waits for the files being extracted, and lets another file take the book's place", async () => {
+    openByOwnName();
     await open({ "a.txt": "x".repeat(1_000_000), "b.txt": "b" });
     const asked = served("a.txt");
     await openBook.close();
@@ -111,10 +114,16 @@ test("closing waits for the files being extracted, and lets another file take th
 });
 
 test("a book on another disk, which cannot have a second name on the app's, opens without being copied", async () => {
-    vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EXDEV"));
+    openByOwnName();
     await open({ "a.txt": "a", "b.txt": "b" });
     expect(await served("a.txt")).toBe("a");
     expect(filesOnDisk()).toEqual(["a.txt"]);
+});
+
+test("a book opens also when its second name cannot be deleted", async () => {
+    vi.spyOn(fs.promises, "rm").mockRejectedValueOnce(new Error("EBUSY"));
+    await open({ "a.txt": "a" });
+    expect(await served("a.txt")).toBe("a");
 });
 
 test("the open book's file can be replaced", async () => {
@@ -127,6 +136,7 @@ test("the open book's file can be replaced", async () => {
 });
 
 test("a zip with a name that leads out of its folder does not open, and stays closed", async () => {
+    openByOwnName();
     await expect(open({ "../escaped.txt": "x" })).rejects.toThrow();
     expect(await served("../escaped.txt")).toBe(404);
     expect(fs.readdirSync(folder).sort()).toEqual(["Book.bloompub", "open"]);
