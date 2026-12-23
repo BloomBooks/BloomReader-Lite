@@ -137,6 +137,17 @@ test("a book that opens while iOS takes in the request for the upright screen ha
     expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.landscape]);
 });
 
+test("a landscape book that closes while the screen still turns to it leaves the screen upright", async () => {
+    await request("landscape");
+    await request("any");
+    await turned(SIDEWAYS);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait]);
+    await turned(UPRIGHT);
+    await requestTaken();
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.any]);
+});
+
 test("a book that may rotate, opened just after the screen turned back upright, soon follows the device", async () => {
     await request("landscape");
     await turned(SIDEWAYS);

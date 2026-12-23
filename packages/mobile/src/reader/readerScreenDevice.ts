@@ -21,6 +21,8 @@ const REQUEST_WAIT = 500;
 
 /** Whether the screen was upright when a landscape book turned it, so that it must turn back. */
 let turnedFromUpright = false;
+/** Whether it has turned back since. The window's shape does not say so, because it is still upright as a turn begins. */
+let hasTurnedBack = false;
 let requests = 0;
 
 /**
@@ -40,12 +42,14 @@ async function turnScreen(orientation: Orientation): Promise<void> {
         const now = await ScreenOrientation.getOrientationAsync();
         if (request !== requests) return;
         if (!isSideways(now)) turnedFromUpright = true;
+        hasTurnedBack = false;
     } else if (orientation === "any" && turnedFromUpright) {
-        if (isWindowSideways()) {
+        if (!hasTurnedBack) {
             const upright = turnedUpright();
             await ScreenOrientation.lockAsync(LOCKS.portrait);
             await upright;
             if (request !== requests) return;
+            hasTurnedBack = true;
         }
         await ScreenOrientation.lockAsync(LOCKS.portrait);
         await new Promise((resolve) => setTimeout(resolve, REQUEST_WAIT));
