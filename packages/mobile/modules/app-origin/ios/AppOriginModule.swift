@@ -11,7 +11,8 @@ public final class AppOriginModule: Module {
   private static let willCreateWebView = Notification.Name("RNCWebViewWillCreateWebView")
 
   private var observer: NSObjectProtocol?
-  private let openBook = OpenBook()
+  /// One for the process, because a web view's handler can come from a module that React Native has replaced.
+  private static let openBook = OpenBook()
 
   /// The zips are read here, because every module's other async functions wait for one that runs on Expo's own queue, and
   /// a large book takes seconds to check.
@@ -24,7 +25,6 @@ public final class AppOriginModule: Module {
     // Starts serving the origins from the three folders, given as file:// URLs, and gives the origin of the app's pages.
     Function("install") { (webRoot: URL, thumbs: URL, book: URL) -> String in
       let folders = AppOriginRules.Folders(webRoot: webRoot.path, thumbs: thumbs.path, book: book.path)
-      let openBook = self.openBook
       self.stop()
       // With no queue, it runs at once on the main thread, where the web view is about to be made.
       self.observer = NotificationCenter.default.addObserver(
@@ -35,7 +35,7 @@ public final class AppOriginModule: Module {
           // WebKit raises an exception for a second handler, which a module that React Native has replaced could set.
           configuration.urlSchemeHandler(forURLScheme: AppOriginRules.scheme) == nil
         else { return }
-        let handler = AppOriginSchemeHandler(folders: folders, openBook: openBook)
+        let handler = AppOriginSchemeHandler(folders: folders, openBook: Self.openBook)
         configuration.setURLSchemeHandler(handler, forURLScheme: AppOriginRules.scheme)
         Self.blockServers(in: configuration.userContentController) { blocked in handler.releaseBook(serve: blocked) }
       }
@@ -55,14 +55,11 @@ public final class AppOriginModule: Module {
 
     // Opens the book whose files the book's origin then serves, extracted into a folder as the web view asks for them,
     // and gives their names; and closes it (see OpenBook).
-    AsyncFunction("openBook") { (file: URL, folder: URL) in try self.openBook.open(file, folder: folder) }
+    AsyncFunction("openBook") { (file: URL, folder: URL) in try Self.openBook.open(file, folder: folder) }
       .runOnQueue(Self.zipQueue)
-    AsyncFunction("closeBook") { self.openBook.close() }.runOnQueue(Self.zipQueue)
+    AsyncFunction("closeBook") { Self.openBook.close() }.runOnQueue(Self.zipQueue)
 
-    OnDestroy {
-      self.stop()
-      self.openBook.close()
-    }
+    OnDestroy { self.stop() }
   }
 
   private func stop() {

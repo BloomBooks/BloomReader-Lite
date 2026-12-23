@@ -14,24 +14,21 @@ final class BookZip {
   private let archive: Archive
   /// The files by name. Swift takes two spellings of one accented letter as the same, as Apple's file system does.
   private let entries: [String: Entry]
-  /// Whether the list of the zip's files could be read to its end.
-  private let isListWhole: Bool
 
   init(_ file: URL) throws {
     // Bloom writes names in UTF-8, and Android reads them so, even where a zip does not say that they are.
     archive = try Archive(url: file, accessMode: .read, pathEncoding: .utf8)
-    let all = Array(archive)
-    let files = all.filter { $0.type == .file }.map { ($0.path(using: .utf8), $0) }
+    let files = archive.filter { $0.type == .file }.map { ($0.path(using: .utf8), $0) }
     names = files.map(\.0)
     entries = Dictionary(files) { first, _ in first }
-    isListWhole = try Self.entryCount(of: file).map { $0 == all.count } ?? true
   }
 
   /// Throws unless every file can be read to its end and is what was zipped, so that a damaged book is found before it
   /// takes the place of a good one.
   func check() throws {
     // ZIPFoundation leaves out the files that come after a damaged place in the list, and says nothing.
-    guard isListWhole else { throw Problem(errorDescription: "The zip's list of files is damaged.") }
+    let count = try Self.entryCount(of: archive.url)
+    guard count == nil || count == Array(archive).count else { throw Problem(errorDescription: "The zip's list of files is damaged.") }
     for entry in entries.values { try read(entry) { _ in } }
   }
 

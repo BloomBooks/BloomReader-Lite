@@ -176,6 +176,13 @@ describe("reading", () => {
         expect(await served(fileOf("audio/a.mp3"))).toBe(404);
     });
 
+    test("once the user has closed a book, another program can replace its file", async () => {
+        await readMoon("sound");
+        await client.methods.bookClosed();
+        fs.renameSync(userFile("New.bloompub", bookOf("New")), path.join(folder("Books"), "Moon.bloompub"));
+        expect(booksOnDisk()).toEqual(["Moon.bloompub", "Sample.bloompub"]);
+    });
+
     test("a file that the user opens takes the place of the open book", async () => {
         await readMoon("old sound");
         const fileOf = await readMoon("new sound");

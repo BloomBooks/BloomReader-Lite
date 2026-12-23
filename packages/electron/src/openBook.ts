@@ -95,7 +95,8 @@ export function createOpenBook() {
             oneAtATime(async () => {
                 const open = current;
                 if (open && pathKey(open.bookPath) === pathKey(fileURLToPath(book))) {
-                    await Promise.allSettled([...open.entries.keys()].map((key) => extractFile(open, key)));
+                    // One at a time, because a talking book has thousands of files. A damaged one is left out.
+                    for (const key of open.entries.keys()) await extractFile(open, key).catch(() => {});
                     await closeZipOf(open);
                 }
                 return replace();

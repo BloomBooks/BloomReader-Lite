@@ -257,6 +257,8 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             const { folderName, htmlFile } = await bookStorage.openBookForReading(bookIds.pathFor(bookId));
             return { url: fileIn(`${BOOK_ORIGIN}/${folderName}`, htmlFile), inWindow: true };
         },
+        // Another program can then replace a book that the user opened where it lies.
+        bookClosed: openBook.close,
         openLibrary: host.openLibrary,
         showBookList: host.closeLibrary,
         cancelDownloads: downloads.cancelAll,
