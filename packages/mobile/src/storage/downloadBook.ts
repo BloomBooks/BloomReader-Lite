@@ -5,12 +5,13 @@ import type {
     DownloadRequest,
     FoundDownload,
 } from "bloom-reader-shared/backend/downloads";
-import { nameFromPath } from "bloom-reader-shared/util/FileUtil";
+import { decodedFileName, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { File } from "expo-file-system";
 import { background, config } from "react-native-blob-util";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, listEntryNames, safeUnlink } from "../util/FileUtil";
 import { Path } from "bloom-reader-shared/util/Path";
+import { moveToBooksFolder } from "./moveToBooksFolder";
 
 /** A download that the system runs, as react-native-blob-util's task for it gives it. */
 export type Transfer = {
@@ -42,8 +43,8 @@ export type BackgroundDownloadDevice = {
     entryNames: (folder: string) => string[];
     ensureFolder: (folder: string) => void;
     remove: (path: string) => void;
-    /** Moves the file over `to`, which it replaces. */
-    move: (from: string, to: string) => Promise<void>;
+    /** Moves the file to `bookPath` in the books folder, in place of any file there. */
+    move: (from: string, bookPath: string) => Promise<unknown>;
 };
 
 /** react-native-blob-util takes a plain path, where Expo gives a file:// URL. */
@@ -73,7 +74,7 @@ const device: BackgroundDownloadDevice = {
     entryNames: listEntryNames,
     ensureFolder,
     remove: safeUnlink,
-    move: (from, to) => new File(from).move(new File(to), { overwrite: true }),
+    move: (from, bookPath) => moveToBooksFolder(from, decodedFileName(bookPath)),
 };
 
 /**
