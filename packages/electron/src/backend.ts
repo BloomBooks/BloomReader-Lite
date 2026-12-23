@@ -120,10 +120,10 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
 
     // The name that the books folder has for a book's or shelf's own name. While a bundle is added, it keeps apart the
     // bundle's items whose names are the same on Windows.
-    let nameInFolder = windowsFileName;
+    let nameInFolder: ReturnType<typeof createBundleNames> = windowsFileName;
     const moveToBooksFolder = async (from: string, name: string) => {
         ensureFolder(booksFolder);
-        const to = fileNamed(booksFolder, nameInFolder(name));
+        const to = fileNamed(booksFolder, nameInFolder(name, "save"));
         await fs.promises.rename(fileURLToPath(from), fileURLToPath(to));
         return to;
     };
@@ -134,7 +134,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         newFolder: () => newFolderIn(tempFolder),
         modifiedOf: (file) => modifiedAt(file) ?? 0,
         inBooksFolder: (name) => {
-            const file = fileNamed(booksFolder, nameInFolder(name));
+            const file = fileNamed(booksFolder, nameInFolder(name, "find"));
             const modified = modifiedAt(file);
             return modified === undefined ? undefined : { path: file, modified };
         },

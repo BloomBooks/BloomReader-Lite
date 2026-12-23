@@ -222,6 +222,16 @@ describe("opening files", () => {
         expect(await listed()).toEqual(["Capitals", "Line", "Mine", "Question", "Sample", "Third"]);
     });
 
+    test("a bundle's book takes the place of its copy in the list, though an item before it looked for that name", async () => {
+        const book = (title: string, bookInstanceId: string) =>
+            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });
+        const open = async (files: Record<string, Buffer>) =>
+            backend.openFiles([userFile("What.bloombundle", await bundleOf(files))]);
+        await open({ "What?.bloompub": book("Old", "what") });
+        await open({ "What_ (2).bloompub": book("Other", "other"), "What?.bloompub": book("New", "what") });
+        expect(await listed()).toEqual(["New", "Other", "Sample"]);
+    });
+
     test("only the later download of a book in a bundle is kept, also when another book takes its name on Windows", async () => {
         const book = (title: string, bookInstanceId: string) =>
             bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });

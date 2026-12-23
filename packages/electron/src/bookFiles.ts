@@ -30,13 +30,14 @@ export const windowsFileName = (name: string) => allowedName(name, () => "_");
  * on a phone. The code comes from the item's own name, so that the bundle gives the same names each time it is opened and
  * takes the place of no other book.
  */
-export function createBundleNames(): (name: string) => string {
+export function createBundleNames(): (name: string, use: "save" | "find") => string {
     const owners = new Map<string, string>();
-    return (name) => {
+    return (name, use) => {
         const saveAs = savedFileName(name);
         const allowed = windowsFileName(saveAs);
         const owner = owners.get(allowed.toLowerCase()) ?? saveAs;
-        owners.set(allowed.toLowerCase(), owner);
+        // Only an item that is saved takes a name. The import also looks for books that the bundle may not hold.
+        if (use === "save") owners.set(allowed.toLowerCase(), owner);
         if (owner === saveAs) return allowed;
         const { name: base, ext } = path.parse(allowed);
         return `${base} ${crc32(saveAs).toString(16).padStart(8, "0")}${ext}`;
