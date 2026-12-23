@@ -1,12 +1,10 @@
-import { serialQueue } from "bloom-reader-shared/util/serialQueue";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { Entry, ZipFile } from "yauzl";
 import { closeZip, openZip, saveEntry, unzippedPath } from "./bookFiles";
 
 type Open = {
-    bookPath: string;
     folderPath: string;
     zip: ZipFile;
     /** The book's files, by where each goes in the folder, in lower case, because Windows takes no notice of case. */
@@ -23,8 +21,6 @@ const pathKey = (filePath: string) => filePath.toLowerCase();
  * a page asks for it, so that a large book opens at once. The app makes one, for the backend and the app's URL scheme.
  */
 export function createOpenBook() {
-    // Opening, closing and replacing a book run one after the other. Extracting a file does not wait for them.
-    const oneAtATime = serialQueue();
     let current: Open | undefined;
     let extractionCount = 0;
 
@@ -42,52 +38,37 @@ export function createOpenBook() {
     }
 
     return {
-        /** Opens a book, whose files go into the folder, and gives their names. Both are file:// URLs. */
-        open: (book: string, folder: string): Promise<string[]> =>
-            oneAtATime(async () => {
-                const folderPath = fileURLToPath(folder);
-                await fs.promises.mkdir(folderPath, { recursive: true });
-                const { zip, entries } = await openZip(book);
-                current = {
-                    bookPath: fileURLToPath(book),
-                    folderPath,
-                    zip,
-                    entries: new Map(
-                        [...entries].map(([name, entry]) => [pathKey(path.join(folderPath, unzippedPath(name))), entry])
-                    ),
-                    extracted: new Map(),
-                };
-                return [...entries.keys()];
-            }),
-        /** Closes the open book, if one is open, once none of its files is being extracted. */
-        close: (): Promise<void> =>
-            oneAtATime(async () => {
-                const book = current;
-                current = undefined;
-                if (!book) return;
-                await Promise.allSettled(book.extracted.values());
-                await closeZip(book.zip);
-            }),
         /**
-         * Moves a file into the place of a book's. Windows does not replace a file that is open, but lets it move. So when
-         * the book is the open one, as when a new version of it arrives while the user reads it, the old file goes beside
-         * the opening's folder, and the user goes on reading from it.
+         * Opens a book, whose files go into the folder, and gives their names. Both are file:// URLs. The book opened
+         * before must be closed.
          */
-        replace: (book: string, withFile: string): Promise<void> =>
-            oneAtATime(async () => {
-                const [bookPath, newPath] = [book, withFile].map((url) => fileURLToPath(url));
-                const open = current;
-                if (!open || pathKey(open.bookPath) !== pathKey(bookPath)) return fs.promises.rename(newPath, bookPath);
-                const asidePath = `${open.folderPath}.replaced`;
-                await fs.promises.rename(bookPath, asidePath);
-                try {
-                    await fs.promises.rename(newPath, bookPath);
-                } catch (e) {
-                    await fs.promises.rename(asidePath, bookPath);
-                    throw e;
-                }
-                open.bookPath = asidePath;
-            }),
+        open: async (book: string, folder: string): Promise<string[]> => {
+            const folderPath = fileURLToPath(folder);
+            await fs.promises.mkdir(folderPath, { recursive: true });
+            // Windows does not replace a file by a name that it was opened by. So the zip is opened by a second name, which
+            // it does not need once it is open, and a new version can take the book's own name while the user reads the
+            // old one. A disk that is not NTFS may give a file no second name.
+            const [bookPath, zipPath] = [fileURLToPath(book), `${folderPath}.zip`];
+            await fs.promises.link(bookPath, zipPath).catch(() => fs.promises.copyFile(bookPath, zipPath));
+            const { zip, entries } = await openZip(pathToFileURL(zipPath).href).finally(() => fs.promises.rm(zipPath));
+            current = {
+                folderPath,
+                zip,
+                entries: new Map(
+                    [...entries].map(([name, entry]) => [pathKey(path.join(folderPath, unzippedPath(name))), entry])
+                ),
+                extracted: new Map(),
+            };
+            return [...entries.keys()];
+        },
+        /** Closes the open book, if one is open, once none of its files is being extracted. */
+        close: async (): Promise<void> => {
+            const book = current;
+            current = undefined;
+            if (!book) return;
+            await Promise.allSettled(book.extracted.values());
+            await closeZip(book.zip);
+        },
         /**
          * Extracts the file that goes at a path, unless it is there already. It does nothing for a path that is not one of
          * the open book's, and throws when the file is damaged.

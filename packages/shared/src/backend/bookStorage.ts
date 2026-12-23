@@ -32,8 +32,7 @@ export type BookStorageDevice = {
      */
     openBook: (bookPath: string, folder: string) => Promise<string[]>;
     /**
-     * Closes the zip of the open book, if one is open, once no file is being extracted from it. Windows neither replaces
-     * a file that is open nor lets go of its name.
+     * Closes the zip of the open book, if one is open, once no file is being extracted from it.
      */
     closeBook: () => Promise<void>;
     readText: (path: string) => Promise<string>;

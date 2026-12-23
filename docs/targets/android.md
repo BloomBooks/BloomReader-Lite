@@ -258,6 +258,8 @@ The existing Bloom Reader runs only on Android, so each of its Android-only feat
 
 The app has run on Android emulators, as release builds and as a developer build. A release build has also run on ten real phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, where the logo and the sample book appeared on every launch (`first-launch.yaml`).
 
+On emulators with Android 13 (WebView 109) and Android 16 (WebView 133), a release build opened a 65 MB book with sound and video after extracting 4 MB of it, and the video played and could be moved to any point. On Android 13, a 1.2 GB book with one large video opened at once, and the video started when it was extracted, about 6 seconds later. A book in `BloomExternal` on an emulated SD card opened too, unzipped whole.
+
 Nobody has run these. An item leaves the list when someone has run it on a device or emulator, or when Andrew accepts leaving it untested:
 
 - The Restart screen for a WebView older than the minimum.

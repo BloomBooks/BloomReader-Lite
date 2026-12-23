@@ -110,12 +110,14 @@ test("closing waits for the files being extracted, and lets another file take th
     fs.renameSync(path.join(folder, "New.bloompub"), path.join(folder, "Book.bloompub"));
 });
 
-test("when the file that is to replace the open book cannot, the book stays, and can be read", async () => {
-    await open({ "a.txt": "a" });
-    const [bookUrl, noFile] = ["Book.bloompub", "None.bloompub"].map((name) => pathToFileURL(path.join(folder, name)).href);
-    await expect(openBook.replace(bookUrl, noFile)).rejects.toThrow();
-    expect(fs.existsSync(path.join(folder, "Book.bloompub"))).toBe(true);
-    expect(await served("a.txt")).toBe("a");
+test.each(["with", "without"])("the open book's file can be replaced, on a disk %s hard links", async (links) => {
+    if (links === "without") vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EPERM"));
+    await open({ "a.txt": "old" });
+    const bookPath = path.join(folder, "Book.bloompub");
+    fs.writeFileSync(path.join(folder, "New.bloompub"), "new");
+    fs.renameSync(path.join(folder, "New.bloompub"), bookPath);
+    expect(fs.readFileSync(bookPath, "utf8")).toBe("new");
+    expect(await served("a.txt")).toBe("old");
 });
 
 test("a zip with a name that leads out of its folder does not open, and stays closed", async () => {

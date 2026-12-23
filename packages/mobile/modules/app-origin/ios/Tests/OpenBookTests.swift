@@ -38,11 +38,14 @@ final class OpenBookTests: XCTestCase {
     try book.open(zip(files, as: opening + ".bloompub"), folder: root.appendingPathComponent(opening))
   }
 
-  /// The text that the web view gets for a path under the book's origin, or nil when it gets no file.
+  /// The text that the web view gets for a path under the book's origin, or nil when it gets no file. It finds the file
+  /// as AppOriginSchemeHandler does, which only Xcode can compile.
   private func served(_ path: String) -> String? {
-    if let path = AppOriginRules.withoutDots(path) { try? book.extract(path) }
-    guard let file = AppOriginRules.file(in: root.path, at: path) else { return nil }
-    return try? String(contentsOfFile: file, encoding: .utf8)
+    func text(_ file: String) -> String? { try? String(contentsOfFile: file, encoding: .utf8) }
+    if let file = AppOriginRules.file(in: root.path, at: path) { return text(file) }
+    guard let path = AppOriginRules.withoutDots(path) else { return nil }
+    try? book.extract(path)
+    return AppOriginRules.file(in: root.path, at: path).flatMap(text)
   }
 
   private func filesOnDisk() -> [String] {
