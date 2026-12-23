@@ -6,8 +6,7 @@ import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { thumbnails, deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
-    thumbnails: new Map<string, string>(),
+const { deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
     sharing: {
@@ -55,13 +54,11 @@ vi.mock("expo-linking", () => ({ openURL }));
 // The host answers as it does on Android.
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 
-// Here the app's pages are file:// pages, as on iOS; appOrigin.test.ts covers the URLs of the Android app origin.
 vi.mock("../util/appOriginModule", async () => ({
-    pages: (await import("../util/appOrigin")).appPages(undefined, "file:///cache/www"),
+    pages: (await import("../util/appOrigin")).appPages("https://appassets.androidplatform.net"),
 }));
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
-    thumbnailUrl: async (path: string) => thumbnails.get(path),
     openBookForReading: async (path: string) =>
         `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
 }));
@@ -132,7 +129,6 @@ const collection = {
 afterEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
-    thumbnails.clear();
 });
 
 /**
@@ -145,7 +141,7 @@ function hostAndPage(
     openLibrary = vi.fn()
 ) {
     const window = {
-        location: { protocol: "file:" },
+        location: { origin: "https://appassets.androidplatform.net" },
         postMessage: (message: string) => hostTransport.deliver(message),
         bloomReader: undefined as { receive(m: string): void } | undefined,
     };
@@ -233,7 +229,7 @@ test("openBook gives the URL of the book's HTML file, encoded", async () => {
     await expect(
         client.methods.openBook({ bookId: bookA, shelfIds: [] })
     ).resolves.toEqual({
-        url: "file:///cache/open/file:///books/a/The%20Moon%20%26%20the%20Cap.htm",
+        url: "https://book.appassets.androidplatform.net/The%20Moon%20%26%20the%20Cap.htm",
     });
 });
 
@@ -333,11 +329,10 @@ test("a book without a thumbnail gets an error, not a hung request", async () =>
 });
 
 test("a book's thumbnail reaches the page", async () => {
-    thumbnails.set("file:///thumbs/a.png", "data:image/png;base64,AAAA");
     const { client } = hostAndPage();
     await expect(
         client.methods.getThumbnail({ bookId: bookA })
-    ).resolves.toEqual({ url: "data:image/png;base64,AAAA" });
+    ).resolves.toEqual({ url: "https://appassets.androidplatform.net/thumbs/a.png?v=1" });
 });
 
 test("openLibrary calls the host's openLibrary", async () => {

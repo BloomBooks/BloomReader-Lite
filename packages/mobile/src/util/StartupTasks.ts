@@ -54,10 +54,10 @@ async function loadBloomPlayerAsync() {
 }
 
 /**
- * Bloom Player asks for the Andika fonts at `host/fonts/<name>` beside its page. On iOS the WebView cannot answer a
- * request from code, so each font is a file there, under each name that the player asks for. They are copied once per
- * app version, and again if the system has emptied the cache that holds them. On Android the app origin serves them
- * (hostFonts.android.ts gives no font to copy).
+ * Bloom Player asks for the Andika fonts at `host/fonts/<name>` beside its page. On iOS each font is a file there, under
+ * each name that the player asks for, because modules/app-origin serves only files. They are copied once per app version,
+ * and again if the system has emptied the cache that holds them. On Android the app origin serves them from the app's
+ * own assets (hostFonts.android.ts gives no font to copy).
  */
 async function copyHostFontsAsync(folder: string) {
     const copies = hostFonts().map(([name, asset]) => ({ asset, to: `${folder}/${encodeURIComponent(name)}` }));

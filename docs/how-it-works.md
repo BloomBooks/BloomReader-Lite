@@ -71,7 +71,7 @@ The web UI asks the host for everything over what the code calls the bridge. [Th
 | Platform | Its host       | Works today                                                                              | Not built yet                                                                                                                         |
 | -------- | -------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Android  | mobile host    | everything on this page that is not marked planned                                       | what [targets/android.md](targets/android.md#to-do) lists before the app can replace the existing Bloom Reader                         |
-| iOS      | mobile host    | the book list, reading a book, Bloom Library and downloads, as seen on one iPhone        | files that other apps send, books over WiFi or from a computer, reading statistics, landscape books, and the origins that guard the bridge |
+| iOS      | mobile host    | the book list, reading a book, Bloom Library, downloads, and files that other apps send  | books over WiFi or from a computer, reading statistics, and sharing the app itself                                                    |
 | Windows  | Electron shell | the book list, which stays empty, and Bloom Library                                      | everything that needs a book: the list's books, reading, downloads, opening files, sharing and statistics                             |
 
 ### What the reader sees
@@ -100,9 +100,9 @@ The book list never unloads, so it keeps its shelf, its place and its download s
 | When                                                               | What happens                                                                                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | the reader presses Back on the book list with nothing open in it   | Android leaves the app                                                                           |
-| another app sends a book file while the app runs, on Android       | the book list comes to the front: the open book and Bloom Library close                          |
+| another app sends a book file while the app runs                   | the book list comes to the front: the open book and Bloom Library close                          |
 | the reader taps a link to a website in a book                      | the link opens in the device's browser                                                           |
-| the reader taps a link to another site in Bloom Library            | the site stays in the app, unless Bloom Library marked the link to open in the device's browser  |
+| the reader taps a link to another site in Bloom Library            | on Android the site stays in the app, unless Bloom Library marked the link to open in the device's browser; on iOS it opens in Safari |
 | Bloom Library cannot be loaded, as when the phone is offline       | its screen says "Bloom Library could not be opened. Please connect to the internet and try again.", and its Back still works |
 
 ## Books
@@ -138,9 +138,9 @@ A new book takes the place of a file with the same name only after the app has c
 | How the book arrives            | Works on                | Worth knowing                                                                                                                                                                                 |
 | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The sample book                 | Android and iOS         | The app copies it in at its first start, and again only when an update brings a changed sample book.                                                                                          |
-| Download from Bloom Library     | Android and iOS         | The phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
-| File that another app sends     | Android                 | The book list comes to the front and highlights the book, also when Android had ended the app in the background. A copy that the phone got after the file was last changed stays, and the file is left out. iOS does not offer the app for book files yet.                               |
-| File that the reader picks      | Android; untried on iOS | It is added as a sent file is.                                                                                                                                                                |
+| Download from Bloom Library     | Android and iOS         | The phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start, and the reader is told once the app is in front. On iOS, force-quitting the app cancels its downloads, and the next start says that they failed.                                                              |
+| File that another app sends     | Android and iOS         | The book list comes to the front and highlights the book, also when the system had ended the app in the background. A copy that the phone got after the file was last changed stays, and the file is left out. |
+| File that the reader picks      | Android and iOS         | It is added as a sent file is.                                                                                                                                                                |
 | Bundle                          | as for any file         | Its books are added one by one, and none is highlighted. One that cannot be read is set aside under a name that ends in -BAD, and the rest are added.                                         |
 | WiFi from Bloom Editor          | Android                 | The phone asks only for a book that it lacks or has in another version, and listens only while the WiFi screen is open and the app is in front.                                               |
 | `Bloom` folder, which USB fills | Android                 | Once the reader has allowed it, the app looks there at each start and return, and after each USB copy while the book list shows. "Find lost books" searches any folder that the reader picks. |
@@ -185,7 +185,7 @@ The book list stays loaded under the book, so it keeps its shelf and its place.
 | When                                                  | What happens                                                                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | the reader taps READ NOW after a download             | Bloom Library closes, and the book opens in the same way                                                                  |
-| Bloom Player finds that the book cannot rotate        | on Android the host locks the screen to the book's own orientation; iOS always stays in portrait                          |
+| Bloom Player finds that the book cannot rotate        | the host locks the screen to the book's own orientation, though an iPad may ignore that                                   |
 | the app leaves the front while a book is open         | the book pauses, and the reading time stops until the app returns                                                         |
 | Android ended the app while a book was open           | at the next start the book list asks the host which book it was, and opens it again at its first page, unless the reader has tapped another book or another app has sent a file by then |
 
@@ -276,7 +276,7 @@ sequenceDiagram
 
 ### What a book's script can reach
 
-A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another.
+A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android and iOS the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another. Bloom Player's page is one of the app's, and it takes in the text of the book's own pages. So on iOS the host also tells the browser to run no script there that is written into a book's page. A script file that a book brings for an activity does run there, with the rights of the app's own code.
 
 ```mermaid
 flowchart LR
@@ -307,7 +307,7 @@ flowchart LR
 | Platform | Where the pages and the open book come from today                                                                                                   |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Android  | two origins that exist only inside the app; the book list's view is refused every other address, so it loads no website and no other file          |
-| iOS      | plain files, so a script in a book can still reach the book list and the bridge; origins for iOS are planned                                        |
+| iOS      | two origins that exist only inside the app, as on Android; the book list's view is refused every website                                          |
 | Windows  | plain files; the shell checks no token, answers one request, to open Bloom Library, and gives no answer to the others                               |
 
 ## Planned
@@ -345,7 +345,7 @@ flowchart TB
 | Messages, and the rules for books     | shared already, and used by the mobile host | the Electron backend will use them too                                                  |
 | Adding, downloading, listing, sharing | in the mobile host                          | will move to shared code when work on the Electron backend starts                       |
 | Statistics                            | in the mobile host, sent on Android only    | will move just before the desktop's statistics; how the desktop counts them is put off   |
-| Pages and the open book on Windows    | plain files                                 | will come from two origins inside the app, as on Android                                |
+| Pages and the open book on Windows    | plain files                                 | will come from two origins inside the app, as on the phones                             |
 | A double-click on a book file         | does nothing                                | decided: the app will copy the book into the list and open it at once                   |
 | Books over WiFi on Windows            | not built                                   | decided: left out; a book comes as a file or from Bloom Library                         |
 
@@ -357,10 +357,7 @@ iOS comes before Electron in [the order of the targets](../PLAN.md#the-order-of-
 
 | Part                             | Today                                             | Planned                                                                                                      |
 | -------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Files that other apps send       | iOS never offers the app for a book file          | the app will declare its file types, so that the share sheet and AirDrop offer it                            |
 | Reading statistics               | nothing is sent                                   | decided: iOS will send to Segment; whether to the same sources as Android is put off                         |
-| The app's own origins            | plain files                                       | the pages and the open book will each come from an origin of the app's own, as on Android                    |
-| Links to other sites             | stay in the app, as on Android                    | decided: they will open in Safari                                                                            |
 | Books from a computer            | not built                                         | tentative: the reader drags a book file onto the app in Finder, or sends it to the phone and taps it         |
 | Books over WiFi                  | not built                                         | open: how an iPhone finds Bloom Editor is still a research question                                          |
 | "Share Bloom Reader app"         | left out of the drawer                            | decided: it will share the link to the App Store                                                             |

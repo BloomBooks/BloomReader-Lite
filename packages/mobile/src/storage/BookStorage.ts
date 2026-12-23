@@ -17,7 +17,6 @@ import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import {
     ensureFolder,
-    extension,
     isBookFile,
     isShelfFile,
     safeUnlink,
@@ -121,15 +120,6 @@ export function openBookForReading(bookFilePath: string): Promise<string> {
     return unzipBook(bookFilePath, OPEN_BOOK_DIR);
 }
 
-/**
- * A data: URL of a thumbnail, which the WebView can show wherever the thumbnail is stored. On iOS the WebView may read
- * no file outside the cache folder, and thumbnails are in the documents folder.
- */
-export async function thumbnailUrl(thumbPath: string): Promise<string> {
-    const data = await new File(thumbPath).base64();
-    return `data:image/${extension(thumbPath)};base64,${data}`;
-}
-
 async function hasAudio(entries: BookEntries): Promise<boolean> {
     if (!entries.names.some((name) => name.startsWith("audio/"))) return false;
     // review: do we need this somewhat expensive further check? I don't think Bloom publishes audio that isn't used.
@@ -149,8 +139,14 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     safeUnlink(OPEN_BOOK_DIR);
 }
 
+/**
+ * The files that may be a book's thumbnail, the first choice first, as in the existing Bloom Reader. The thumbnails are
+ * served from the origin of the app's own pages, so a page or an SVG that a book brought as one could run scripts there.
+ */
+const THUMBNAILS = ["thumbnail.png", "thumbnail.jpg"];
+
 async function saveThumbnail(entries: BookEntries, bookFilePath: string): Promise<string | undefined> {
-    const thumbFilename = topLevel(entries.names).find((name) => name.startsWith("thumbnail."));
+    const thumbFilename = THUMBNAILS.find((name) => entries.names.includes(name));
     if (!thumbFilename) return undefined;
     ensureFolder(THUMBS_DIR);
     const thumbExtension = thumbFilename.slice(thumbFilename.lastIndexOf("."));

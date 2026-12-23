@@ -16,9 +16,8 @@ import { warn } from "../api/warn";
  * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`. The book list
  * keys each ReaderFrame by its book, so that each book's frame starts afresh.
  *
- * Bloom Player's frame is the same origin as the book list. On Android the book's files, and the frames of its
- * activities, come from an origin of their own, so a book's script cannot reach the book list's objects; on iOS the book
- * is a file:// page, and it can.
+ * Bloom Player's frame is the same origin as the book list. In the mobile app the book's files, and the frames of its
+ * activities, come from an origin of their own, so a book's script cannot reach the book list's objects.
  */
 export const ReaderFrame: FunctionComponent<{
     /** Bloom Player's page, with the book in its query. */
@@ -91,7 +90,9 @@ export const ReaderFrame: FunctionComponent<{
             updatePaused();
         });
         const stopClosing = backend().on("closeBook", () => close());
+        const stopResizes = passSizeOn(frameRef.current);
         return () => {
+            stopResizes();
             window.removeEventListener("message", receive);
             document.removeEventListener("visibilitychange", updatePaused);
             stopActive();
@@ -136,6 +137,45 @@ export const ReaderFrame: FunctionComponent<{
         />
     );
 };
+
+/** How long the system has to tell Bloom Player's window of a new size, in milliseconds. */
+const RESIZE_EVENT_WAIT = 100;
+
+/**
+ * Gives Bloom Player's window a "resize" event when its frame has changed size and the system sent none, and returns a
+ * function that stops it. Bloom Player fits the page to its window on that event, and iOS can turn the screen without
+ * sending one, which leaves a landscape book at the size it had while the screen was upright. An event that the system
+ * did send is not repeated, because Bloom Player lays the whole page out again on each one, and on an iPhone it also
+ * loads the page's activity again.
+ */
+function passSizeOn(frame: HTMLIFrameElement | null): () => void {
+    // Android WebViews before Chrome 64 have no ResizeObserver, and send the event themselves.
+    if (!frame || typeof ResizeObserver === "undefined") return () => {};
+    const size = () => `${frame.clientWidth}x${frame.clientHeight}`;
+    // The first size is no change, although a ResizeObserver reports it too.
+    let sizeOfLastEvent = size();
+    // Once the page has loaded, because the window that the frame starts with loses its listeners then.
+    frame.addEventListener("load", () => {
+        frame.contentWindow?.addEventListener("resize", () => {
+            sizeOfLastEvent = size();
+        });
+    });
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            if (size() === sizeOfLastEvent) return;
+            // Here as well as in the listener, which is not there yet when the screen turns while the page loads.
+            sizeOfLastEvent = size();
+            frame.contentWindow?.dispatchEvent(new Event("resize"));
+        }, RESIZE_EVENT_WAIT);
+    });
+    observer.observe(frame);
+    return () => {
+        clearTimeout(timeout);
+        observer.disconnect();
+    };
+}
 
 /** Posts a message to Bloom Player, which listens on its window and reads the message as JSON. */
 function postTo(frame: HTMLIFrameElement | null, message: ToBloomPlayerMessage) {

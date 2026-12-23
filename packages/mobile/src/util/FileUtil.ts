@@ -44,11 +44,6 @@ export function safeUnlink(path: string): void {
 
 export { isBookFile, isShelfFile } from "bloom-reader-shared/util/FileUtil";
 
-// Turns a filepath into something that can be used as a filename
-export function extension(filepath: string): string {
-    return filepath.slice(filepath.lastIndexOf(".") + 1).toLocaleLowerCase();
-}
-
 export async function copyAssetAsync(options: { asset: Asset; to: string }) {
     const { asset, to } = options;
 

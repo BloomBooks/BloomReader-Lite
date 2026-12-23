@@ -58,5 +58,13 @@ allowBuilds:
 # On Android, react-native-webview saves a download to the public Downloads folder and never tells the app. The patch
 # makes it send onFileDownload instead when the app handles that event, as it does on iOS, so that the app can download
 # a book from Bloom Library itself. When updating react-native-webview, check whether it does this without the patch.
+#
+# On iOS, react-native-webview gives no way to serve a page from an origin of the app's own. The patch announces each
+# WebView before it is made, so that modules/app-origin can give it the app's URL scheme.
+#
+# On iOS, react-native-blob-util keeps the full path of each background download, which names a folder that an update of
+# the app moves. The patch keeps the path inside the app's folder, and it also reports a download that iOS stopped when
+# the user force-quit the app, which would otherwise never end.
 patchedDependencies:
+    react-native-blob-util@1.2.0: patches/react-native-blob-util@1.2.0.patch
     react-native-webview@14.0.1: patches/react-native-webview@14.0.1.patch

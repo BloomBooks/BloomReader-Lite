@@ -21,7 +21,6 @@ import {
 import { openInDeviceBrowser } from "../host/openInDeviceBrowser";
 import * as MailComposer from "expo-mail-composer";
 import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
-import * as BookStorage from "../storage/BookStorage";
 import { createBookOpener } from "../storage/openBook";
 import { sdCardBooks } from "../storage/sdCard";
 import { sharing } from "../storage/sharing";
@@ -124,8 +123,7 @@ export function bridgeHandlers(
         getThumbnail: async ({ bookId }) => {
             const book = findBook(bookId);
             if (!book?.thumbPath) throw new Error("The book has no thumbnail.");
-            const url = pages.thumbnailUrl(book.thumbPath, book.modifiedAt);
-            return { url: url ?? (await BookStorage.thumbnailUrl(book.thumbPath)) };
+            return { url: pages.thumbnailUrl(book.thumbPath, book.modifiedAt) };
         },
         // The collection's listeners send the frontend the collection without the book.
         deleteBook: async ({ bookId }) => {
@@ -165,12 +163,12 @@ export function bridgeHandlers(
         emailErrorLog: () => emailErrorLog(MailComposer.composeAsync, errorLogFile()),
         openBook: async ({ bookId, shelfIds }) => {
             const bookPath = bookPathFor(bookId);
-            const { folder, htmlFile } = await unpackToRead(bookPath);
+            const { htmlFile } = await unpackToRead(bookPath);
             readingReport.bookOpened();
             readerScreen.bookOpened();
             reader.open = true;
             bookReopener.opened({ path: bookPath, shelfIds }).catch((e) => console.warn("Could not keep the open book's path.", e));
-            return { url: pages.openBookFileUrl(folder, htmlFile) };
+            return { url: pages.openBookFileUrl(htmlFile) };
         },
     };
 }

@@ -16,16 +16,16 @@ const HIDDEN_BARS_HAVE_INSETS = ANDROID && Number(Platform.Version) < 30;
 const edgesBeside = (barShows: boolean, edges: Edge[]) => (HIDDEN_BARS_HAVE_INSETS && !barShows ? [] : edges);
 
 /**
- * Lays the app out between the system bars. On Android, as in the existing Bloom Reader, the status bar has the app
- * bar's colour, and while a book is open, the book gets the area of the bars that are hidden, with black beside a camera
- * cutout. It is a component of its own so that a bar that shows or hides does not draw `children` again.
+ * Lays the app out between the system bars. While a book is open, the book gets the area of the bars that are hidden,
+ * with black beside a camera cutout, as in the existing Bloom Reader; on iOS also beside the home indicator, which the
+ * system keeps clear. On Android, also as in the existing Bloom Reader, the status bar has the app bar's colour. It is a component of its own so that a bar that shows or hides does not draw `children` again.
  */
 export const SystemBarsLayout: FunctionComponent<PropsWithChildren<{ onLayout: () => void }>> = ({
     onLayout,
     children,
 }) => {
     const { statusBar, navigationBar } = useSyncExternalStore(readerScreen.subscribe, readerScreen.systemBars);
-    const reading = ANDROID && !statusBar;
+    const reading = !statusBar;
     const { height, width } = useWindowDimensions();
     // White, because the icons of iOS's status bar and Android's navigation bar are dark even when the device is in dark
     // mode. Setting the width and height seems to be necessary for WebView to show up.

@@ -28,9 +28,6 @@ vi.mock("expo-file-system", () => {
         delete() {
             deleted.push(this.uri);
         }
-        async base64() {
-            return `base64 of ${this.uri}`;
-        }
         get exists() {
             return texts.has(this.uri);
         }
@@ -115,7 +112,6 @@ const {
     OPEN_BOOK_DIR,
     openBookForReading,
     thumbnailName,
-    thumbnailUrl,
 } = await import(
     "./BookStorage"
 );
@@ -173,6 +169,18 @@ test("on Android a book is checked and imported without unzipping it", async () 
     expect(unzipped).toEqual([]);
 });
 
+test.each([
+    [["thumbnail.jpg"], "thumbnail.jpg"],
+    [["thumbnail.jpg", "thumbnail.png"], "thumbnail.png"],
+    [["thumbnail.html", "thumbnail.svg", "images/thumbnail.png"], undefined],
+])("of a book's files %s, its thumbnail is %s", async (names, thumbnail) => {
+    const path = "file:///documents/Books/Owl.bloompub";
+    const files = Object.fromEntries(names.map((name) => [name, name]));
+    const saved = androidWith({ [path]: { "Owl.htm": "", ...files } });
+    const { book } = await importBookFile(path);
+    expect([...saved]).toEqual(thumbnail ? [[book.thumbPath, thumbnail]] : []);
+});
+
 test("on Android a book is refused when a file in it is damaged, or its only HTML file is in a folder", async () => {
     const damaged = "file:///cache/import/1/Damaged.bloompub";
     const noHtml = "file:///cache/import/1/NoHtml.bloompub";
@@ -193,12 +201,6 @@ test("on Android a book on an SD card, at a content:// URI, is unzipped once, th
     unzippedAssets.length = 0;
     await importBookFile(SD_BOOK);
     expect(unzippedAssets).toEqual([SD_BOOK]);
-});
-
-test("a thumbnail's URL is a data: URL of the file, with the type from its extension in lower case", async () => {
-    await expect(thumbnailUrl("file:///documents/thumbs/Moon.JPG")).resolves.toBe(
-        "data:image/jpg;base64,base64 of file:///documents/thumbs/Moon.JPG"
-    );
 });
 
 test.each([

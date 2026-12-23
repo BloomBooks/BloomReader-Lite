@@ -1,4 +1,7 @@
-import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bridge/webView";
+import { ANDROID_ORIGINS, IOS_ORIGINS } from "bloom-reader-shared/bridge/webView";
+import { openedFileKind } from "bloom-reader-shared/books/openedFiles";
+import { isBloomLibrary } from "./bridgeAccess";
+import { originOf, parseUrl } from "./originOf";
 
 /**
  * What the app shows: the book list, with any book open in Bloom Player's frame over it, or Bloom Library, which covers
@@ -6,29 +9,59 @@ import { ANDROID_APP_ORIGIN, ANDROID_BOOK_ORIGIN } from "bloom-reader-shared/bri
  */
 export type Screen = "book-list" | "library";
 
+/** A page that a WebView is about to load, as react-native-webview's onShouldStartLoadWithRequest gives it. */
+export type Navigation = {
+    url: string;
+    /** Android leaves out this and `isTopFrame`, although react-native-webview's type says that they are always there. */
+    navigationType?: string;
+    isTopFrame?: boolean;
+    /** Only on iOS: false for a link that opens a new window, which then opens in this one. */
+    hasTargetFrame?: boolean;
+};
+
 /**
- * Whether the app's WebView loads a page itself; any other opens in the device's browser. The app's own pages load: the
- * book list, Bloom Player and the open book's pages, as `file://` pages or from the app's origins on Android. A website
- * never does, because a link in a book opens in the browser in the existing Bloom Reader, and because the app's pages
- * hold the bridge, and a website must not take their place. While a book is open, nor does any other link, such as a
- * mailto: address.
+ * Whether a navigation takes the place of the page that the WebView shows. On Android each one that the app hears of
+ * does, and says nothing about frames; iOS also asks about each page that loads in a frame.
  */
-export function loadsInApp(url: string, readerOpen: boolean): boolean {
-    const { protocol, origin } = new URL(url);
-    if (protocol === "file:" || origin === ANDROID_APP_ORIGIN || origin === ANDROID_BOOK_ORIGIN) return true;
-    return !readerOpen && protocol !== "https:" && protocol !== "http:";
+const replacesPage = ({ isTopFrame, hasTargetFrame }: Navigation) =>
+    isTopFrame !== false || hasTargetFrame === false;
+
+const APP_ORIGINS = [ANDROID_ORIGINS, IOS_ORIGINS].flatMap(({ app, book }) => [app, book]);
+
+/**
+ * What the app's WebView does with a page: `app` loads it, `browser` opens it in the device's browser, and `none` does
+ * nothing. The app's own pages load: the book list, Bloom Player and the open book's pages, from the app's origins. A
+ * website never does, because a link in a book opens in the browser in the existing Bloom Reader, and because the app's
+ * pages hold the bridge, and a website must not take their place. While a book is open, nor does any other link, such
+ * as a mailto: address.
+ *
+ * A frame in a book may show a page that needs no server, such as `about:srcdoc`. A website in a frame is refused, as
+ * modules/app-origin refuses each request to a server, and it opens in the browser only when the user tapped a link to
+ * it.
+ */
+export function appNavigation(navigation: Navigation, readerOpen: boolean): "app" | "browser" | "none" {
+    const { protocol } = new URL(navigation.url);
+    if (APP_ORIGINS.includes(originOf(navigation.url) ?? "")) return "app";
+    if (!replacesPage(navigation)) {
+        if (["about:", "blob:", "data:"].includes(protocol)) return "app";
+        return navigation.navigationType === "click" ? "browser" : "none";
+    }
+    return readerOpen || protocol === "https:" || protocol === "http:" ? "browser" : "app";
 }
 
 /**
- * Whether a link in Bloom Library opens in the device's browser instead of in the app: one whose query has
- * `external=true`, as in the existing Bloom Reader.
+ * Whether a page in Bloom Library opens in the device's browser instead of in the app: one whose query has
+ * `external=true`, as in the existing Bloom Reader. On iOS a link to another site opens there too, so that the app
+ * gives no unrestricted access to the web, which Apple's age rating asks about; a book or shelf from another site,
+ * where Bloom Library keeps them, is a download.
  */
-export function opensInDeviceBrowser(url: string): boolean {
-    try {
-        return new URL(url).searchParams.get("external") === "true";
-    } catch {
-        return false;
-    }
+export function opensInDeviceBrowser(navigation: Navigation, os: string): boolean {
+    const url = parseUrl(navigation.url);
+    if (!url) return false;
+    if (url.searchParams.get("external") === "true") return true;
+    if (os !== "ios" || !replacesPage(navigation)) return false;
+    const isWebsite = url.protocol === "https:" || url.protocol === "http:";
+    return isWebsite && !isBloomLibrary(navigation.url) && !openedFileKind(url.pathname);
 }
 
 /**

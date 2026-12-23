@@ -349,7 +349,7 @@ describe("a book title with quotes and backslashes", () => {
     test("survives the WebView's delivery script whole, and runs nothing", async () => {
         // The page's side, with the window that the delivery script runs in.
         const window = {
-            location: { protocol: "file:" },
+            location: { origin: "bloomreader://app" },
             postMessage: vi.fn(),
             bloomReader: undefined as { receive(m: string): void } | undefined,
         };
@@ -370,14 +370,33 @@ describe("a book title with quotes and backslashes", () => {
 });
 
 describe("the WebView's delivery script", () => {
-    test.each(["https:", "http:", "about:", "data:"])(
-        "delivers nothing to a page whose protocol is %s",
-        (protocol) => {
+    test.each([
+        "https://alpha.bloomlibrary.org",
+        "http://appassets.androidplatform.net",
+        "https://book.appassets.androidplatform.net",
+        "bloomreader://book",
+        "file://",
+        // What about: and data: pages, and sandboxed frames, have.
+        "null",
+    ])(
+        "delivers nothing to a page whose origin is %s",
+        (origin) => {
             const receive = vi.fn();
             vm.runInNewContext(webViewDeliveryScript("{}"), {
-                window: { location: { protocol }, bloomReader: { receive } },
+                window: { location: { origin }, bloomReader: { receive } },
             });
             expect(receive).not.toHaveBeenCalled();
+        }
+    );
+
+    test.each(["https://appassets.androidplatform.net", "bloomreader://app"])(
+        "delivers to the app's own page on %s",
+        (origin) => {
+            const receive = vi.fn();
+            vm.runInNewContext(webViewDeliveryScript("{}"), {
+                window: { location: { origin }, bloomReader: { receive } },
+            });
+            expect(receive).toHaveBeenCalledExactlyOnceWith("{}");
         }
     );
 

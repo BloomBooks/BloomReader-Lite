@@ -1,0 +1,77 @@
+# Reads the landscape book that another app sent (e2e/books/origin-probe), which the iOS Simulator workflow has the
+# system open with the app before this runs. Its activity tries to reach what a book must not.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloom.reader.preview
+---
+- launchApp:
+      stopApp: false
+- extendedWaitUntil:
+      visible: "Origin Probe"
+      timeout: 120000
+- takeScreenshot: sent-1-in-list
+# The simulator can lose a tap that comes just after Maestro has brought the app to the front.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*Found: .*"
+      commands:
+          - tapOn:
+                text: "Origin Probe"
+                optional: true
+          - extendedWaitUntil:
+                visible: ".*Found: .*"
+                timeout: 15000
+                optional: true
+- extendedWaitUntil:
+      visible: ".*Found: .*sound.*"
+      timeout: 60000
+- waitForAnimationToEnd:
+      timeout: 5000
+# The screenshot shows the book in landscape, though the phone is upright, with no status bar.
+- takeScreenshot: sent-2-landscape-book
+- assertVisible: ".*Found: player blocked, list blocked, bridge blocked, page blocked, folder blocked, server blocked, file ok, range ok, sound ok, handler blocked, frame blocked, activity ok.*"
+# Maestro reads the places of things on the turned screen, but taps as if the screen were upright. So the next two taps
+# give places on the upright screen of the workflow's iPhone 17: the empty top of the page, which shows the top bar, and
+# then Back, at the top left of the turned screen. The bar hides again by itself, so Back can come too late.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*Get more books from our library"
+      commands:
+          - tapOn:
+                point: "353,407"
+          - extendedWaitUntil:
+                visible: "(Go )?Back"
+                timeout: 15000
+                optional: true
+          - tapOn:
+                point: "370,110"
+          - extendedWaitUntil:
+                visible: ".*Get more books from our library"
+                timeout: 10000
+                optional: true
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 30000
+# The app holds the list upright for up to 2.5 seconds before the screen may follow the phone, and only then could iOS
+# turn the list sideways again. So this waits for a text that never shows.
+- extendedWaitUntil:
+      visible: "(nothing shows this)"
+      timeout: 4000
+      optional: true
+- takeScreenshot: sent-3-back-at-book-list
+# The book list is upright again, as the phone is. On a list that stayed sideways this tap would miss the book.
+# "Writer:" is on the cover of the sample book, which such a tap can open instead.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*(Found|Writer): .*"
+      commands:
+          - tapOn:
+                text: "Origin Probe"
+                optional: true
+          - extendedWaitUntil:
+                visible: ".*(Found|Writer): .*"
+                timeout: 15000
+                optional: true
+- assertVisible: ".*Found: .*"

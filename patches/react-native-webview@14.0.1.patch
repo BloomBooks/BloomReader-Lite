@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
-index 1b5c4c9f83159f15f710851e52558944b592d113..5e569b3905ce9f1fb7452a2e3777b2e08260b6e9 100644
+index 1b5c4c9f83159f15f710851e52558944b592d113..80915abcf5a60a7992fd380efd6cdacb01bddfcc 100644
 --- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
 +++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebChromeClient.java
 @@ -111,8 +111,24 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
@@ -27,7 +27,8 @@ index 1b5c4c9f83159f15f710851e52558944b592d113..5e569b3905ce9f1fb7452a2e3777b2e0
          if (ReactBuildConfig.DEBUG) {
              return super.onConsoleMessage(message);
          }
-@@ -121,5 +137,12 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+@@ -120,6 +136,13 @@ public class RNCWebChromeClient extends WebChromeClient implements LifecycleEven
+         return true;
      }
  
 +    /** A page's title can change without a navigation, as in a single-page site, so each change goes out as progress. */
@@ -198,6 +199,22 @@ index fa8efb88e2b7c09afbfe473363cdb29af964563c..a0697902211f31c99eaa018f3b6d1c18
          return export;
      }
  
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+index 38904266dc37b006274104f4680778ffbfece369..74198b434eecb18230ebeb8280a52dd51330f7db 100644
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -516,6 +516,11 @@ RCTAutoInsetsProtocol>
+ {
+   if (self.window != nil && _webView == nil) {
+     WKWebViewConfiguration *wkWebViewConfig = [self setUpWkWebViewConfig];
++    // A URL scheme handler can only be set on a configuration before its web view is made. The observer runs now,
++    // before postNotificationName returns.
++    [[NSNotificationCenter defaultCenter] postNotificationName:@"RNCWebViewWillCreateWebView"
++                                                        object:self
++                                                      userInfo:@{@"configuration" : wkWebViewConfig}];
+     _webView = [[RNCWKWebView alloc] initWithFrame:self.bounds configuration: wkWebViewConfig];
+     [self setBackgroundColor: _savedBackgroundColor];
+ #if !TARGET_OS_OSX
 diff --git a/src/WebView.android.tsx b/src/WebView.android.tsx
 index 15e9dee9e1839972c64ed7d3bbd7a7d63575409f..b540fed8f7dc44132b9af8ffc37cf7a6e9821178 100644
 --- a/src/WebView.android.tsx

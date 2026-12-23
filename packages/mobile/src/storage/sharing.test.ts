@@ -16,7 +16,13 @@ vi.mock("./openFiles", () => ({
 }));
 
 import { logError } from "../util/ErrorLog";
-import { createSharing, ShareDevice } from "./sharing";
+import { createSharing, ShareDevice, sharingOptions } from "./sharing";
+
+test("on iOS a book is shared without a MIME type, which would add .zip to its name; Android gets the type", () => {
+    const options = { mimeType: "application/zip", dialogTitle: "Share" };
+    expect(sharingOptions("ios", options)).toEqual({ dialogTitle: "Share" });
+    expect(sharingOptions("android", options)).toEqual(options);
+});
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 

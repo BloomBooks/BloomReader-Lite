@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/tes
 const { files } = vi.hoisted(() => ({ files: new Map<string, string>() }));
 // A file system in memory, with the parts of expo-file-system's File that the log uses.
 vi.mock("expo-file-system", () => ({
-    Paths: { document: "file:///documents" },
+    Paths: { document: { uri: "file:///documents" } },
+    Directory: class {
+        create() {}
+    },
     File: class {
         uri: string;
         constructor(folder: string, name: string) {

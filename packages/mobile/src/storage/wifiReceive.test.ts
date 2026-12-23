@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test, vi } from "vite-plus/test";
 // The receiver's own device uses these. The receiver's tests give it a fake device instead, and the device's tests a
 // fake native module.
 const native = vi.hoisted(() => ({ module: null as unknown }));
+vi.mock("../constants/appFolder", () => ({ appFolder: "file:///documents" }));
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => native.module }));
 vi.mock("expo-file-system", () => ({ File: class {} }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));

@@ -1,0 +1,75 @@
+diff --git a/ios/ReactNativeBlobUtilBackground.swift b/ios/ReactNativeBlobUtilBackground.swift
+index 3feb5fdc44f57d2ff13e6dd1edff4c5a3d27a8e3..feac56cfeaf964f193c489811e48f0849fd9bca0 100644
+--- a/ios/ReactNativeBlobUtilBackground.swift
++++ b/ios/ReactNativeBlobUtilBackground.swift
+@@ -101,6 +101,21 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+         try? data.write(to: URL(fileURLWithPath: path), options: .atomic)
+     }
+ 
++    /// The path as the store keeps it. An update of the app moves the app's folder, so a path inside that folder is
++    /// kept as "~/" and the rest. A path that names it through the /private symlink is the same path.
++    static func stored(_ path: String, home: String = NSHomeDirectory()) -> String {
++        for prefix in [home + "/", "/private" + home + "/"] where path.hasPrefix(prefix) {
++            return "~/" + path.dropFirst(prefix.count)
++        }
++        return path
++    }
++
++    /// The path that a record names, in the app's folder as it is now.
++    static func path(of record: [String: Any]?, home: String = NSHomeDirectory()) -> String {
++        let path = record?["path"] as? String ?? ""
++        return path.hasPrefix("~/") ? home + "/" + path.dropFirst(2) : path
++    }
++
+     func record(for id: String) -> [String: Any]? {
+         lock.lock()
+         defer { lock.unlock() }
+@@ -204,7 +219,7 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+         callbacks[id] = callback
+         update(id) { record in
+             record["url"] = url
+-            record["path"] = path
++            record["path"] = Self.stored(path)
+             record["state"] = "running"
+             record["written"] = 0
+             record["total"] = -1
+@@ -249,7 +264,7 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+         var out: [String: Any] = [
+             "id": record["id"] as? String ?? "",
+             "url": record["url"] as? String ?? "",
+-            "path": record["path"] as? String ?? "",
++            "path": Self.path(of: record),
+             "state": record["state"] as? String ?? "failed",
+             "written": record["written"] as? NSNumber ?? NSNumber(value: 0),
+             "total": record["total"] as? NSNumber ?? NSNumber(value: -1),
+@@ -326,7 +341,7 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+         lock.unlock()
+ 
+         let url = record["url"] as? String ?? ""
+-        let path = record["path"] as? String ?? ""
++        let path = Self.path(of: record)
+         let state = record["state"] as? String ?? "failed"
+         let status = (record["status"] as? NSNumber)?.intValue ?? 200
+ 
+@@ -403,7 +418,7 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+                            didFinishDownloadingTo location: URL) {
+         guard let id = downloadTask.taskDescription else { return }
+         let status = (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200
+-        let destination = (record(for: id)?["path"] as? String) ?? ""
++        let destination = Self.path(of: record(for: id))
+ 
+         // Moved here and now, synchronously: the file at `location` is deleted
+         // the moment this method returns.
+@@ -460,8 +475,10 @@ public final class ReactNativeBlobUtilBackground: NSObject, URLSessionDownloadDe
+         guard let error = error as NSError? else { return }
+         let cancelled = error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled
+         // A cancel is forget()'s doing, and it has already settled and removed
+-        // the record; anything else is a failure worth keeping.
+-        if cancelled { return }
++        // the record; anything else is a failure worth keeping. So is a cancel
++        // by the system, which gives its reason, as when the user force-quits
++        // the app.
++        if cancelled && error.userInfo[NSURLErrorBackgroundTaskCancelledReasonKey] == nil { return }
+         update(id) { record in
+             record["state"] = "failed"
+             record["errorCode"] = ReactNativeBlobUtilRequest.networkErrorCode(error)

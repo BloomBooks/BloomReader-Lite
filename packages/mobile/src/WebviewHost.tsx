@@ -2,7 +2,7 @@ import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { LIBRARY_URL } from "bloom-reader-shared/constants/libraryUrl";
 import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/constants/Size";
 import { type FunctionComponent, useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { BackHandler, StyleSheet, View } from "react-native";
+import { BackHandler, Platform, StyleSheet, View } from "react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import {
     FileDownloadEvent,
@@ -16,10 +16,9 @@ import { MessageSender, receiveMessage } from "./api/receiveMessage";
 import { LibraryBar } from "./components/LibraryBar";
 import { LibraryUnavailable } from "./components/NativeScreens";
 import { libraryTitle } from "./util/libraryTitle";
-import { Locations } from "./constants/Locations";
 import { arrivals, downloads, reader, transport } from "./host/services";
 import { startHost } from "./host/startHost";
-import { backAction, loadsInApp, opensInDeviceBrowser } from "./util/Screen";
+import { appNavigation, backAction, opensInDeviceBrowser } from "./util/Screen";
 import { BRIDGE_TOKEN } from "./util/bridgeToken";
 import { topPageAfterNavigation } from "./util/bridgeAccess";
 import { appScript, libraryScript } from "./util/WebviewUtil";
@@ -30,7 +29,7 @@ import { openInDeviceBrowser } from "./host/openInDeviceBrowser";
 
 // Never log this: it holds the token.
 const APP_SCRIPT = appScript(BRIDGE_TOKEN);
-const LIBRARY_SCRIPT = libraryScript();
+const LIBRARY_SCRIPT = libraryScript(Platform.OS);
 const WEB_BUNDLE_PATH = `${pages.webRoot}/index.html`;
 const nextKey = (key: number) => key + 1;
 
@@ -160,24 +159,8 @@ export const WebviewHost: FunctionComponent = () => {
                 scalesPageToFit={true}
                 automaticallyAdjustContentInsets={false}
                 javaScriptEnabled={true}
-                // Where the app's origins serve the app's pages and the open book (Android), the pages may read no file.
-                // Otherwise the WebView needs file access to load them.
-                allowFileAccess={!pages.servedByOrigin}
-                allowFileAccessFromFileURLs={!pages.servedByOrigin}
-                // allowingReadAccessToURL is an iOS only prop.
-                // At a high level, under many conditions, file:// requests other than the {source URI} won't work unless its path or a parent directory path
-                // is granted explicit access via allowingReadAccessToURL
-                // If the source is a file:// URI
-                //    If this prop is NOT specified, then Webkit (iOS) only gives access to the source URI by default.
-                //    If this prop IS specified, then Webkit (iOS) gives access to the path specified by this prop
-                //       Beware: It seems that if Source URI is not under this path, then the Source URI won't be loaded at all!
-                // If the source is a http:// URI
-                //    It seems that no file:// URI's can be loaded, regardless of what allowingReadAccessToUrl says
-                // Note: Setting allowReadAccess to the shared ancestor of the Cache directory and Documents directory
-                //    (i.e. file:///var/mobile/Containers/Data/Application/{guid})
-                //     didn't allow both cache and documents directory to be accessed, sadly.
-                //     Only the cache directory was accessible (probably because that was the one the sourceUri was located in)
-                allowingReadAccessToURL={Locations.CacheFolder}
+                // On iOS, a book's video plays in its page, as on Android, not in the system's full-screen player.
+                allowsInlineMediaPlayback={true}
                 mediaPlaybackRequiresUserAction={false}
                 onNavigationStateChange={(event: WebViewNavigation) => {
                     topPageUrl.current = topPageAfterNavigation(
@@ -195,9 +178,9 @@ export const WebviewHost: FunctionComponent = () => {
                 onMessage={onMessageFrom("app")}
                 {...replaceWhenProcessEnds("app", appWebViewEnded)}
                 onShouldStartLoadWithRequest={(event: ShouldStartLoadRequest) => {
-                    if (loadsInApp(event.url, reader.open)) return true;
-                    openInDeviceBrowser(event.url);
-                    return false;
+                    const where = appNavigation(event, reader.open);
+                    if (where === "browser") openInDeviceBrowser(event.url);
+                    return where === "app";
                 }}
                 originWhitelist={["*"]} // Some widgets need this to load their content
             />
@@ -249,7 +232,7 @@ export const WebviewHost: FunctionComponent = () => {
                         onShouldStartLoadWithRequest={(
                             event: ShouldStartLoadRequest
                         ) => {
-                            if (!opensInDeviceBrowser(event.url)) return true;
+                            if (!opensInDeviceBrowser(event, Platform.OS)) return true;
                             openInDeviceBrowser(event.url);
                             return false;
                         }}

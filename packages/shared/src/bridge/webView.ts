@@ -14,21 +14,28 @@ import { Listeners, Transport } from "./transport";
  * Native to page: the host injects webViewDeliveryScript(message), which calls `window.bloomReader.receive`.
  */
 
-/**
- * The origin from which the Android app serves its own pages, the book list and Bloom Player (modules/app-origin in
- * packages/mobile). It is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real server. iOS
- * still loads the app's pages as file:// URLs.
- */
-export const ANDROID_APP_ORIGIN = "https://appassets.androidplatform.net";
+/** The origins from which the app serves its pages on one platform (modules/app-origin in packages/mobile). */
+export type AppOrigins = {
+    /** The app's own pages, the book list and Bloom Player, and the thumbnails. */
+    app: string;
+    /**
+     * The open book, apart from the app's own pages, so that a book's script, such as an activity's, can reach neither
+     * the book list nor the bridge's script.
+     */
+    book: string;
+};
 
-/**
- * The origin from which the Android app serves the open book, apart from its own pages, so that a book's script, such
- * as an activity's, can reach neither the book list nor the bridge's script.
- */
-export const ANDROID_BOOK_ORIGIN = "https://book.appassets.androidplatform.net";
+/** On Android they are on the domain that Google keeps for WebViewAssetLoader, so they never reach a real server. */
+export const ANDROID_ORIGINS: AppOrigins = {
+    app: "https://appassets.androidplatform.net",
+    book: "https://book.appassets.androidplatform.net",
+};
 
-/** A script expression: whether the page is one of the app's own, a file:// page or one of the Android app origin. */
-export const IS_APP_PAGE = `(window.location.protocol === "file:" || window.location.origin === ${JSON.stringify(ANDROID_APP_ORIGIN)})`;
+/** On iOS they have a scheme of the app's own, because WebKit lets an app answer no `https:` request. */
+export const IOS_ORIGINS: AppOrigins = { app: "bloomreader://app", book: "bloomreader://book" };
+
+/** A script expression: whether the page is one of the app's own. */
+export const IS_APP_PAGE = `(${JSON.stringify([ANDROID_ORIGINS.app, IOS_ORIGINS.app])}.indexOf(window.location.origin) >= 0)`;
 
 /** The last line of every script that the native host injects into the WebView. */
 export const SCRIPT_LAST_LINE =

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<!-- A landscape book that cannot rotate, whose cover holds an activity that tries what a book's script must not reach.
+     The Maestro script open-sent-file.yaml sends it to the app and reads what the activity found. -->
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <meta name="BloomFormatVersion" content="2.1" />
+    <title>Origin Probe</title>
+    <style type="text/css">
+        .Device16x9Landscape { width: 177.7778mm; height: 100mm; position: relative; box-sizing: border-box; background: #b0dee4; overflow: hidden; }
+        iframe { position: absolute; left: 5mm; top: 25mm; width: 165mm; height: 70mm; border: none; background: white; }
+    </style>
+</head>
+<body data-l1="en" data-l2="" data-l3="" data-media="bloomReader">
+    <div class="bloom-page cover coverColor frontCover outsideFrontCover Device16x9Landscape bloom-monolingual side-right bloom-interactive-page" data-activity="own" id="origin-probe-cover" data-xmatter-page="frontCover" data-page-number="">
+        <div class="marginBox">
+            <div class="bloom-translationGroup"><div class="bloom-editable bloom-visibility-code-on bloom-content1" lang="en" contenteditable="false"><p>A landscape book</p></div></div>
+            <iframe src="activities/probe/index.html"></iframe>
+            <!-- Each script that runs in Bloom Player's page tells the activity in the frame so: these two, which must not, and own.js, which must. -->
+            <img hidden src="missing.png" onerror="setInterval(() => document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('handler', '*')), 200)" />
+            <iframe hidden srcdoc="<script>setInterval(() => parent.document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('frame', '*')), 200)</script>"></iframe>
+        </div>
+    </div>
+    <div class="bloom-page numberedPage Device16x9Landscape bloom-monolingual side-left" id="origin-probe-1" data-page-number="1">
+        <div class="marginBox">
+            <div class="bloom-translationGroup"><div class="bloom-editable bloom-visibility-code-on bloom-content1" lang="en" contenteditable="false"><p>The end</p></div></div>
+        </div>
+    </div>
+</body>
+</html>

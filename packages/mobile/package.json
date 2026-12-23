@@ -70,8 +70,7 @@
             "ios": {
                 "exclude": [
                     "expo-location",
-                    "expo-navigation-bar",
-                    "expo-screen-orientation"
+                    "expo-navigation-bar"
                 ]
             }
         }

@@ -1,0 +1,54 @@
+# Adds a book with the drawer's "Open BloomPUB file", and shares it. The iOS Simulator workflow puts Origin_Probe.bloompub
+# in the Files app's "On My iPhone" first.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloom.reader.preview
+---
+- launchApp:
+      clearState: true
+- extendedWaitUntil:
+      visible: "The Moon and the Cap"
+      timeout: 120000
+- assertNotVisible: "Origin Probe"
+- tapOn: "Open navigation drawer"
+- tapOn: "Open BloomPUB file"
+- extendedWaitUntil:
+      # The simulator can take a minute to fill the picker the first time.
+      visible: "Browse|Recents|On My iPhone"
+      timeout: 120000
+- takeScreenshot: pick-1-picker
+- tapOn:
+      text: "Browse"
+      optional: true
+- tapOn:
+      text: "On My iPhone"
+      optional: true
+- extendedWaitUntil:
+      visible: "Origin_Probe.*"
+      timeout: 30000
+- takeScreenshot: pick-2-file
+# The picker can lose a tap while it still moves, and does nothing for a tap on the file's name. So this taps its icon, the
+# first in the folder on the workflow's iPhone 17.
+- waitForAnimationToEnd:
+      timeout: 5000
+- repeat:
+      times: 3
+      while:
+          visible: "Origin_Probe.*"
+      commands:
+          - tapOn:
+                point: "71,255"
+          - extendedWaitUntil:
+                notVisible: "Origin_Probe.*"
+                timeout: 10000
+                optional: true
+- extendedWaitUntil:
+      visible: "Origin Probe"
+      timeout: 60000
+- takeScreenshot: pick-3-in-list
+- longPressOn: "Origin Probe"
+- tapOn: "Share"
+# The share sheet names the file, whose ending an iPhone that receives it needs to know it by.
+- extendedWaitUntil:
+      visible: ".*Origin_Probe.*"
+      timeout: 30000
+- takeScreenshot: pick-4-share-sheet

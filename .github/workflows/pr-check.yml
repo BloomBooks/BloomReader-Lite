@@ -1,5 +1,5 @@
 # Checks that every package type-checks, compiles, lints and passes its unit tests, and runs the unit tests of the
-# Android app's own Kotlin modules. It runs no emulator or EAS build.
+# app's own Kotlin and Swift modules. It runs no emulator or EAS build.
 name: PR Check
 on:
     pull_request:
@@ -41,6 +41,18 @@ jobs:
 
             - name: Test
               run: vp run test
+
+    # The rules of the iOS module app-origin use nothing from iOS. The runner's image has Swift.
+    swift-tests:
+        name: Swift unit tests
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Run the module's unit tests
+              run: swift test --package-path packages/mobile/modules/app-origin/ios
 
     # The modules' JVM tests need Gradle and the Android SDK, which the runner's image has, but no emulator.
     kotlin-tests:
