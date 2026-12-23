@@ -19,10 +19,6 @@ on:
             releaseChannel:
                 type: string
                 required: true
-            platforms:
-                type: string
-                description: 'A JSON list of the platforms to build. Without it, both android and ios build.'
-                required: false
 run-name: Local Build - ${{ inputs.releaseChannel }}
 
 permissions:
@@ -39,7 +35,7 @@ jobs:
 
         strategy:
             matrix:
-                platform: ${{ fromJSON(inputs.platforms || '["android", "ios"]') }}
+                platform: [android, ios]
             fail-fast: false
         steps:
             - name: Check for EXPO_TOKEN

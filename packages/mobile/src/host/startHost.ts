@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
 import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
+import { Paths } from "expo-file-system";
 import * as Linking from "expo-linking";
 import { AppState } from "react-native";
 import { bridgeEventHandlers, bridgeHandlers, type HostHandlers } from "../api/api";
@@ -13,7 +14,8 @@ import {
 import { createUsbArrivalPoll } from "../storage/usbArrivalPoll";
 import { onConsoleError } from "../util/appOriginModule";
 import { errorWithStack, logError } from "../util/ErrorLog";
-import { createSentFiles } from "./sentFiles";
+import { safeUnlink } from "../util/FileUtil";
+import { createSentFiles, isInboxCopy } from "./sentFiles";
 import {
     activityRecreated,
     arrivals,
@@ -68,6 +70,8 @@ export function startHost(host: HostHandlers): () => void {
     // its end.
     downloads.resume().catch((e) => console.warn("Could not follow the downloads that ran on.", e));
 
+    downloads.setInBackground(AppState.currentState === "background");
+
     const appState = AppState.addEventListener("change", (state) => {
         const active = state === "active";
         if (active) {
@@ -83,6 +87,8 @@ export function startHost(host: HostHandlers): () => void {
         // a dialog over the app, takes the front.
         if (active) readerScreen.appResumed();
         sendEvent(transport, "appActive", { active });
+        // The user cannot see what the page shows while the app is in the background, so what ended meanwhile waits.
+        downloads.setInBackground(state === "background");
     });
 
     // The files that other apps send: the one that started the app, and each one sent since, also before this listens.
@@ -91,6 +97,9 @@ export function startHost(host: HostHandlers): () => void {
     const sentFiles = createSentFiles({
         importFile: fileOpener.importFile,
         fileSent: arrivals.fileSent,
+        removeCopy: (url) => {
+            if (isInboxCopy(url, Paths.document.uri)) safeUnlink(url);
+        },
         activityRecreated,
         takeSentUrls,
         storage: AsyncStorage,

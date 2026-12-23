@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 // The opener's own device uses these. The tests give it a fake device instead.
+vi.mock("../constants/appFolder", () => ({ appFolder: "file:///documents" }));
 vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("expo-file-system", () => ({ File: class {}, FileMode: {} }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));

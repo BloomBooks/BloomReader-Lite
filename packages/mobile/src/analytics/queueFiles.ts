@@ -1,5 +1,6 @@
 import type { KeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
-import { File, Paths } from "expo-file-system";
+import { File } from "expo-file-system";
+import { appFolder } from "../constants/appFolder";
 import { ensureFolder } from "../util/FileUtil";
 import { Path } from "../util/Path";
 
@@ -57,7 +58,7 @@ function isJson(text: string): boolean {
 /** The name under which a queue is written before it takes the place of its file. */
 const written = (name: string) => `${name}.new`;
 
-const FOLDER = Path.join(Paths.document.uri, "analytics");
+const FOLDER = Path.join(appFolder, "analytics");
 
 const queueFilesDevice: QueueFilesDevice = {
     read: async (name) => {

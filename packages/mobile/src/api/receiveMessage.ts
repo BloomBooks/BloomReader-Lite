@@ -15,7 +15,7 @@ export type MessageSender = "app" | "library";
  * is logged and dropped.
  * @param nativeEvent What react-native-webview's onMessage gives: the message, and the URL of the page that posted it.
  * @param sender The WebView whose onMessage received the message.
- * @param webRootFolder The `file://` URL of the folder that holds the book list and Bloom Player.
+ * @param webRootFolder The URL of the folder that holds the book list and Bloom Player.
  * @param bridgeToken The secret that the app's own pages send with each message (see bridgeToken.ts).
  * @param topPageUrl The URL of the page that the app's WebView shows. The app's own pages may send every message only
  * when it is the book list.

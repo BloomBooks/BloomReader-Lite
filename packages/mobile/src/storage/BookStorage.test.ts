@@ -28,9 +28,6 @@ vi.mock("expo-file-system", () => {
         delete() {
             deleted.push(this.uri);
         }
-        async base64() {
-            return `base64 of ${this.uri}`;
-        }
         get exists() {
             return texts.has(this.uri);
         }
@@ -115,7 +112,6 @@ const {
     OPEN_BOOK_DIR,
     openBookForReading,
     thumbnailName,
-    thumbnailUrl,
 } = await import(
     "./BookStorage"
 );
@@ -193,12 +189,6 @@ test("on Android a book on an SD card, at a content:// URI, is unzipped once, th
     unzippedAssets.length = 0;
     await importBookFile(SD_BOOK);
     expect(unzippedAssets).toEqual([SD_BOOK]);
-});
-
-test("a thumbnail's URL is a data: URL of the file, with the type from its extension in lower case", async () => {
-    await expect(thumbnailUrl("file:///documents/thumbs/Moon.JPG")).resolves.toBe(
-        "data:image/jpg;base64,base64 of file:///documents/thumbs/Moon.JPG"
-    );
 });
 
 test.each([

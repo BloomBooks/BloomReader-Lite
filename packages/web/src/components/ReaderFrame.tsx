@@ -16,9 +16,8 @@ import { warn } from "../api/warn";
  * the backend's `closeBook`. The book list closes it with `onClose`, which must tell the backend `bookClosed`. The book list
  * keys each ReaderFrame by its book, so that each book's frame starts afresh.
  *
- * Bloom Player's frame is the same origin as the book list. On Android the book's files, and the frames of its
- * activities, come from an origin of their own, so a book's script cannot reach the book list's objects; on iOS the book
- * is a file:// page, and it can.
+ * Bloom Player's frame is the same origin as the book list. In the mobile app the book's files, and the frames of its
+ * activities, come from an origin of their own, so a book's script cannot reach the book list's objects.
  */
 export const ReaderFrame: FunctionComponent<{
     /** Bloom Player's page, with the book in its query. */

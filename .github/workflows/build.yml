@@ -15,6 +15,3 @@ jobs:
         secrets: inherit
         with:
             releaseChannel: ${{ github.ref == 'refs/heads/release' &&  'release' || (github.ref == 'refs/heads/beta' &&  'beta' ||  'alpha' )  }}
-            # Temporary: master (alpha) builds Android only while the team iterates quickly. Turn iOS alpha
-            # builds back on later by removing this platforms line. Beta and release build iOS too.
-            platforms: ${{ github.ref == 'refs/heads/master' && '["android"]' || '["android", "ios"]' }}

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vite-plus/test";
 
-vi.mock("expo-file-system", () => ({ File: class {}, Paths: {} }));
+vi.mock("expo-file-system", () => ({ File: class {}, Paths: { document: { uri: "file:///documents" } } }));
 
 import { recordUncaughtErrors } from "./uncaughtErrors";
 

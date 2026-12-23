@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, test } from "vite-plus/test";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
+
+// The reader screen's own device. The tests give it a fake device instead.
+vi.mock("./readerScreenDevice", () => ({ readerScreenDevice: {} }));
 
 import { createReaderScreen, Orientation, ReaderScreen, SystemBars } from "./readerScreen";
 

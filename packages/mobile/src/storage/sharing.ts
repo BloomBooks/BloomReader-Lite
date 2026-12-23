@@ -3,7 +3,7 @@ import { FileSource, packBundle } from "bloom-reader-shared/books/bundle";
 import { decodedFileName } from "bloom-reader-shared/util/FileUtil";
 import { File, FileMode } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
 import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { bundleDeviceName } from "../util/deviceDetails";
@@ -41,8 +41,16 @@ export type ShareDevice = {
     remove: (path: string) => void;
 };
 
+/**
+ * What expo-sharing takes to share a file on a platform. On iOS it adds the ending of the MIME type's own files to the
+ * name, so a book shared as a zip file would arrive as `Moon.bloompub.zip`, which no Bloom Reader opens. iOS knows the
+ * type from the name (see getSentFileTypes in app.config.js).
+ */
+export const sharingOptions = (os: string, { mimeType, dialogTitle }: { mimeType: string; dialogTitle: string }) =>
+    os === "ios" ? { dialogTitle } : { mimeType, dialogTitle };
+
 const device: ShareDevice = {
-    shareFile: (path, options) => Sharing.shareAsync(path, options),
+    shareFile: (path, options) => Sharing.shareAsync(path, sharingOptions(Platform.OS, options)),
     shareText: async ({ text, subject, dialogTitle }) => {
         await Share.share({ message: text, title: subject }, { dialogTitle, subject });
     },

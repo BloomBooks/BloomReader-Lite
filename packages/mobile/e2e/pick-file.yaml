@@ -1,0 +1,39 @@
+# Adds a book with the drawer's "Open BloomPUB file", and shares it. The iOS Simulator workflow puts Origin_Probe.bloompub
+# in the Files app's "On My iPhone" first.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloom.reader.preview
+---
+- launchApp:
+      clearState: true
+- extendedWaitUntil:
+      visible: "The Moon and the Cap"
+      timeout: 120000
+- assertNotVisible: "Origin Probe"
+- tapOn: "Open navigation drawer"
+- tapOn: "Open BloomPUB file"
+- extendedWaitUntil:
+      visible: "Browse|Recents|On My iPhone"
+      timeout: 30000
+- takeScreenshot: pick-1-picker
+- tapOn:
+      text: "Browse"
+      optional: true
+- tapOn:
+      text: "On My iPhone"
+      optional: true
+- extendedWaitUntil:
+      visible: "Origin_Probe.*"
+      timeout: 30000
+- takeScreenshot: pick-2-file
+- tapOn: "Origin_Probe.*"
+- extendedWaitUntil:
+      visible: "Origin Probe"
+      timeout: 60000
+- takeScreenshot: pick-3-in-list
+- longPressOn: "Origin Probe"
+- tapOn: "Share"
+# The share sheet names the file, whose ending an iPhone that receives it needs to know it by.
+- extendedWaitUntil:
+      visible: ".*Origin_Probe.*"
+      timeout: 30000
+- takeScreenshot: pick-4-share-sheet

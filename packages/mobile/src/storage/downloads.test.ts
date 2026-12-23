@@ -1,10 +1,11 @@
 import type { DownloadChange } from "bloom-reader-shared/bridge/contract";
 import type { Book, Shelf } from "bloom-reader-shared/models/BookOrShelf";
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
 
 // The service's own device uses these. The tests give it a fake device instead.
 vi.mock("./sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {} }));
 vi.mock("../models/BookCollection", () => ({
     importBookToCollection: () => {},
     importShelfToCollection: () => {},
@@ -18,7 +19,7 @@ vi.mock("../analytics/analytics", () => ({ trackWithLocation: track }));
 
 import { downloadBook } from "../analytics/events";
 import type { BookTransfer, DownloadCallbacks, FoundDownload } from "./downloadBook";
-import { createDownloadService, DownloadDevice, DownloadEvents } from "./downloads";
+import { createDownloadService, DownloadDevice, DownloadEvents, ENDED_DOWNLOADS_KEY } from "./downloads";
 
 /** A download that the test finishes, fails or reports progress for. */
 type FakeDownload = {
@@ -37,6 +38,8 @@ let check: ReturnType<typeof vi.fn<DownloadDevice["check"]>>;
 let service: ReturnType<typeof createDownloadService>;
 /** The fake device that `service` uses. */
 let device: DownloadDevice;
+/** What the device's storage holds, which outlives a run of the app. */
+let stored: Map<string, string>;
 
 function book(bookPath: string): Book {
     return {
@@ -92,7 +95,12 @@ beforeEach(() => {
     add = vi.fn(async (path: string) =>
         path.endsWith(".bloomshelf") ? { item: shelf(path) } : { item: book(path), meta }
     );
+    stored = new Map();
     device = {
+        storage: {
+            getItem: async (key) => stored.get(key) ?? null,
+            setItem: async (key, value) => void stored.set(key, value),
+        },
         pathFor: (fileName, extension) => `file:///books/${encodeURIComponent(fileName)}${extension}`,
         download: ({ bookPath }, callbacks) => fakeDownload(bookPath, callbacks),
         findDownloads: async () => found,
@@ -381,4 +389,82 @@ test("a download found at the start whose URL names no file is discarded, not sh
     expect(discarded).toEqual(["https://example.org/b/"]);
     expect(running).toEqual([]);
     expect(events).toEqual([]);
+});
+
+describe("a download that ends while the app is in the background", () => {
+    const noDownloads = { titles: [], progress: 0 };
+    const spiderAdded = { added: book("file:///books/Spider.bloompub"), downloads: noDownloads };
+
+    test("waits until the app comes back, and the page then gets it once", async () => {
+        service.setInBackground(true);
+        const done = service.start("https://example.org/b/Spider.bloompub");
+        running[0].finish();
+        await done;
+        // Also when the page asks for another reason.
+        expect(service.take()).toEqual([{ downloads: noDownloads }]);
+        expect(events.at(-1)).toEqual({ downloads: { titles: ["Spider"], progress: 0 } });
+
+        service.setInBackground(false);
+        expect(events.at(-1)).toEqual(spiderAdded);
+        expect(service.take()).toEqual([{ downloads: noDownloads }]);
+    });
+
+    /** Another run of the app, whose page takes the downloads that ended. */
+    async function nextRun() {
+        events = [];
+        track.mockClear();
+        service = createDownloadService(pageThatTakes(() => service), device);
+        await service.resume();
+        await settle();
+    }
+
+    test("reaches the page of the app's next run when the system ended the app there, without a second Download Book", async () => {
+        service.setInBackground(true);
+        const spider = service.start("https://example.org/b/Spider.bloompub");
+        const moon = service.start("https://example.org/b/Moon.bloompub");
+        running[0].finish();
+        running[1].fail();
+        await Promise.all([spider, moon]);
+        await settle();
+
+        await nextRun();
+        // In the order in which they ended.
+        expect(events).toEqual([{ failed: true, downloads: noDownloads }, spiderAdded]);
+        expect(track).not.toHaveBeenCalled();
+        // The page has taken them, so the run after has nothing to tell.
+        await nextRun();
+        expect(events).toEqual([]);
+    });
+
+    test("is added by the app's next run when the system ended the app while it added the book", async () => {
+        add.mockReturnValueOnce(new Promise(() => {}));
+        void service.start("https://example.org/b/Spider.bloompub");
+        running[0].finish();
+        await settle();
+        expect(events.at(-1)?.added).toBeUndefined();
+
+        await nextRun();
+        expect(events).toEqual([spiderAdded]);
+    });
+
+    test("is still stored when another ends while the next run reads it, and when the system ends that run too", async () => {
+        stored.set(ENDED_DOWNLOADS_KEY, JSON.stringify([{ url: "https://example.org/b/Spider.bloompub" }]));
+        // That run never ends the adding of the book.
+        add.mockReturnValueOnce(new Promise(() => {}));
+        const second = createDownloadService({ changed: () => {}, ended: () => {} }, device);
+        void second.resume();
+        await second.start("https://example.org/b/");
+        await settle();
+
+        await nextRun();
+        expect(events).toEqual([{ failed: true, downloads: noDownloads }, spiderAdded]);
+    });
+
+    test("does not keep the app from following the downloads that ran on when what it stored cannot be read", async () => {
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        stored.set(ENDED_DOWNLOADS_KEY, "not json");
+        found = [foundDownload("https://example.org/b/Moon.bloompub")];
+        await service.resume();
+        expect(events).toEqual([{ downloads: { titles: ["Moon"], progress: 0 } }]);
+    });
 });

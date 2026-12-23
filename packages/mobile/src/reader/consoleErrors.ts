@@ -1,4 +1,5 @@
-import { ANDROID_APP_ORIGIN } from "bloom-reader-shared/bridge/webView";
+import { ANDROID_ORIGINS } from "bloom-reader-shared/bridge/webView";
+import { originOf } from "../util/originOf";
 
 /** A console error that a frame of the app's WebView logged, as Android's WebView reports it. */
 export type ConsoleError = { message: string; line: number; source: string };
@@ -22,7 +23,7 @@ export function createConsoleErrorReporter(d: {
     showMessage: (text: string) => void;
 }): (error: ConsoleError) => void {
     return ({ message, line, source }) => {
-        if (originOf(source) === ANDROID_APP_ORIGIN || MODERN_BROWSER_TEST.test(source)) return;
+        if (originOf(source) === ANDROID_ORIGINS.app || MODERN_BROWSER_TEST.test(source)) return;
         d.log(`[WEBVIEW] ${message} in line #${line} of ${source}`);
         const activity = source.indexOf("/activities/");
         if (activity >= 0)
@@ -30,12 +31,4 @@ export function createConsoleErrorReporter(d: {
                 `There might be a problem with an activity on this page or the next: ${message} at line ${line} in ${source.slice(activity + 1)}`
             );
     };
-}
-
-function originOf(url: string): string | undefined {
-    try {
-        return new URL(url).origin;
-    } catch {
-        return undefined;
-    }
 }

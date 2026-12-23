@@ -20,8 +20,8 @@ export default {
     version: "0.1.0",
     platforms: ["android", "ios"], // packages/web is a separate app, not Expo's web build of this one
     owner: "bloombooks",
-    // As in the existing Bloom Reader, the screen follows the device on Android, and the reader locks it for a book that
-    // cannot rotate (src/reader/readerScreen.ts). iOS has no such lock yet, so it stays portrait (see infoPlist below).
+    // As in the existing Bloom Reader, the screen follows the device, and the reader locks it for a book that cannot
+    // rotate (src/reader/readerScreen.ts).
     orientation: "default",
     icon: "./assets/BloomIcon.png",
     // On Android this takes effect only through the package expo-system-ui, whose config plugin writes it into the
@@ -33,12 +33,20 @@ export default {
         supportsTablet: true,
         bundleIdentifier: getPackageIdentifier(),
         buildNumber: "1", // typically a single integer (but as a string)
+        // Apple refuses an icon with transparent parts, and iOS cuts off the corners, so this one is on white with a margin.
+        icon: "./assets/AppIcon-ios.png",
+        // The app encrypts nothing itself: it uses only the system's HTTPS, which Apple's export rules exempt.
+        config: { usesNonExemptEncryption: false },
+        privacyManifests: getPrivacyManifest(),
         infoPlist: {
+            ...getSentFileTypes(),
+            // Apple refuses a build whose code can reach the photo library without these. react-native-blob-util can,
+            // but the app never asks it to, so iOS never shows them.
+            NSPhotoLibraryUsageDescription: "Bloom Reader does not use your photos.",
+            NSPhotoLibraryAddUsageDescription: "Bloom Reader does not add to your photos.",
             // Without these, WKWebView reports "en" as navigator.language whatever the device's language, so the web UI,
             // bloom-player and Bloom Library would all show English.
             CFBundleLocalizations: getIosLocalizations(),
-            // What Expo writes for orientation "portrait". Setting it here makes Expo leave it as it is.
-            UISupportedInterfaceOrientations: ["UIInterfaceOrientationPortrait", "UIInterfaceOrientationPortraitUpsideDown"],
         },
     },
     android: {
@@ -167,6 +175,63 @@ function getSentFileIntentFilters() {
         filter([...byPath, { mimeType: "*/*" }]),
         filter(mimeTypes.map((mimeType) => ({ mimeType }))),
     ];
+}
+
+// The kinds of file that iOS offers this app for, in the Files app, the share sheet and AirDrop: those of
+// getSentFileIntentFilters that have a file type of their own. iOS knows a file by the last ending of its name, so it
+// cannot offer the app for `.bloompub.enc`, and claiming zip files would offer the app for every zip file.
+function getSentFileTypes() {
+    const types = [
+        { ending: "bloompub", name: "Bloom book" },
+        { ending: "bloomd", name: "Bloom book" },
+        { ending: "bloomshelf", name: "Bloom bookshelf" },
+        { ending: "bloombundle", name: "Bloom books" },
+    ].map((type) => ({ ...type, id: `org.sil.bloom.${type.ending}` }));
+    return {
+        UTExportedTypeDeclarations: types.map(({ ending, name, id }) => ({
+            UTTypeIdentifier: id,
+            UTTypeDescription: name,
+            UTTypeConformsTo: ["public.data"],
+            UTTypeTagSpecification: {
+                "public.filename-extension": [ending],
+                "public.mime-type": [`application/vnd.${ending}`, `application/${ending}`],
+            },
+        })),
+        CFBundleDocumentTypes: types.map(({ name, id }) => ({
+            CFBundleTypeName: name,
+            CFBundleTypeRole: "Viewer",
+            LSHandlerRank: "Owner",
+            LSItemContentTypes: [id],
+        })),
+        // iOS then gives the app a copy of the file, in Documents/Inbox, which it may read.
+        LSSupportsOpeningDocumentsInPlace: false,
+    };
+}
+
+// Apple's privacy manifest: the app collects and tracks nothing on iOS, and why it, with the packages in it, uses each
+// of the system's functions that Apple asks to have explained
+// (https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api). When iOS sends
+// analytics, NSPrivacyCollectedDataTypes must say what.
+function getPrivacyManifest() {
+    const reasons = {
+        // The times of the app's own files, and of files that the user picks.
+        FileTimestamp: ["C617.1", "3B52.1"],
+        // The app's own settings.
+        UserDefaults: ["CA92.1"],
+        // Whether there is room for a file, and telling the user when there is not.
+        DiskSpace: ["E174.1", "85F4.1"],
+        // Measuring time between events in the app.
+        SystemBootTime: ["35F9.1"],
+    };
+    return {
+        NSPrivacyTracking: false,
+        NSPrivacyTrackingDomains: [],
+        NSPrivacyCollectedDataTypes: [],
+        NSPrivacyAccessedAPITypes: Object.entries(reasons).map(([category, codes]) => ({
+            NSPrivacyAccessedAPIType: `NSPrivacyAccessedAPICategory${category}`,
+            NSPrivacyAccessedAPITypeReasons: codes,
+        })),
+    };
 }
 
 // Returns the "bundleIdentifier" (iOS) or "package" identifier (Android).

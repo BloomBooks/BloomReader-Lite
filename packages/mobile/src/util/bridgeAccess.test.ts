@@ -6,22 +6,29 @@ import {
     topPageAfterNavigation,
 } from "./bridgeAccess";
 
-const iosWebRoot =
-    "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/www";
-const androidWebRoot = "file:///data/user/0/org.sil.bloom.reader.preview/cache/www";
+const iosWebRoot = "bloomreader://app/www";
+const androidWebRoot = "https://appassets.androidplatform.net/www";
 /** The top page's URL while the WebView shows the book list. */
 const bookList = (webRoot: string) => `${webRoot}/index.html?x=y`;
 const bloomPlayer = (webRoot: string) => `${webRoot}/bloom-player/bloomplayer.htm?url=x`;
 
-describe("bridgeAccess with what Android gives for file:// pages", () => {
+describe("bridgeAccess with what Android gives for the app origin", () => {
     test.each<[string | null | undefined, boolean, BridgeAccess]>([
-        // What a current WebView gives for the app's own pages, and also for a sandboxed iframe or a data: page.
-        ["null", true, "full"],
-        ["null", false, "none"],
+        // What a current WebView gives for the app's own pages.
+        ["https://appassets.androidplatform.net", true, "full"],
+        ["https://appassets.androidplatform.net", false, "none"],
+        // A book's frames, on the book's own origin, even with the token.
+        ["https://book.appassets.androidplatform.net", true, "none"],
+        // A sandboxed iframe or a data: page, which no longer shares an origin with the app's pages.
+        ["null", true, "none"],
         // What an old WebView gives: the top page's URL.
         [`${androidWebRoot}/index.html`, true, "full"],
         [`${androidWebRoot}/index.html`, false, "none"],
-        ["file:///data/user/0/org.sil.bloom.reader.preview/files/Books/x/book.htm", true, "none"],
+        [`${androidWebRoot}/bloom-player/bloomplayer.htm`, true, "none"],
+        ["https://book.appassets.androidplatform.net/index.html", true, "none"],
+        ["http://appassets.androidplatform.net", true, "none"],
+        ["https://appassets.androidplatform.net:8443", true, "none"],
+        ["file:///data/user/0/org.sil.bloom.reader.preview/cache/www/index.html", true, "none"],
         ["file://", true, "none"],
         ["https://alpha.bloomlibrary.org", false, "library"],
         // A remote page cannot have the token, and having it would not raise its access.
@@ -41,44 +48,18 @@ describe("bridgeAccess with what Android gives for file:// pages", () => {
         [undefined, true, "none"],
         ["not a url", true, "none"],
     ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
-        expect(
-            bridgeAccess(url, hasToken, androidWebRoot, bookList(androidWebRoot))
-        ).toBe(expected);
-    });
-});
-
-describe("bridgeAccess with what Android gives for the app origin", () => {
-    const appWebRoot = "https://appassets.androidplatform.net/www";
-    test.each<[string | null | undefined, boolean, BridgeAccess]>([
-        // What a current WebView gives for the app's own pages.
-        ["https://appassets.androidplatform.net", true, "full"],
-        ["https://appassets.androidplatform.net", false, "none"],
-        // A book's frames, on the book's own origin, even with the token.
-        ["https://book.appassets.androidplatform.net", true, "none"],
-        // A sandboxed iframe or a data: page, which no longer shares an origin with the app's pages.
-        ["null", true, "none"],
-        // What an old WebView gives: the top page's URL.
-        [`${appWebRoot}/index.html`, true, "full"],
-        [`${appWebRoot}/index.html`, false, "none"],
-        [`${appWebRoot}/bloom-player/bloomplayer.htm`, true, "none"],
-        ["https://book.appassets.androidplatform.net/index.html", true, "none"],
-        ["http://appassets.androidplatform.net", true, "none"],
-        ["https://appassets.androidplatform.net:8443", true, "none"],
-        ["file:///data/user/0/org.sil.bloom.reader.preview/cache/www/index.html", true, "none"],
-        ["https://alpha.bloomlibrary.org", false, "library"],
-    ])("%s, with token %s, gets %s", (url, hasToken, expected) => {
-        expect(bridgeAccess(url, hasToken, appWebRoot, bookList(appWebRoot))).toBe(expected);
+        expect(bridgeAccess(url, hasToken, androidWebRoot, bookList(androidWebRoot))).toBe(expected);
     });
 
     test("the app's pages get no access while the top page is not the book list", () => {
         expect(
-            bridgeAccess("https://appassets.androidplatform.net", true, appWebRoot, bloomPlayer(appWebRoot))
+            bridgeAccess("https://appassets.androidplatform.net", true, androidWebRoot, bloomPlayer(androidWebRoot))
         ).toBe("none");
         expect(
             bridgeAccess(
                 "https://appassets.androidplatform.net",
                 true,
-                appWebRoot,
+                androidWebRoot,
                 "https://book.appassets.androidplatform.net/index.html"
             )
         ).toBe("none");
@@ -93,12 +74,10 @@ describe("bridgeAccess with what iOS gives", () => {
         [`${iosWebRoot}/bloom-player/bloomplayer.htm?url=x`, true, "none"],
         [`${iosWebRoot}/`, true, "none"],
         [`${iosWebRoot}/other.html`, true, "none"],
-        // A book's own pages are in the book's folder, not in the app's.
-        [
-            "file:///var/mobile/Containers/Data/Application/0C6A1B2E-0000-4000-8000-000000000000/Library/Caches/currentbook/book.htm",
-            true,
-            "none",
-        ],
+        // A book's frames, on the book's own origin, even with the token.
+        ["bloomreader://book/activities/Unit%201/index.html", true, "none"],
+        ["bloomreader://book/www/index.html", true, "none"],
+        ["file:///var/mobile/Library/Caches/www/index.html", true, "none"],
         [`${iosWebRoot}/../currentbook/book.htm`, true, "none"],
         [`${iosWebRoot}/%2e%2e/currentbook/book.htm`, true, "none"],
         [`${iosWebRoot}-other/index.html`, true, "none"],
@@ -129,19 +108,19 @@ describe("bridgeAccess with what iOS gives", () => {
 });
 
 describe("bridgeAccess while the WebView shows a page that is not the book list", () => {
-    // A book's script could send the WebView to any file:// page, where the bridge script gives it the token too.
+    // A book's script could send the WebView to another of the app's pages, where the bridge script gives it the token too.
     test.each<[string, string]>([
         ["Bloom Player's page", bloomPlayer(androidWebRoot)],
-        ["a book's own page", "file:///data/user/0/org.sil.bloom.reader.preview/cache/currentbook/book.htm"],
+        ["a book's own page", "https://book.appassets.androidplatform.net/book.htm"],
         ["another page in the web root", `${androidWebRoot}/other.html`],
         ["a page in a folder below the web root", `${androidWebRoot}/sub/index.html`],
         ["the web root folder", `${androidWebRoot}/`],
         ["a page outside the web root with the same name", `${androidWebRoot}-other/index.html`],
         ["Bloom Library", "https://alpha.bloomlibrary.org"],
-        ["a blob: page", "blob:null/0c6a1b2e-0000-4000-8000-000000000000"],
+        ["a blob: page", "blob:https://appassets.androidplatform.net/0c6a1b2e-0000-4000-8000-000000000000"],
         ["an unreadable URL", "not a url"],
     ])("%s gives the app's pages no access", (_case, topPageUrl) => {
-        expect(bridgeAccess("null", true, androidWebRoot, topPageUrl)).toBe(
+        expect(bridgeAccess("https://appassets.androidplatform.net", true, androidWebRoot, topPageUrl)).toBe(
             "none"
         );
     });

@@ -14,7 +14,7 @@ const { collectionListeners, appStateListeners, urlListeners, injectJavaScript, 
         arrivals: { bloomFolderBookAdded: vi.fn(), holdsBloomFolderBook: () => false, fileSent: vi.fn() },
         bookReopener: { closed: vi.fn(async () => {}) },
         consoleErrors: vi.fn(),
-        downloads: { resume: vi.fn(async () => {}) },
+        downloads: { resume: vi.fn(async () => {}), setInBackground: vi.fn((_background: boolean) => {}) },
         fileOpener: { importFile: vi.fn() },
         lostBooks: {
             importArrived: vi.fn(async () => undefined),
@@ -59,6 +59,8 @@ vi.mock("../api/api", () => ({ bridgeHandlers: () => ({ getBookCollection: () =>
 vi.mock("../util/appOriginModule", () => ({
     onConsoleError: () => () => removed.push("console errors"),
 }));
+vi.mock("expo-file-system", () => ({ Paths: { document: { uri: "file:///documents/" } } }));
+vi.mock("../util/FileUtil", () => ({ safeUnlink: (path: string) => removed.push(path) }));
 vi.mock("../util/ErrorLog", () => ({ errorWithStack: String, logError: () => {} }));
 
 import { startHost } from "./startHost";
@@ -123,6 +125,26 @@ test("a file that another app sends while the app runs brings the book list to t
     expect(host.showBookList).toHaveBeenCalledOnce();
     expect(services.bookReopener.closed).toHaveBeenCalledOnce();
     expect(sent("closeBook")).toHaveLength(1);
+    stop();
+});
+
+test("the copy that iOS made of a file that another app sent is deleted once the file is added, and no other file", async () => {
+    const stop = startHost(host);
+    services.fileOpener.importFile.mockResolvedValue({ outcome: "added" });
+    const send = (url: string) => urlListeners.forEach((listener) => listener({ url }));
+    send("file:///elsewhere/Moon.bloompub");
+    send("file:///documents/Inbox/Owl.bloompub");
+    await vi.waitFor(() => expect(removed).toEqual(["file:///documents/Inbox/Owl.bloompub"]));
+    expect(services.fileOpener.importFile).toHaveBeenCalledTimes(2);
+    stop();
+});
+
+test("the downloads that end while the app is in the background wait until it leaves the background", () => {
+    const stop = startHost(host);
+    const appState = (state: string) => appStateListeners.forEach((listener) => listener(state));
+    // iOS says "inactive" while the app shows behind a dialog of the system's, and on the way to the background.
+    for (const state of ["inactive", "background", "active"]) appState(state);
+    expect(services.downloads.setInBackground.mock.calls).toEqual([[false], [false], [true], [false]]);
     stop();
 });
 

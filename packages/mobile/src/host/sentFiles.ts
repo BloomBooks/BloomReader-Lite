@@ -13,10 +13,24 @@ function isSentFile(url: string): boolean {
     return url.startsWith("content:") || url.startsWith("file:");
 }
 
+/**
+ * Whether a URL that opened the app is the copy of a sent file that iOS made for it, in the Inbox of the app's Documents
+ * folder, which iOS leaves for the app to delete. iOS may give either of its two paths to the folder, one through
+ * /private.
+ * @param documentsFolder The file:// URL of the app's Documents folder. No other app's file is in it on Android.
+ */
+export function isInboxCopy(url: string, documentsFolder: string): boolean {
+    const pathOf = (fileUrl: string) => fileUrl.replace(/^file:\/\/(\/private(?=\/var\/))?/, "");
+    const inbox = `${pathOf(documentsFolder).replace(/\/$/, "")}/Inbox/`;
+    return url.startsWith("file:") && pathOf(url).startsWith(inbox);
+}
+
 /** What the handling of sent files needs. startHost gives it the app's own; tests give it fakes. */
 export type SentFilesDevice = {
     /** Adds the file to the collection, and gives what became of it. */
     importFile: (url: string) => Promise<Arrival>;
+    /** Deletes the copy of the file that the system made for the app, if it made one. */
+    removeCopy: (url: string) => void;
     /** Keeps what became of the file for the book list (see the contract's `takeArrivals`). */
     fileSent: (arrival: Arrival) => void;
     /**
@@ -43,9 +57,12 @@ export function createSentFiles(d: SentFilesDevice) {
     // One at a time, so that of two copies of a book, each import sees whether the other has saved a newer one.
     const oneAtATime = serialQueue();
     const add = (url: string) =>
-        oneAtATime(() => d.importFile(url).then(d.fileSent)).catch((e) =>
-            console.warn("Could not add a file that another app sent.", e)
-        );
+        oneAtATime(() =>
+            d
+                .importFile(url)
+                .then(d.fileSent)
+                .finally(() => d.removeCopy(url))
+        ).catch((e) => console.warn("Could not add a file that another app sent.", e));
     // As in the existing Bloom Reader, the book list comes to the front.
     const receive = async (url: string): Promise<void> => {
         if (!isSentFile(url)) return;

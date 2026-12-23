@@ -1,0 +1,31 @@
+# Reads the landscape book that another app sent (e2e/books/origin-probe), which the iOS Simulator workflow has the
+# system open with the app before this runs. Its activity tries to reach what a book must not.
+# The app ID is the one that app.config.js gives an alpha build.
+appId: org.sil.bloom.reader.preview
+---
+- launchApp:
+      stopApp: false
+- extendedWaitUntil:
+      visible: "Origin Probe"
+      timeout: 120000
+- takeScreenshot: sent-1-in-list
+- tapOn: "Origin Probe"
+- extendedWaitUntil:
+      visible: ".*Found: .*sound.*"
+      timeout: 60000
+- waitForAnimationToEnd:
+      timeout: 5000
+# The screenshot shows the book in landscape, though the phone is upright, with no status bar.
+- takeScreenshot: sent-2-landscape-book
+- assertVisible: ".*Found: player blocked, list blocked, bridge blocked, page blocked, folder blocked, server blocked, file ok, range ok, sound ok.*"
+- tapOn: "A landscape book"
+- extendedWaitUntil:
+      visible: "(Go )?Back"
+      timeout: 15000
+- tapOn: "(Go )?Back"
+- extendedWaitUntil:
+      visible: ".*Get more books from our library"
+      timeout: 30000
+- waitForAnimationToEnd:
+      timeout: 5000
+- takeScreenshot: sent-3-back-at-book-list

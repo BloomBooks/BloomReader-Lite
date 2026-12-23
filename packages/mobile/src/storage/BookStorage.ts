@@ -17,7 +17,6 @@ import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import {
     ensureFolder,
-    extension,
     isBookFile,
     isShelfFile,
     safeUnlink,
@@ -119,15 +118,6 @@ export async function getBookFolderFiles(): Promise<string[]> {
 export function openBookForReading(bookFilePath: string): Promise<string> {
     safeUnlink(OPEN_BOOK_DIR);
     return unzipBook(bookFilePath, OPEN_BOOK_DIR);
-}
-
-/**
- * A data: URL of a thumbnail, which the WebView can show wherever the thumbnail is stored. On iOS the WebView may read
- * no file outside the cache folder, and thumbnails are in the documents folder.
- */
-export async function thumbnailUrl(thumbPath: string): Promise<string> {
-    const data = await new File(thumbPath).base64();
-    return `data:image/${extension(thumbPath)};base64,${data}`;
 }
 
 async function hasAudio(entries: BookEntries): Promise<boolean> {

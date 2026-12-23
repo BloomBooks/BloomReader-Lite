@@ -1,12 +1,13 @@
 import type { Arrival } from "bloom-reader-shared/bridge/contract";
 import type { RemovableKeyValueStorage } from "bloom-reader-shared/util/keyValueStorage";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createSentFiles } from "./sentFiles";
+import { createSentFiles, isInboxCopy } from "./sentFiles";
 
 const added: Arrival = { outcome: "bundleAdded" };
 let device: {
     importFile: ReturnType<typeof vi.fn<(url: string) => Promise<Arrival>>>;
     fileSent: ReturnType<typeof vi.fn<(arrival: Arrival) => void>>;
+    removeCopy: ReturnType<typeof vi.fn<(url: string) => void>>;
     showBookList: ReturnType<typeof vi.fn<() => void>>;
     activityRecreated: () => boolean;
     takeSentUrls: () => string[] | undefined;
@@ -18,6 +19,7 @@ beforeEach(() => {
     device = {
         importFile: vi.fn(async () => added),
         fileSent: vi.fn(),
+        removeCopy: vi.fn(),
         showBookList: vi.fn(),
         activityRecreated: () => false,
         takeSentUrls: () => undefined,
@@ -118,3 +120,32 @@ test.each([null, "exp+bloom-reader://expo-development-client/?url=x"])(
         expect(device.showBookList).not.toHaveBeenCalled();
     }
 );
+
+test("the system's copy of a sent file is deleted once the file has been added, and also when it cannot be added", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const files = createSentFiles(device);
+    device.importFile.mockImplementationOnce(async () => {
+        expect(device.removeCopy).not.toHaveBeenCalled();
+        return added;
+    });
+    await files.appStarted("file:///documents/Inbox/Moon.bloompub");
+    device.importFile.mockRejectedValueOnce(new Error("no such file"));
+    await files.received("file:///documents/Inbox/Owl.bloompub");
+    expect(device.removeCopy.mock.calls).toEqual([
+        ["file:///documents/Inbox/Moon.bloompub"],
+        ["file:///documents/Inbox/Owl.bloompub"],
+    ]);
+});
+
+const iosDocuments = "file:///var/mobile/Containers/Data/Application/0C6A/Documents/";
+test.each([
+    [`${iosDocuments}Inbox/Moon.bloompub`, iosDocuments, true],
+    ["file:///private/var/mobile/Containers/Data/Application/0C6A/Documents/Inbox/Moon.bloompub", iosDocuments, true],
+    // Not a copy: a file elsewhere, which may be the user's own.
+    [`${iosDocuments}Moon.bloompub`, iosDocuments, false],
+    ["file:///private/var/mobile/Library/Mobile%20Documents/Inbox/Moon.bloompub", iosDocuments, false],
+    ["file:///sdcard/Documents/Inbox/Moon.bloompub", "file:///data/user/0/org.sil.bloom.reader.preview/files/", false],
+    ["content://chat/Documents/Inbox/1", iosDocuments, false],
+])("%s, with the app's documents in %s, is the system's copy: %s", (url, documents, isCopy) => {
+    expect(isInboxCopy(url, documents)).toBe(isCopy);
+});

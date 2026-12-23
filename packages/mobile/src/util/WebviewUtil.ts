@@ -47,10 +47,15 @@ window.bloomReaderPostToNative = postToNative;`,
             customLogger('error', "Unhandled promise rejection: " + describeUncaught(event.reason)));`,
     // Bloom Library sends messages to the app through an object that the Android Bloom Reader provides. Its go_home
     // becomes a bridge request for showBookList, and its close_keyboard one for closeKeyboard, whose responses the
-    // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it.
-    BloomLibraryMessages: `
+    // page never gets (see webViewDeliveryScript). Any other message goes as it came, and the app drops it. On iOS,
+    // where no app can hide the keyboard of a WebView's page, the script takes the focus from the field instead.
+    bloomLibraryMessages: (os: string) => `
         window.ParentProxy = {
-            postMessage: (messageType) => {
+            postMessage: (messageType) => {${os === "ios" ? `
+                if (messageType === "close_keyboard") {
+                    if (document.activeElement) document.activeElement.blur();
+                    return;
+                }` : ""}
                 const method = messageType === "go_home" ? "showBookList"
                     : messageType === "close_keyboard" ? "closeKeyboard"
                     : undefined;
@@ -64,7 +69,7 @@ window.bloomReaderPostToNative = postToNative;`,
 /**
  * The script that goes into each page of the app's WebView, which shows the book list, before its content loads.
  * react-native-webview puts it only into the page's main frame, not into the frame in which the book list shows
- * Bloom Player. The app's own pages (IS_APP_PAGE: file://, or the Android app origin) get the bridge, which sends each message wrapped with the app's token
+ * Bloom Player. The app's own pages (IS_APP_PAGE) get the bridge, which sends each message wrapped with the app's token
  * as `{ bridgeToken, message }` (see receiveMessage's unwrap). The token is held only in this script's closure, so
  * the page's own code cannot read it from a global. Any other page gets nothing, so it keeps its own console, and
  * never sees the token.
@@ -99,12 +104,13 @@ ${SCRIPT_LAST_LINE}`;
  * console alone. The app's WebView never gets ParentProxy, because Bloom Player would then use it in place of
  * posting to the book list. Like appScript, the host runs it again when each page has loaded, and it does nothing in a
  * page where it has already run.
+ * @param os The platform, as React Native's `Platform.OS` gives it.
  */
-export function libraryScript(): string {
+export function libraryScript(os: string): string {
     return `
 if (!window.bloomReaderBridgeReady) {
 window.bloomReaderBridgeReady = true;
-${JavaScriptInjections.BloomLibraryMessages}
+${JavaScriptInjections.bloomLibraryMessages(os)}
 }
 ${SCRIPT_LAST_LINE}`;
 }
