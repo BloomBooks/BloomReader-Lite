@@ -58,7 +58,7 @@ export type SentFilesDevice = {
  * each for the book list.
  */
 export function createSentFiles(d: SentFilesDevice) {
-    // One at a time, so that of two copies of a book, each import sees whether the other has saved a newer one.
+    // One at a time, so that of two copies of a book, the one that arrived last stays.
     const oneAtATime = serialQueue();
     const add = (url: string) =>
         oneAtATime(() =>

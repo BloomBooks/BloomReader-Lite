@@ -187,6 +187,25 @@ test("the app leaving the screen and returning are sent as Application Backgroun
     ]);
 });
 
+test("an app that has left the screen before its visibility is first reported sends Application Backgrounded after Application Opened", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages = collectMessages();
+    const addNativeListener = vi.fn();
+    native.module = { ...nativeModule, addListener: addNativeListener };
+    startAnalytics();
+    await vi.waitFor(() => expect(addNativeListener).toHaveBeenCalled());
+    addNativeListener.mock.calls[0][1]({ visible: false });
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.map(({ event }) => event)).toEqual([
+        "Application Installed",
+        "Application Opened",
+        "Install Attributed",
+        "Application Backgrounded",
+    ]);
+});
+
 test("Install Attributed carries the location, as in the existing Bloom Reader, and the lifecycle events do not", async () => {
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
