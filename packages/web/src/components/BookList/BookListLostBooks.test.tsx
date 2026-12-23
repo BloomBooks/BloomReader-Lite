@@ -1,4 +1,4 @@
-import type { BackendEventName, LostBooks } from "bloom-reader-shared/bridge/contract";
+import type { BackendEventName, LostBooks, OldBloomFolder } from "bloom-reader-shared/bridge/contract";
 import type { Book } from "bloom-reader-shared/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -66,6 +66,14 @@ const moon: Book = {
     modifiedAt: 1,
     tags: [],
 };
+/** What the backend says of the Bloom folder: it is there and the app may not read it, but for the given changes. */
+const bloomFolder = (changes: Partial<OldBloomFolder> = {}): OldBloomFolder => ({
+    exists: true,
+    hasAccess: false,
+    chosenInPicker: false,
+    neededForStatsId: false,
+    ...changes,
+});
 const play = vi.fn(async () => {});
 let container: HTMLDivElement;
 let root: Root;
@@ -93,7 +101,7 @@ beforeEach(() => {
         return { play };
     }));
     vi.stubGlobal("scrollTo", vi.fn());
-    getOldBloomFolder.mockReset().mockResolvedValue({ exists: true, hasAccess: false, chosenInPicker: false, neededForStatsId: false });
+    getOldBloomFolder.mockReset().mockResolvedValue(bloomFolder());
     importLostBooks.mockReset();
     searchGives({ outcome: "cancelled" });
     takeArrivals.mockReset().mockResolvedValue([]);
@@ -150,7 +158,7 @@ describe("the Check for Lost Books row", () => {
     test("shows while the Bloom folder exists and the app may not read it, and a tap asks for the folder in the folder picker, adds its books and ends the row", async () => {
         importLostBooks.mockImplementation(async ({ pickFolder }) => {
             if (!pickFolder) return { outcome: "needsFolder" };
-            getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+            getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
             return { outcome: "searched", newest: moon, failed: [] };
         });
         await showBookList();
@@ -170,7 +178,7 @@ describe("the Check for Lost Books row", () => {
 
     test("a tap whose search may read the Bloom folder, as with the storage permission of Android 10 and earlier, needs no folder picker", async () => {
         importLostBooks.mockImplementation(async () => {
-            getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+            getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
             return { outcome: "searched", newest: moon, failed: [] };
         });
         await showBookList();
@@ -189,8 +197,8 @@ describe("the Check for Lost Books row", () => {
     });
 
     test.each([
-        ["there is no Bloom folder", { exists: false, hasAccess: false, chosenInPicker: false, neededForStatsId: false }],
-        ["the app may read the Bloom folder", { exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false }],
+        ["there is no Bloom folder", bloomFolder({ exists: false })],
+        ["the app may read the Bloom folder", bloomFolder({ hasAccess: true, chosenInPicker: true })],
     ])("does not show when %s", async (_, folder) => {
         getOldBloomFolder.mockResolvedValue(folder);
         await showBookList();
@@ -198,10 +206,10 @@ describe("the Check for Lost Books row", () => {
     });
 
     test("looks again when the app comes back to the front, where the user may have changed its permissions", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
         await showBookList();
         expect(lostBooksRow()).toBeUndefined();
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: false, chosenInPicker: false, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder());
         await act(async () => listeners.get("appActive")?.forEach((listener) => listener({ active: true })));
         expect(lostBooksRow()).toBeDefined();
     });
@@ -209,7 +217,7 @@ describe("the Check for Lost Books row", () => {
     test("goes once another search grants the folder, such as Find lost books in the drawer", async () => {
         await showBookList();
         importLostBooks.mockImplementation(async () => {
-            getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+            getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
             return { outcome: "searched", failed: [] };
         });
         await chooseInDrawer("Find lost books");
@@ -252,7 +260,7 @@ test.each([
 
 describe("Find lost books", () => {
     test("with the Bloom folder chosen in the folder picker, searches it at once and says when it found nothing", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
         searchGives({ outcome: "searched", failed: [] });
         await showBookList();
         await chooseInDrawer("Find lost books");
@@ -263,7 +271,7 @@ describe("Find lost books", () => {
     });
 
     test("with the storage permission alone, asks for the Bloom folder in the folder picker, as the existing Bloom Reader does", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: false, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true }));
         searchGives({ outcome: "searched", failed: [] });
         await showBookList();
         await chooseInDrawer("Find lost books");
@@ -290,7 +298,7 @@ describe("Find lost books", () => {
     });
 
     test("a book that could not be added says so in a dialog, and No lost books found does not show", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
         searchGives({
             outcome: "searched",
             failed: [{ outcome: "failed", fileName: "Bad.bloompub", problem: "unreadableBook" }],
@@ -314,7 +322,7 @@ describe("Find lost books", () => {
 
 describe("Receive books via USB", () => {
     test("with access to the Bloom folder, says that the app is ready", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: true, hasAccess: true, chosenInPicker: true, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ hasAccess: true, chosenInPicker: true }));
         await showBookList();
         await chooseInDrawer("Receive books via USB");
 
@@ -324,7 +332,7 @@ describe("Receive books via USB", () => {
     });
 
     test("without a Bloom folder, asks for a book from Bloom Editor first", async () => {
-        getOldBloomFolder.mockResolvedValue({ exists: false, hasAccess: false, chosenInPicker: false, neededForStatsId: false });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ exists: false }));
         await showBookList();
         await chooseInDrawer("Receive books via USB");
 
@@ -351,7 +359,7 @@ describe("Receive books via USB", () => {
         expect(toasts()).toEqual([]);
     });
 
-    test("on Android 10 and earlier, asks for the storage permission, and once it is granted adds the folder's books and says that the app is ready", async () => {
+    test("with a search that may read the folder, as once the storage permission of Android 10 and earlier is granted, adds the folder's books and says that the app is ready", async () => {
         // The backend asked, and the user granted it.
         importLostBooks.mockResolvedValue({ outcome: "searched", failed: [] });
         await showBookList();
@@ -372,12 +380,7 @@ describe("Receive books via USB", () => {
 
 describe("the request for the Bloom folder, for the analytics' deviceId.json", () => {
     test("asks with the existing Bloom Reader's alert, then adds the picked folder's books", async () => {
-        getOldBloomFolder.mockResolvedValue({
-            exists: true,
-            hasAccess: false,
-            chosenInPicker: false,
-            neededForStatsId: true,
-        });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ neededForStatsId: true }));
         searchGives({ outcome: "searched", newest: moon, failed: [] });
         await showBookList();
 
@@ -392,12 +395,7 @@ describe("the request for the Bloom folder, for the analytics' deviceId.json", (
     });
 
     test("Android's Back opens the folder picker too, as the existing Bloom Reader's alert does however it closes", async () => {
-        getOldBloomFolder.mockResolvedValue({
-            exists: true,
-            hasAccess: false,
-            chosenInPicker: false,
-            neededForStatsId: true,
-        });
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ neededForStatsId: true }));
         await showBookList();
         await act(async () => listeners.get("backPressed")?.forEach((listener) => listener(undefined)));
         await until(() => dialog() === null);
@@ -409,13 +407,8 @@ describe("the request for the Bloom folder, for the analytics' deviceId.json", (
         expect(dialog()).toBeNull();
     });
 
-    test("on Android 10 and earlier, asks for the storage permission, and once it is granted adds the folder's books without the alert", async () => {
-        getOldBloomFolder.mockResolvedValue({
-            exists: true,
-            hasAccess: false,
-            chosenInPicker: false,
-            neededForStatsId: true,
-        });
+    test("with a search that may read the folder, as once the storage permission of Android 10 and earlier is granted, adds the folder's books without the alert", async () => {
+        getOldBloomFolder.mockResolvedValue(bloomFolder({ neededForStatsId: true }));
         // The backend asked, and the user granted it.
         importLostBooks.mockResolvedValue({ outcome: "searched", newest: moon, failed: [] });
         await showBookList();

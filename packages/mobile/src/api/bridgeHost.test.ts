@@ -39,7 +39,7 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
-    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(async () => false) },
+    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn((_mayRead: boolean) => false) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
@@ -192,9 +192,10 @@ test.each([
 test.each([true, false])("getOldBloomFolder says whether the Stats ID needs the folder (%s), beside what the finder says", async (needed) => {
     const folder = { exists: true, hasAccess: false, chosenInPicker: false };
     services.lostBooks.getOldBloomFolder.mockResolvedValue(folder);
-    statsId.needsBloomFolder.mockResolvedValue(needed);
+    statsId.needsBloomFolder.mockReturnValue(needed);
     const { client } = hostAndPage();
     await expect(client.methods.getOldBloomFolder()).resolves.toEqual({ ...folder, neededForStatsId: needed });
+    expect(statsId.needsBloomFolder).toHaveBeenLastCalledWith(folder.hasAccess);
 });
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {

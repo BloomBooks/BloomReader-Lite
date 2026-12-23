@@ -194,7 +194,7 @@ describe("unpackBundle", () => {
                 lengths.push(length);
                 return lengths.length === 1 ? block : new Uint8Array(length);
             };
-            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {}, remove: () => {} }))).rejects.toThrow(
+            await expect(unpackBundle(read, () => ({ write: async () => {}, close: () => {}, remove: () => {} }), () => {})).rejects.toThrow(
                 "too large"
             );
             expect(lengths).toEqual([512]);

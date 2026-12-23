@@ -512,8 +512,7 @@ describe("the Bloom folder", () => {
         expect(await finder.getOldBloomFolder()).toEqual({ exists: true, hasAccess: true, chosenInPicker: false });
     });
 
-    test("without access, a search of the Bloom folder is refused and nothing arrives from it", async () => {
-        expect(await finder.importLostBooks({ pickFolder: false })).toEqual({ outcome: "needsFolder" });
+    test("without access, nothing arrives from it", async () => {
         expect(await finder.importArrived()).toBeUndefined();
     });
 });

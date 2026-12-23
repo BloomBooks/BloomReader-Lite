@@ -142,23 +142,24 @@ export function createLostBooksFinder(d: LostBooksDevice) {
     }
 
     /**
-     * Adds a file that a search found, as it is now, and says whether it is still that file. Bloom Editor may copy a
+     * Adds a file that a search found, as it is now, and says, when it was added, whether it is still that file. Bloom Editor may copy a
      * newer version over it while it is imported. That version is then added at once, because a later search would take
-     * the copy just added, whose time is later, for the newer one. A version that cannot be read is still arriving: its
-     * time will be later than that of the copy, so a later search adds it.
+     * the copy just added, whose time is later, for the newer one. A version that cannot be read is still arriving, and
+     * a later search adds it once its time is later than that of the copy.
      */
     async function importAsItIs(uri: string): Promise<{ result: Imported; unchanged: boolean }> {
         let foundAt = d.modifiedOf(uri);
         let result = await d.importFile(uri, foundAt);
-        for (;;) {
-            const now = d.modifiedOf(uri);
-            if (result.outcome !== "added" || now === foundAt) return { result, unchanged: now === foundAt };
+        let now = d.modifiedOf(uri);
+        while (result.outcome === "added" && now !== foundAt) {
             // Without a time, the file takes the place of the copy just added.
             const newer = await d.importFile(uri, result.keptNewer ? now : 0);
             if (newer.outcome !== "added") return { result, unchanged: false };
-            foundAt = now;
             result = newer;
+            foundAt = now;
+            now = d.modifiedOf(uri);
         }
+        return { result, unchanged: true };
     }
 
     // Adds the books and shelves in the folder that the books folder lacks or has older, and in a release build deletes

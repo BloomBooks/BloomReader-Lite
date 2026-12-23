@@ -37,7 +37,7 @@ const MAX_NAME_ENTRY = 64 * 1024;
 export async function unpackBundle(
     read: ReadBytes,
     createFile: (name: string) => FileSink | Promise<FileSink>,
-    onWhole?: (name: string) => void | Promise<void>
+    onWhole: (name: string) => void | Promise<void>
 ): Promise<void> {
     const readExactly = async (length: number) => {
         const bytes = await read(length);
@@ -90,7 +90,7 @@ export async function unpackBundle(
             if (!whole) await sink.remove();
         }
         await skip(padding);
-        await onWhole?.(name);
+        await onWhole(name);
     }
 }
 

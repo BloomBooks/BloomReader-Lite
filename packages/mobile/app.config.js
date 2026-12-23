@@ -240,7 +240,8 @@ function getPrivacyManifest() {
 function getPackageIdentifier() {
     // The Android app Bloom Reader is "org.sil.bloom.reader". Keep ".preview" until this app is ready to replace it,
     // so that nothing here can touch the real one. Without ".preview", release and beta builds send their analytics to
-    // the existing Bloom Reader's sources (see writeKeyFor in src/analytics/segment.ts).
+    // the existing Bloom Reader's sources, and release builds delete the books that they add from the phone's `Bloom`
+    // folder (see publishedChannel in src/util/appIdentity.ts).
     const basePackageIdentifier = "org.sil.bloom.reader.preview";
     switch (releaseChannel) {
         case "developer":

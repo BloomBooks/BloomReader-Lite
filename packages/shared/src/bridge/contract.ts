@@ -71,8 +71,9 @@ const eventParamsSchema = z.record(z.string(), z.unknown());
 
 /**
  * What became of a search for lost books (see `importLostBooks`): the user picked no folder; the app may not read the
- * `Bloom` folder, so the user has to pick it (`needsFolder`); or the search ended. Then `newest` is the book or shelf added that changed last, the one that the book list highlights, when any was added, and
- * `failed` holds a file that could not be added for each such file.
+ * `Bloom` folder, so the user has to pick it (`needsFolder`); or the search ended. Then `newest` is the book or shelf
+ * added that changed last, the one that the book list highlights, when any was added, and `failed` holds a file that
+ * could not be added for each such file.
  */
 const lostBooksSchema = z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("cancelled") }),
@@ -84,6 +85,15 @@ const lostBooksSchema = z.discriminatedUnion("outcome", [
     }),
 ]);
 export type LostBooks = z.output<typeof lostBooksSchema>;
+
+const oldBloomFolderSchema = z.object({
+    exists: z.boolean(),
+    hasAccess: z.boolean(),
+    chosenInPicker: z.boolean(),
+    neededForStatsId: z.boolean(),
+});
+/** What the backend says of the `Bloom` folder (see `getOldBloomFolder`). */
+export type OldBloomFolder = z.output<typeof oldBloomFolderSchema>;
 
 /**
  * One line of the progress text of "Receive books via WiFi", as the existing Bloom Reader appends them. The frontend
@@ -399,12 +409,7 @@ export const contract = {
          */
         getOldBloomFolder: {
             params: z.void(),
-            result: z.object({
-                exists: z.boolean(),
-                hasAccess: z.boolean(),
-                chosenInPicker: z.boolean(),
-                neededForStatsId: z.boolean(),
-            }),
+            result: oldBloomFolderSchema,
         },
         /**
          * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at

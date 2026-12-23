@@ -1,3 +1,4 @@
+import { noFeatureHandlers } from "bloom-reader-shared/bridge/noFeatureHandlers";
 import type { BackendEventName } from "bloom-reader-shared/bridge/contract";
 import { Color } from "bloom-reader-shared/constants/Color";
 import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
@@ -55,12 +56,7 @@ vi.mock("../../api/backend", () => ({
             openLibrary,
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             takeArrivals,
-            getOldBloomFolder: async () => ({
-                exists: false,
-                hasAccess: false,
-                chosenInPicker: false,
-                neededForStatsId: false,
-            }),
+            getOldBloomFolder: async () => noFeatureHandlers.getOldBloomFolder(),
             takeBookToReopen,
             getSdCardOffer: async () => ({ offer: false }),
             getStatsId: async () => ({ statsId: null }),
