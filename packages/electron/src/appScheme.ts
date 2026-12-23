@@ -122,12 +122,26 @@ export function createSchemeHandler(folders: ServedFolders) {
     };
 }
 
-/**
- * Whether the app's pages may make a request. A book, which anyone may have made, gets nothing from the network or the
- * disk, as in the existing Bloom Reader.
- */
-export function mayRequest(url: string): boolean {
+/** Whether a URL is in the app, rather than on the network or the disk. */
+function isInApp(url: string): boolean {
     return [`${SCHEME}:`, "data:", "blob:", "about:", "devtools:"].includes(new URL(url).protocol);
+}
+
+/** Whether a URL is a file of the app's own origin. */
+function isOfAppOrigin(url: string): boolean {
+    const { protocol, host } = new URL(url);
+    return `${protocol}//${host}` === APP_ORIGIN;
+}
+
+/**
+ * Whether a frame may make a request. A book, which anyone may have made, gets nothing from the network or the disk, as
+ * in the existing Bloom Reader, and its own frames get no file of the app's origin. Chromium does not apply CORS to an
+ * app's own scheme, so nothing else keeps them from reading one.
+ * @param by Whether the request is for the page of a frame, which mayNavigate judges, and the origin of the frame that
+ * asks, or undefined when no frame does, as for a worker.
+ */
+export function mayRequest(url: string, by: { forPage: boolean; origin: string | undefined }): boolean {
+    return isInApp(url) && (by.forPage || by.origin === APP_ORIGIN || !isOfAppOrigin(url));
 }
 
 /**
@@ -135,6 +149,6 @@ export function mayRequest(url: string): boolean {
  * show another of them in a frame, so that a book's script cannot put a page of its own in the app's place.
  */
 export function mayNavigate(url: string, frame: { isMainFrame: boolean; askedByApp: boolean }): boolean {
-    if (frame.isMainFrame || !mayRequest(url)) return false;
-    return frame.askedByApp || new URL(url).host !== new URL(APP_ORIGIN).host;
+    if (frame.isMainFrame || !isInApp(url)) return false;
+    return frame.askedByApp || !isOfAppOrigin(url);
 }

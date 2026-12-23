@@ -101,6 +101,13 @@ test("the files of a book whose names differ in a dot or space at the end stay a
     expect(unzippedPath("../a/./b")).toBe("../a/./b");
 });
 
+test("a long run of dots, which a book can ask for, does not hold up the app", () => {
+    const start = performance.now();
+    unzippedPath(".".repeat(200_000) + "x");
+    // A time that grows with the square of the length is many seconds here.
+    expect(performance.now() - start).toBeLessThan(1000);
+});
+
 test.each(["a", "😀"])("a long name of %s that has to change still fits, without half a letter", (letter) => {
     const long = (end: string) => `a?${letter.repeat(242 / letter.length)}${end}.bloompub`;
     const names = [long("1"), long("2")].map(windowsFileName);

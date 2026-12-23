@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, type RunningApp, SAMPLE_TITLE, sampleBook, test } from "./app";
-import { bookOf } from "../src/testBooks";
+import { expect, packageFolder, type RunningApp, SAMPLE_TITLE, sampleBook, test } from "./app";
+import { bookOf, zipOf } from "../src/testBooks";
 import { readableBook, writeFile } from "./books";
 
 test("turns the pages, and Back returns to the list", async ({ app }) => {
@@ -156,6 +156,22 @@ test("a frame of a book cannot show the app's pages", async ({ startApp, dataFol
         BrowserWindow.getAllWindows()[0].webContents.mainFrame.framesInSubtree.map((frame) => frame.url)
     );
     expect(shown.filter((url) => url.startsWith(appPage))).toHaveLength(1);
+});
+
+test("an activity reaches its own files, and nothing of the app, the player or the network", async ({ startApp, dataFolder }) => {
+    // The book that the iOS Simulator workflow opens too, so the phones and the desktop answer to the same probe.
+    const folder = path.join(packageFolder, "../mobile/e2e/books/origin-probe");
+    const files = fs
+        .readdirSync(folder, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.join(entry.parentPath, entry.name))
+        .map((file) => [path.relative(folder, file).replaceAll("\\", "/"), fs.readFileSync(file)]);
+    const app = await startApp(writeFile(`${dataFolder}/files`, "Probe.bloompub", zipOf(Object.fromEntries(files))));
+    await expect(app.player.frameLocator('iframe[src*="probe"]').locator("#results")).toHaveText(
+        "Found: player blocked, list blocked, bridge blocked, page blocked, folder blocked, server blocked, file ok, " +
+            "range ok, sound ok, handler blocked, frame blocked, activity ok.",
+        { timeout: 30_000 }
+    );
 });
 
 test("F11 fills the screen, and Escape leaves it", async ({ app }) => {

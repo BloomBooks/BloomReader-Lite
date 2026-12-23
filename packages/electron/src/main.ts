@@ -162,7 +162,10 @@ function keepPagesInApp(window: BrowserWindow) {
         if (!mayNavigate(event.url, { isMainFrame, askedByApp })) event.preventDefault();
     });
     const { defaultSession } = session;
-    defaultSession.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !mayRequest(url) }));
+    defaultSession.webRequest.onBeforeRequest(({ url, resourceType, frame }, answer) => {
+        const forPage = resourceType === "mainFrame" || resourceType === "subFrame";
+        answer({ cancel: !mayRequest(url, { forPage, origin: frame?.origin }) });
+    });
     // Bloom Player's full-screen button is all that the app's pages need.
     allowOnlyFullScreen(defaultSession);
     defaultSession.on("will-download", (event) => event.preventDefault());

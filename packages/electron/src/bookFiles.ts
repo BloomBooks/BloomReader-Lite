@@ -17,8 +17,11 @@ import yauzl, { type Entry, type ZipFile } from "yauzl";
  * that "What?" does not take the place of another book, "What_".
  */
 export function windowsFileName(name: string): string {
+    // Counted without a regex, whose time would grow with the square of a long run of dots, which a book can ask for.
+    let end = name.length;
+    while (end > 0 && ". ".includes(name[end - 1])) end--;
     // eslint-disable-next-line no-control-regex -- Windows forbids these characters.
-    let allowed = name.replace(/[\\/:*?"<>|\u0000-\u001f]|[. ](?=[. ]*$)/g, "_");
+    let allowed = name.slice(0, end).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_") + "_".repeat(name.length - end);
     if (/^(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[\d¹²³]) *(?:\.|$)/i.test(allowed)) allowed = `_${allowed}`;
     return allowed === name ? name : withCode(allowed, name);
 }

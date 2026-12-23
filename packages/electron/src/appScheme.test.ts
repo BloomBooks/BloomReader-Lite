@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { createSchemeHandler, fileFor, mayNavigate, mayRequest } from "./appScheme";
+import { APP_ORIGIN, BOOK_ORIGIN, createSchemeHandler, fileFor, mayNavigate, mayRequest } from "./appScheme";
 
 const folders = {
     web: path.resolve("/app/web"),
@@ -67,13 +67,24 @@ test("a page that shows a book's HTML runs script files of the app and the book,
 });
 
 describe("mayRequest", () => {
+    const byApp = { forPage: false, origin: APP_ORIGIN };
     test.each(["bloomreader://book/1/a.png", "data:image/png;base64,A", "blob:bloomreader://app/1", "about:blank"])(
         "%s is allowed",
-        (url) => expect(mayRequest(url)).toBe(true)
+        (url) => expect(mayRequest(url, byApp)).toBe(true)
     );
+    test("a file of the app's origin is only for the app's own pages, and a file of the book is for all", () => {
+        const [appFile, bookFile] = ["bloomreader://app/index.html", "bloomreader://book/1/a.png"];
+        for (const origin of [BOOK_ORIGIN, "null", undefined]) {
+            expect(mayRequest(appFile, { forPage: false, origin })).toBe(false);
+            expect(mayRequest(bookFile, { forPage: false, origin })).toBe(true);
+        }
+        expect(mayRequest(appFile, byApp)).toBe(true);
+        // The window's first page has no origin before it, and mayNavigate judges what a frame shows.
+        expect(mayRequest(appFile, { forPage: true, origin: "null" })).toBe(true);
+    });
     test.each(["https://example.org/track.gif", "http://localhost/", "file:///C:/Windows/win.ini", "wss://example.org/"])(
         "%s is refused, because a book gets nothing from the network or the disk",
-        (url) => expect(mayRequest(url)).toBe(false)
+        (url) => expect(mayRequest(url, byApp)).toBe(false)
     );
 });
 

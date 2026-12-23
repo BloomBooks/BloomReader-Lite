@@ -35,6 +35,7 @@ A row that says "will" is planned, and can change with the designer's answers. A
 | Books over USB, the `Bloom` folder, lost books, and the SD card | All work. | Left out. The user opens a file on a USB stick or card as on any drive. | Bloom Editor sends over USB only to a phone, and there is no `Bloom` folder. |
 | Books over WiFi | Works. | Left out. | Windows Firewall blocks it for a user who is not an administrator, and a USB stick does the same job. |
 | Downloads after the app closes | Android goes on with them. | They stop, and leave nothing behind. | Closing a browser does the same. |
+| A download that breaks while the app is open | Android's DownloadManager tries again. | The app tries again after 1, 5 and 15 seconds, and then the download fails. | The desktop has no system service that does it. |
 | Sharing books | The share sheet. | None yet. It will be a Save dialog. | Electron cannot open a Windows share sheet. |
 | "Share Bloom Reader app" | Sends the APK or a link. | Left out. | There is no APK, and a link to the download page is easy to send. |
 | Analytics | Events with the location. The Stats ID comes from a file or a dialog. | Deferred. The Electron plan has the same events without the location. The Stats ID will come from the dialog only. | The location would need a Google key and a permission prompt, and there is no `Bloom` folder. |
