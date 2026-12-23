@@ -148,7 +148,8 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         const importAll = async () => {
             for (const file of toImport) {
                 // Bloom Editor may copy a newer version over a file while the files before it are imported, or while it
-                // is itself imported. The first is imported as it now is; the second stays, for the next search.
+                // is itself imported. The first is imported as it now is. The second is not deleted; a later search adds it
+                // only if its time is later than that of the copy just added.
                 const foundAt = d.modifiedOf(file.uri);
                 const result = await d.importFile(file.uri, foundAt);
                 if (result.outcome === "added") {
