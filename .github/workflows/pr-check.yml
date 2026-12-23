@@ -42,7 +42,7 @@ jobs:
             - name: Test
               run: vp run test
 
-    # The rules of the iOS module app-origin use nothing from iOS. The runner's image has Swift.
+    # The rules and the zip reader of the iOS module app-origin use nothing from iOS. The runner's image has Swift.
     swift-tests:
         name: Swift unit tests
         runs-on: ubuntu-latest

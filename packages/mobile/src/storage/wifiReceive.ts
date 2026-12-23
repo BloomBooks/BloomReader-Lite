@@ -10,11 +10,11 @@ import { requireOptionalNativeModule } from "expo";
 import { File } from "expo-file-system";
 import type { AppStateStatus } from "react-native";
 import { Locations } from "../constants/Locations";
-import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { wifiDeviceName } from "../util/deviceDetails";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { fileIn } from "bloom-reader-shared/util/Path";
+import { bookZip } from "./bookZip";
 
 /** What the WiFi receiver needs from the device. Tests give it a fake. Paths and URIs are file:// URLs. */
 export type WifiDevice = {
@@ -269,7 +269,7 @@ export function wifiDevice(importBook: WifiDevice["importBook"]): WifiDevice {
                 .map((extension) => fileIn(Locations.BooksFolder, title + extension))
                 .find((path) => new File(path).exists),
         versionOf: async (bookPath) =>
-            (await bloomReaderAndroid?.zipEntryText(bookPath, "version.txt")) ?? undefined,
+            (await bookZip.zipEntryText(bookPath, "version.txt")) ?? undefined,
         startFileServer: ({ receiving, received }) => {
             const native = nativeModule();
             serverEvents.forEach((s) => s.remove());

@@ -11,8 +11,11 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
+  # Reads the books' zips (Zip/BookZip.swift). Choose a version that is at least 7 days old, and change it in Package.swift
+  # too: the age rule in pnpm-workspace.yaml does not cover pods.
+  s.dependency 'ZIPFoundation', '0.9.21'
 
-  # Not Package.swift and Tests, with which `swift test` runs the tests of Rules without Xcode.
-  s.source_files = 'AppOrigin*.swift', 'Rules/*.swift'
+  # Not Package.swift and Tests, with which `swift test` runs the tests of Rules and Zip without Xcode.
+  s.source_files = 'AppOrigin*.swift', 'Rules/*.swift', 'Zip/*.swift'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
 end

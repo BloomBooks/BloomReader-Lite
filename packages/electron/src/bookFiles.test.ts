@@ -2,8 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vite-plus/test";
-import { fileFor, type ServedFolders } from "./appScheme";
-import { fileNamed, readBook, unzipBook, unzippedPath, windowsFileName } from "./bookFiles";
+import { fileNamed, readBook, unzippedPath, windowsFileName } from "./bookFiles";
 import { newTestFolder, zipOf } from "./testBooks";
 
 let folder: string;
@@ -46,28 +45,6 @@ test("a book with a damaged file does not pass its check", async () => {
     await expect(readBook(book, (entries) => entries.check())).rejects.toThrow("a.txt is damaged");
 });
 
-test("a book is unzipped with its folders", async () => {
-    await unzipBook(write("Book.bloompub", zipOf(files)), urlOf("open/1"));
-    const unzipped = (name: string) => fs.readFileSync(path.join(folder, "open", "1", name), "utf8");
-    for (const [name, content] of Object.entries(files)) expect(unzipped(name)).toBe(content);
-});
-
-test("a book finds each file by the name that its pages use, though Windows forbids it", async () => {
-    const pictures = { "picture?.png": "one", "picture_.png": "two", "audio/a:b.mp3": "sound", "audio/a%3Ab.mp3": "other", "con.css": "style", "100%.png": "all" };
-    await unzipBook(write("Book.bloompub", zipOf(pictures)), urlOf("open/1"));
-    const folders = { openBooks: path.join(folder, "open") } as ServedFolders;
-    for (const [name, content] of Object.entries(pictures)) {
-        const url = new URL(`bloomreader://book/1/${name.split("/").map(encodeURIComponent).join("/")}`);
-        expect(fs.readFileSync(fileFor(url, folders)!, "utf8")).toBe(content);
-    }
-});
-
-test("a zip that would write outside its folder is refused", async () => {
-    const book = write("Bad.bloompub", zipOf({ "../escaped.txt": "x" }));
-    await expect(unzipBook(book, urlOf("open"))).rejects.toThrow();
-    expect(fs.existsSync(path.join(folder, "escaped.txt"))).toBe(false);
-});
-
 test("a name that Windows forbids changes, always in the same way, and to no other book's name", () => {
     const code = "[0-9a-f]{8}";
     expect(windowsFileName("Console _1_.bloompub")).toBe("Console _1_.bloompub");
@@ -92,12 +69,7 @@ test.each(["Owl.", "Owl ", "Owl. .", "CONIN$", "conout$.txt", "COM¹", "lpt².tx
     }
 );
 
-test("the files of a book whose names differ in a dot or space at the end stay apart, and are found by those names", async () => {
-    const files = { "a/x.txt": "1", "a./x.txt": "2", "a /x.txt": "3", "b": "4", "b.": "5" };
-    await unzipBook(write("Book.bloompub", zipOf(files)), urlOf("open"));
-    const unzipped = (name: string) => fs.readFileSync(path.join(folder, "open", unzippedPath(name)), "utf8");
-    expect(Object.keys(files).map(unzipped)).toEqual(Object.values(files));
-    // The scheme refuses a path that leads out of the folder, so it must see one.
+test("a path in a book that leads out of its folder stays one, so that the scheme can refuse it", () => {
     expect(unzippedPath("../a/./b")).toBe("../a/./b");
 });
 

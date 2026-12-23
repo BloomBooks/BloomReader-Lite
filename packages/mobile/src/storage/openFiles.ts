@@ -1,6 +1,6 @@
 import type { ImportDevice } from "bloom-reader-shared/backend/openFiles";
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import { fileIn, Path } from "bloom-reader-shared/util/Path";
+import { fileIn } from "bloom-reader-shared/util/Path";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { logError } from "../util/ErrorLog";
@@ -22,7 +22,7 @@ export const importDevice: ImportDevice = {
         const file = new File(path);
         return file.exists ? { path, modified: file.modificationTime ?? 0 } : undefined;
     },
-    bookIdOf: (path, folder) => bookInstanceIdOf(path, Path.join(folder, "id/")),
+    bookIdOf: bookInstanceIdOf,
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
     unpackBundle: async (bundlePath, folder, onWhole) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
@@ -46,7 +46,7 @@ export const importDevice: ImportDevice = {
             bundle.close();
         }
     },
-    checkBook: (path, folder) => checkBookFile(path, Path.join(folder, "unzipped/")),
+    checkBook: checkBookFile,
     checkShelf: checkShelfFile,
     moveToBooksFolder: async (path, name) => {
         ensureFolder(Locations.BooksFolder);

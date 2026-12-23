@@ -29,3 +29,8 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 - **Cut:** a full run of `vp run e2e` in `packages/electron` sometimes fails one test with `worker process exited unexpectedly (code=3221226505, signal=null)`: the Node.js process that runs the tests ends as the test starts the app, with no message and no entry in Windows' event log. It hit different tests, and the next runs pass. It also leaves a `BR Preview.exe` running, which locks `release/win-unpacked`, so the next `vp run package` fails with `EPERM`.
 - **Idea:** try another Node.js release (seen on 24.15.0), or have Windows keep a dump of `node.exe` to learn the cause. Until then, run again, and stop the leftover app by the `bloom-reader-e2e-` folder in its command line.
 - **Context:** BL-17544-electron-m1, PR 85.
+
+## 2026-12-23 — The emulator waits forever at "Showing crashdialog"
+- **Cut:** after an emulator crashed, each later `vp run emulator` in `packages/mobile` never printed its "has booted" line. Its log ended with `Showing crashdialog`: the emulator asks whether to send the crash report that it left in the temporary folder, and the script keeps that dialog off the screen. The folder is shared, so it stops the emulators of other agents too.
+- **Idea:** have the emulator script give each run a temporary folder of its own (`TEMP` and `TMP`), or stop with a clear message when the log says `Showing crashdialog`.
+- **Context:** BL-17544-zip-lazy; worked around by running it with `TEMP` and `TMP` set to a new folder.

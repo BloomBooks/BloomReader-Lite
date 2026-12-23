@@ -5,9 +5,11 @@ import type { BookCollection } from "bloom-reader-shared/models/BookCollection";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { createSchemeHandler, type ServedFolders } from "./appScheme";
 import { type Backend, createBackend } from "./backend";
 import { windowsFileName } from "./bookFiles";
 import type { DownloadItem } from "./downloader";
+import { createOpenBook, type OpenBook } from "./openBook";
 import { bookOf, bundleOf, newTestFolder } from "./testBooks";
 
 // The backend with real files, and the frontend's own client to ask it. Only Electron is a fake.
@@ -19,6 +21,7 @@ let root: string;
 let stored: Map<string, string>;
 let chosen: string[];
 let backend: Backend;
+let openBook: OpenBook;
 let client: ReturnType<typeof createClient>;
 let events: string[];
 const host = { openLibrary: vi.fn(), closeLibrary: vi.fn(), openExternally: vi.fn(async () => {}), logError: vi.fn() };
@@ -39,11 +42,13 @@ const shelfOf = (id: string) => JSON.stringify({ id, label: [{ en: id }], color:
 
 async function start() {
     const [page, main] = createInProcessTransportPair();
+    openBook = createOpenBook();
     backend = createBackend(
         { books: folder("Books"), thumbnails: folder("Thumbnails"), openBooks: folder("OpenBooks"), temp: folder("Temp") },
         {
             ...host,
             transport: main,
+            openBook,
             storage: {
                 getItem: async (key) => stored.get(key) ?? null,
                 setItem: async (key, value) => void stored.set(key, value),
@@ -81,11 +86,11 @@ const titles = ({ books, shelves }: BookCollection) => [...books.map((b) => b.ti
 const listed = async () => titles(await client.methods.getBookCollection());
 const bookNamed = async (title: string) =>
     (await client.methods.getBookCollection()).books.find((b) => b.title === title)!;
-/** The file that a URL of the open book or of a thumbnail stands for. */
-const served = (url: string) => {
-    const { host: origin, pathname } = new URL(url);
-    const relativePath = decodeURIComponent(pathname).replace(/^\/(thumbs\/)?/, "");
-    return fs.readFileSync(path.join(folder(origin === "book" ? "OpenBooks" : "Thumbnails"), relativePath), "utf8");
+/** What the app's URL scheme answers for a URL of the open book or of a thumbnail, or its status when it has no file. */
+const served = async (url: string) => {
+    const folders = { openBooks: folder("OpenBooks"), thumbnails: folder("Thumbnails") } as ServedFolders;
+    const response = await createSchemeHandler(folders, openBook)(new Request(url));
+    return response.ok ? response.text() : response.status;
 };
 const summary = (arrival: Arrival) =>
     arrival.outcome === "added"
@@ -99,7 +104,7 @@ describe("the book list", () => {
         expect(await listed()).toEqual(["Sample"]);
         const { url } = await client.methods.getThumbnail({ bookId: (await bookNamed("Sample")).id });
         expect(url).toMatch(/^bloomreader:\/\/app\/thumbs\//);
-        expect(served(url)).toBe("picture");
+        expect(await served(url)).toBe("picture");
     });
 
     test("a sample book that the user deleted stays deleted, until a new version of the app changes it", async () => {
@@ -137,11 +142,57 @@ describe("reading", () => {
         const first = await client.methods.openBook({ bookId: id, shelfIds: [] });
         expect(first.inWindow).toBe(true);
         expect(first.url).toMatch(/^bloomreader:\/\/book\/\d+\/Sample\.htm$/);
-        expect(served(first.url)).toContain("Sample");
+        expect(await served(first.url)).toContain("Sample");
         const second = await client.methods.openBook({ bookId: id, shelfIds: [] });
         expect(second.url).not.toBe(first.url);
-        // Only the book that shows is kept unpacked.
+        expect(await served(second.url)).toContain("Sample");
+        // Only the files of the book that shows are kept, and no request gets one of the opening before.
         expect(fs.readdirSync(folder("OpenBooks"))).toHaveLength(1);
+        expect(await served(first.url)).toBe(404);
+    });
+
+    /** Opens the book "Moon" from the list, and gives the URL of a file in it. */
+    async function readMoon(sound: string): Promise<(name: string) => string> {
+        await backend.openFiles([userFile("Moon.bloompub", bookOf("Moon", { "audio/a.mp3": sound, "b.png": "picture" }))]);
+        const { url } = await client.methods.openBook({ bookId: (await bookNamed("Moon")).id, shelfIds: [] });
+        expect(await served(url)).toContain("Moon");
+        return (name) => new URL(name, url).href;
+    }
+
+    test("the open book can be deleted", async () => {
+        const fileOf = await readMoon("sound");
+        await client.methods.deleteBook({ bookId: (await bookNamed("Moon")).id });
+        expect(booksOnDisk()).toEqual(["Sample.bloompub"]);
+        expect(fs.existsSync(folder("OpenBooks"))).toBe(false);
+        expect(await served(fileOf("audio/a.mp3"))).toBe(404);
+    });
+
+    test("once the user has closed a book, another program can replace its file", async () => {
+        // Has the book open by its own name, by which Windows lets no file replace it until its zip is closed.
+        vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EXDEV"));
+        await readMoon("sound");
+        await client.methods.bookClosed();
+        fs.renameSync(userFile("New.bloompub", bookOf("New")), path.join(folder("Books"), "Moon.bloompub"));
+        expect(booksOnDisk()).toEqual(["Moon.bloompub", "Sample.bloompub"]);
+    });
+
+    test("a file that the user opens takes the place of the open book", async () => {
+        await readMoon("old sound");
+        const fileOf = await readMoon("new sound");
+        expect(booksOnDisk()).toEqual(["Moon.bloompub", "Sample.bloompub"]);
+        expect(await served(fileOf("audio/a.mp3"))).toBe("new sound");
+    });
+
+    test("a new version of the open book can arrive while the user reads the old one, which goes on showing", async () => {
+        const fileOf = await readMoon("old sound");
+        await backend.openFiles([userFile("Moon.bloompub", bookOf("Moon", { "audio/a.mp3": "new sound" }))]);
+        expect((await client.methods.takeArrivals()).map(summary)).toEqual([
+            ["added", "Moon", true],
+            ["added", "Moon", true],
+        ]);
+        // The page asks for these only now.
+        expect(await served(fileOf("audio/a.mp3"))).toBe("old sound");
+        expect(await served(fileOf("b.png"))).toBe("picture");
     });
 });
 
@@ -192,7 +243,7 @@ describe("opening files", () => {
             bookId: (arrival as Extract<Arrival, { outcome: "opened" }>).bookId,
             shelfIds: [],
         });
-        expect(served(url)).toContain("Mine");
+        expect(await served(url)).toContain("Mine");
         expect(await listed()).toEqual(["Sample"]);
         expect(booksOnDisk()).toEqual(["Sample.bloompub"]);
     });

@@ -9,7 +9,7 @@ const platforms = [
 test.each(platforms)("on %s the app's pages come from the app origin, and the open book from its own", (_os, app, book) => {
     const pages = appPages(app);
     expect(pages.webRoot).toBe(`${app}/www`);
-    expect(pages.openBookFileUrl("The Moon & the Cap.htm")).toBe(`${book}/The%20Moon%20%26%20the%20Cap.htm`);
+    expect(pages.openBookUrl({ folderName: "7", htmlFile: "The Moon & the Cap.htm" })).toBe(`${book}/7/The%20Moon%20%26%20the%20Cap.htm`);
 });
 
 test.each(platforms)("on %s a thumbnail comes from the app origin, its name encoded once, with when the book changed, so that a new version's replaces the one in the page's cache", (_os, app) => {

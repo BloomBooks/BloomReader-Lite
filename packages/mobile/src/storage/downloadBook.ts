@@ -86,7 +86,7 @@ type Note = { url: string; sourcePage?: string; checks?: number };
 
 /**
  * How many checks of a downloaded book may begin. A check that the app's stopping cut off, such as by a swipe away
- * while a large book is unzipped, runs once more at the next start; a book whose second check was cut off too fails
+ * while a large book is read, runs once more at the next start; a book whose second check was cut off too fails
  * without a third, because the check itself may be what stops the app.
  */
 const MAX_CHECKS = 2;

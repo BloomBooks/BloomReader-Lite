@@ -8,7 +8,7 @@ type-checks it.
 ## The book rules (src/books)
 
 Plain functions over data, which never touch a file, so every backend gives the same answers. Each backend does its own
-reading and writing (packages/mobile uses expo-file-system, react-native-zip-archive and AsyncStorage) and calls them:
+reading and writing (packages/mobile uses expo-file-system, the zip reader in modules/app-origin and AsyncStorage) and calls them:
 
 - `bookMeta.ts` reads a book's `meta.json`, works out its features, and makes the `StoredBook` that a backend keeps.
 - `htmlFile.ts` chooses a book's HTML file from the names of the files in it.

@@ -1,6 +1,6 @@
 # How BloomReader-Lite works
 
-BloomReader-Lite is the app that is to replace the existing Bloom Reader on Android, and to bring the same reader to iOS and to Windows. It is one web page, the book list, that runs inside a small native app on each kind of device. The page draws what the reader sees. The native app around it, the host, does what a web page cannot: it keeps the books, unpacks them, downloads them and sends the reading statistics.
+BloomReader-Lite is the app that is to replace the existing Bloom Reader on Android, and to bring the same reader to iOS and to Windows. It is one web page, the book list, that runs inside a small native app on each kind of device. The page draws what the reader sees. The native app around it, the host, does what a web page cannot: it keeps the books, opens them, downloads them and sends the reading statistics.
 
 The page has four parts. Read the first for the whole picture, and the others when you work on what they explain.
 
@@ -43,10 +43,11 @@ flowchart TB
   UI -- "shows the open book in" --> BP
   UI -- "on Windows, asks for books and actions from" --> E
   UI -- "on a phone, asks for books and actions from" --> H
-  BP -- "reads the unpacked book from" --> F
+  BP -- "on a phone, asks for each file of the open book from" --> H
+  BP -- "on Windows, asks for each file of the open book from" --> E
   E -- "shows, and downloads books from" --> BL
-  E -- "keeps and unpacks books in" --> F
-  H -- "keeps and unpacks books in" --> F
+  E -- "keeps books, and extracts the open book's files, in" --> F
+  H -- "keeps books, and extracts the open book's files, in" --> F
   H -- "shows, and downloads books from" --> BL
   BE -- "sends books over WiFi and USB to, on Android" --> H
   SEG -- "gets reading events from, on Android" --> H
@@ -162,16 +163,21 @@ sequenceDiagram
   participant F as The open book's folder
   P->>L: taps a book
   L->>H: asks to open the book
-  H->>F: unpacks the book, in place of the one opened before
-  Note right of F: holds one unpacked book at a time
-  alt the book cannot be unpacked, or has no page to show
+  H->>F: closes the book opened before, if it is still open, and deletes its files
+  Note right of F: holds files of one book at a time
+  H->>H: opens the book's zip, and looks for its page
+  alt the book cannot be opened, or has no page to show
     H-->>L: answers with an error
     L-->>P: says "Unable to open book", and stays on the list
-  else the book is unpacked
+  else the book is open
     H->>H: on a phone, starts the reading time, and notes which book is open
-    H-->>L: answers with the address of the unpacked book
+    H-->>L: answers with the address of the book's page
     L->>BP: shows Bloom Player over the list, with that address
-    BP->>F: loads the book's pages, pictures and sound
+    loop for each page, picture, sound and video, as Bloom Player needs it
+      BP->>H: asks for the file
+      H->>F: extracts the file from the zip, unless it is there already
+      H-->>BP: answers with the file, or with the part of it asked for
+    end
     loop while the reader reads
       BP->>L: reports how far the reader has got
       L->>H: passes the report on
@@ -180,11 +186,14 @@ sequenceDiagram
     BP->>L: says that Back was tapped
     L->>L: closes Bloom Player, with the list as it was left
     L->>H: says that the book closed
+    H->>F: closes the book's zip, and deletes the files extracted from it
     H->>H: on a phone, stops the reading time, and on Android queues the report for Segment
   end
 ```
 
 The book list stays loaded under the book, so it keeps its shelf and its place.
+
+Nothing is unzipped before it is needed, so a large book opens as fast as a small one. The exception is a book on an SD card: the host unzips all of it into the folder as it opens.
 
 | When                                                  | What happens                                                                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |

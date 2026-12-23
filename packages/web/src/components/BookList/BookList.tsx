@@ -51,7 +51,7 @@ function lastStarted() {
     };
 }
 
-// The URL of Bloom Player showing the unpacked book.
+// The URL of Bloom Player showing the open book.
 // `inWindow` is the contract's openBook's: on a desktop, Bloom Player's app bar shows from the start and has a
 // full-screen button, as in BloomPUB Viewer; on a phone the book fills the screen, as in the existing Bloom Reader.
 function bloomPlayerUrl(bookIndexUrl: string, inWindow = false): string {
@@ -120,11 +120,11 @@ export const BookList: FunctionComponent = () => {
         backend().methods.bookClosed().catch(warn("Could not report that the book closed."));
     };
 
-    // Whether a book is being unpacked, which takes a while for a large one. Until it shows, the list
+    // Whether a book is being opened, which takes a while for a large one on an SD card. Until it shows, the list
     // opens nothing else and selects nothing, so that no other book, shelf or library shows with it, and no book is
-    // deleted while it is unpacked.
+    // deleted while it opens.
     const [openingBook, setOpeningBook] = useState(false);
-    // A file that the user opens may ask for its book while another is unpacked. The last book asked for shows.
+    // A file that the user opens may ask for its book while another is being opened. The last book asked for shows.
     const [startOpening] = useState(lastStarted);
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {

@@ -11,7 +11,7 @@ The [Electron plan](../research/plan-electron.md) has the design and 13 PRs in o
 | Feature | Status | What is missing, or worth knowing |
 |---|---|---|
 | Books: the list, thumbnails, shelves, deleting, the sample book | Done | The app runs the same code as our Android app (`packages/shared/src/backend`) with Node.js's files. The books are in `%LOCALAPPDATA%\BR Preview\Books`. |
-| Reading | Done | Sound and video that can be played from any point, the fonts Andika and ABeeZee, full screen, and Back. |
+| Reading | Done | Sound and video that can be played from any point, the fonts Andika and ABeeZee, full screen, and Back. A book opens without being unzipped, and each of its files is extracted when the page asks for it. A new version of the open book takes its place in the list at once, and the user goes on reading the old one until the book closes. |
 | Opening book files | Done | The command line, a second start of the app, a file dropped on the window, Ctrl+O, and "Open BloomPUB file" in the drawer. No preview build registers the file types: Windows offers the app for a double-click only after the user has chosen it with "Open with". |
 | Bloom Library and downloads | Done | Back, My Books, the page's title, links marked `external=true`, and the download strip with Cancel and READ NOW. |
 | The window | Done | It opens where the user left it. A second start of the app shows the first one. |

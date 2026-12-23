@@ -159,7 +159,7 @@ export function useArrivals(
     const closeOpenBook = useEffectEvent(closeBook);
     // An effect, because what arrived while a book was open shows once the book has closed, after React has rendered
     // the list again. A file that opens as it arrives closes the book. The backend closes the open book before it adds
-    // such a file, but a book that was still being unpacked then may show before the file has been added.
+    // such a file, but a book that was still being opened then may show before the file has been added.
     useEffect(() => {
         if (reading) {
             if (held.current.some((arrival) => bookToOpen(arrival) !== undefined)) closeOpenBook();

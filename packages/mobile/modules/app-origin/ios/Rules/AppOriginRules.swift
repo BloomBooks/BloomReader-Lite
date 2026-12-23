@@ -7,8 +7,8 @@ import Foundation
 /// - `bloomreader://app/www/`: the web bundle and Bloom Player (the cache's `www` folder, which the app fills as it
 ///   starts), with the Andika fonts that Bloom Player asks for under `bloom-player/host/fonts/`.
 /// - `bloomreader://app/thumbs/`: the books' thumbnails.
-/// - `bloomreader://book/`: the open book (the cache's `currentbook` folder). It is an origin of its own, so that a
-///   book's script, such as an activity's, cannot reach the book list or the bridge's script.
+/// - `bloomreader://book/`: the open book (the cache's `currentbook` folder, into which OpenBook extracts its files). It
+///   is an origin of its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
 ///
 /// WebKit lets an app answer only for a scheme that WebKit does not handle itself, so these cannot be `https` origins.
 enum AppOriginRules {
@@ -60,6 +60,20 @@ enum AppOriginRules {
       FileManager.default.fileExists(atPath: file, isDirectory: &isDirectory), !isDirectory.boolValue
     else { return nil }
     return file
+  }
+
+  /// The path with each "." and ".." worked out, or nil when it climbs above where it starts. Unlike `canonical`, it
+  /// also takes the path of a file that is not there yet.
+  static func withoutDots(_ path: String) -> String? {
+    var parts: [Substring] = []
+    for part in path.split(separator: "/") where part != "." {
+      if part != ".." {
+        parts.append(part)
+      } else if parts.popLast() == nil {
+        return nil
+      }
+    }
+    return parts.joined(separator: "/")
   }
 
   /// The path with no links and no "..", or nil when nothing is there.
@@ -131,8 +145,8 @@ enum AppOriginRules {
   }
 
   /// The headers that every response of the book's origin carries, so that the app's pages may read it, and so that
-  /// WebKit does not show one book's file in the next book, whose files have the same addresses. WebKit otherwise keeps
-  /// what comes from an app's own scheme for as long as the page process lives.
+  /// WebKit does not keep a closed book's files, as it otherwise does with what comes from an app's own scheme for as long
+  /// as the page process lives.
   static let bookOriginHeaders = [
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": origin,

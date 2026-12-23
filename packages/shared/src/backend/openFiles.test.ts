@@ -214,7 +214,7 @@ describe("a file that another app sends", () => {
         });
         expect(fake.booksFolder()).toEqual([original]);
         expect(fake.leftovers()).toEqual([]);
-        // The sent book's id comes from its check, so only the kept book is unzipped for its id.
+        // The sent book's id comes from its check, so only the kept book is read for its id.
         expect(fake.device.bookIdOf.mock.calls.map(([path]) => path)).toEqual([
             `${BOOKS}/${encodeURIComponent(original)}`,
         ]);

@@ -10,9 +10,9 @@ import java.io.File
  *   app fills as it starts). Under `www/bloom-player/host/fonts/`, the Andika fonts by the names that Bloom Player asks
  *   for, as the existing Bloom Reader's ReaderWebViewClient serves them.
  * - `https://appassets.androidplatform.net/thumbs/`: the books' thumbnails.
- * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder). It is an origin of
- *   its own, so that a script in a book's frame, such as a widget's, cannot reach the book list or the bridge's script.
- *   A script file that Bloom Player runs in its own page for an activity can reach both.
+ * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder, into which
+ *   OpenBook extracts its files). It is an origin of its own, so that a script in a book's frame, such as a widget's,
+ *   cannot reach the book list or the bridge's script. A script file that Bloom Player runs in its own page for an activity can reach both.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
  * server. Only the app's WebView is served from them, and any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
@@ -91,15 +91,16 @@ object AppOrigin {
     return if (scheme in LOCAL_SCHEMES) Route.PassThrough else Route.Refused
   }
 
+  /** The file at `relativePath` in the folder, or null when there is no such file or `pathIn` gives none. */
+  fun fileIn(folder: File, relativePath: String): File? = pathIn(folder, relativePath)?.takeIf { it.isFile }
+
   /**
-   * The file at `relativePath` in the folder, or null when there is no such file or the path leads out of the folder,
-   * such as with "..", which a URL can carry encoded as `..%2F`.
+   * The canonical path of `relativePath` in the folder, whether or not a file is there, or null when it leads out of the
+   * folder, such as with "..", which a URL can carry encoded as `..%2F`.
    */
-  fun fileIn(folder: File, relativePath: String): File? {
+  fun pathIn(folder: File, relativePath: String): File? {
     val root = folder.canonicalFile
-    val file = File(root, relativePath).canonicalFile
-    if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return null
-    return file
+    return File(root, relativePath).canonicalFile.takeIf { it.path.startsWith(root.path + File.separator) }
   }
 
   sealed interface RangeAnswer {

@@ -218,7 +218,7 @@ test("a download cancelled while its check runs is not found at the next start, 
     const transfer = downloader.download(
         { url, bookPath },
         callbacks({
-            // The check is still unzipping the book when the user cancels, and the app then stops.
+            // The check is still reading the book when the user cancels, and the app then stops.
             check: () => {
                 transfer.cancel();
                 return new Promise(() => {});
@@ -334,7 +334,7 @@ test("a book whose whole file arrived, but which the app stopped before checking
     expect([...files]).toEqual([[bookPath, "the new book"]]);
 });
 
-// The check is unzipping the book when the app stops, by a swipe away or because the check itself crashed it.
+// The check is reading the book when the app stops, by a swipe away or because the check itself crashed it.
 const checkCutOff = () => new Promise<void>(() => {});
 
 test("a book whose check was running when the app stopped is checked again at the next start, and then takes its place", async () => {

@@ -37,17 +37,6 @@ export const bloomReaderAndroid = requireOptionalNativeModule<{
     sdCardBooks(): { privateBooksFolder: string | null; bloomExternalVolume: string | null };
     /** The name that the app owning a content:// URI gives its file, or null when it gives none. */
     displayName(uri: string): string | null;
-    /**
-     * The names of the files in the zip at a file:// URL, folders left out, each with its folders before it, such as
-     * "audio/a.mp3". Rejects when the file is not a zip.
-     */
-    zipEntryNames(fileUrl: string): Promise<string[]>;
-    /** Rejects unless every entry of the zip at a file:// URL can be read to its end. It unpacks nothing. */
-    checkZip(fileUrl: string): Promise<void>;
-    /** The text of one entry of the zip at a file:// URL, or null when the zip has no such entry. */
-    zipEntryText(fileUrl: string, entryName: string): Promise<string | null>;
-    /** Saves one entry of the zip at a file:// URL as the file at another, in place of any file there. */
-    saveZipEntry(fileUrl: string, entryName: string, toFileUrl: string): Promise<void>;
     /** The last location that each location provider knows (see ProviderLocation); empty without the permission. */
     lastKnownLocations(): ProviderLocation[];
     /** Ends the app's process and starts the app again in a new one, as the existing Bloom Reader's Restart does. */

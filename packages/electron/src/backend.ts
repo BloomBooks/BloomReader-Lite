@@ -5,12 +5,10 @@ import { createBookStorage } from "bloom-reader-shared/backend/bookStorage";
 import { createDownloadFollower } from "bloom-reader-shared/backend/downloads";
 import { errorWithStack } from "bloom-reader-shared/backend/errorLog";
 import { oncePerValue } from "bloom-reader-shared/backend/oncePerValue";
-import { createBookOpener } from "bloom-reader-shared/backend/openBook";
 import { createFileOpener, type ImportDevice } from "bloom-reader-shared/backend/openFiles";
 import { createArrivals } from "bloom-reader-shared/books/arrivals";
 import { createBookIds } from "bloom-reader-shared/books/bookIds";
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import { htmlFileOfBook } from "bloom-reader-shared/books/htmlFile";
 import { openedFileKind } from "bloom-reader-shared/books/openedFiles";
 import { collectionForFrontend, type StoredCollection } from "bloom-reader-shared/books/storedCollection";
 import type { Arrival, Handlers } from "bloom-reader-shared/bridge/contract";
@@ -34,16 +32,16 @@ import {
     newFolderIn,
     readBook,
     remove,
-    unzipBook,
 } from "./bookFiles";
 import { type DownloaderDevice, type DownloadItem, takeDownload } from "./downloader";
+import type { OpenBook } from "./openBook";
 
 /** Where the backend keeps its files, as paths. */
 export type DataFolders = {
     /** The user's books and shelves. */
     books: string;
     thumbnails: string;
-    /** The unpacked copy of the book that shows. */
+    /** The files extracted from the book that shows. */
     openBooks: string;
     /** For files that no run needs from the one before. */
     temp: string;
@@ -52,6 +50,8 @@ export type DataFolders = {
 /** What the backend needs from Electron. Tests give it a fake. */
 export type BackendHost = {
     transport: Transport;
+    /** The book that shows, whose files the app's URL scheme serves. */
+    openBook: OpenBook;
     storage: RemovableKeyValueStorage;
     appVersion: string;
     logError: (message: string) => void;
@@ -76,7 +76,7 @@ const urlOf = (filePath: string) => pathToFileURL(filePath).href;
  * requests. The app makes one, for as long as it runs.
  */
 export function createBackend(folders: DataFolders, host: BackendHost) {
-    const { transport, logError } = host;
+    const { transport, openBook, logError } = host;
     const [booksFolder, thumbsFolder, openBookFolder, tempFolder] = [
         folders.books,
         folders.thumbnails,
@@ -84,18 +84,12 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         folders.temp,
     ].map(urlOf);
 
-    let openCount = 0;
     const bookStorage = createBookStorage({
         thumbsFolder,
         openBookFolder,
         readBook,
-        // Each opening gets a folder, and so URLs, of its own, so that Chromium never shows a picture that it kept from
-        // the book before.
-        unzip: async (book, folder) => {
-            const toFolder = `${folder}/${++openCount}`;
-            await unzipBook(book, toFolder);
-            return toFolder;
-        },
+        openBook: openBook.open,
+        closeBook: openBook.close,
         readText: (file) => fs.promises.readFile(fileURLToPath(file), "utf8"),
         modifiedAt,
         ensureFolder,
@@ -133,7 +127,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             return modified === undefined ? undefined : { path: file, modified };
         },
         ignoresCapitals: true,
-        bookIdOf: (file) => bookStorage.bookInstanceIdOf(file, ""),
+        bookIdOf: bookStorage.bookInstanceIdOf,
         copy: (from, to) => fs.promises.copyFile(fileURLToPath(from), fileURLToPath(to)),
         unpackBundle: async (bundle, folder, onWhole) => {
             const file = await fs.promises.open(fileURLToPath(bundle));
@@ -160,7 +154,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                 await file.close();
             }
         },
-        checkBook: (file) => bookStorage.checkBookFile(file, ""),
+        checkBook: bookStorage.checkBookFile,
         checkShelf: bookStorage.checkShelfFile,
         moveToBooksFolder,
         add: async (file) => (await addFileInTurn(file)).item,
@@ -185,8 +179,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         },
         urlOf,
         move: async (from, to) => {
-            ensureFolder(booksFolder);
-            await fs.promises.rename(from, fileURLToPath(downloadedFile(to)));
+            await moveToBooksFolder(urlOf(from), decodedFileName(to));
         },
         removeFile: (file) => remove(urlOf(file)),
     };
@@ -199,7 +192,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             pathFor: (fileName, extension) => fileNamed(booksFolder, fileName + extension),
             check: async (file, kind) => {
                 if (kind === "shelf") await bookStorage.checkShelfFile(file);
-                else await bookStorage.checkBookFile(file, "");
+                else await bookStorage.checkBookFile(file);
             },
             add: (file) => addFile(downloadedFile(file)),
             // The desktop sends no analytics.
@@ -211,7 +204,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
     async function openSource(filePath: string): Promise<Arrival> {
         const file = urlOf(filePath);
         try {
-            await bookStorage.checkBookFile(file, "");
+            await bookStorage.checkBookFile(file);
             return { outcome: "opened", bookId: bookIds.idFor(file) };
         } catch (e) {
             logError(`Could not open ${filePath}: ${errorWithStack(e)}`);
@@ -244,15 +237,6 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
 
     const chooseAndOpenFiles = async () => openFiles(await host.chooseFiles());
 
-    const openBook = createBookOpener({
-        unpack: bookStorage.openBookForReading,
-        htmlFileIn: (folder) => {
-            const htmlFile = htmlFileOfBook(fileNames(folder));
-            if (!htmlFile) throw new Error("The book has no HTML file.");
-            return htmlFile;
-        },
-    });
-
     const frontendCollection = (stored: StoredCollection) =>
         collectionForFrontend(
             stored,
@@ -270,9 +254,10 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             deleteBookOrShelf: collection.deleteBookOrShelf,
         }),
         openBook: async ({ bookId }) => {
-            const { folder, htmlFile } = await openBook(bookIds.pathFor(bookId));
-            return { url: fileIn(`${BOOK_ORIGIN}/${nameFromPath(folder)}`, htmlFile), inWindow: true };
+            const { folderName, htmlFile } = await bookStorage.openBookForReading(bookIds.pathFor(bookId));
+            return { url: fileIn(`${BOOK_ORIGIN}/${folderName}`, htmlFile), inWindow: true };
         },
+        bookClosed: bookStorage.closeOpenBook,
         openLibrary: host.openLibrary,
         showBookList: host.closeLibrary,
         cancelDownloads: downloads.cancelAll,

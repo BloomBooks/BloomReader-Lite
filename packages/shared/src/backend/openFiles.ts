@@ -21,8 +21,8 @@ export type ImportDevice = {
      * whatever the capitals of their names.
      */
     ignoresCapitals?: boolean;
-    /** The `bookInstanceId` in a book's meta.json, or undefined when it has none. It may use a new folder in `folder`. */
-    bookIdOf: (path: string, folder: string) => Promise<string | undefined>;
+    /** The `bookInstanceId` in a book's meta.json, or undefined when it has none. */
+    bookIdOf: (path: string) => Promise<string | undefined>;
     /** Copies the file at a URI to a path. */
     copy: (uri: string, toPath: string) => Promise<void>;
     /**
@@ -36,9 +36,9 @@ export type ImportDevice = {
     ) => Promise<unknown>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
-     * undefined when it has none. It may use a new folder in `folder`, and deletes it.
+     * undefined when it has none.
      */
-    checkBook: (path: string, folder: string) => Promise<string | undefined>;
+    checkBook: (path: string) => Promise<string | undefined>;
     /** Throws unless the file is a shelf that the app can read. */
     checkShelf: (path: string) => Promise<void>;
     /** Moves a file into the books folder under a name, in place of any file of that name, and gives its new path. */
@@ -85,12 +85,12 @@ export function createFileOpener(d: ImportDevice) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
     // repeated download and both have the same bookInstanceId; otherwise `name`.
     // As the existing Bloom Reader's getBookId, a kept book whose id cannot be read counts as a different book.
-    async function nameToSave(name: string, id: string | undefined, folder: string): Promise<string> {
+    async function nameToSave(name: string, id: string | undefined): Promise<string> {
         if (!id) return name;
         const original = repeatedDownloadOf(name);
         const kept = original && d.inBooksFolder(original);
         if (!original || !kept) return name;
-        const keptId = await d.bookIdOf(kept.path, folder).catch(() => undefined);
+        const keptId = await d.bookIdOf(kept.path).catch(() => undefined);
         return id === keptId ? original : name;
     }
 
@@ -100,11 +100,10 @@ export function createFileOpener(d: ImportDevice) {
     async function readable(
         name: string,
         path: string,
-        folder: string,
         fileName: string
     ): Promise<{ bookId?: string } | false> {
         try {
-            if (openedFileKind(name) !== "shelf") return { bookId: await d.checkBook(path, folder) };
+            if (openedFileKind(name) !== "shelf") return { bookId: await d.checkBook(path) };
             await d.checkShelf(path);
             return {};
         } catch (e) {
@@ -131,7 +130,7 @@ export function createFileOpener(d: ImportDevice) {
             await d.unpackBundle(bundlePath, folder, async (name, path = fileIn(folder, name)) => {
                 count++;
                 const saveAs = savedFileName(name);
-                const checked = await readable(name, path, folder, fileName);
+                const checked = await readable(name, path, fileName);
                 if (!checked) {
                     const bad = `${saveAs}-BAD`;
                     await d.moveToBooksFolder(path, bad);
@@ -144,7 +143,7 @@ export function createFileOpener(d: ImportDevice) {
                     ([, book]) => bookId && book.bookId === bookId && originalOf(book.name) === originalOf(saveAs)
                 );
                 if (other && downloadOf(saveAs).number < downloadOf(other[1].name).number) return d.remove(path);
-                const wanted = other ? decodedFileName(other[0]) : await nameToSave(saveAs, bookId, folder);
+                const wanted = other ? decodedFileName(other[0]) : await nameToSave(saveAs, bookId);
                 const kept = d.inBooksFolder(wanted)?.path;
                 const there = kept && !other ? added.get(kept) : undefined;
                 // A file that is there keeps its name, by which the collection knows it.
@@ -193,9 +192,9 @@ export function createFileOpener(d: ImportDevice) {
             await d.copy(uri, copyPath);
             if (kind === "bundle") return await d.asOneChange(() => importBundle(copyPath, importFolder, fileName));
             // The bookInstanceId of a book, which its check reads.
-            const bookId = kind === "shelf" ? (await d.checkShelf(copyPath), undefined) : await d.checkBook(copyPath, importFolder);
+            const bookId = kind === "shelf" ? (await d.checkShelf(copyPath), undefined) : await d.checkBook(copyPath);
             // A book may be saved under the name of the book that it repeats.
-            const name = kind === "book" ? await nameToSave(copy, bookId, importFolder) : copy;
+            const name = kind === "book" ? await nameToSave(copy, bookId) : copy;
             const keptOriginal = name !== copy ? await keepNewer(name) : undefined;
             if (keptOriginal) return keptOriginal;
             return { outcome: "added", item: await d.add(await d.moveToBooksFolder(copyPath, name)) };

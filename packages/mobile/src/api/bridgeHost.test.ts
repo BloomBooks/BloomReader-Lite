@@ -6,7 +6,17 @@ import { createWebViewPageTransport } from "bloom-reader-shared/bridge/webView";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { appCapabilities } from "../util/appCapabilities";
 
-const { deleteBookOrShelf, openURL, sharing, composeAsync, emailErrorLog, writeToErrorLog, hideKeyboard } = vi.hoisted(() => ({
+const {
+    closeOpenBook,
+    deleteBookOrShelf,
+    openURL,
+    sharing,
+    composeAsync,
+    emailErrorLog,
+    writeToErrorLog,
+    hideKeyboard,
+} = vi.hoisted(() => ({
+    closeOpenBook: vi.fn(async () => {}),
     deleteBookOrShelf: vi.fn(async (_book: unknown) => {}),
     openURL: vi.fn(async (_url: string) => {}),
     sharing: {
@@ -59,8 +69,8 @@ vi.mock("../util/appOriginModule", async () => ({
 }));
 vi.mock("../models/BookCollection", () => ({ deleteBookOrShelf }));
 vi.mock("../storage/BookStorage", () => ({
-    openBookForReading: async (path: string) =>
-        `file:///cache/open/${path.replace(/\.bloompub$/, "")}`,
+    openBookForReading: async () => ({ folderName: "7", htmlFile: "The Moon & the Cap.htm" }),
+    closeOpenBook,
 }));
 vi.mock("../storage/sharing", () => ({ sharing }));
 vi.mock("expo-mail-composer", () => ({ composeAsync }));
@@ -69,9 +79,6 @@ vi.mock("../util/bloomReaderAndroid", () => ({ bloomReaderAndroid: { hideKeyboar
 vi.mock("../util/ErrorLog", () => ({
     errorLogFile: () => ({ uri: "file:///documents/bloomreader-errors.log", exists: true }),
     writeToErrorLog,
-}));
-vi.mock("../util/FileUtil", () => ({
-    findHtmFile: () => "The Moon & the Cap.htm",
 }));
 
 const { appPageEnded, bridgeHandlers, bridgeEventHandlers } = await import("./api");
@@ -229,11 +236,11 @@ test("openBook gives the URL of the book's HTML file, encoded", async () => {
     await expect(
         client.methods.openBook({ bookId: bookA, shelfIds: [] })
     ).resolves.toEqual({
-        url: "https://book.appassets.androidplatform.net/The%20Moon%20%26%20the%20Cap.htm",
+        url: "https://book.appassets.androidplatform.net/7/The%20Moon%20%26%20the%20Cap.htm",
     });
 });
 
-test("openBook starts the book's reading time and marks a book open, once the book is unpacked; bookClosed sends the reading report and marks none open", async () => {
+test("openBook starts the book's reading time and marks a book open, once the book is open; bookClosed sends the reading report, closes the book and marks none open", async () => {
     const { client } = hostAndPage();
     await client.methods.openBook({ bookId: bookA, shelfIds: [] });
     expect(readingReport.bookOpened).toHaveBeenCalledOnce();
@@ -241,14 +248,16 @@ test("openBook starts the book's reading time and marks a book open, once the bo
 
     await client.methods.bookClosed();
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
+    expect(closeOpenBook).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
 });
 
-test("when the app's page process ends with a book open, the book's reading report is sent, no book is open, and WiFi receiving stops", async () => {
+test("when the app's page process ends with a book open, the book's reading report is sent, the book is closed, no book is open, and WiFi receiving stops", async () => {
     const { client } = hostAndPage();
     await client.methods.openBook({ bookId: bookA, shelfIds: [] });
     appPageEnded(false);
     expect(readingReport.bookClosed).toHaveBeenCalledOnce();
+    expect(closeOpenBook).toHaveBeenCalledOnce();
     expect(services.reader.open).toBe(false);
     expect(services.wifiReceiver.stop).toHaveBeenCalledOnce();
 });

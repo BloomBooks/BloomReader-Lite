@@ -1,54 +1,48 @@
 import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
-import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
-import { unzip, unzipAssets } from "react-native-zip-archive";
-import { Locations } from "../constants/Locations";
-import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
-import { listFileNames, safeUnlink } from "../util/FileUtil";
-import { Path } from "bloom-reader-shared/util/Path";
+import { unzipAssets } from "react-native-zip-archive";
+import { listFileNames, newCacheFolder, safeUnlink } from "../util/FileUtil";
+import { bookZip } from "./bookZip";
 
-/** Whether a path is a content:// URI, such as a book on an SD card that the Storage Access Framework gives. */
+/**
+ * Whether a path is a content:// URI, such as a book on an SD card that the Storage Access Framework gives. Android reads
+ * such a file only from its start to its end, so the book is unzipped whole, as in the existing Bloom Reader
+ * (ZipFileOrUri). No other book is.
+ */
 const isContentUri = (path: string) => path.startsWith("content://");
 
-/**
- * Unzips a book file into a folder, and gives the folder's path. react-native-zip-archive takes a path, not a URL, so
- * the percent-escapes in a file:// URL are decoded. A content:// file, such as a book on an SD card that the Storage
- * Access Framework lets the app read, is read through Android's content resolver, which `unzipAssets` uses for such a
- * URI.
- */
-export function unzipBook(bookFilePath: string, folder: string): Promise<string> {
-    return isContentUri(bookFilePath)
-        ? unzipAssets(bookFilePath, folder)
-        : unzip(decodeIfEncoded(bookFilePath), folder);
+/** Unzips a content:// book into a folder, and gives its files. */
+async function unzip(contentUri: string, folder: string): Promise<BookEntries> {
+    await unzipAssets(contentUri, folder);
+    return entriesInFolder(folder);
 }
 
-/**
- * Calls `read` with the files in a book. On Android they are read from the book's zip, and nothing is unpacked. Where
- * the app has no code to read a zip in place, which is on iOS and for a content:// file, the book is unzipped once,
- * into `unzipFolder`, which no other book may use at the same time, and the folder is deleted afterwards.
- */
-export async function readBookEntries<T>(
-    bookFilePath: string,
-    read: (book: BookEntries) => Promise<T>,
-    unzipFolder = tempFolderFor(bookFilePath)
-): Promise<T> {
-    const native = bloomReaderAndroid;
-    if (native && !isContentUri(bookFilePath)) {
+/** Calls `read` with the files in a book. */
+export async function readBookEntries<T>(bookFilePath: string, read: (book: BookEntries) => Promise<T>): Promise<T> {
+    if (!isContentUri(bookFilePath)) {
         return read({
-            names: await native.zipEntryNames(bookFilePath),
-            text: async (name) => (await native.zipEntryText(bookFilePath, name)) ?? undefined,
-            save: (name, toPath) => native.saveZipEntry(bookFilePath, name, toPath),
-            check: () => native.checkZip(bookFilePath),
+            names: await bookZip.zipEntryNames(bookFilePath),
+            text: async (name) => (await bookZip.zipEntryText(bookFilePath, name)) ?? undefined,
+            save: (name, toPath) => bookZip.saveZipEntry(bookFilePath, name, toPath),
+            check: () => bookZip.checkZip(bookFilePath),
         });
     }
-    safeUnlink(unzipFolder);
+    const folder = newCacheFolder("unzipped");
     try {
-        return await read(entriesInFolder("file://" + (await unzipBook(bookFilePath, unzipFolder))));
+        return await read(await unzip(bookFilePath, folder));
     } finally {
         // Also when the book cannot be unzipped, which leaves the files before the one that failed.
-        safeUnlink(unzipFolder);
+        safeUnlink(folder);
     }
 }
+
+/** Opens a book for the book's origin to serve from a folder, and gives the names of its files (see BookStorageDevice). */
+export async function openBook(bookFilePath: string, folder: string): Promise<string[]> {
+    if (isContentUri(bookFilePath)) return (await unzip(bookFilePath, folder)).names;
+    return bookZip.openBook(bookFilePath, folder);
+}
+
+export const closeBook = () => bookZip.closeBook();
 
 function entriesInFolder(folder: string): BookEntries {
     const audioFolder = `${folder}/audio`;
@@ -67,13 +61,4 @@ function entriesInFolder(folder: string): BookEntries {
         // Unzipping the book read every file.
         check: async () => {},
     };
-}
-
-let tempFolderCount = 0;
-
-// A folder in the cache named for the book's file. A name with a percent sign, as every content:// URI has, is
-// replaced by a number.
-function tempFolderFor(bookFilePath: string): string {
-    const name = nameFromPath(bookFilePath);
-    return Path.join(Locations.CacheFolder, `${name.includes("%") ? `book-${++tempFolderCount}` : name}_FILES/`);
 }

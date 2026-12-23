@@ -44,7 +44,6 @@ Each row compares the iOS app with this app on Android. Except where a row says 
 | The `Bloom` folder, and finding lost books | "Find lost books" searches the folder that the user picks. | Left out of the drawer. | Platform rule: without a `Bloom` folder, no books are lost in it. |
 | Books on an SD card | Reads books in place from the card. | Left out. | Platform rule: an iPhone has no SD card slot. |
 | Books over WiFi from Bloom Editor | Works, through a Kotlin module. | Nothing; the drawer leaves the item out. | Not yet built. There is also a platform rule: an app hears Bloom Editor's broadcasts only with the multicast entitlement, which Apple grants on request. |
-| Reading a book's title and picture as it is added | Reads single files straight from the zip, through Kotlin code. | Unzips the whole book into a temporary folder, so a downloaded book is unzipped twice. | Not yet built: iOS has no native code for it. |
 | Where the app keeps its books | In the app's private files folder. | In `Library/Application Support`, which goes into the user's iCloud backup. `Documents` stays empty. Books of earlier alpha builds are not moved there. | Decided by Andrew: a later import through the Files app or a cable will show all of `Documents` to the user, and no TestFlight build has existed yet. |
 
 ### Downloads
@@ -104,6 +103,8 @@ The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `package
 - In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound. No script in the book's HTML ran, and its activity's own `.js` file did. This landscape book filled the turned screen, and the book list was upright after it.
 - In `pick-file`, the drawer's "Open BloomPUB file" added a book from the Files app, and the share sheet offered the book under its own name.
 
+The same scripts passed in the simulator with [PR 89](https://github.com/BloomBooks/BloomReader-Lite/pull/89), which reads each book from its zip without unzipping all of it. `open-sent-file` failed once there: the simulator took 5.5 seconds to turn the screen upright after the landscape book, the app waits 2, and so the book list stayed sideways. It passed when it ran again.
+
 Nobody has run these. An item leaves the list when someone has run it on a device or simulator, or when Andrew accepts leaving it untested:
 
 - Force-quitting the app from the app switcher during a download, to see whether the failure message shows. The test tool cannot open the app switcher on an iPhone, so it needs a person.
@@ -131,5 +132,4 @@ The order below is the [iOS audit's](../research/research-ios-audit.md#everythin
 - The message for an error in a book's activity, which needs a native change to react-native-webview.
 - Leave the thumbnails and partly downloaded files out of the user's iCloud backup, because the app can make them again. Today they go into it with the books, which stay in it (decided by Andrew).
 - Opening the same book again after iOS ended the app.
-- Reading a book without unzipping all of it, through native code or react-native-zip-archive.
 - `CFBundleDisplayName` in the languages that have a translation of the app's name, with the change of name.

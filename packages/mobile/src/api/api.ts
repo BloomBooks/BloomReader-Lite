@@ -1,5 +1,4 @@
 import { collectionHandlers, createCollectionItems, sharingHandlers } from "bloom-reader-shared/backend/bookHandlers";
-import { createBookOpener } from "bloom-reader-shared/backend/openBook";
 import type { FrontendEventHandlers, Handlers } from "bloom-reader-shared/bridge/contract";
 import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
 import { sendAllEvents } from "../analytics/analytics";
@@ -23,7 +22,7 @@ import {
 import { openInDeviceBrowser } from "../host/openInDeviceBrowser";
 import * as MailComposer from "expo-mail-composer";
 import { deleteBookOrShelf, syncCollectionAndFetch } from "../models/BookCollection";
-import { openBookForReading } from "../storage/BookStorage";
+import { closeOpenBook, openBookForReading } from "../storage/BookStorage";
 import { sdCardBooks } from "../storage/sdCard";
 import { sharing } from "../storage/sharing";
 import { Platform } from "react-native";
@@ -32,7 +31,6 @@ import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { emailErrorLog } from "../util/emailErrorLog";
 import { errorLogFile, writeToErrorLog } from "../util/ErrorLog";
-import { findHtmFile } from "../util/FileUtil";
 import { logAtLevel } from "../util/WebviewUtil";
 import { pages } from "../util/appOriginModule";
 import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
@@ -40,15 +38,11 @@ import { bookIdFor, bookPathFor, frontendCollection } from "./bookIds";
 /** The requests that WebviewHost answers itself, because they change what it shows. */
 export type HostHandlers = Pick<Handlers, "showBookList" | "openLibrary" | "setHandlesBack" | "setDownloadStripShown">;
 
-const unpackToRead = createBookOpener({
-    unpack: openBookForReading,
-    htmlFileIn: findHtmFile,
-});
-
-/** Sends the open book's reading report, gives the screen back to the book list, and marks no book open. */
+/** Sends the open book's reading report, gives the screen back to the book list, closes the book, and marks none open. */
 function endReading() {
     readingReport.bookClosed();
     readerScreen.bookClosed();
+    closeOpenBook().catch((e) => console.warn("Could not close the book.", e));
     reader.open = false;
 }
 
@@ -132,12 +126,12 @@ export function bridgeHandlers(
         emailErrorLog: () => emailErrorLog(MailComposer.composeAsync, errorLogFile()),
         openBook: async ({ bookId, shelfIds }) => {
             const bookPath = bookPathFor(bookId);
-            const { htmlFile } = await unpackToRead(bookPath);
+            const book = await openBookForReading(bookPath);
             readingReport.bookOpened();
             readerScreen.bookOpened();
             reader.open = true;
             bookReopener.opened({ path: bookPath, shelfIds }).catch((e) => console.warn("Could not keep the open book's path.", e));
-            return { url: pages.openBookFileUrl(htmlFile) };
+            return { url: pages.openBookUrl(book) };
         },
     };
 }

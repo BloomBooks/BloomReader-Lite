@@ -25,7 +25,7 @@ The table describes master on 2026-12-22, after [PR 76](https://github.com/Bloom
 | Opening files that other apps send, and Bloom bundles | Done | An opened file always replaces the list's copy of the book. |
 | Receiving books over WiFi from Bloom Editor | Done | |
 | Receiving books over USB, the `Bloom` folder, and finding lost books | Done | The app uses the storage permission on Android 10 and earlier, and the folder picker from Android 11. |
-| Books on an SD card | Done | Books in `BloomExternal` are read in place, but each is unzipped into a temporary folder to be read. |
+| Books on an SD card | Done | Books in `BloomExternal` are read in place, but each is unzipped whole into a temporary folder to be added or opened, as in the existing Bloom Reader. |
 | Sharing books | Done | |
 | Sharing the app itself | Partial | On a preview copy that came from Google Play, sharing the APK fails, because the app is then in several parts; Andrew accepts this for now. The link works, and gives the existing Bloom Reader's page until the preview has a public one. |
 | Analytics, location and the Stats ID | Done | Every build sends to the test source until this app replaces the existing Bloom Reader. |
@@ -68,7 +68,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | "Get more books" has a 1dp `#D65649` border with a 7dp radius. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | The status bar is `#4E4E4E`, like the app bar. | The same on Android. | Matched. | [PR 77](https://github.com/BloomBooks/BloomReader-Lite/pull/77); `SystemBarsLayout.tsx` |
 | The sample book is copied in again after every update to a higher version code, so a user who deleted it gets it back with each update. | Copied in on the first start, and again only when the sample book itself has changed (the hash of the bundled file), whether by a store update or over the air. | Kept: better; a user who deleted it keeps it deleted. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/mobile/src/storage/SampleBooks.ts` |
-| Deleting a book leaves its cached thumbnail. | Also deletes the thumbnail and the unpacked copy of the book opened last. | Kept: better; nothing uses them once the book is gone. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50) |
+| Deleting a book leaves its cached thumbnail. | Also deletes the thumbnail. | Kept: better; nothing uses it once the book is gone. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50) |
 
 ### Selection and delete
 
@@ -101,6 +101,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
+| Extracts a file from the open book's zip each time that the page asks for it, and keeps the extracted files until the next book opens. | Extracts each file once while the book is open, and deletes the extracted files when it closes. | Kept: better; a video is not extracted again each time that the user moves in it, and a closed book takes no extra space. | [PR 89](https://github.com/BloomBooks/BloomReader-Lite/pull/89); `OpenBook.kt` |
 | The reader is a screen of its own. | Bloom Player shows in a frame over the book list, which stays loaded. | Kept: better; the list keeps its place and never reloads. | [PR 68](https://github.com/BloomBooks/BloomReader-Lite/pull/68); `ReaderFrame.tsx` |
 | Quiz answers and other page data are not kept; each opening starts empty. | The same. | Matched. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70) |
 | Rotates, and locks the orientation for books that ask (`reportBookProperties`). | The same. On iOS a portrait book does not turn upside down, and an iPad may ignore the lock. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69), [PR 84](https://github.com/BloomBooks/BloomReader-Lite/pull/84); `packages/mobile/src/reader/readerScreen.ts` |
@@ -153,7 +154,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 | A bad bundle entry is renamed `-BAD`, and the good books are added. | The same, one entry at a time, so an entry cut off under the name of an earlier entry keeps the earlier one. | Matched. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70), [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `packages/shared/src/books/bundle.ts` |
 | Does not add the file that started the app again when Android recreates the activity. | The same. | Matched. | [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76); `packages/mobile/src/host/sentFiles.ts` |
 | Applies `FixDuplicate` only to a single book, so a bundle that holds `Book (1).bloompub` beside `Book.bloompub` with the same `bookInstanceId` leaves both. | Applies it to a bundle's books too, whichever of the two comes first in the bundle: the later download stays. | Kept: better; a bundle does not list the same book twice. | [PR 75](https://github.com/BloomBooks/BloomReader-Lite/pull/75) |
-| Checks a book's zip by the size of each file in it, so a book with a changed byte is listed. | Compares each file's checksum too, and refuses the book. | Kept: better; unzipping such a book to open it fails. | [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76) |
+| Checks a book's zip by the size of each file in it, so a book with a changed byte is listed. | Compares each file's checksum too, and refuses the book. | Kept: better; the damaged file could not be shown when the book is read. | [PR 76](https://github.com/BloomBooks/BloomReader-Lite/pull/76) |
 | Renames only books `-BAD`, so an unreadable shelf is tried again at every start. | Renames unreadable shelves `-BAD` too. | Kept: better; the existing Bloom Reader probably missed it. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70) |
 | Writes each bundle entry under its full path. | Saves each entry by its own name, without a folder, and skips entries that are not books or shelves. | Kept: better; a bundle cannot write outside the books folder. | [PR 57](https://github.com/BloomBooks/BloomReader-Lite/pull/57) |
 | Unzips each sent book once. | Copies a bundle into the cache before unpacking it. | Kept: simplicity. | [PR 57](https://github.com/BloomBooks/BloomReader-Lite/pull/57) |
@@ -258,6 +259,8 @@ The existing Bloom Reader runs only on Android, so each of its Android-only feat
 
 The app has run on Android emulators, as release builds and as a developer build. A release build has also run on ten real phones on BrowserStack, Android 10 to 17 from Samsung, Google, Motorola, Huawei and OnePlus, where the logo and the sample book appeared on every launch (`first-launch.yaml`).
 
+On emulators with Android 13 (WebView 109) and Android 16 (WebView 133), a release build opened a 65 MB book with sound and video after extracting 4 MB of it, and the video played and could be moved to any point. On Android 13, a 1.2 GB book with one large video opened at once, and the video started when it was extracted, about 6 seconds later. A book in `BloomExternal` on an emulated SD card opened too, unzipped whole.
+
 Nobody has run these. An item leaves the list when someone has run it on a device or emulator, or when Andrew accepts leaving it untested:
 
 - The Restart screen for a WebView older than the minimum.
@@ -270,7 +273,7 @@ Nobody has run these. An item leaves the list when someone has run it on a devic
 - Whether a book gets the Andika font when it asks for it by file name, such as `Andika-Bold.woff2`. The author of the [Electron plan](../research/plan-electron.md#bloom-player) read the code and believes that Android does not serve it.
 - A tap on a book just after Android recreated the app, before the book that was open has opened again. Unit tests cover it; the moment is too short to hit by hand.
 - A book on Android 9 or 10 with a camera cutout.
-- A developer build on a physical phone, checking book unzip and the safe-area layout.
+- A developer build on a physical phone, checking the safe-area layout.
 
 ## To do
 
@@ -334,7 +337,7 @@ The web UI's strings are react-intl messages, and the UI language follows the de
 ### Later
 
 - Crash reports. The app sends none of its own, so its crashes and their stack traces reach the team only through the stores' crash reports. Consider Sentry, which would report them from every phone, with its DSN in the app config.
-- Try react-native-zip-archive for reading single files from a book, in place of our Kotlin code.
+- Try reading a book on an SD card without unzipping all of it. Android may give a `content://` file as a file descriptor that can be read from any place, which our zip reader could use. The existing Bloom Reader found reading single files through the Storage Access Framework hopelessly slow, but it read each from a stream (`ZipFileOrUri.java`). Once it works, react-native-zip-archive can go.
 - The WebView's `originWhitelist` is `*`. This is safe enough, because the app checks which page posted each message, the per-launch token of its own pages and, for those pages, whether the book list is the page shown (`bridgeAccess.ts`), and checks each message against the bridge's contract (`packages/shared/src/bridge`). The app's pages and the open book also have origins of their own.
 - The WebView version check (`WebViewVersionCheck` in `packages/mobile/src/components/NativeScreens.tsx`) mounts a hidden 1-pixel WebView at each start only to read the WebView's user agent. `Constants.getWebViewUserAgentAsync()` from expo-constants cannot stand in for it: on Android (expo-constants 58) it returns `System.getProperty("http.agent")`, the Dalvik HTTP agent, which has neither `; wv)` nor a Chrome version, so every phone would fail the check. Revisit when expo-constants returns the WebView's own user agent on Android (`WebSettings.getDefaultUserAgent`), or when the app drops the check.
 - Reevaluate oxlint versus ESLint once typescript-eslint supports TypeScript 7 and higher. Oxlint comes with vite+ and works with TypeScript 7, but ESLint has more rules and plugins, and Expo provides a ready-made config for it.

@@ -1,4 +1,4 @@
-package expo.modules.bloomreaderandroid
+package expo.modules.apporigin
 
 import java.io.File
 import java.io.IOException
