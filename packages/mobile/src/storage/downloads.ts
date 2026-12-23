@@ -54,7 +54,7 @@ export type DownloadDevice = {
 export const ENDED_DOWNLOADS_KEY = "bloomreader.endedDownloads";
 
 /** A download that ended. The URL says where its file is, as `targetFor` works it out, also after iOS moved the app's folder. */
-type StoredEnd = { url: string; failed?: true };
+type StoredEnd = { url: string; failed?: boolean };
 
 const bookDownloader = createBookDownloader();
 
@@ -107,7 +107,7 @@ export function createDownloadService(
 ) {
     const running = new Set<Running>();
     /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
-    const ended: { change: DownloadChange; stored: StoredEnd }[] = [];
+    const ended: { url: string; change: DownloadChange }[] = [];
     /** The downloads that are to be in `ended` once their book or shelf, whose file is in place, has been added. */
     const adding = new Set<StoredEnd>();
     let inBackground = false;
@@ -121,20 +121,18 @@ export function createDownloadService(
 
     /** Keeps the end of a download until the page takes it, and tells the page that it waits. */
     function end(url: string, item: BookOrShelf | undefined): void {
-        ended.push(
-            item
-                ? { change: { downloads: downloads(), added: item }, stored: { url } }
-                : { change: { downloads: downloads(), failed: true }, stored: { url, failed: true } }
-        );
+        const now = { downloads: downloads() };
+        ended.push({ url, change: item ? { ...now, added: item } : { ...now, failed: true } });
         void storeEnded();
         if (!inBackground) events.ended();
     }
 
     /** Stores the downloads that ended, and those whose book is being added, for the app's next start. */
     const storeEnded = () =>
-        storageInTurn(() =>
-            storage.setItem(ENDED_DOWNLOADS_KEY, JSON.stringify([...ended.map(({ stored }) => stored), ...adding]))
-        ).catch((e) => console.warn("[downloads] Could not store the downloads that ended.", e));
+        storageInTurn(() => {
+            const ends: StoredEnd[] = ended.map(({ url, change }) => ({ url, failed: change.failed }));
+            return storage.setItem(ENDED_DOWNLOADS_KEY, JSON.stringify([...ends, ...adding]));
+        }).catch((e) => console.warn("[downloads] Could not store the downloads that ended.", e));
 
     /**
      * Ends again the downloads that ended in an earlier run of the app and that no page took. Each book or shelf is

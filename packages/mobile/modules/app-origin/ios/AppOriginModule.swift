@@ -23,7 +23,9 @@ public final class AppOriginModule: Module {
         forName: Self.willCreateWebView, object: nil, queue: nil
       ) { notification in
         guard let view = notification.object as? UIView, Self.isAppWebView(view),
-          let configuration = notification.userInfo?["configuration"] as? WKWebViewConfiguration
+          let configuration = notification.userInfo?["configuration"] as? WKWebViewConfiguration,
+          // WebKit raises an exception for a second handler, which a module that React Native has replaced could set.
+          configuration.urlSchemeHandler(forURLScheme: AppOriginRules.scheme) == nil
         else { return }
         let handler = AppOriginSchemeHandler(folders: folders)
         configuration.setURLSchemeHandler(handler, forURLScheme: AppOriginRules.scheme)

@@ -81,7 +81,7 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
     running[ObjectIdentifier(task)] = nil
   }
 
-  /// Answers with the part of the file that the range asks for.
+  /// Answers with the part of the file that the range asks for. Call it on the reading queue.
   private func send(
     _ handle: FileHandle, length: UInt64, range: AppOriginRules.RangeAnswer, headers: [String: String],
     to task: WKURLSchemeTask, _ url: URL
@@ -110,35 +110,31 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
       DispatchQueue.main.async { self.finish(task, error: error) }
       return
     }
-    DispatchQueue.main.async {
-      guard self.isRunning(task) else { return }
-      task.didReceive(Self.response(url, status: status, headers: headers))
-      self.sendRest(of: handle, count: count, to: task)
-    }
+    send(Self.response(url, status: status, headers: headers), thenNext: count, of: handle, to: task)
   }
 
-  /// Sends the next `count` bytes of the file, one part after another, while WebKit waits for them. Call it on the main
-  /// thread.
-  private func sendRest(of handle: FileHandle, count: UInt64, to task: WKURLSchemeTask) {
-    guard isRunning(task) else { return }
-    if count == 0 { return finish(task) }
-    reading.async {
-      let result = Result { () throws -> Data in
-        guard let data = try handle.read(upToCount: Int(min(count, Self.chunkSize))), !data.isEmpty else {
-          // The file is shorter than it was, as when another book opens while this one's media loads.
-          throw URLError(.networkConnectionLost)
-        }
-        return data
+  /// Reads the next part of the file and gives it to WebKit, after the response when this is the first part, and goes on
+  /// until `count` bytes have been sent or WebKit has stopped the request. Call it on the reading queue.
+  private func send(_ response: URLResponse?, thenNext count: UInt64, of handle: FileHandle, to task: WKURLSchemeTask) {
+    let result = Result { () throws -> Data in
+      if count == 0 { return Data() }
+      guard let data = try handle.read(upToCount: Int(min(count, Self.chunkSize))), !data.isEmpty else {
+        // The file is shorter than it was, as when another book opens while this one's media loads.
+        throw URLError(.networkConnectionLost)
       }
-      DispatchQueue.main.async {
-        guard self.isRunning(task) else { return }
-        switch result {
-        case .success(let data):
-          task.didReceive(data)
-          self.sendRest(of: handle, count: count - UInt64(data.count), to: task)
-        case .failure(let error):
-          self.finish(task, error: error)
-        }
+      return data
+    }
+    DispatchQueue.main.async {
+      guard self.isRunning(task) else { return }
+      if let response { task.didReceive(response) }
+      switch result {
+      case .success(let data):
+        if !data.isEmpty { task.didReceive(data) }
+        let left = count - UInt64(data.count)
+        if left == 0 { return self.finish(task) }
+        self.reading.async { self.send(nil, thenNext: left, of: handle, to: task) }
+      case .failure(let error):
+        self.finish(task, error: error)
       }
     }
   }

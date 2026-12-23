@@ -191,7 +191,8 @@ function getSentFileTypes() {
         UTExportedTypeDeclarations: types.map(({ ending, name, id }) => ({
             UTTypeIdentifier: id,
             UTTypeDescription: name,
-            UTTypeConformsTo: ["public.data"],
+            // AirDrop hands an app only files that are content as well as data.
+            UTTypeConformsTo: ["public.data", "public.content"],
             UTTypeTagSpecification: {
                 "public.filename-extension": [ending],
                 "public.mime-type": [`application/vnd.${ending}`, `application/${ending}`],

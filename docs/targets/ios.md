@@ -66,7 +66,7 @@ Each row compares the iOS app with this app on Android. Except where a row says 
 | Message for an error in a book's activity | Shows "There might be a problem with an activity on this page or the next: ...". | Does not show. | Not yet built: react-native-webview on iOS reaches only the page's main frame. |
 | The open book after the system ended the app | Opens again at its first page. | The app starts at the book list. | Not yet built, and of little value: iOS rarely ends an app in use. |
 | WebView version check | Asks the user to update a WebView older than Chrome 54. | None. | Platform rule: the WebView comes with iOS. |
-| A link in Bloom Library to another site | Stays in the app, as in the existing Bloom Reader, unless Bloom Library marks it `external=true`. | Opens in Safari, unless its host is `bloomlibrary.org` or a subdomain of it. | Decision: Safari is standard practice on iOS, and it keeps "Unrestricted Web Access" out of the age rating. |
+| A link in Bloom Library to another site | Stays in the app, as in the existing Bloom Reader, unless Bloom Library marks it `external=true`. | Opens in Safari, unless its host is `bloomlibrary.org` or a subdomain of it. So does any other page that would take the place of Bloom Library, such as a redirect; a book from another site is still a download. | Decision: Safari is standard practice on iOS, and it keeps "Unrestricted Web Access" out of the age rating. |
 | The library screen's title | Follows every change that the site makes. | Changes only when the site goes to another page. | Not yet built: the patch that reports each title is for Android only. |
 
 ### Sharing, analytics and updates

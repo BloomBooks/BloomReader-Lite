@@ -1,8 +1,7 @@
 import { ANDROID_ORIGINS, IOS_ORIGINS } from "bloom-reader-shared/bridge/webView";
 import { openedFileKind } from "bloom-reader-shared/books/openedFiles";
-import { nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { isBloomLibrary } from "./bridgeAccess";
-import { originOf } from "./originOf";
+import { originOf, parseUrl } from "./originOf";
 
 /**
  * What the app shows: the book list, with any book open in Bloom Player's frame over it, or Bloom Library, which covers
@@ -55,16 +54,12 @@ export function appNavigation(navigation: Navigation, readerOpen: boolean): "app
  * where Bloom Library keeps them, is a download.
  */
 export function opensInDeviceBrowser(navigation: Navigation, os: string): boolean {
-    let url: URL;
-    try {
-        url = new URL(navigation.url);
-    } catch {
-        return false;
-    }
+    const url = parseUrl(navigation.url);
+    if (!url) return false;
     if (url.searchParams.get("external") === "true") return true;
     if (os !== "ios" || !replacesPage(navigation)) return false;
     const isWebsite = url.protocol === "https:" || url.protocol === "http:";
-    return isWebsite && !isBloomLibrary(navigation.url) && !openedFileKind(nameFromPath(url.pathname));
+    return isWebsite && !isBloomLibrary(navigation.url) && !openedFileKind(url.pathname);
 }
 
 /**

@@ -174,8 +174,8 @@ export const contract = {
             result: bookCollectionSchema,
         },
         /**
-         * The URL of a book's thumbnail, for an img element's src. It may be a data: URL, because a WebView on iOS may
-         * read no file outside the folder of the page. A book without a thumbnail (see `hasThumbnail`) gets an error.
+         * The URL of a book's thumbnail, for an img element's src. A book without a thumbnail (see
+         * `hasThumbnail`) gets an error.
          */
         getThumbnail: {
             params: z.object({ bookId: z.string() }),

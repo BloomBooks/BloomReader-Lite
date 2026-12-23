@@ -1,5 +1,5 @@
 import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/toBackend/bloomPlayerMessages";
-import { originOf } from "./originOf";
+import { originOf, parseUrl } from "./originOf";
 
 /**
  * Which messages the app accepts from the page that posted one.
@@ -91,8 +91,8 @@ export function mayHandle(access: BridgeAccess, method: unknown): boolean {
  * URL is not in that folder. Parsing removes "." and ".." segments, so a path that climbs out of the folder is not in it.
  */
 function pathInFolder(url: string, folder: string): string | undefined {
-    const parsedUrl = parse(url);
-    const parsedFolder = parse(folder.endsWith("/") ? folder : folder + "/");
+    const parsedUrl = parseUrl(url);
+    const parsedFolder = parseUrl(folder.endsWith("/") ? folder : folder + "/");
     if (
         !parsedUrl ||
         !parsedFolder ||
@@ -107,18 +107,10 @@ function pathInFolder(url: string, folder: string): string | undefined {
 
 /** Whether a URL is a page of Bloom Library. */
 export function isBloomLibrary(url: string): boolean {
-    const parsed = parse(url);
+    const parsed = parseUrl(url);
     if (!parsed || parsed.protocol !== "https:" || parsed.port) return false;
     return (
         parsed.hostname === "bloomlibrary.org" ||
         parsed.hostname.endsWith(".bloomlibrary.org")
     );
-}
-
-function parse(url: string): URL | undefined {
-    try {
-        return new URL(url);
-    } catch {
-        return undefined;
-    }
 }
