@@ -90,9 +90,9 @@ export const ReaderFrame: FunctionComponent<{
             updatePaused();
         });
         const stopClosing = backend().on("closeBook", () => close());
-        const stopResizes = frameRef.current ? passSizeOn(frameRef.current) : undefined;
+        const stopResizes = passSizeOn(frameRef.current);
         return () => {
-            stopResizes?.();
+            stopResizes();
             window.removeEventListener("message", receive);
             document.removeEventListener("visibilitychange", updatePaused);
             stopActive();
@@ -138,17 +138,39 @@ export const ReaderFrame: FunctionComponent<{
     );
 };
 
+/** How long the system has to tell Bloom Player's window of a new size, in milliseconds. */
+const RESIZE_EVENT_WAIT = 100;
+
 /**
- * Gives Bloom Player's window a "resize" event whenever its frame changes size, and returns a function that stops it.
- * Bloom Player fits the page to its window on that event, and iOS can turn the screen without sending one, which leaves a
- * landscape book at the size it had while the screen was upright. Bloom Player ignores an event that brings no new size.
+ * Gives Bloom Player's window a "resize" event when its frame has changed size and the system sent none, and returns a
+ * function that stops it. Bloom Player fits the page to its window on that event, and iOS can turn the screen without
+ * sending one, which leaves a landscape book at the size it had while the screen was upright. An event that the system
+ * did send is not repeated, because Bloom Player lays the whole page out again on each one, and on an iPhone it also
+ * loads the page's activity again.
  */
-function passSizeOn(frame: HTMLIFrameElement): (() => void) | undefined {
+function passSizeOn(frame: HTMLIFrameElement | null): () => void {
     // Android WebViews before Chrome 64 have no ResizeObserver, and send the event themselves.
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => frame.contentWindow?.dispatchEvent(new Event("resize")));
+    if (!frame || typeof ResizeObserver === "undefined") return () => {};
+    const size = () => `${frame.clientWidth}x${frame.clientHeight}`;
+    let sizeOfLastEvent: string | undefined;
+    // Once the page has loaded, because the window that the frame starts with loses its listeners then.
+    frame.addEventListener("load", () => {
+        frame.contentWindow?.addEventListener("resize", () => {
+            sizeOfLastEvent = size();
+        });
+    });
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            if (size() !== sizeOfLastEvent) frame.contentWindow?.dispatchEvent(new Event("resize"));
+        }, RESIZE_EVENT_WAIT);
+    });
     observer.observe(frame);
-    return () => observer.disconnect();
+    return () => {
+        clearTimeout(timeout);
+        observer.disconnect();
+    };
 }
 
 /** Posts a message to Bloom Player, which listens on its window and reads the message as JSON. */

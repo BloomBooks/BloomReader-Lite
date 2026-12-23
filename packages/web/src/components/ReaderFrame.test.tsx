@@ -15,6 +15,7 @@ let watched: Map<Element, () => void>;
 let root: Root;
 
 beforeEach(() => {
+    vi.useFakeTimers();
     watched = new Map();
     vi.stubGlobal(
         "ResizeObserver",
@@ -24,9 +25,7 @@ beforeEach(() => {
                 watched.set(element, this.changed);
             }
             disconnect() {
-                watched.forEach((changed, element) => {
-                    if (changed === this.changed) watched.delete(element);
-                });
+                watched.clear();
             }
         }
     );
@@ -36,23 +35,46 @@ beforeEach(() => {
 afterEach(() => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
+    vi.useRealTimers();
     document.body.replaceChildren();
 });
 
 const openBook = () => act(() => root.render(<ReaderFrame url="about:blank" onClose={() => {}} />));
 
-test("Bloom Player hears of each new size of its frame, also when the system sends its window no event", () => {
+/** Opens a book whose frame has loaded, and gives what stands for Bloom Player's window with its "resize" events. */
+function openLoadedBook() {
     openBook();
     const frame = document.querySelector("iframe")!;
-    // happy-dom gives a frame no window until its page has loaded.
+    // happy-dom gives a frame no window and no size.
     const frameWindow = new EventTarget();
     Object.defineProperty(frame, "contentWindow", { value: frameWindow });
     const resized = vi.fn();
     frameWindow.addEventListener("resize", resized);
+    frame.dispatchEvent(new Event("load"));
 
-    watched.get(frame)!();
+    /** The screen turns, and the system tells Bloom Player's window of it or not. */
+    const turn = ({ width, tells }: { width: number; tells: boolean }) => {
+        Object.defineProperty(frame, "clientWidth", { value: width, configurable: true });
+        watched.get(frame)!();
+        if (tells) frameWindow.dispatchEvent(new Event("resize"));
+        vi.runAllTimers();
+    };
+    return { turn, resized };
+}
+
+test("Bloom Player hears once of each new size of its frame, whether or not the system tells its window", () => {
+    const { turn, resized } = openLoadedBook();
+    turn({ width: 750, tells: false });
     expect(resized).toHaveBeenCalledTimes(1);
+    turn({ width: 402, tells: true });
+    expect(resized).toHaveBeenCalledTimes(2);
+    turn({ width: 750, tells: false });
+    expect(resized).toHaveBeenCalledTimes(3);
+});
 
+test("a closed book's frame is no longer watched", () => {
+    openBook();
+    expect(watched.size).toBe(1);
     act(() => root.render(null));
     expect(watched.size).toBe(0);
 });

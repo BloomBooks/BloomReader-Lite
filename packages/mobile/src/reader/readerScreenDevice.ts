@@ -22,7 +22,8 @@ let requests = 0;
 /**
  * Turns the screen. iOS lets the screen stay as it is when it may follow the device again, so after a landscape book the
  * list would stay sideways on a phone that is held upright, or whose own rotation lock is on. So the screen is first
- * turned back upright if it was so when the book turned it. Each wait may see a newer request, which then has the say.
+ * turned back upright if it was so when the book turned it. It is not turned back sideways after an upright book, because
+ * the user may have turned the phone upright to read it. Each wait may see a newer request, which then has the say.
  */
 async function turnScreen(orientation: Orientation): Promise<void> {
     const request = ++requests;
