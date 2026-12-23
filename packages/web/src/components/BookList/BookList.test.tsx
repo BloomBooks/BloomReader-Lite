@@ -666,6 +666,16 @@ describe("a file that opens as it arrives", () => {
         await act(async () => unpacked({ url: "bloomreader://book/1/Moon.htm" }));
         expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
     });
+
+    test("it takes the place of a book that came to show while the file was being added", async () => {
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/1/Moon.htm" });
+        await act(async () => container.querySelector<HTMLElement>('[data-item-key="book:book-1"]')!.click());
+        openBook.mockResolvedValueOnce({ url: "bloomreader://book/2/Spider.htm" });
+        // The backend sent its closeBook before the first book showed, so nothing has closed that book.
+        await arrive({ outcome: "added", item: spider, open: true });
+        expect(bookShown()).toBe("bloomreader://book/2/Spider.htm");
+        expect(reading.bookClosed).toHaveBeenCalledOnce();
+    });
 });
 
 test.each([

@@ -25,7 +25,7 @@ From this folder, after `vp install` in the repo root:
 | `vp run package` | Builds the frontend, then makes `release/BR-Preview-Setup-<version>.exe`, an unsigned NSIS installer, and `release/win-unpacked`, the app ready to run without installing. |
 | `vp run build` | Type-checks, then bundles the main process and the two preloads into `dist`. |
 | `vp run test` | Runs the unit tests (`src/*.test.ts`). |
-| `vp run e2e` | Runs the packaged app under Playwright (`e2e/*.e2e.ts`), in automation mode without taking focus. Run `vp run package` first. Each test has a data folder of its own. The test tagged `@internet` opens the real Bloom Library; `vp run e2e --grep-invert @internet` leaves it out. |
+| `vp run e2e` | Runs the packaged app under Playwright (`e2e/*.e2e.ts`), in automation mode without taking focus. Run `vp run package` first. Each test has a data folder of its own. The test tagged `@internet` opens the real Bloom Library; `vp run e2e --grep-invert '@internet'` leaves it out. |
 
 ## Runs that should not get in the way
 

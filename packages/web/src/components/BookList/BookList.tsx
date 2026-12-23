@@ -199,7 +199,7 @@ export const BookList: FunctionComponent = () => {
     });
 
     const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
-        useArrivals(list, reader !== undefined, openBook);
+        useArrivals(list, reader !== undefined, openBook, closeReader);
     // Whether the backend can share books. Until it says so, a selection offers no Share.
     const [features, setFeatures] = useState<AppFeature[]>([]);
     // An effect, because what the backend can do is known only to it, outside React.
