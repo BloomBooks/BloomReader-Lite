@@ -152,7 +152,8 @@ function passSizeOn(frame: HTMLIFrameElement | null): () => void {
     // Android WebViews before Chrome 64 have no ResizeObserver, and send the event themselves.
     if (!frame || typeof ResizeObserver === "undefined") return () => {};
     const size = () => `${frame.clientWidth}x${frame.clientHeight}`;
-    let sizeOfLastEvent: string | undefined;
+    // The first size is no change, although a ResizeObserver reports it too.
+    let sizeOfLastEvent = size();
     // Once the page has loaded, because the window that the frame starts with loses its listeners then.
     frame.addEventListener("load", () => {
         frame.contentWindow?.addEventListener("resize", () => {
@@ -163,7 +164,10 @@ function passSizeOn(frame: HTMLIFrameElement | null): () => void {
     const observer = new ResizeObserver(() => {
         clearTimeout(timeout);
         timeout = setTimeout(() => {
-            if (size() !== sizeOfLastEvent) frame.contentWindow?.dispatchEvent(new Event("resize"));
+            if (size() === sizeOfLastEvent) return;
+            // Here as well as in the listener, which is not there yet when the screen turns while the page loads.
+            sizeOfLastEvent = size();
+            frame.contentWindow?.dispatchEvent(new Event("resize"));
         }, RESIZE_EVENT_WAIT);
     });
     observer.observe(frame);

@@ -25,7 +25,9 @@ test.each([
     }
 );
 
-/** A navigation of the page itself, as Android gives each one. */
+/** A navigation as a release build on Android gives each one, with neither isTopFrame nor a navigationType. */
+const onAndroid = (url: string) => ({ url }) as Navigation;
+/** A navigation of the page itself, as iOS gives it. */
 const ofPage = (url: string): Navigation => ({ url, navigationType: "other", isTopFrame: true });
 /** What iOS says about a page that loads in a frame. */
 const ofFrame = (url: string, navigationType = "other"): Navigation => ({
@@ -44,7 +46,7 @@ describe("a page in Bloom Library", () => {
         ["https://alpha.bloomlibrary.org/app-hosted-v1/langs", false],
         ["not a url", false],
     ])("%s opens in the device's browser on both platforms: %s", (url, external) => {
-        expect(opensInDeviceBrowser(ofPage(url), "android")).toBe(external);
+        expect(opensInDeviceBrowser(onAndroid(url), "android")).toBe(external);
         expect(opensInDeviceBrowser(ofPage(url), "ios")).toBe(external);
     });
 
@@ -58,7 +60,7 @@ describe("a page in Bloom Library", () => {
         ["about:blank", false],
     ])("%s, on another site, opens in the device's browser on iOS: %s; on Android it stays", (url, opens) => {
         expect(opensInDeviceBrowser(ofPage(url), "ios")).toBe(opens);
-        expect(opensInDeviceBrowser(ofPage(url), "android")).toBe(false);
+        expect(opensInDeviceBrowser(onAndroid(url), "android")).toBe(false);
     });
 
     test("another site in a frame of Bloom Library stays there, and one that a link opens in a new window does not", () => {
@@ -85,6 +87,7 @@ describe("the app's WebView", () => {
         ["about:blank", false, "app"],
     ] as const)("given the page %s, while a book is open is %s: %s", (url, readerOpen, does) => {
         expect(appNavigation(ofPage(url), readerOpen)).toBe(does);
+        expect(appNavigation(onAndroid(url), readerOpen)).toBe(does);
     });
 
     test.each([

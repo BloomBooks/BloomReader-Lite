@@ -13,16 +13,18 @@ export type Screen = "book-list" | "library";
 export type Navigation = {
     url: string;
     navigationType: string;
-    isTopFrame: boolean;
+    /** Left out by Android, although react-native-webview's type says that it is always there. */
+    isTopFrame?: boolean;
     /** Only on iOS: false for a link that opens a new window, which then opens in this one. */
     hasTargetFrame?: boolean;
 };
 
 /**
  * Whether a navigation takes the place of the page that the WebView shows. On Android each one that the app hears of
- * says so; iOS also asks about each page that loads in a frame.
+ * does, and says nothing about frames; iOS also asks about each page that loads in a frame.
  */
-const replacesPage = ({ isTopFrame, hasTargetFrame }: Navigation) => isTopFrame || hasTargetFrame === false;
+const replacesPage = ({ isTopFrame, hasTargetFrame }: Navigation) =>
+    isTopFrame !== false || hasTargetFrame === false;
 
 const APP_ORIGINS = [ANDROID_ORIGINS, IOS_ORIGINS].flatMap(({ app, book }) => [app, book]);
 

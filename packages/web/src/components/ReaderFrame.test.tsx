@@ -59,7 +59,12 @@ function openLoadedBook() {
         if (tells) frameWindow.dispatchEvent(new Event("resize"));
         vi.runAllTimers();
     };
-    return { turn, resized };
+    /** The observer reports the size that the frame has, as it does once when it starts. */
+    const observe = () => {
+        watched.get(frame)!();
+        vi.runAllTimers();
+    };
+    return { turn, observe, resized };
 }
 
 test("Bloom Player hears once of each new size of its frame, whether or not the system tells its window", () => {
@@ -70,6 +75,30 @@ test("Bloom Player hears once of each new size of its frame, whether or not the 
     expect(resized).toHaveBeenCalledTimes(2);
     turn({ width: 750, tells: false });
     expect(resized).toHaveBeenCalledTimes(3);
+});
+
+test("the first size of the frame is not a change that Bloom Player hears of", () => {
+    const { resized, observe } = openLoadedBook();
+    observe();
+    expect(resized).not.toHaveBeenCalled();
+});
+
+test("a turn while the book loads does not hide the turn back from Bloom Player", () => {
+    openBook();
+    const frame = document.querySelector("iframe")!;
+    const setWidth = (width: number) => {
+        Object.defineProperty(frame, "clientWidth", { value: width, configurable: true });
+        watched.get(frame)!();
+        vi.runAllTimers();
+    };
+    setWidth(750);
+    const frameWindow = new EventTarget();
+    Object.defineProperty(frame, "contentWindow", { value: frameWindow });
+    const resized = vi.fn();
+    frameWindow.addEventListener("resize", resized);
+    frame.dispatchEvent(new Event("load"));
+    setWidth(0);
+    expect(resized).toHaveBeenCalledTimes(1);
 });
 
 test("a closed book's frame is no longer watched", () => {
