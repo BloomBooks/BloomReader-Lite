@@ -12,9 +12,11 @@ export function itemKey(item: BookOrShelf): string {
     return `${isShelf(item) ? "shelf" : "book"}:${item.id}`;
 }
 
-/** Whether a book opens as it arrives, because the user opened its file. */
-const opensAtOnce = (arrival: Arrival) =>
-    arrival.outcome === "opened" || (arrival.outcome === "added" && arrival.open === true && !isShelf(arrival.item));
+/** The id of the book that opens as it arrives, because the user opened its file, or undefined for any other arrival. */
+function bookToOpen(arrival: Arrival): string | undefined {
+    if (arrival.outcome === "opened") return arrival.bookId;
+    return arrival.outcome === "added" && arrival.open ? arrival.item.id : undefined;
+}
 
 /**
  * Says, in a dialog, why a file that another app sent, or that the user picked, was not added. A dialog, because the
@@ -132,11 +134,11 @@ export function useArrivals(
     // A book that opens as it arrives is highlighted in the list under it, without a sound or a message, because the
     // book itself shows that it arrived.
     const showArrival = useEffectEvent((arrival: Arrival) => {
-        if (arrival.outcome === "opened") openBook(arrival.bookId);
-        else if (arrival.outcome === "added" && arrival.open && !isShelf(arrival.item)) {
-            highlight(arrival.item);
-            openBook(arrival.item.id);
-        } else showImport(arrival);
+        const bookId = bookToOpen(arrival);
+        if (bookId !== undefined) {
+            if (arrival.outcome === "added") highlight(arrival.item);
+            openBook(bookId);
+        } else if (arrival.outcome !== "opened") showImport(arrival);
     });
     const received = useEffectEvent((arrivals: Arrival[]) => {
         if (reading) {
@@ -160,7 +162,7 @@ export function useArrivals(
     // such a file, but a book that was still being unpacked then may show before the file has been added.
     useEffect(() => {
         if (reading) {
-            if (held.current.some(opensAtOnce)) closeOpenBook();
+            if (held.current.some((arrival) => bookToOpen(arrival) !== undefined)) closeOpenBook();
             return;
         }
         const arrivedWhileReading = held.current;

@@ -30,6 +30,8 @@ function userFile(name: string, content: string | Buffer): string {
     fs.writeFileSync(filePath, content);
     return filePath;
 }
+const bookWithId = (title: string, bookInstanceId?: string) =>
+    bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });
 const shelfOf = (id: string) => JSON.stringify({ id, label: [{ en: id }], color: "ffcc00" });
 
 async function start() {
@@ -205,8 +207,7 @@ describe("opening files", () => {
         ["without an id", () => undefined],
         ["with an empty id", () => ""],
     ])("books of a bundle, each %s, whose names are the same on Windows are all kept, however often it is opened", async (_, idOf) => {
-        const book = (title: string) =>
-            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId: idOf(title) }) });
+        const book = (title: string) => bookWithId(title, idOf(title));
         await backend.openFiles([userFile("What_.bloompub", book("Mine"))]);
         const bundle = await bundleOf({
             "What_ (2).bloompub": book("Second"),
@@ -216,31 +217,28 @@ describe("opening files", () => {
             "OWL.bloompub": book("Capitals"),
         });
         const file = userFile("Mine.bloombundle", bundle);
+        const all = ["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"];
         for (let i = 0; i < 2; i++) {
             await backend.openFiles([file]);
-            expect(await listed()).toEqual(["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"]);
+            expect(await listed()).toEqual(all);
         }
         await start();
-        expect(await listed()).toEqual(["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"]);
+        expect(await listed()).toEqual(all);
     });
 
     test("a bundle's book takes the place of its copy in the list, though an item before it looked for that name", async () => {
-        const book = (title: string, bookInstanceId: string) =>
-            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });
         const open = async (files: Record<string, Buffer>) =>
             backend.openFiles([userFile("What.bloombundle", await bundleOf(files))]);
-        await open({ "What?.bloompub": book("Old", "what") });
-        await open({ "What_ (2).bloompub": book("Other", "other"), "What?.bloompub": book("New", "what") });
+        await open({ "What?.bloompub": bookWithId("Old", "what") });
+        await open({ "What_ (2).bloompub": bookWithId("Other", "other"), "What?.bloompub": bookWithId("New", "what") });
         expect(await listed()).toEqual(["New", "Other", "Sample"]);
     });
 
     test("only the later download of a book in a bundle is kept, also when another book takes its name on Windows", async () => {
-        const book = (title: string, bookInstanceId: string) =>
-            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });
         const bundle = await bundleOf({
-            "What_.bloompub": book("Other", "other"),
-            "What?.bloompub": book("Old", "what"),
-            "What? (3).bloompub": book("New", "what"),
+            "What_.bloompub": bookWithId("Other", "other"),
+            "What?.bloompub": bookWithId("Old", "what"),
+            "What? (3).bloompub": bookWithId("New", "what"),
         });
         const file = userFile("What.bloombundle", bundle);
         for (let i = 0; i < 2; i++) {

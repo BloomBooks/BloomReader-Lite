@@ -1,5 +1,4 @@
 import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
-import { savedFileName } from "bloom-reader-shared/books/openedFiles";
 import { fileIn } from "bloom-reader-shared/util/Path";
 import fs from "node:fs";
 import path from "node:path";
@@ -42,16 +41,17 @@ function withCode(fileName: string, original: string): string {
 /**
  * Gives each item of one bundle the name to save it under. On a phone, a bundle can hold two books whose names differ only
  * in case, which are one name on Windows. The later one then gets a code after its name, so that the import keeps both.
+ * The names come as the import saves them (see savedFileName).
  */
 export function createBundleNames(): (name: string, use: "save" | "find") => string {
     const owners = new Map<string, string>();
     return (name, use) => {
-        const saveAs = savedFileName(name);
-        const allowed = windowsFileName(saveAs);
-        const owner = owners.get(allowed.toLowerCase()) ?? saveAs;
+        const allowed = windowsFileName(name);
+        const key = allowed.toLowerCase();
+        const owner = owners.get(key) ?? name;
         // Only an item that is saved takes a name. The import also looks for books that the bundle may not hold.
-        if (use === "save") owners.set(allowed.toLowerCase(), owner);
-        return owner === saveAs ? allowed : withCode(allowed, saveAs);
+        if (use === "save") owners.set(key, owner);
+        return owner === name ? allowed : withCode(allowed, name);
     };
 }
 
