@@ -26,10 +26,13 @@ export function windowsFileName(name: string): string {
 /** The longest name that Windows gives a file, in UTF-16 units. */
 const LONGEST_NAME = 255;
 
-/** The file name with a code after it that is always the same for the same `original` name. A long name is cut to fit. */
+/**
+ * The file name with a code after it that is always the same for the same `original` name, in any capitals. A long name
+ * is cut to fit.
+ */
 function withCode(fileName: string, original: string): string {
     const { name, ext } = path.parse(fileName);
-    const end = ` ${crc32(original).toString(16).padStart(8, "0")}${ext}`;
+    const end = ` ${crc32(original.toLowerCase()).toString(16).padStart(8, "0")}${ext}`;
     // Without half of a character that takes two units.
     return name.slice(0, LONGEST_NAME - end.length).replace(/[\ud800-\udbff]$/, "") + end;
 }

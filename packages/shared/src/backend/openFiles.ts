@@ -17,6 +17,11 @@ export type ImportDevice = {
     modifiedOf: (uri: string) => number;
     /** The file of a name in the books folder, with when it last changed, or undefined when there is none. */
     inBooksFolder: (name: string) => { path: string; modified: number } | undefined;
+    /**
+     * Gives the same text for the names that the books folder takes as one name, on a device where names that differ can
+     * name one file. Without it, each name is a file of its own.
+     */
+    nameKey?: (name: string) => string;
     /** The `bookInstanceId` in a book's meta.json, or undefined when it has none. It may use a new folder in `folder`. */
     bookIdOf: (path: string, folder: string) => Promise<string | undefined>;
     /** Copies the file at a URI to a path. */
@@ -115,9 +120,10 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
-        // The bundle's books that are in the books folder, by the name that each was saved under: the name and id that it
-        // came with, and its path.
-        const added = new Map<string, { name: string; bookId?: string; path: string }>();
+        const keyOf = (name: string) => d.nameKey?.(name) ?? name;
+        // The bundle's books that are in the books folder, by the key of the name that each was saved under: that name, the
+        // name and id that it came with, and its path.
+        const added = new Map<string, { savedAs: string; name: string; bookId?: string; path: string }>();
         try {
             await d.unpackBundle(bundlePath, folder, async (name, path = fileIn(folder, name)) => {
                 count++;
@@ -131,21 +137,24 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
                 }
                 const { bookId } = checked;
                 // Another download of this book in this bundle. The later download has the higher number.
-                const other = [...added].find(
-                    ([, book]) => bookId && book.bookId === bookId && downloadOf(book.name).of === downloadOf(saveAs).of
+                const { of, number } = downloadOf(saveAs);
+                const other = [...added.values()].find(
+                    (book) => bookId && book.bookId === bookId && keyOf(downloadOf(book.name).of) === keyOf(of)
                 );
-                if (other && downloadOf(saveAs).number < downloadOf(other[1].name).number) return d.remove(path);
-                const savedAs = other?.[0] ?? (await nameToSave(saveAs, bookId, folder));
-                const there = other ? undefined : added.get(savedAs);
-                if (there && there.name !== savedAs) {
+                if (other && number < downloadOf(other.name).number) return d.remove(path);
+                const wanted = other?.savedAs ?? (await nameToSave(saveAs, bookId, folder));
+                const there = other ? undefined : added.get(keyOf(wanted));
+                // The spelling that the books folder has, by which the collection knows the file.
+                const savedAs = there?.savedAs ?? wanted;
+                if (there && keyOf(there.name) !== keyOf(savedAs)) {
                     // A repeated download took the name of this book, which is another book. It goes back to its own
                     // name, so that the bundle keeps both in whatever order it holds them.
                     const back = await d.moveToBooksFolder(there.path, there.name);
-                    added.set(there.name, { ...there, path: back });
+                    added.set(keyOf(there.name), { ...there, savedAs: there.name, path: back });
                     await d.add(back);
                 }
                 const saved = await d.moveToBooksFolder(path, savedAs);
-                added.set(savedAs, { name: saveAs, bookId, path: saved });
+                added.set(keyOf(savedAs), { savedAs, name: saveAs, bookId, path: saved });
                 await d.add(saved);
             });
             if (count === 0) failure = new Error("The bundle holds no books or shelves.");

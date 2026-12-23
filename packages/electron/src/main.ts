@@ -171,6 +171,8 @@ function keepPagesInApp(window: BrowserWindow) {
 function reportPageErrors(window: BrowserWindow) {
     const { webContents } = window;
     webContents.on("console-message", ({ level, message, sourceId, lineNumber }) => {
+        // Bloom gives a book's pictures an `onerror` that only its editor needs, and the page policy stops it (appScheme.ts).
+        if (message.startsWith("Executing inline event handler violates")) return;
         if (level === "error") writeToErrorLog(`[WEBVIEW] ${message} (${sourceId}:${lineNumber})`);
     });
     let lastCrash = 0;

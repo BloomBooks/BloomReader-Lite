@@ -231,15 +231,38 @@ describe("opening files", () => {
             "OWL.bloompub": bookWithId("Second", "second"),
             "Cat.bloompub": bookWithId("Old cat", "cat"),
             "CAT (2).bloompub": bookWithId("New cat", "cat"),
+            "CON.bloompub": bookWithId("Third", "third"),
         });
         const file = userFile("Mine.bloombundle", bundle);
         for (let i = 0; i < 2; i++) {
             await backend.openFiles([file]);
-            expect(await listed()).toEqual(["New cat", "Sample", "Second"]);
+            expect(await listed()).toEqual(["New cat", "Sample", "Second", "Third"]);
         }
-        await backend.openFiles([userFile("owl.bloompub", bookWithId("Third", "third"))]);
-        expect(await listed()).toEqual(["New cat", "Sample", "Third"]);
-        expect(booksOnDisk()).toEqual(["Cat.bloompub", "Owl.bloompub", "Sample.bloompub"]);
+        await backend.openFiles([
+            userFile("owl.bloompub", bookWithId("Fourth", "fourth")),
+            userFile("Reserved.bloombundle", await bundleOf({ "con.bloompub": bookWithId("Fifth", "fifth") })),
+        ]);
+        expect(await listed()).toEqual(["Fifth", "Fourth", "New cat", "Sample"]);
+        expect(booksOnDisk()).toHaveLength(4);
+    });
+
+    test("of two downloads of one book in a bundle, the later is kept, though it comes first and their capitals differ", async () => {
+        const bundle = await bundleOf({
+            "CAT (2).bloompub": bookWithId("New cat", "cat"),
+            "Cat.bloompub": bookWithId("Old cat", "cat"),
+        });
+        await backend.openFiles([userFile("Cats.bloombundle", bundle)]);
+        expect(await listed()).toEqual(["New cat", "Sample"]);
+    });
+
+    test("a repeated download in a bundle gives its name back to another book, though their capitals differ", async () => {
+        await backend.openFiles([userFile("Owl.bloompub", bookWithId("Old owl", "owl"))]);
+        const bundle = await bundleOf({
+            "Owl (1).bloompub": bookWithId("New owl", "owl"),
+            "OWL.bloompub": bookWithId("Other", "other"),
+        });
+        await backend.openFiles([userFile("Owls.bloombundle", bundle)]);
+        expect(await listed()).toEqual(["New owl", "Other", "Sample"]);
     });
 
     test("a bundle's book takes the place of its copy in the list, though an item before it looked for that name", async () => {
@@ -325,6 +348,15 @@ describe("downloads from Bloom Library", () => {
         expect(added).toMatchObject({ title: "Spider" });
         expect(await listed()).toEqual(["Sample", "Spider"]);
         expect(booksOnDisk()).toEqual(["Sample.bloompub", windowsFileName("Spider?+Book.bloompub")]);
+    });
+
+    test("a book that joins the list while a download with its name in other capitals runs is one book with it", async () => {
+        const { arrive } = offer(bookOf("Downloaded"), "https://s3.example.org/owl.bloompub");
+        await backend.openFiles([userFile("Owl.bloompub", bookOf("Opened"))]);
+        expect(await listed()).toEqual(["Opened", "Sample"]);
+        arrive();
+        await ended();
+        expect(await listed()).toEqual(["Downloaded", "Sample"]);
     });
 
     test("a file that is not a book leaves nothing behind, and says that it failed", async () => {

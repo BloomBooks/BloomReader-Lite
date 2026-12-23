@@ -1,4 +1,6 @@
-import { expect, type RunningApp, SAMPLE_TITLE, test } from "./app";
+import fs from "node:fs";
+import path from "node:path";
+import { expect, type RunningApp, SAMPLE_TITLE, sampleBook, test } from "./app";
 import { bookOf } from "../src/testBooks";
 import { readableBook, writeFile } from "./books";
 
@@ -74,12 +76,25 @@ test("a script in the HTML of a book's page does not run with the rights of the 
     // An activity with a frame of its own has the book's origin there, and goes on working.
     const widget = "<body><script>document.body.textContent = 'The widget runs.'</script></body>";
     const book = readableBook("Scripts", [], html, { "activities/widget.html": widget });
-    const app = await startApp(writeFile(`${dataFolder}/files`, "Scripts.bloompub", book));
+    const app = await startApp();
+    const stopped: string[] = [];
+    app.page.on("console", (m) => stopped.push(...(/^Executing (.*) violates/.exec(m.text())?.slice(1) ?? [])));
+    await app.chooseInDialog([writeFile(`${dataFolder}/files`, "Scripts.bloompub", book)]);
+    await app.pressInWindow("O", ["control"]);
     await app.expectBookShown("Scripts");
     await expect(app.player.frameLocator("#widget").locator("body")).toHaveText("The widget runs.");
     await app.page.waitForTimeout(1000);
     const marks = await app.page.evaluate(() => document.body.getAttributeNames().filter((n) => /from-book/.test(n)));
     expect(marks).toEqual([]);
+    // The scripts did try to run.
+    expect(stopped).toEqual(expect.arrayContaining(["inline event handler", "inline script"]));
+});
+
+test("a book that Bloom made opens with nothing in the error log", async ({ startApp, dataFolder }) => {
+    const app = await startApp(sampleBook);
+    await app.expectBookShown(/Writer/);
+    await app.page.waitForTimeout(1000);
+    expect(fs.existsSync(path.join(dataFolder, "bloomreader-errors.log"))).toBe(false);
 });
 
 /** Opens a book of two pages, the second with an activity, and turns to it, which is when Bloom Player starts it. */

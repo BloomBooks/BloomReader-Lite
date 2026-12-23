@@ -133,6 +133,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             const modified = modifiedAt(file);
             return modified === undefined ? undefined : { path: file, modified };
         },
+        nameKey: (name) => name.toLowerCase(),
         bookIdOf: (file) => bookStorage.bookInstanceIdOf(file, ""),
         copy: (from, to) => fs.promises.copyFile(fileURLToPath(from), fileURLToPath(to)),
         unpackBundle: async (bundle, folder, onWhole) => {
@@ -173,6 +174,11 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
 
     const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
 
+    /**
+     * Where a finished download goes. A book whose name differs only in capitals may have joined the books folder while it
+     * ran, so the folder is asked again.
+     */
+    const downloadedFile = (file: string) => fileNamed(booksFolder, decodedFileName(file));
     let downloadCount = 0;
     const downloaderDevice: DownloaderDevice = {
         newFilePath: () => {
@@ -182,7 +188,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         urlOf,
         move: async (from, to) => {
             ensureFolder(booksFolder);
-            await fs.promises.rename(from, fileURLToPath(to));
+            await fs.promises.rename(from, fileURLToPath(downloadedFile(to)));
         },
         removeFile: (file) => remove(urlOf(file)),
     };
@@ -197,7 +203,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                 if (kind === "shelf") await bookStorage.checkShelfFile(file);
                 else await bookStorage.checkBookFile(file, "");
             },
-            add: addFile,
+            add: (file) => addFile(downloadedFile(file)),
             // The desktop sends no analytics.
             track: () => {},
         }

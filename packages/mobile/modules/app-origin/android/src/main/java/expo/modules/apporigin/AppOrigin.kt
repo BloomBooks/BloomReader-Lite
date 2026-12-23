@@ -162,8 +162,8 @@ object AppOrigin {
 
   /**
    * The headers that the answer for a file carries, besides those about its content. The book list's page goes without
-   * the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other path gets it, so that
-   * a book cannot show Bloom Player without it by spelling its URL in another way.
+   * the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other
+   * file of the app's origin gets it, so that a book cannot show Bloom Player without it by spelling its URL in another way.
    */
   fun headersFor(route: Route.FromFolder): Map<String, String> = when {
     route.forBookOrigin -> BOOK_ORIGIN_HEADERS
