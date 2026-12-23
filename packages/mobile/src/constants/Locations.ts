@@ -8,7 +8,7 @@ export const Locations = {
 
     WebRootFolder: Path.join(Paths.cache.uri, "www"),
 
-    // The book that is open, unpacked. The existing Bloom Reader uses the same name.
+    // The files extracted from the book that is open. The existing Bloom Reader uses the same name.
     OpenBookFolder: Path.join(Paths.cache.uri, "currentbook"),
 
     BooksFolder: Path.join(appFolder, "Books"),

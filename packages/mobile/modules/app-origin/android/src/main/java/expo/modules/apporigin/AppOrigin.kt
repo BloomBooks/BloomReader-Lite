@@ -10,9 +10,9 @@ import java.io.File
  *   app fills as it starts). Under `www/bloom-player/host/fonts/`, the Andika fonts by the names that Bloom Player asks
  *   for, as the existing Bloom Reader's ReaderWebViewClient serves them.
  * - `https://appassets.androidplatform.net/thumbs/`: the books' thumbnails.
- * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder). It is an origin of
- *   its own, so that a script in a book's frame, such as a widget's, cannot reach the book list or the bridge's script.
- *   A script file that Bloom Player runs in its own page for an activity can reach both.
+ * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder, into which
+ *   OpenBook extracts its files). It is an origin of its own, so that a script in a book's frame, such as a widget's,
+ *   cannot reach the book list or the bridge's script. A script file that Bloom Player runs in its own page for an activity can reach both.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
  * server. Only the app's WebView is served from them, and any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
@@ -94,12 +94,14 @@ object AppOrigin {
   /**
    * The file at `relativePath` in the folder, or null when there is no such file or the path leads out of the folder,
    * such as with "..", which a URL can carry encoded as `..%2F`.
+   * @param prepare Called with the canonical path in the folder, before this looks whether a file is there.
    */
-  fun fileIn(folder: File, relativePath: String): File? {
+  fun fileIn(folder: File, relativePath: String, prepare: (File) -> Unit = {}): File? {
     val root = folder.canonicalFile
     val file = File(root, relativePath).canonicalFile
-    if (!file.path.startsWith(root.path + File.separator) || !file.isFile) return null
-    return file
+    if (!file.path.startsWith(root.path + File.separator)) return null
+    prepare(file)
+    return file.takeIf { it.isFile }
   }
 
   sealed interface RangeAnswer {

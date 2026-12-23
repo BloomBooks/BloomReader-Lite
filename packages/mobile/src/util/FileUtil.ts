@@ -1,4 +1,3 @@
-import { htmlFileOfBook } from "bloom-reader-shared/books/htmlFile";
 import { Asset } from "expo-asset";
 import { Directory, File, Paths } from "expo-file-system";
 import { Locations } from "../constants/Locations";
@@ -121,17 +120,4 @@ export function listFileNames(folderPath: string): string[] {
 /** Returns the names, not URL-encoded, of the files and folders directly inside a folder. */
 export function listEntryNames(folderPath: string): string[] {
     return new Directory(folderPath).list().map((entry) => entry.name);
-}
-
-/**
- * Finds the first HTM file in the book
- */
-export function findHtmFile(bookFolderPath: string): string {
-    const htmFilename = htmlFileOfBook(
-        listFileNames(`file://${bookFolderPath}`)
-    );
-    if (!htmFilename) {
-        throw new Error("Couldn't find any HTM files in book");
-    }
-    return htmFilename;
 }

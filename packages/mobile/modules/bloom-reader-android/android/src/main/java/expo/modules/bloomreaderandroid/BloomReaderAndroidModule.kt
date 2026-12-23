@@ -17,14 +17,11 @@ import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.lifecycle.ProcessLifecycleOwner
 import expo.modules.kotlin.exception.Exceptions
-import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import kotlin.system.exitProcess
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * What the app needs from Android that Expo's own modules do not give. WiFi transfer has its own module,
@@ -199,19 +196,6 @@ class BloomReaderAndroidModule : Module() {
       }
     }
 
-    // Reading a book's zip file at a file:// URI without unpacking it (see ZipEntries): the names of its files, a check
-    // that every entry can be read, the text of one entry, and one entry saved as a file.
-    // They run on the IO dispatcher, because every module's other async functions wait for one that runs on Expo's own
-    // thread, and a large book takes seconds to check.
-    AsyncFunction("zipEntryNames") Coroutine { fileUri: String -> withContext(Dispatchers.IO) { ZipEntries.names(fileAt(fileUri)) } }
-    AsyncFunction("checkZip") Coroutine { fileUri: String -> withContext(Dispatchers.IO) { ZipEntries.check(fileAt(fileUri)) } }
-    AsyncFunction("zipEntryText") Coroutine { fileUri: String, entryName: String ->
-      withContext(Dispatchers.IO) { ZipEntries.text(fileAt(fileUri), entryName) }
-    }
-    AsyncFunction("saveZipEntry") Coroutine { fileUri: String, entryName: String, toFileUri: String ->
-      withContext(Dispatchers.IO) { ZipEntries.save(fileAt(fileUri), entryName, fileAt(toFileUri)) }
-    }
-
     // Starts the app again in a new process, as the existing Bloom Reader's NeedNewerWebViewActivity.restartClicked does:
     // an alarm launches the app 100 ms from now, and this process ends at once. Only a new process loads the WebView
     // that the user has just updated.
@@ -254,9 +238,6 @@ class BloomReaderAndroidModule : Module() {
       }
     }
   }
-
-  // The file that a file:// URI names, percent-escapes decoded.
-  private fun fileAt(uri: String) = File(requireNotNull(Uri.parse(uri).path))
 
   private fun locationManager() = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
 

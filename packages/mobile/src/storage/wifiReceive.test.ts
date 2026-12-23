@@ -11,6 +11,7 @@ vi.mock("expo-file-system", () => ({ File: class {} }));
 vi.mock("../constants/Locations", () => ({ Locations: {} }));
 const safeUnlink = vi.hoisted(() => vi.fn());
 vi.mock("../util/FileUtil", () => ({ newCacheFolder: () => "file:///cache/wifi/1", safeUnlink }));
+vi.mock("./bookZip", () => ({ bookZip: {} }));
 vi.mock("./openFiles", () => ({ fileIn: () => "" }));
 vi.mock("../util/deviceDetails", () => ({ wifiDeviceName: () => "" }));
 

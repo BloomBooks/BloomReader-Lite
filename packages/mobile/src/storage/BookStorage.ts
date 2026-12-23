@@ -2,10 +2,8 @@ import { createBookStorage } from "bloom-reader-shared/backend/bookStorage";
 import { Directory, File } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, isBookFile, isShelfFile, modifiedAt, safeUnlink } from "../util/FileUtil";
-import { readBookEntries, unzipBook } from "./bookEntries";
+import { closeBook, openBook, readBookEntries } from "./bookEntries";
 import { sdCardBooks } from "./sdCard";
-
-export const OPEN_BOOK_DIR = Locations.OpenBookFolder;
 
 /** The app's book files (see createBookStorage). */
 export const {
@@ -18,9 +16,10 @@ export const {
     deleteBooksAndShelves,
 } = createBookStorage({
     thumbsFolder: Locations.ThumbsFolder,
-    openBookFolder: OPEN_BOOK_DIR,
+    openBookFolder: Locations.OpenBookFolder,
     readBook: readBookEntries,
-    unzip: unzipBook,
+    openBook,
+    closeBook,
     readText: (path) => new File(path).text(),
     modifiedAt,
     ensureFolder,
