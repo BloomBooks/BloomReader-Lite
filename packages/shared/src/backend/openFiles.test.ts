@@ -346,7 +346,6 @@ describe("a bundle", () => {
         fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
             fake.files.set(`${folder}/${encodeURIComponent("Owl (1).bloompub")}`, bytes(content));
             await onWhole("Owl (1).bloompub");
-            return ["Owl (1).bloompub"];
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
@@ -370,7 +369,6 @@ describe("a bundle", () => {
                 fake.files.set(`${folder}/${encodeURIComponent(name)}`, bytes(text));
                 await onWhole(name);
             }
-            return ["Owl (1).bloompub", "Owl.bloompub"];
         };
         fake.send("content://chat/4", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/4")).toEqual({ outcome: "bundleAdded" });
@@ -385,7 +383,6 @@ describe("a bundle", () => {
                 fake.files.set(`${folder}/${encodeURIComponent(name)}`, bytes(content));
                 await onWhole(name);
             }
-            return books.map(([name]) => name);
         };
         fake.send("content://chat/1", "books.bloombundle", "");
     };
@@ -442,7 +439,6 @@ describe("a bundle", () => {
         fake.device.unpackBundle = async (_bundle, folder, onWhole) => {
             fake.files.set(`${folder}/${encodeURIComponent("Owl (1).bloompub")}`, bytes("id:owl-1"));
             await onWhole("Owl (1).bloompub");
-            return ["Owl (1).bloompub"];
         };
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });

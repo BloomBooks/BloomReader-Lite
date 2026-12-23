@@ -20,22 +20,14 @@ export const WRITE_KEYS = {
     release: "EfisyNbRjBYIHyHZ9njJcs5dWF4zabyH",
 };
 
-/** The existing Bloom Reader's app id, which this app takes when it replaces that app. */
-const EXISTING_BLOOM_READER_ID = "org.sil.bloom.reader";
-
 /**
  * The write key for a build. Until this app has the existing Bloom Reader's id, every build goes to the test source, so
  * that its testers do not count in Bloom Library's statistics. After that, as in the existing Bloom Reader, release and
  * beta builds go to their own sources, and development builds and all others to the test source.
- * @param releaseChannel RELEASE_CHANNEL when the app was built (see app.config.js).
- * @param isDevelopmentBuild Whether the JavaScript is a development bundle (`__DEV__`).
- * @param appId The app's package name.
+ * @param channel The build's publishedChannel.
  */
-export function writeKeyFor(releaseChannel: string | undefined, isDevelopmentBuild: boolean, appId: string): string {
-    if (isDevelopmentBuild || appId !== EXISTING_BLOOM_READER_ID) return WRITE_KEYS.test;
-    if (releaseChannel === "release") return WRITE_KEYS.release;
-    if (releaseChannel === "beta") return WRITE_KEYS.beta;
-    return WRITE_KEYS.test;
+export function writeKeyFor(channel: string | undefined): string {
+    return channel === "release" || channel === "beta" ? WRITE_KEYS[channel] : WRITE_KEYS.test;
 }
 
 /**

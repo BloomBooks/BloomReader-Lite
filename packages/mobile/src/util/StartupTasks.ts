@@ -6,9 +6,17 @@ import {
 import { Locations } from "../constants/Locations";
 import { loadStoredCollection } from "../models/BookCollection";
 import { hostFonts } from "../reader/hostFonts";
+import { finishMovesToBooksFolder } from "../storage/moveToBooksFolder";
 import { importSampleBooks, sampleBooksHash } from "../storage/SampleBooks";
 import { allFinished } from "./allFinished";
-import { copyAssetAsync, emptyFolderExcept, ensureFolder, pathExists, safeUnlink } from "./FileUtil";
+import {
+    copyAssetAsync,
+    emptyFolderExcept,
+    ensureFolder,
+    pathExists,
+    removeLeftoverCacheFolders,
+    safeUnlink,
+} from "./FileUtil";
 import { oncePerAppVersion, oncePerValue } from "./oncePerAppVersion";
 import { Path } from "bloom-reader-shared/util/Path";
 
@@ -22,11 +30,14 @@ export default async function startupTasks(): Promise<void> {
 
     // The files that sharing made, which the apps they were shared with have had time to read.
     safeUnlink(Locations.ShareFolder);
+    removeLeftoverCacheFolders();
     // The book list is shown once these finish, so it must wait for the sample book even when a copy fails.
     await allFinished([
         // The book list asks for the books as soon as it shows. Those of the last run are ready then, and the sync with
         // the books folders follows (see startHost).
         loadStoredCollection(),
+        // Before that sync, which drops from the list a book whose file is not in place.
+        finishMovesToBooksFolder().catch((e) => console.warn("Could not finish replacing a book.", e)),
         loadWebBundleAsync(),
         loadBloomPlayerAsync(),
         // A reader who deletes the sample book keeps it deleted until an update, from the store or over the air, brings

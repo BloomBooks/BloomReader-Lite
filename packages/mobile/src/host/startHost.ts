@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createServer, sendEvent } from "bloom-reader-shared/bridge/server";
-import type { BookOrShelf } from "bloom-reader-shared/models/BookOrShelf";
 import { Paths } from "expo-file-system";
 import * as Linking from "expo-linking";
 import { AppState } from "react-native";
@@ -11,7 +10,6 @@ import {
     subscribeToCollectionChanges,
     syncCollectionAndFetch,
 } from "../models/BookCollection";
-import { createUsbArrivalPoll } from "../storage/usbArrivalPoll";
 import { onConsoleError } from "../util/appOriginModule";
 import { errorWithStack, logError } from "../util/ErrorLog";
 import { safeUnlink } from "../util/FileUtil";
@@ -49,21 +47,18 @@ export function startHost(host: HostHandlers): () => void {
     // As in the existing Bloom Reader, the books that arrived in the Bloom folder, such as from Bloom Editor over USB,
     // are added as the app starts and each time it comes back to the front, and the book list highlights the newest.
     // While the app is in front and the book list shows, neither covered by a book nor by Bloom Library, the app also
-    // looks every second for a book that Bloom Editor copies there over USB (see importIfUsbArrived).
-    const added = (newest: BookOrShelf | undefined) => {
-        if (newest) arrivals.bloomFolderBookAdded(newest);
-    };
+    // looks every second for a book that Bloom Editor copies there over USB.
     const importArrived = () =>
         lostBooks
             .importArrived()
-            .then(added)
+            .then((newest) => newest && arrivals.bloomFolderBookAdded(newest))
             .catch((e) => console.warn("Could not add the books in the Bloom folder.", e));
-    const usbPoll = createUsbArrivalPoll(
-        () => lostBooks.importIfUsbArrived().then(added),
-        () => !reader.open && !arrivals.holdsBloomFolderBook()
+    const usbWatch = lostBooks.watchUsb(
+        () => !reader.open && !arrivals.holdsBloomFolderBook(),
+        arrivals.bloomFolderBookAdded
     );
     importArrived();
-    if (AppState.currentState === "active") usbPoll.start();
+    if (AppState.currentState === "active") usbWatch.start();
 
     // As the app starts, it follows again the downloads that ran on while it was not running; the book list takes those
     // that ended (see the contract's `takeDownloads`). While the app runs, it follows each download that it starts to
@@ -76,8 +71,8 @@ export function startHost(host: HostHandlers): () => void {
         const active = state === "active";
         if (active) {
             importArrived();
-            usbPoll.start();
-        } else usbPoll.stop();
+            usbWatch.start();
+        } else usbWatch.stop();
         // As in the existing Bloom Reader, the phone stops listening for books over WiFi while the app is in the
         // background.
         wifiReceiver.appStateChanged(state);
@@ -128,7 +123,7 @@ export function startHost(host: HostHandlers): () => void {
     return () => {
         stopCollectionChanges();
         appState.remove();
-        usbPoll.stop();
+        usbWatch.stop();
         wifiReceiver.stop();
         sentUrls.remove();
         stopConsoleErrors();

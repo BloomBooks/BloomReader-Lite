@@ -65,14 +65,17 @@ function fakeDevice(files: Record<string, string>) {
 /** The names of the files in a bundle, in order. */
 async function namesIn(bundle: Uint8Array): Promise<string[]> {
     let offset = 0;
-    return unpackBundle(
+    const names: string[] = [];
+    await unpackBundle(
         async (length) => {
             const chunk = bundle.subarray(offset, offset + length);
             offset += chunk.length;
             return chunk;
         },
-        () => ({ write: async () => {}, close: () => {}, remove: () => {} })
+        () => ({ write: async () => {}, close: () => {}, remove: () => {} }),
+        (name) => void names.push(name)
     );
+    return names;
 }
 
 // A book in the folder "BloomExternal" of an SD card.

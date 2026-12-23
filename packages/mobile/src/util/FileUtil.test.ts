@@ -54,6 +54,7 @@ function fakeAsset(localUri: string) {
 
 beforeEach(() => {
     copies.length = 0;
+    folders.clear();
 });
 
 test("copies an Android drawable image from a file, not from its resource name", async () => {
@@ -85,6 +86,21 @@ test("copies an asset that is already in a file from that file", async () => {
     expect(copies).toEqual([
         { from: "file:///data/.expo-internal/abc.png", to },
     ]);
+});
+
+test("removes the folders that an earlier run left, and none of this run's, which an import may still use", async () => {
+    vi.resetModules();
+    const { newCacheFolder: newFolder, removeLeftoverCacheFolders: removeLeftovers } = await import("./FileUtil");
+    folders.add("file:///cache/import").add("file:///cache/wifi").add("file:///cache/www");
+    deleted.length = 0;
+    removeLeftovers();
+    expect(deleted).toEqual(["file:///cache/import", "file:///cache/wifi"]);
+
+    newFolder("import");
+    folders.add("file:///cache/import").add("file:///cache/unzipped");
+    deleted.length = 0;
+    removeLeftovers();
+    expect(deleted).toEqual(["file:///cache/unzipped"]);
 });
 
 test("gives a new, empty cache folder for each call, numbered for each parent", () => {

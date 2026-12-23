@@ -70,12 +70,13 @@ export type Arrival = z.output<typeof arrivalSchema>;
 const eventParamsSchema = z.record(z.string(), z.unknown());
 
 /**
- * What became of a search for lost books (see `importLostBooks`): the user picked no folder, or the search ended. Then
- * `newest` is the book or shelf added that changed last, the one that the book list highlights, when any was added, and
+ * What became of a search for lost books (see `importLostBooks`): the user picked no folder; the app may not read the
+ * `Bloom` folder, so the user has to pick it (`needsFolder`); or the search ended. Then `newest` is the book or shelf added that changed last, the one that the book list highlights, when any was added, and
  * `failed` holds a file that could not be added for each such file.
  */
 const lostBooksSchema = z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("cancelled") }),
+    z.object({ outcome: z.literal("needsFolder") }),
     z.object({
         outcome: z.literal("searched"),
         newest: z.union([bookSchema, shelfSchema]).optional(),
@@ -388,43 +389,33 @@ export const contract = {
         /**
          * Whether the folder `Bloom` at the root of the phone's shared storage exists, which the existing Bloom Reader
          * kept books in and which Bloom Editor copies books into over USB, and whether the app may read it: with the
-         * storage permission (see `requestOldBloomFolderPermission`), or because the user chose it in the folder
+         * storage permission (see `importLostBooks`), or because the user chose it in the folder
          * picker. A backend without such a folder says that it does not exist. While the folder exists and the app may
          * not read it, the book list shows the existing Bloom Reader's "Check for Lost Books" row. `chosenInPicker` says
          * whether the user chose it in the folder picker, which "Find lost books" needs before it searches the folder
-         * without the picker, as in the existing Bloom Reader.
+         * without the picker, as in the existing Bloom Reader. `neededForStatsId` says that the app may not read the
+         * folder and that `deviceId.json` is there, for which the book list asks for the folder as it starts, as the
+         * existing Bloom Reader does at each start.
          */
         getOldBloomFolder: {
             params: z.void(),
-            result: z.object({ exists: z.boolean(), hasAccess: z.boolean(), chosenInPicker: z.boolean() }),
-        },
-        /**
-         * On Android 10 and earlier, asks the user for the storage permission that lets the app read the `Bloom`
-         * folder directly, as the existing Bloom Reader asks before it falls back to the folder picker, and says
-         * whether it was granted. Where no such permission is granted, as on Android 11 and later, it says `false`
-         * without asking, and the book list asks for the folder in the folder picker instead.
-         */
-        requestOldBloomFolderPermission: {
-            params: z.void(),
-            result: z.object({ granted: z.boolean() }),
-            timeoutMs: 60 * 60_000,
-        },
-        /**
-         * Whether the book list asks for the `Bloom` folder as it starts, so that the backend can read `deviceId.json`:
-         * `statsId` when the app may not read the folder and the file is there, as the existing Bloom Reader asks at
-         * each start; otherwise `none`. A backend without such a folder says `none`.
-         */
-        getStartFolderRequest: {
-            params: z.void(),
-            result: z.object({ request: z.enum(["statsId", "none"]) }),
+            result: z.object({
+                exists: z.boolean(),
+                hasAccess: z.boolean(),
+                chosenInPicker: z.boolean(),
+                neededForStatsId: z.boolean(),
+            }),
         },
         /**
          * Adds the books and shelves in a folder and its subfolders to the collection, skipping those that it has at
          * least as new, and leaves the files where they are. With `pickFolder`, it first shows the system's folder
          * picker, open at the `Bloom` folder, and searches the folder that the user picks, which may be on an SD card
          * or a USB drive; the app may read the `Bloom` folder from then on when the user picks it. Without, it
-         * searches the `Bloom` folder, which the app must already be allowed to read. It waits for as long as the user
-         * may take to pick, and for many books to be added.
+         * searches the `Bloom` folder. When the app may not read that folder, it first asks the user for the storage
+         * permission on Android 10 and earlier, as the existing Bloom Reader asks before it falls back to the folder
+         * picker. When the user refuses, and on later versions, which grant no such permission, it answers
+         * `needsFolder`, and the book list explains why and then calls it with `pickFolder`. It waits for as long as
+         * the user may take to answer, and for many books to be added.
          */
         importLostBooks: {
             params: z.object({ pickFolder: z.boolean() }),

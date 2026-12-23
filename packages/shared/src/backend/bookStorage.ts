@@ -22,10 +22,10 @@ export type BookStorageDevice = {
     /** The folder that the open book is unpacked in. */
     openBookFolder: string;
     /**
-     * Calls `read` with the files in a book. A device that must unzip the book to read it unzips it into
-     * `unzipFolder`, when that is given, and deletes the folder afterwards.
+     * Calls `read` with the files in a book. A device that must unzip the book to read it unzips it into a temporary
+     * folder of its own, and deletes the folder afterwards.
      */
-    readBook: <T>(bookPath: string, read: (book: BookEntries) => Promise<T>, unzipFolder?: string) => Promise<T>;
+    readBook: <T>(bookPath: string, read: (book: BookEntries) => Promise<T>) => Promise<T>;
     /** Unzips a book into a folder, and gives the folder's path. */
     unzip: (bookPath: string, folder: string) => Promise<string>;
     readText: (path: string) => Promise<string>;
@@ -62,27 +62,20 @@ export function createBookStorage(d: BookStorageDevice) {
      * Throws unless the file is a book that the reader can open: a whole zip with the HTML file that opening a book looks
      * for. As in the existing Bloom Reader, its meta.json may be missing or unreadable (see parseBookMeta). It gives the
      * `bookInstanceId` in its meta.json, or undefined when it has none. A file can be checked before it takes the place of
-     * a book. `unzipFolder` is for a book that must be unzipped (see BookStorageDevice).
+     * a book.
      */
-    function checkBookFile(filepath: string, unzipFolder: string): Promise<string | undefined> {
-        return d.readBook(
-            filepath,
-            async (entries) => {
-                if (!htmlFileOfBook(topLevel(entries.names))) throw new Error("The book has no HTML file.");
-                await entries.check();
-                return parseBookMeta(await entries.text("meta.json")).bookInstanceId;
-            },
-            unzipFolder
-        );
+    function checkBookFile(filepath: string): Promise<string | undefined> {
+        return d.readBook(filepath, async (entries) => {
+            if (!htmlFileOfBook(topLevel(entries.names))) throw new Error("The book has no HTML file.");
+            await entries.check();
+            return parseBookMeta(await entries.text("meta.json")).bookInstanceId;
+        });
     }
 
-    /**
-     * The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be read. `unzipFolder`
-     * is for a book that must be unzipped (see BookStorageDevice).
-     */
-    async function bookInstanceIdOf(filepath: string, unzipFolder: string): Promise<string | undefined> {
+    /** The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be read. */
+    async function bookInstanceIdOf(filepath: string): Promise<string | undefined> {
         try {
-            const json = await d.readBook(filepath, (entries) => entries.text("meta.json"), unzipFolder);
+            const json = await d.readBook(filepath, (entries) => entries.text("meta.json"));
             return parseBookMeta(json).bookInstanceId;
         } catch {
             return undefined;

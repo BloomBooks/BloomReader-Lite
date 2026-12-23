@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { uuid as expoUuid } from "expo";
 import { AppState, Dimensions, Platform, ToastAndroid } from "react-native";
+import { appId, publishedChannel } from "../util/appIdentity";
 import { appVersion } from "../util/appVersion";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
 import { deviceDetails } from "../util/deviceDetails";
@@ -107,14 +108,8 @@ function reportVisibility(startReported: Promise<void>): void {
 
 const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
 
-/** The app's package name, such as "org.sil.bloom.reader.preview". */
-const appId = (): string => bloomReaderAndroid?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
-
 /** The Segment source that this build's events go to, before the switches of test mode (see analyticsTestMode). */
-function writeKey(): string {
-    const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
-    return writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__, appId());
-}
+const writeKey = (): string => writeKeyFor(publishedChannel());
 
 /**
  * What the existing Bloom Reader does about location as its book list starts: it keeps the location current, and once

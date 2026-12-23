@@ -13,6 +13,9 @@ export const Locations = {
 
     BooksFolder: Path.join(appFolder, "Books"),
 
+    // Where a new book file waits while the file that it replaces is deleted (see moveToBooksFolder).
+    ArrivingFolder: Path.join(appFolder, "arriving"),
+
     ThumbsFolder: Path.join(appFolder, "thumbs"),
 
     // The files that sharing makes, which wait there for the app that the user shares them with.

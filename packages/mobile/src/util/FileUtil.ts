@@ -4,19 +4,29 @@ import { Directory, File, Paths } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { Path } from "bloom-reader-shared/util/Path";
 
+/** The folders in the cache that hold the temporary folders of imports, WiFi transfers and books that are unzipped to be read. */
+const TEMPORARY_FOLDERS = ["import", "wifi", "unzipped"] as const;
+
 const cacheFolderCounts: Record<string, number> = {};
 
-/**
- * A new, empty folder under `parent` in the cache, numbered so that each call gives a different one while the app runs.
- * In the cache, so that a folder left there if the app stopped is not kept for ever; one left from an earlier run is
- * emptied first.
- */
-export function newCacheFolder(parent: string): string {
+/** A new, empty folder under `parent` in the cache, numbered so that each call gives a different one while the app runs. */
+export function newCacheFolder(parent: (typeof TEMPORARY_FOLDERS)[number]): string {
     cacheFolderCounts[parent] = (cacheFolderCounts[parent] || 0) + 1;
     const folder = Path.join(Locations.CacheFolder, parent, String(cacheFolderCounts[parent]));
     safeUnlink(folder);
     ensureFolder(folder);
     return folder;
+}
+
+/**
+ * Deletes the folders that newCacheFolder made in an earlier run and that stayed because the app stopped, such as in
+ * the middle of a large bundle. Those of this run stay, because Android may start the app's screen again while an import
+ * runs on.
+ */
+export function removeLeftoverCacheFolders(): void {
+    for (const parent of TEMPORARY_FOLDERS) {
+        if (!cacheFolderCounts[parent]) safeUnlink(Path.join(Locations.CacheFolder, parent));
+    }
 }
 
 /**

@@ -4,22 +4,15 @@ import { postBatch, segmentBatch, WRITE_KEYS, writeKeyFor } from "./segment";
 
 // The keys go by name, so that no test's title shows one.
 test.each([
-    ["release", false, "release"],
-    ["beta", false, "beta"],
-    ["alpha", false, "test"],
-    ["developer", false, "test"],
-    ["release-internal", false, "test"],
-    [undefined, false, "test"],
-    ["release", true, "test"],
-] as const)(
-    "with the existing Bloom Reader's app id, a build of channel %s (development bundle: %s) sends to the %s source",
-    (channel, dev, source) => {
-        expect(writeKeyFor(channel, dev, "org.sil.bloom.reader")).toBe(WRITE_KEYS[source]);
-    }
-);
-
-test.each(["release", "beta", "alpha"])("a preview build of channel %s sends to the test source", (channel) => {
-    expect(writeKeyFor(channel, false, "org.sil.bloom.reader.preview")).toBe(WRITE_KEYS.test);
+    ["release", "release"],
+    ["beta", "beta"],
+    ["alpha", "test"],
+    ["developer", "test"],
+    ["release-internal", "test"],
+    // A development build, and every build of the preview.
+    [undefined, "test"],
+] as const)("a build published on channel %s sends to the %s source", (channel, source) => {
+    expect(writeKeyFor(channel)).toBe(WRITE_KEYS[source]);
 });
 
 const event: QueuedEvent = {

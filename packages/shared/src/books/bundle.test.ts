@@ -30,7 +30,7 @@ function reader(bytes: Uint8Array): ReadBytes {
     };
 }
 
-/** Unpacks into memory, and gives the files written and whether each was closed. */
+/** Unpacks into memory, and gives the names of the whole files in order, and the files written and whether each was closed. */
 async function unpack(bytes: Uint8Array) {
     const files = new Map<string, { chunks: Uint8Array[]; closed: boolean }>();
     const createFile = (name: string): FileSink => {
@@ -49,7 +49,8 @@ async function unpack(bytes: Uint8Array) {
             },
         };
     };
-    const names = await unpackBundle(reader(bytes), createFile);
+    const names: string[] = [];
+    await unpackBundle(reader(bytes), createFile, (name) => void names.push(name));
     const text = (name: string) =>
         new TextDecoder().decode(Buffer.concat(files.get(name)!.chunks));
     return { names, files, text };
