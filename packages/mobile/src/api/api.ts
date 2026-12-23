@@ -11,7 +11,6 @@ import {
 } from "../analytics/appAnalytics";
 import {
     arrivals,
-    bloomFolder,
     bookReopener,
     downloads,
     fileOpener,
@@ -87,9 +86,10 @@ export function bridgeHandlers(
         openFileFromDevice: fileOpener.pickAndImport,
         startWifiReceive: wifiReceiver.start,
         stopWifiReceive: wifiReceiver.stop,
-        getOldBloomFolder: lostBooks.getOldBloomFolder,
-        requestOldBloomFolderPermission: async () => ({ granted: await bloomFolder.requestPermission() }),
-        getStartFolderRequest: async () => ({ request: (await statsId.needsBloomFolder()) ? "statsId" : "none" }),
+        getOldBloomFolder: async () => {
+            const folder = await lostBooks.getOldBloomFolder();
+            return { ...folder, neededForStatsId: statsId.needsBloomFolder(folder.hasAccess) };
+        },
         // Once the app may read the `Bloom` folder, the Stats ID in its deviceId.json is read, as the existing Bloom
         // Reader reads it once the folder is granted, whichever request granted it. The page does not wait for it.
         importLostBooks: async (params) => {

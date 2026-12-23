@@ -1,6 +1,7 @@
 import type { StoredCollection } from "bloom-reader-shared/books/storedCollection";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
 
+const { usbWatch } = vi.hoisted(() => ({ usbWatch: { start: vi.fn(), stop: vi.fn() } }));
 const { collectionListeners, appStateListeners, urlListeners, injectJavaScript, services, removed } = vi.hoisted(() => ({
     collectionListeners: new Set<(collection: unknown) => void>(),
     appStateListeners: new Set<(state: string) => void>(),
@@ -11,14 +12,14 @@ const { collectionListeners, appStateListeners, urlListeners, injectJavaScript, 
     services: {
         activityRecreated: () => false,
         takeSentUrls: () => undefined,
-        arrivals: { bloomFolderBookAdded: vi.fn(), holdsBloomFolderBook: () => false, fileSent: vi.fn() },
+        arrivals: { bloomFolderBookAdded: vi.fn(), holdsBloomFolderBook: vi.fn(() => false), fileSent: vi.fn() },
         bookReopener: { closed: vi.fn(async () => {}) },
         consoleErrors: vi.fn(),
         downloads: { resume: vi.fn(async () => {}), setInBackground: vi.fn((_background: boolean) => {}) },
         fileOpener: { importFile: vi.fn() },
         lostBooks: {
             importArrived: vi.fn(async () => undefined),
-            importIfUsbArrived: vi.fn(async () => undefined),
+            watchUsb: vi.fn((_listShown: () => boolean, _added: (book: unknown) => void) => usbWatch),
         },
         reader: { open: false },
         readerScreen: { appResumed: vi.fn() },
@@ -115,6 +116,29 @@ test("when the app leaves the front and comes back, the WiFi receiver and the pa
     expect(services.readerScreen.appResumed).toHaveBeenCalledOnce();
     expect(services.lostBooks.importArrived).toHaveBeenCalledTimes(2);
     stop();
+});
+
+test("while the app is in front, it watches for books that arrive over USB, but not while a book is open or one waits for the list", () => {
+    const stop = startHost(host);
+    const appState = (state: string) => appStateListeners.forEach((listener) => listener(state));
+    expect(usbWatch.start).toHaveBeenCalledOnce();
+    appState("background");
+    expect(usbWatch.stop).toHaveBeenCalledOnce();
+    appState("active");
+    expect(usbWatch.start).toHaveBeenCalledTimes(2);
+
+    const [listShown, added] = services.lostBooks.watchUsb.mock.calls[0];
+    expect(listShown()).toBe(true);
+    services.reader.open = true;
+    expect(listShown()).toBe(false);
+    services.reader.open = false;
+    services.arrivals.holdsBloomFolderBook.mockReturnValueOnce(true);
+    expect(listShown()).toBe(false);
+    added({ id: "owl" });
+    expect(services.arrivals.bloomFolderBookAdded).toHaveBeenCalledWith({ id: "owl" });
+
+    stop();
+    expect(usbWatch.stop).toHaveBeenCalledTimes(2);
 });
 
 test("a file that another app sends while the app runs brings the book list to the front and closes the open book", async () => {

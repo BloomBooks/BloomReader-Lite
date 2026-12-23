@@ -1,11 +1,9 @@
 import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
-import { decodeIfEncoded, nameFromPath } from "bloom-reader-shared/util/FileUtil";
+import { decodeIfEncoded } from "bloom-reader-shared/util/FileUtil";
 import { Directory, File } from "expo-file-system";
 import { unzip, unzipAssets } from "react-native-zip-archive";
-import { Locations } from "../constants/Locations";
 import { bloomReaderAndroid } from "../util/bloomReaderAndroid";
-import { listFileNames, safeUnlink } from "../util/FileUtil";
-import { Path } from "bloom-reader-shared/util/Path";
+import { listFileNames, newCacheFolder, safeUnlink } from "../util/FileUtil";
 
 /** Whether a path is a content:// URI, such as a book on an SD card that the Storage Access Framework gives. */
 const isContentUri = (path: string) => path.startsWith("content://");
@@ -25,12 +23,11 @@ export function unzipBook(bookFilePath: string, folder: string): Promise<string>
 /**
  * Calls `read` with the files in a book. On Android they are read from the book's zip, and nothing is unpacked. Where
  * the app has no code to read a zip in place, which is on iOS and for a content:// file, the book is unzipped once,
- * into `unzipFolder`, which no other book may use at the same time, and the folder is deleted afterwards.
+ * into a folder of its own, which is deleted afterwards.
  */
 export async function readBookEntries<T>(
     bookFilePath: string,
-    read: (book: BookEntries) => Promise<T>,
-    unzipFolder = tempFolderFor(bookFilePath)
+    read: (book: BookEntries) => Promise<T>
 ): Promise<T> {
     const native = bloomReaderAndroid;
     if (native && !isContentUri(bookFilePath)) {
@@ -41,7 +38,7 @@ export async function readBookEntries<T>(
             check: () => native.checkZip(bookFilePath),
         });
     }
-    safeUnlink(unzipFolder);
+    const unzipFolder = newCacheFolder("unzipped");
     try {
         return await read(entriesInFolder("file://" + (await unzipBook(bookFilePath, unzipFolder))));
     } finally {
@@ -67,13 +64,4 @@ function entriesInFolder(folder: string): BookEntries {
         // Unzipping the book read every file.
         check: async () => {},
     };
-}
-
-let tempFolderCount = 0;
-
-// A folder in the cache named for the book's file. A name with a percent sign, as every content:// URI has, is
-// replaced by a number.
-function tempFolderFor(bookFilePath: string): string {
-    const name = nameFromPath(bookFilePath);
-    return Path.join(Locations.CacheFolder, `${name.includes("%") ? `book-${++tempFolderCount}` : name}_FILES/`);
 }

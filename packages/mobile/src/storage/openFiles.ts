@@ -1,13 +1,14 @@
 import type { ImportDevice } from "bloom-reader-shared/backend/openFiles";
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
-import { fileIn, Path } from "bloom-reader-shared/util/Path";
+import { fileIn } from "bloom-reader-shared/util/Path";
 import { File, FileMode } from "expo-file-system";
 import { Locations } from "../constants/Locations";
 import { logError } from "../util/ErrorLog";
 import { fileDisplayName } from "../util/fileDisplayName";
-import { ensureFolder, newCacheFolder, safeUnlink } from "../util/FileUtil";
+import { newCacheFolder, safeUnlink } from "../util/FileUtil";
 import { addFileInTurn, asOneChange } from "./addToCollection";
 import { bookInstanceIdOf, checkBookFile, checkShelfFile } from "./BookStorage";
+import { moveToBooksFolder } from "./moveToBooksFolder";
 
 /** What createFileOpener needs, on a phone. */
 export const importDevice: ImportDevice = {
@@ -22,7 +23,7 @@ export const importDevice: ImportDevice = {
         const file = new File(path);
         return file.exists ? { path, modified: file.modificationTime ?? 0 } : undefined;
     },
-    bookIdOf: (path, folder) => bookInstanceIdOf(path, Path.join(folder, "id/")),
+    bookIdOf: bookInstanceIdOf,
     copy: (uri, toPath) => new File(uri).copy(new File(toPath)),
     unpackBundle: async (bundlePath, folder, onWhole) => {
         const bundle = new File(bundlePath).open(FileMode.ReadOnly);
@@ -46,15 +47,9 @@ export const importDevice: ImportDevice = {
             bundle.close();
         }
     },
-    checkBook: (path, folder) => checkBookFile(path, Path.join(folder, "unzipped/")),
+    checkBook: checkBookFile,
     checkShelf: checkShelfFile,
-    moveToBooksFolder: async (path, name) => {
-        ensureFolder(Locations.BooksFolder);
-        const savedPath = fileIn(Locations.BooksFolder, name);
-        // The two folders are on the same file system, so this renames the file in one step.
-        await new File(path).move(new File(savedPath), { overwrite: true });
-        return savedPath;
-    },
+    moveToBooksFolder,
     add: async (path) => (await addFileInTurn(path)).item,
     asOneChange,
     remove: safeUnlink,

@@ -29,7 +29,6 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         fileOpener: { pickAndImport: vi.fn() },
         wifiReceiver: { start: vi.fn(), stop: vi.fn() },
         lostBooks: { getOldBloomFolder: vi.fn(), importLostBooks: vi.fn() },
-        bloomFolder: { requestPermission: vi.fn(async () => false) },
         reader: { open: false },
         readerScreen: { bookOpened: vi.fn(), bookProperties: vi.fn(), navBar: vi.fn(), bookClosed: vi.fn() },
         bookReopener: {
@@ -40,7 +39,7 @@ const { services, readingReport, statsId } = vi.hoisted(() => ({
         },
     },
     readingReport: { bookOpened: vi.fn(), bookClosed: vi.fn(), send: vi.fn(), updateProgress: vi.fn() },
-    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn(async () => false) },
+    statsId: { get: vi.fn(async () => undefined), needsBloomFolder: vi.fn((_mayRead: boolean) => false) },
 }));
 vi.mock("../storage/sdCard", () => ({ sdCardBooks: {}, isReadInPlace: () => false }));
 vi.mock("../host/services", () => services);
@@ -182,6 +181,7 @@ test.each([true, false])("sendReadingStats sends the waiting analytics events an
 test.each([
     [{ outcome: "searched", failed: [] }, 1],
     [{ outcome: "cancelled" }, 0],
+    [{ outcome: "needsFolder" }, 0],
 ])("importLostBooks gives the search's result, and reads the Stats ID once the folder may be read (%o)", async (result, reads) => {
     services.lostBooks.importLostBooks.mockResolvedValue(result);
     const { client } = hostAndPage();
@@ -189,19 +189,13 @@ test.each([
     expect(statsId.get).toHaveBeenCalledTimes(reads);
 });
 
-test.each([
-    [true, "statsId"],
-    [false, "none"],
-] as const)("getStartFolderRequest, with the Stats ID's need of the folder %s, gives %s", async (needsFolder, request) => {
-    statsId.needsBloomFolder.mockResolvedValue(needsFolder);
+test.each([true, false])("getOldBloomFolder says whether the Stats ID needs the folder (%s), beside what the finder says", async (needed) => {
+    const folder = { exists: true, hasAccess: false, chosenInPicker: false };
+    services.lostBooks.getOldBloomFolder.mockResolvedValue(folder);
+    statsId.needsBloomFolder.mockReturnValue(needed);
     const { client } = hostAndPage();
-    await expect(client.methods.getStartFolderRequest()).resolves.toEqual({ request });
-});
-
-test.each([true, false])("requestOldBloomFolderPermission says whether the storage permission was granted (%s)", async (granted) => {
-    services.bloomFolder.requestPermission.mockResolvedValue(granted);
-    const { client } = hostAndPage();
-    await expect(client.methods.requestOldBloomFolderPermission()).resolves.toEqual({ granted });
+    await expect(client.methods.getOldBloomFolder()).resolves.toEqual({ ...folder, neededForStatsId: needed });
+    expect(statsId.needsBloomFolder).toHaveBeenLastCalledWith(folder.hasAccess);
 });
 
 test("the page gets the collection, title and all, with ids in place of paths", async () => {

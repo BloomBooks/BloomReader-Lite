@@ -16,6 +16,7 @@ const { failingStorage, copies, failingCopies, importSampleBooks, files, stored,
 }));
 
 vi.mock("../storage/SampleBooks", () => ({ importSampleBooks, sampleBooksHash: () => "moon-hash" }));
+vi.mock("../storage/moveToBooksFolder", () => ({ finishMovesToBooksFolder: async () => {} }));
 vi.mock("../models/BookCollection", () => ({ loadStoredCollection: async () => {} }));
 vi.mock("@react-native-async-storage/async-storage", () => {
     const failIf = (method: string) => {
@@ -53,6 +54,7 @@ vi.mock("./FileUtil", () => ({
         files.add(to);
     },
     ensureFolder: () => {},
+    removeLeftoverCacheFolders: () => {},
     safeUnlink: () => {},
     pathExists: (path: string) => files.has(path),
     emptyFolderExcept,

@@ -133,7 +133,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             return modified === undefined ? undefined : { path: file, modified };
         },
         ignoresCapitals: true,
-        bookIdOf: (file) => bookStorage.bookInstanceIdOf(file, ""),
+        bookIdOf: bookStorage.bookInstanceIdOf,
         copy: (from, to) => fs.promises.copyFile(fileURLToPath(from), fileURLToPath(to)),
         unpackBundle: async (bundle, folder, onWhole) => {
             const file = await fs.promises.open(fileURLToPath(bundle));
@@ -160,7 +160,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                 await file.close();
             }
         },
-        checkBook: (file) => bookStorage.checkBookFile(file, ""),
+        checkBook: bookStorage.checkBookFile,
         checkShelf: bookStorage.checkShelfFile,
         moveToBooksFolder,
         add: async (file) => (await addFileInTurn(file)).item,
@@ -199,7 +199,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             pathFor: (fileName, extension) => fileNamed(booksFolder, fileName + extension),
             check: async (file, kind) => {
                 if (kind === "shelf") await bookStorage.checkShelfFile(file);
-                else await bookStorage.checkBookFile(file, "");
+                else await bookStorage.checkBookFile(file);
             },
             add: (file) => addFile(downloadedFile(file)),
             // The desktop sends no analytics.
@@ -211,7 +211,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
     async function openSource(filePath: string): Promise<Arrival> {
         const file = urlOf(filePath);
         try {
-            await bookStorage.checkBookFile(file, "");
+            await bookStorage.checkBookFile(file);
             return { outcome: "opened", bookId: bookIds.idFor(file) };
         } catch (e) {
             logError(`Could not open ${filePath}: ${errorWithStack(e)}`);

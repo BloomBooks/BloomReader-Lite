@@ -20,7 +20,6 @@ beforeEach(() => {
                 stored.set(key, value);
             },
         },
-        canReadBloomFolder: async () => false,
         deviceIdFileVisible: () => false,
         readDeviceIdFile: vi.fn(async () => file),
         showToast: (message) => toasts.push(message),
@@ -119,9 +118,8 @@ test.each([
     [false, false, false],
 ])(
     "the book list asks for the Bloom folder (may read it: %s, deviceId.json seen: %s): %s",
-    async (canRead, visible, ask) => {
-        device.canReadBloomFolder = async () => canRead;
+    (mayRead, visible, ask) => {
         device.deviceIdFileVisible = () => visible;
-        expect(await createStatsId(device).needsBloomFolder()).toBe(ask);
+        expect(createStatsId(device).needsBloomFolder(mayRead)).toBe(ask);
     }
 );

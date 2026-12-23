@@ -26,7 +26,7 @@ import { reportHandlesBack, useBackHandler } from "../../api/useBackHandler";
 import { warn } from "../../api/warn";
 import { AppBarWithDrawer } from "../Drawer/AppBarWithDrawer";
 import { LostBooksRow } from "./LostBooksRow";
-import { useOldBloomFolderUnreadable } from "./useOldBloomFolderUnreadable";
+import { useOldBloomFolder } from "./useOldBloomFolder";
 import { SdCardRow } from "./SdCardRow";
 import { StartFolderRequest } from "./StartFolderRequest";
 import { ReaderFrame } from "../ReaderFrame";
@@ -211,7 +211,7 @@ export const BookList: FunctionComponent = () => {
     });
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
     // A search for lost books may have given the app the Bloom folder, which ends "Check for Lost Books".
-    const [bloomFolderUnreadable, checkBloomFolder] = useOldBloomFolderUnreadable();
+    const [bloomFolder, checkBloomFolder] = useOldBloomFolder();
     const lostBooksSearched = (result: LostBooks) => {
         showLostBooks(result);
         checkBloomFolder();
@@ -356,9 +356,10 @@ export const BookList: FunctionComponent = () => {
                         onLostBooks={lostBooksSearched}
                     />
                 )}
-                {/* As in the existing Bloom Reader, which sorts these two rows by name before the books and shelves, at
-                    the top level only. */}
-                {!currentShelf && bloomFolderUnreadable && <LostBooksRow onLostBooks={lostBooksSearched} />}
+                {/* Before the books and shelves, at the top level only, as in the existing Bloom Reader. */}
+                {!currentShelf && bloomFolder?.exists && !bloomFolder.hasAccess && (
+                    <LostBooksRow onLostBooks={lostBooksSearched} />
+                )}
                 {!currentShelf && <SdCardRow />}
                 {booksJsx}
                 <div
@@ -393,7 +394,9 @@ export const BookList: FunctionComponent = () => {
 
             {reader && <ReaderFrame key={reader.bookId} url={reader.url} onClose={closeReader} />}
             {sharingBundle && <ShareBooksDialog onCancel={cancelSharing} />}
-            <StartFolderRequest onLostBooks={lostBooksSearched} />
+            {bloomFolder && (
+                <StartFolderRequest needed={bloomFolder.neededForStatsId} onLostBooks={lostBooksSearched} />
+            )}
             {itemToDelete && (
                 <DeleteDialog
                     item={itemToDelete}

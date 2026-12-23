@@ -12,7 +12,6 @@ import { DEVICE_ID_FILE, StatsIdDevice } from "./statsId";
 export function statsIdDevice(): StatsIdDevice {
     return {
         storage: AsyncStorage,
-        canReadBloomFolder: bloomFolder.canRead,
         deviceIdFileVisible: () => bloomReaderAndroid?.oldBloomFolderFileExists(DEVICE_ID_FILE) ?? false,
         readDeviceIdFile: async () => {
             const uri = await bloomFolder.fileUri(DEVICE_ID_FILE);

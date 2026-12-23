@@ -158,8 +158,8 @@ export const NavigationDrawer: FunctionComponent<{
         backend()
             .methods.getOldBloomFolder()
             .then(({ chosenInPicker }) => {
-                if (chosenInPicker) lostBooksFolder.search(false);
-                else lostBooksFolder.pick(intl.formatMessage({ id: "request_bloom_permission_lost" }));
+                const ask = chosenInPicker ? lostBooksFolder.request : lostBooksFolder.pick;
+                ask(intl.formatMessage({ id: "request_bloom_permission_lost" }));
             })
             .catch(warnCheckFailed);
 

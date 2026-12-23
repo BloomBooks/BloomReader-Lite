@@ -21,21 +21,24 @@ const CHUNK = 256 * 1024;
 const MAX_NAME_ENTRY = 64 * 1024;
 
 /**
- * Unpacks the books and shelves of a Bloom bundle, a tar archive such as the existing Bloom Reader makes and reads, and
- * gives the names of the files written, in the order of the archive. Each file is named by its entry's own name,
- * without any folder, so that no entry can reach outside the folder it is unpacked into. An entry that is not a book or
+ * Unpacks the books and shelves of a Bloom bundle, a tar archive such as the existing Bloom Reader makes and reads. Each
+ * file is named by its entry's own name, without any folder, so that no entry can reach outside the folder it is
+ * unpacked into. An entry that is not a book or
  * shelf file is skipped. A name that comes again is written again; `createFile` must replace the file. Each time a file
  * is whole, `onWhole` hears its name, and the next entry is read only once it has finished, so that a caller can deal
  * with each file before the next is written. The file being written when the archive failed is removed.
  *
  * It reads ustar headers, GNU long names, which the existing Bloom Reader writes, and pax paths. It throws when the
  * archive is not a tar archive or ends in the middle of an entry.
+ *
+ * Known gap: of two shelves with the same file name but different ids, the import keeps only the second, because both
+ * are saved under that name. Bloom Editor does not make such bundles.
  */
 export async function unpackBundle(
     read: ReadBytes,
     createFile: (name: string) => FileSink | Promise<FileSink>,
-    onWhole?: (name: string) => void | Promise<void>
-): Promise<string[]> {
+    onWhole: (name: string) => void | Promise<void>
+): Promise<void> {
     const readExactly = async (length: number) => {
         const bytes = await read(length);
         if (bytes.length < length)
@@ -47,7 +50,6 @@ export async function unpackBundle(
             await readExactly(Math.min(CHUNK, left));
     };
 
-    const names: string[] = [];
     // The name that a GNU long-name entry or a pax header gives the entry after it.
     let nextName: string | undefined;
     for (;;) {
@@ -88,10 +90,8 @@ export async function unpackBundle(
             if (!whole) await sink.remove();
         }
         await skip(padding);
-        if (!names.includes(name)) names.push(name);
-        await onWhole?.(name);
+        await onWhole(name);
     }
-    return names;
 }
 
 type Header = { name: string; size: number; type: string };

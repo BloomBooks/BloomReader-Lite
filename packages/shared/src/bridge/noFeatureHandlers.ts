@@ -28,9 +28,7 @@ export const noFeatureHandlers = {
     shareText: () => {},
     emailErrorLog: () => {},
     // No `Bloom` folder, no folder picker and no SD card.
-    getOldBloomFolder: () => ({ exists: false, hasAccess: false, chosenInPicker: false }),
-    requestOldBloomFolderPermission: () => ({ granted: false }),
-    getStartFolderRequest: () => ({ request: "none" }),
+    getOldBloomFolder: () => ({ exists: false, hasAccess: false, chosenInPicker: false, neededForStatsId: false }),
     importLostBooks: () => ({ outcome: "cancelled" }),
     getSdCardOffer: () => ({ offer: false }),
     showBooksOnSdCard: () => ({ offer: false }),

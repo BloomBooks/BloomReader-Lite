@@ -29,3 +29,8 @@ Note: when resolving a git merge conflict here, keep both sides' entries unless 
 - **Cut:** a full run of `vp run e2e` in `packages/electron` sometimes fails one test with `worker process exited unexpectedly (code=3221226505, signal=null)`: the Node.js process that runs the tests ends as the test starts the app, with no message and no entry in Windows' event log. It hit different tests, and the next runs pass. It also leaves a `BR Preview.exe` running, which locks `release/win-unpacked`, so the next `vp run package` fails with `EPERM`.
 - **Idea:** try another Node.js release (seen on 24.15.0), or have Windows keep a dump of `node.exe` to learn the cause. Until then, run again, and stop the leftover app by the `bloom-reader-e2e-` folder in its command line.
 - **Context:** BL-17544-electron-m1, PR 85.
+
+## 2026-12-23 — After an emulator crash, the next emulator waits at a hidden question
+- **Cut:** after one Android emulator crashed as it started, `vp run emulator` in `packages/mobile` failed twice, for two AVDs, with "Android did not finish booting within 10 minutes". The emulator was waiting at its own dialog that asks whether to send the crash report. Its log ends with `Showing crashdialog to get consent.`
+- **Idea:** have `startEmulator.ts` pass `-crash-report-mode never` when it runs with `--automation`.
+- **Context:** BL-17544-simplify-small; worked around with `pnpm -C packages/mobile run emulator --avd <name> -- -crash-report-mode never`.
