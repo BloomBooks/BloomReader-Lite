@@ -29,6 +29,8 @@ export type LostBooksDevice = {
      * the file last changed (0 when the device cannot tell).
      */
     importFile: (uri: string, foundAt: number) => Promise<Imported>;
+    /** When a file last changed, in milliseconds since 1970, or 0 when the device cannot tell. */
+    modifiedOf: (uri: string) => number;
     /** Runs a task that imports many files, so that they reach the stored collection and the book list as one change. */
     asOneChange: <T>(task: () => Promise<T>) => Promise<T>;
     /**
@@ -50,6 +52,15 @@ export type LostBooksDevice = {
  * app need look only at when it changed, as the existing Bloom Reader does (BloomReaderApplication.SOMETHING_MODIFIED_FILE_NAME).
  */
 export const USB_MARKER = "something.modified";
+
+function modifiedOf(uri: string): number {
+    // Only the time: on a tree from the folder picker, each property of the file is a query of its own.
+    try {
+        return new File(uri).modificationTime ?? 0;
+    } catch {
+        return 0;
+    }
+}
 
 export const lostBooksDevice = (
     bloomFolder: BloomFolder,
@@ -78,6 +89,7 @@ export const lostBooksDevice = (
         return files;
     },
     importFile,
+    modifiedOf,
     asOneChange,
     deletesFromBloomFolder: () => !__DEV__ && Constants.expoConfig?.extra?.releaseChannel === "release",
     deleteFile: (uri) => {
@@ -87,14 +99,7 @@ export const lostBooksDevice = (
             logError(`[lostBooks] Could not delete ${uri}: ${errorWithStack(e)}`);
         }
     },
-    markerModified: (folderUri) => {
-        // Only the time: on a tree from the folder picker, each property of the file is a query of its own.
-        try {
-            return new File(fileInBloomFolder(folderUri, USB_MARKER)).modificationTime ?? 0;
-        } catch {
-            return 0;
-        }
-    },
+    markerModified: (folderUri) => modifiedOf(fileInBloomFolder(folderUri, USB_MARKER)),
 });
 
 /**
@@ -142,12 +147,15 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         // Oldest first, so the last added is the newest.
         const importAll = async () => {
             for (const file of toImport) {
-                const result = await d.importFile(file.uri, file.modified);
+                // Bloom Editor may copy a newer version over a file while the files before it are imported, or while it
+                // is itself imported. The first is imported as it now is; the second stays, for the next search.
+                const foundAt = d.modifiedOf(file.uri);
+                const result = await d.importFile(file.uri, foundAt);
                 if (result.outcome === "added") {
                     // A file whose newer copy the books folder already has is not new, so the list does not announce it
                     // each time that the app looks in a folder that keeps its files.
                     if (!result.keptNewer) newest = result.item;
-                    if (deleteAdded) d.deleteFile(file.uri);
+                    if (deleteAdded && d.modifiedOf(file.uri) === foundAt) d.deleteFile(file.uri);
                 } else if (result.outcome === "failed") failed.push(result);
             }
         };

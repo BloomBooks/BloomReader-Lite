@@ -75,6 +75,11 @@ function fakeDevice() {
         },
         localFiles: () => new Map(state.local),
         importFile,
+        modifiedOf: (uri) => {
+            const slash = uri.lastIndexOf("/");
+            const files = folders.get(uri.slice(0, slash))?.files ?? [];
+            return files.find(([name]) => name === uri.slice(slash + 1))?.[1] ?? 0;
+        },
         asOneChange: async (task) => {
             const before = importFile.mock.calls.length;
             const result = await task();
@@ -216,6 +221,29 @@ describe("skipping duplicates", () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Book (1).bloompub", 100]], folders: [] });
         await finder.importArrived();
         expect(fake.importFile.mock.calls).toEqual([[expect.stringContaining("Book"), 100]]);
+    });
+
+    test("a file that a newer version replaces while another is imported is imported with its new time", async () => {
+        const files: [string, number][] = [["A.bloompub", 50], ["Book (1).bloompub", 100]];
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files, folders: [] });
+        fake.importFile.mockImplementationOnce(async () => {
+            files[1][1] = 300;
+            return { outcome: "added", item: { id: "A.bloompub", title: "A" } as Book };
+        });
+        await finder.importArrived();
+        expect(fake.importFile.mock.calls[1]).toEqual([expect.stringContaining("Book"), 300]);
+    });
+
+    test("a release build leaves a file that a newer version replaced while it was imported", async () => {
+        fake.state.releaseBuild = true;
+        const files: [string, number][] = [["A.bloompub", 50], ["Book.bloompub", 100]];
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files, folders: [] });
+        fake.importFile.mockImplementationOnce(async () => {
+            files[0][1] = 300;
+            return { outcome: "added", item: { id: "A.bloompub", title: "A" } as Book };
+        });
+        await finder.importArrived();
+        expect(fake.deleteFile.mock.calls).toEqual([[expect.stringContaining("Book.bloompub")]]);
     });
 
     test("does not give a file whose newer copy the books folder kept, so it is not announced each time", async () => {
