@@ -11,6 +11,7 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
   private static let chunkSize: UInt64 = 256 * 1024
 
   private let folders: AppOriginRules.Folders
+  private let openBook: OpenBook
   private let reading = DispatchQueue(label: "org.sil.bloom.reader.app-origin", qos: .userInitiated, attributes: .concurrent)
   /// The requests that WebKit still waits for. It keeps each task, so that no later one can have the same identity.
   private var running: [ObjectIdentifier: WKURLSchemeTask] = [:]
@@ -24,8 +25,9 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
   }
   private var book = Book.held([])
 
-  init(folders: AppOriginRules.Folders) {
+  init(folders: AppOriginRules.Folders, openBook: OpenBook) {
     self.folders = folders
+    self.openBook = openBook
   }
 
   /// Answers the book's requests that waited, and those to come: with its files, or with a refusal. Call it on the main
@@ -62,7 +64,7 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
       let headers = AppOriginRules.headers(relativePath: relativePath, forBookOrigin: forBookOrigin)
       let rangeHeader = task.request.value(forHTTPHeaderField: "Range")
       reading.async {
-        guard let file = AppOriginRules.file(in: folder, at: relativePath),
+        guard let file = self.file(in: folder, at: relativePath, forBookOrigin: forBookOrigin),
           let handle = FileHandle(forReadingAtPath: file),
           let length = try? handle.seekToEnd()
         else {
@@ -73,6 +75,21 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
         self.send(
           handle, length: length, range: AppOriginRules.range(of: rangeHeader, length: length),
           headers: headers.merging(["Content-Type": mime, "Accept-Ranges": "bytes"]) { $1 }, to: task, url)
+      }
+    }
+  }
+
+  /// The path of a file that the origins serve, or nil when there is none. A file of the open book is extracted when it is
+  /// not there yet. Call it on the reading queue.
+  private func file(in folder: String, at relativePath: String, forBookOrigin: Bool) -> String? {
+    // First without extracting, so that a video's later requests do not wait while another file is extracted.
+    if let file = AppOriginRules.file(in: folder, at: relativePath) { return file }
+    guard forBookOrigin else { return nil }
+    return AppOriginRules.file(in: folder, at: relativePath) { path in
+      do {
+        try self.openBook.extract(path)
+      } catch {
+        NSLog("AppOrigin: could not extract %@. %@", path, String(describing: error))
       }
     }
   }

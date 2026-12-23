@@ -7,8 +7,8 @@ import Foundation
 /// - `bloomreader://app/www/`: the web bundle and Bloom Player (the cache's `www` folder, which the app fills as it
 ///   starts), with the Andika fonts that Bloom Player asks for under `bloom-player/host/fonts/`.
 /// - `bloomreader://app/thumbs/`: the books' thumbnails.
-/// - `bloomreader://book/`: the open book (the cache's `currentbook` folder). It is an origin of its own, so that a
-///   book's script, such as an activity's, cannot reach the book list or the bridge's script.
+/// - `bloomreader://book/`: the open book (the cache's `currentbook` folder, into which OpenBook extracts its files). It
+///   is an origin of its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
 ///
 /// WebKit lets an app answer only for a scheme that WebKit does not handle itself, so these cannot be `https` origins.
 enum AppOriginRules {
@@ -53,13 +53,29 @@ enum AppOriginRules {
 
   /// The path of the file at `relativePath` in the folder, or nil when there is no such file or the path leads out of
   /// the folder, such as with "..", which a URL can carry encoded as `..%2F`, or through a link.
-  static func file(in folder: String, at relativePath: String) -> String? {
+  /// - Parameter prepare: Called with the path below the folder, with no ".." in it, before this looks for the file.
+  static func file(in folder: String, at relativePath: String, prepare: (String) -> Void = { _ in }) -> String? {
+    guard let path = withoutDots(relativePath) else { return nil }
+    prepare(path)
     var isDirectory: ObjCBool = false
-    guard let root = canonical(folder), let file = canonical(root + "/" + relativePath),
+    guard let root = canonical(folder), let file = canonical(root + "/" + path),
       file.hasPrefix(root + "/"),
       FileManager.default.fileExists(atPath: file, isDirectory: &isDirectory), !isDirectory.boolValue
     else { return nil }
     return file
+  }
+
+  /// The path with each "." and ".." worked out, or nil when it climbs above where it starts.
+  private static func withoutDots(_ path: String) -> String? {
+    var parts: [Substring] = []
+    for part in path.split(separator: "/") where part != "." {
+      if part != ".." {
+        parts.append(part)
+      } else if parts.popLast() == nil {
+        return nil
+      }
+    }
+    return parts.joined(separator: "/")
   }
 
   /// The path with no links and no "..", or nil when nothing is there.
