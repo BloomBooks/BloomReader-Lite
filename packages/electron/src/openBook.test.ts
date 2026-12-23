@@ -110,8 +110,14 @@ test("closing waits for the files being extracted, and lets another file take th
     fs.renameSync(path.join(folder, "New.bloompub"), path.join(folder, "Book.bloompub"));
 });
 
-test.each(["with", "without"])("the open book's file can be replaced, on a disk %s hard links", async (links) => {
-    if (links === "without") vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EPERM"));
+test("a book on another disk, which cannot have a second name on the app's, opens without being copied", async () => {
+    vi.spyOn(fs.promises, "link").mockRejectedValue(new Error("EXDEV"));
+    await open({ "a.txt": "a", "b.txt": "b" });
+    expect(await served("a.txt")).toBe("a");
+    expect(filesOnDisk()).toEqual(["a.txt"]);
+});
+
+test("the open book's file can be replaced", async () => {
     await open({ "a.txt": "old" });
     const bookPath = path.join(folder, "Book.bloompub");
     fs.writeFileSync(path.join(folder, "New.bloompub"), "new");

@@ -47,10 +47,16 @@ export function createOpenBook() {
             await fs.promises.mkdir(folderPath, { recursive: true });
             // Windows does not replace a file by a name that it was opened by. So the zip is opened by a second name, which
             // it does not need once it is open, and a new version can take the book's own name while the user reads the
-            // old one. A disk that is not NTFS may give a file no second name.
-            const [bookPath, zipPath] = [fileURLToPath(book), `${folderPath}.zip`];
-            await fs.promises.link(bookPath, zipPath).catch(() => fs.promises.copyFile(bookPath, zipPath));
-            const { zip, entries } = await openZip(pathToFileURL(zipPath).href).finally(() => fs.promises.rm(zipPath));
+            // old one. A file on another disk, such as a .bloomSource on a USB drive, cannot have a second name here. It is
+            // no book of the app's own, so no new version arrives for it.
+            const linkPath = `${folderPath}.zip`;
+            const linked = await fs.promises.link(fileURLToPath(book), linkPath).then(
+                () => true,
+                () => false
+            );
+            const { zip, entries } = linked
+                ? await openZip(pathToFileURL(linkPath).href).finally(() => fs.promises.rm(linkPath))
+                : await openZip(book);
             current = {
                 folderPath,
                 zip,

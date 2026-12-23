@@ -19,6 +19,7 @@ vi.mock("../constants/Locations", () => ({
     Locations: {
         WebRootFolder: "file:///documents/web",
         ShareFolder: "file:///cache/tempForSharing",
+        OpenBookFolder: "file:///cache/currentbook",
     },
 }));
 vi.mock("./FileUtil", () => ({
@@ -52,4 +53,9 @@ test("the app shows only once the stored collection is loaded, so the book list'
 test("starting the app deletes the files that sharing made", async () => {
     await startupTasks();
     expect(safeUnlink).toHaveBeenCalledWith("file:///cache/tempForSharing");
+});
+
+test("starting the app deletes the files of a book that was open when the app ended", async () => {
+    await startupTasks();
+    expect(safeUnlink).toHaveBeenCalledWith("file:///cache/currentbook");
 });
