@@ -10,12 +10,6 @@ import yauzl, { type Entry, type ZipFile } from "yauzl";
 // The shared flows name each file by a percent-encoded file:// URL. The functions here take and give such URLs, unless a
 // name says "path".
 
-function allowedName(name: string, inPlaceOf: (forbidden: string) => string): string {
-    // eslint-disable-next-line no-control-regex -- Windows forbids these characters.
-    const allowed = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, inPlaceOf);
-    return /^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(allowed) ? `_${allowed}` : allowed;
-}
-
 /**
  * A name that Windows can give a file. A download's URL and a bundle made on a phone may use characters that Windows
  * forbids, and a ":" would even write to a hidden stream of another file. Windows also keeps some names, such as "CON",
@@ -23,7 +17,9 @@ function allowedName(name: string, inPlaceOf: (forbidden: string) => string): st
  * that "What?" does not take the place of another book, "What_".
  */
 export function windowsFileName(name: string): string {
-    const allowed = allowedName(name, () => "_");
+    // eslint-disable-next-line no-control-regex -- Windows forbids these characters.
+    let allowed = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_");
+    if (/^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)/i.test(allowed)) allowed = `_${allowed}`;
     return allowed === name ? name : withCode(allowed, name);
 }
 
@@ -57,14 +53,11 @@ export function createBundleNames(): (name: string, use: "save" | "find") => str
 
 /**
  * Where a file of a book is in the book's folder. The book's pages ask for the file by its own name, so the scheme finds
- * it with this function too. A character that Windows forbids is written as in a URL, so that two files stay two.
+ * it with this function too. It leaves a path that it gave as it is, because the book's first page is asked for by the
+ * name that it has in the folder.
  */
 export function unzippedPath(nameInBook: string): string {
-    const encoded = (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`;
-    return nameInBook
-        .split("/")
-        .map((part) => allowedName(part, encoded))
-        .join("/");
+    return nameInBook.split("/").map(windowsFileName).join("/");
 }
 
 /**

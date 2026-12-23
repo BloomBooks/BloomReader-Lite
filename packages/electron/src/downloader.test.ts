@@ -22,7 +22,6 @@ beforeEach(() => {
         setSavePath: vi.fn(),
         getReceivedBytes: () => item.received,
         getTotalBytes: () => 100,
-        canResume: () => true,
         resume: vi.fn(),
         cancel: vi.fn(() => {
             if (destroyed) throw new TypeError("Object has been destroyed");
@@ -91,6 +90,8 @@ test("a download whose connection breaks waits longer each time before it goes o
     try {
         const { done } = start();
         for (const [resumes, wait] of [1_000, 5_000, 15_000].entries()) {
+            handlers.updated("interrupted");
+            // Electron may say so again of the same break, which must not use up another try.
             handlers.updated("interrupted");
             vi.advanceTimersByTime(wait - 1);
             expect(item.resume).toHaveBeenCalledTimes(resumes);

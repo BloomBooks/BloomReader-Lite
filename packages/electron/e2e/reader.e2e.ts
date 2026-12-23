@@ -45,7 +45,7 @@ test("a book shows in Andika, which the app has, and gets nothing from the netwo
     expect(result).toEqual({ loaded: true, network: "refused" });
 });
 
-test("a script in a book cannot take the window off the book list", async ({ app }) => {
+test("a script in Bloom Player's page cannot take the window off the book list", async ({ app }) => {
     await app.row(SAMPLE_TITLE).click();
     await app.expectBookShown("The Moon");
     const listUrl = app.page.url();
@@ -81,6 +81,24 @@ test("a script in a book's page does not run with the rights of the app's pages"
     await app.page.waitForTimeout(1000);
     const marks = await app.page.evaluate(() => document.body.getAttributeNames().filter((n) => /from-book/.test(n)));
     expect(marks).toEqual([]);
+});
+
+test("a frame of a book cannot show the app's pages", async ({ startApp, dataFolder }) => {
+    // The book's frame tries to go to the app's page itself, and to show it in a frame of its own.
+    const appPage = "bloomreader://app/index.html";
+    const files = {
+        "activities/inner.html": `<body>The widget runs.<iframe src="${appPage}"></iframe></body>`,
+        "activities/goes.html": `<body><script>location.href = "${appPage}"</script></body>`,
+    };
+    const html = Object.keys(files).map((file) => `<iframe src="${file}"></iframe>`).join("");
+    const app = await startApp(writeFile(`${dataFolder}/files`, "Frames.bloompub", readableBook("Frames", [], html, files)));
+    await app.expectBookShown("Frames");
+    await expect(app.player.frameLocator('iframe[src*="inner"]').locator("body")).toContainText("The widget runs.");
+    await app.page.waitForTimeout(1000);
+    const shown = await app.electron.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0].webContents.mainFrame.framesInSubtree.map((frame) => frame.url)
+    );
+    expect(shown.filter((url) => url.startsWith(appPage))).toHaveLength(1);
 });
 
 test("F11 fills the screen, and Escape leaves it", async ({ app }) => {

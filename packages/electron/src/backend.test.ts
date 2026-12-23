@@ -281,7 +281,6 @@ describe("downloads from Bloom Library", () => {
             setSavePath: (p) => (savePath = p),
             getReceivedBytes: () => 0,
             getTotalBytes: () => 0,
-            canResume: () => false,
             resume: () => {},
             cancel: vi.fn(() => end("cancelled")),
             on: () => {},

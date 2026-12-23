@@ -53,7 +53,7 @@ test("a book is unzipped with its folders", async () => {
 });
 
 test("a book finds each file by the name that its pages use, though Windows forbids it", async () => {
-    const pictures = { "picture?.png": "one", "picture_.png": "two", "audio/a:b.mp3": "sound", "con.css": "style", "100%.png": "all" };
+    const pictures = { "picture?.png": "one", "picture_.png": "two", "audio/a:b.mp3": "sound", "audio/a%3Ab.mp3": "other", "con.css": "style", "100%.png": "all" };
     await unzipBook(write("Book.bloompub", zipOf(pictures)), urlOf("open/1"));
     const folders = { openBooks: path.join(folder, "open") } as ServedFolders;
     for (const [name, content] of Object.entries(pictures)) {

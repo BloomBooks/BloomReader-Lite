@@ -214,6 +214,16 @@ describe("a file that another app sends", () => {
         expect(fake.leftovers()).toEqual([]);
     });
 
+    test("takes the place of a newer file of the same name for an app that wants the file opened, as the desktop does", async () => {
+        fake.keep("The Moon.bloompub", "newer", 200);
+        fake.send("content://chat/1", "The Moon.bloompub", "older", 100);
+        const desktopOpener = createFileOpener(fake.device, { keepNewerCopy: false });
+        const arrival = await desktopOpener.importFile("content://chat/1");
+        expect(arrival).toMatchObject({ outcome: "added" });
+        expect(arrival).not.toHaveProperty("keptNewer", true);
+        expect(fake.text("The Moon.bloompub")).toBe("older");
+    });
+
     test.each([
         ["Owl (1).bloompub", "Owl.bloompub"],
         ["My Owl (12).bloompub", "My Owl.bloompub"],

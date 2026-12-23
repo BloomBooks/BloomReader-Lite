@@ -5,7 +5,6 @@ export type DownloadItem = {
     setSavePath(path: string): void;
     getReceivedBytes(): number;
     getTotalBytes(): number;
-    canResume(): boolean;
     resume(): void;
     cancel(): void;
     on(event: "updated", listener: (event: unknown, state: "progressing" | "interrupted") => void): unknown;
@@ -45,13 +44,19 @@ export function takeDownload(d: DownloaderDevice, item: DownloadItem, url: strin
         if (!isDone) item.cancel();
     };
     let breaks = 0;
+    let isWaiting = false;
+    // Electron says "interrupted" here only of a download that can go on. Any other one is done.
     item.on("updated", (_event, state) => {
         if (state === "progressing") onProgress(item.getReceivedBytes(), item.getTotalBytes());
-        else if (!item.canResume() || breaks === RESUME_AFTER_MS.length) item.cancel();
-        else
+        else if (isWaiting) return;
+        else if (breaks === RESUME_AFTER_MS.length) item.cancel();
+        else {
+            isWaiting = true;
             setTimeout(() => {
+                isWaiting = false;
                 if (!isDone) item.resume();
             }, RESUME_AFTER_MS[breaks++]);
+        }
     });
 
     return {
