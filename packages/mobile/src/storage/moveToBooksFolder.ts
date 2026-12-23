@@ -13,7 +13,7 @@ const oneAtATime = serialQueue();
  * the two would have neither. So the new file first goes to the arriving folder, where finishMovesToBooksFolder finds it
  * at the next start. All these folders are on one file system, so each move renames the file.
  *
- * Every book or shelf that replaces another must come through here. Otherwise a file that a failed move left in the
+ * Every book or shelf that arrives must come through here; only the sample book does not. Otherwise a file that a failed move left in the
  * arriving folder would take the place of a newer one at the next start.
  */
 export function moveToBooksFolder(path: string, name: string): Promise<string> {

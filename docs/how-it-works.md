@@ -136,7 +136,7 @@ flowchart TD
   classDef question fill:#f9f5ea,stroke:#d9a94e,color:#2b2618
 ```
 
-A new book takes the place of a file with the same name only after the app has checked that it can read the new one. The reader is told when a download, a file or a WiFi book could not be added.
+A new book takes the place of a file with the same name only after the app has checked that it can read the new one. On a phone, when the app is stopped in the middle of that replacement, its next start finishes it. The reader is told when a download, a file or a WiFi book could not be added.
 
 | How the book arrives            | Works on                | Worth knowing                                                                                                                                                                                 |
 | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
