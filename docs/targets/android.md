@@ -63,7 +63,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 |---|---|---|---|
 | Reads the books folders at every load; there is no stored list. | Stores the list, and at each start makes it agree with the books folders. The stored list has no format version yet; it gets one when its shape first changes. | Kept: simplicity and speed; the list shows at once. | [PR 50](https://github.com/BloomBooks/BloomReader-Lite/pull/50), [PR 63](https://github.com/BloomBooks/BloomReader-Lite/pull/63); `packages/shared/src/books/storedCollection.ts` |
 | Books with the same name are ordered by path. | The same. | Matched. | [PR 72](https://github.com/BloomBooks/BloomReader-Lite/pull/72); `collectionForFrontend` |
-| A shelf and a book of the same name are ordered by path. | The shelf comes first. | Kept (decided 2026-12-23). | `collectionForFrontend` |
+| A shelf and a book of the same name are ordered by path. | The shelf comes first. | Kept (decided 2026-12-23). | `packages/shared/src/models/BookOrShelf.ts` |
 | A book whose `meta.json` is missing or unreadable is listed, named by its file. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
 | A book with no thumbnail shows the Bloom icon outline. | Shows the Material icon `LocalFloristOutlined` in the same colour. | Kept: simplicity; this project adds no image files for icons, and the repository has no SVG of the Bloom icon. | [PR 51](https://github.com/BloomBooks/BloomReader-Lite/pull/51); `BookListItem.tsx` |
 | "Get more books" has a 1dp `#D65649` border with a 7dp radius. | The same. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69) |
