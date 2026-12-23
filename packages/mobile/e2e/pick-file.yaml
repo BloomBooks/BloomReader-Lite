@@ -26,7 +26,8 @@ appId: org.sil.bloom.reader.preview
       visible: "Origin_Probe.*"
       timeout: 30000
 - takeScreenshot: pick-2-file
-# The picker can lose a tap while it still moves.
+# The picker can lose a tap while it still moves, and does nothing for a tap on the file's name. So this taps its icon, the
+# first in the folder on the workflow's iPhone 17.
 - waitForAnimationToEnd:
       timeout: 5000
 - repeat:
@@ -35,8 +36,7 @@ appId: org.sil.bloom.reader.preview
           visible: "Origin_Probe.*"
       commands:
           - tapOn:
-                text: "Origin_Probe.*"
-                optional: true
+                point: "71,255"
           - extendedWaitUntil:
                 notVisible: "Origin_Probe.*"
                 timeout: 10000

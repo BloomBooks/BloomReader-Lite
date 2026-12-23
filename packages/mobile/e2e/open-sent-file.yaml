@@ -30,12 +30,14 @@ appId: org.sil.bloom.reader.preview
 # The screenshot shows the book in landscape, though the phone is upright, with no status bar.
 - takeScreenshot: sent-2-landscape-book
 - assertVisible: ".*Found: player blocked, list blocked, bridge blocked, page blocked, folder blocked, server blocked, file ok, range ok, sound ok.*"
-- tapOn: "A landscape book"
+# Maestro reads the places of things on the turned screen, but taps as if the screen were upright. So the next two taps
+# give places on the upright screen of the workflow's iPhone 17: the empty top of the page, which shows the top bar, and
+# then Back, at the top left of the turned screen.
+- tapOn:
+      point: "353,407"
 - extendedWaitUntil:
       visible: "(Go )?Back"
       timeout: 15000
-# Maestro reads the places of things on the turned screen, but taps as if the screen were upright. So this is the place of
-# Back, at the top left of the turned screen, on the upright screen of the workflow's iPhone 17.
 - tapOn:
       point: "370,110"
 - extendedWaitUntil:
