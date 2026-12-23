@@ -222,16 +222,19 @@ describe("opening files", () => {
         expect(await listed()).toEqual(["Capitals", "Line", "Mine", "Question", "Sample", "Third"]);
     });
 
-    test("the later download of a book in a bundle is kept, also when another book takes its name on Windows", async () => {
+    test("only the later download of a book in a bundle is kept, also when another book takes its name on Windows", async () => {
         const book = (title: string, bookInstanceId: string) =>
             bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId }) });
         const bundle = await bundleOf({
-            "CAT.bloompub": book("Other", "other"),
-            "Cat (2).bloompub": book("New Cat", "cat"),
-            "Cat.bloompub": book("Old Cat", "cat"),
+            "What_.bloompub": book("Other", "other"),
+            "What?.bloompub": book("Old", "what"),
+            "What? (3).bloompub": book("New", "what"),
         });
-        await backend.openFiles([userFile("Cats.bloombundle", bundle)]);
-        expect(await listed()).toEqual(expect.arrayContaining(["New Cat", "Other"]));
+        const file = userFile("What.bloombundle", bundle);
+        for (let i = 0; i < 2; i++) {
+            await backend.openFiles([file]);
+            expect(await listed()).toEqual(["New", "Other", "Sample"]);
+        }
     });
 
     test.each([

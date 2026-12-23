@@ -23,9 +23,13 @@ export type ImportDevice = {
     copy: (uri: string, toPath: string) => Promise<void>;
     /**
      * Unpacks the books and shelves of the bundle at a path into a folder, as unpackBundle does, and hands `onWhole` the
-     * name of each whole file before it unpacks the next.
+     * name of each whole file before it unpacks the next, with its path when that is not the name in the folder.
      */
-    unpackBundle: (bundlePath: string, folder: string, onWhole: (name: string) => Promise<void>) => Promise<unknown>;
+    unpackBundle: (
+        bundlePath: string,
+        folder: string,
+        onWhole: (name: string, path?: string) => Promise<void>
+    ) => Promise<unknown>;
     /**
      * Throws unless the file is a book that the app can read, and gives the `bookInstanceId` in its meta.json, or
      * undefined when it has none. It may use a new folder in `folder`, and deletes it.
@@ -115,9 +119,8 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
         // came with, and its path.
         const added = new Map<string, { name: string; bookId?: string; path: string }>();
         try {
-            await d.unpackBundle(bundlePath, folder, async (name) => {
+            await d.unpackBundle(bundlePath, folder, async (name, path = fileIn(folder, name)) => {
                 count++;
-                const path = fileIn(folder, name);
                 const saveAs = savedFileName(name);
                 const checked = await readable(name, path, folder, fileName);
                 if (!checked) {

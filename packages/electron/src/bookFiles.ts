@@ -28,8 +28,7 @@ export const windowsFileName = (name: string) => allowedName(name, () => "_");
  * Gives each item of one bundle the name to save it under. Names that are different on a phone can be the same on
  * Windows, such as "What?" and "What_". The later one then gets a code after its name, so that the import keeps both, as
  * on a phone. The code comes from the item's own name, so that the bundle gives the same names each time it is opened and
- * takes the place of no other book. It is not a number in brackets, which would mean a repeated download (see
- * createFileOpener).
+ * takes the place of no other book.
  */
 export function createBundleNames(): (name: string) => string {
     const owners = new Map<string, string>();
