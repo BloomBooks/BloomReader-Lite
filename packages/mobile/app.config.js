@@ -68,7 +68,7 @@ export default {
         // }
     },
     extra: {
-        // Chooses where analytics events go (see src/analytics/segment.ts).
+        // Chooses, with the app's id, where analytics events go (see writeKeyFor in src/analytics/segment.ts).
         releaseChannel,
         eas: {
             projectId: "1fb41809-af21-48d4-9a9b-f39d83c209f1",
@@ -239,7 +239,8 @@ function getPrivacyManifest() {
 // The scripts in e2e use the identifier of an alpha build.
 function getPackageIdentifier() {
     // The Android app Bloom Reader is "org.sil.bloom.reader". Keep ".preview" until this app is ready to replace it,
-    // so that nothing here can touch the real one.
+    // so that nothing here can touch the real one. Without ".preview", release and beta builds send their analytics to
+    // the existing Bloom Reader's sources (see writeKeyFor in src/analytics/segment.ts).
     const basePackageIdentifier = "org.sil.bloom.reader.preview";
     switch (releaseChannel) {
         case "developer":

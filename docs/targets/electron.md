@@ -30,7 +30,6 @@ A row that says "will" is planned, and can change with the designer's answers. A
 | Feature | Android | Electron on Windows | Why |
 |---|---|---|---|
 | Opening book files | Another app sends the file, or the user picks it from the drawer. The book is highlighted in the list. | Double-click, the command line, dragging a file onto the window, and a file dialog that takes several files. The book is copied into the book list and opens at once. Of several files, the last book opens. | Windows has these ways instead. Copying and opening is what the existing Bloom Reader does. |
-| An opened book that the list already has | A newer copy in the list stays. | The opened file always takes the copy's place. | The user asked to see that file. |
 | `.bloom` and `.bloomSource` files | Not opened. | Opened where they lie, and not added to the list. | BloomPUB Viewer opens them, and they are not books to keep. |
 | Books over USB, the `Bloom` folder, lost books, and the SD card | All work. | Left out. The user opens a file on a USB stick or card as on any drive. | Bloom Editor sends over USB only to a phone, and there is no `Bloom` folder. |
 | Books over WiFi | Works. | Left out. | Windows Firewall blocks it for a user who is not an administrator, and a USB stick does the same job. |
@@ -103,6 +102,7 @@ Nobody has yet:
 - **Analytics**, once it is decided how desktop reading is counted. The analytics code in `packages/mobile` moves to `packages/shared` then.
 - **Bloom Library's bar in the user's language.** Its buttons "Back" and "My Books" are English on the desktop, where our Android app translates them; so is its offline message, on every platform. Drawing the bar in the shared page, above the library's view, would give it the page's translations.
 - **Keep the open book when a file fails to open.** Today the open book and Bloom Library close before the app knows whether it can open the file, as on Android. Andrew keeps this for now because it is convenient; we will likely want to fix it on both.
+- **Close the hole that a book's activity script leaves open.** Bloom Player runs the `.js` file that a book brings for an activity of its own in its own page, so until this is done such a file has the rights of the book list, which can delete and open books. The fix is a change to Bloom Player: it shows each book in a frame of the book's own origin. [decisions.md](../decisions.md#architecture-and-tooling) has the decision to accept the hole until then.
 - **Change to Electron's `windowStatePersistence`** once it is no longer experimental. It would then remember the window's place instead of our own code in `windowPlacement.ts`.
 - **An error in place of a book that Windows would not delete.** When another program holds the file open, the book leaves the list and comes back at the next start.
 - **A routine that moves Electron to its newest patch release** that is at least 7 days old. Electron brings its own Chromium, so users get Chromium's security fixes only through a new Electron, and Dependabot does not cover those fixes.

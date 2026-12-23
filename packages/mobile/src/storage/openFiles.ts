@@ -17,13 +17,6 @@ export const importDevice: ImportDevice = {
         return picked.canceled ? undefined : picked.result.uri;
     },
     newFolder: () => newCacheFolder("import"),
-    modifiedOf: (uri) => {
-        try {
-            return new File(uri).modificationTime ?? 0;
-        } catch {
-            return 0;
-        }
-    },
     inBooksFolder: (name) => {
         const path = fileIn(Locations.BooksFolder, name);
         const file = new File(path);

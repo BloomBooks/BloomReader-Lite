@@ -15,5 +15,7 @@ android {
 }
 
 dependencies {
+  // The process's lifecycle, which says whether the app is on the screen (see AppVisibility).
+  implementation 'androidx.lifecycle:lifecycle-process:2.10.0'
   testImplementation 'junit:junit:4.13.2'
 }

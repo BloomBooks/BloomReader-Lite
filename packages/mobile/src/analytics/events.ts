@@ -32,14 +32,11 @@ export function applicationLaunched(current: AppBuild): AnalyticsEvent {
 }
 
 /**
- * The lifecycle event when the app's state changes (React Native's AppState), as Segment's library sends it:
- * "Application Backgrounded" when the app goes to the background, and "Application Opened" when it comes back.
- * Android has no "inactive" state.
+ * The lifecycle event when the app leaves the screen or comes back to it, as Segment's library sends it: "Application
+ * Backgrounded" or "Application Opened".
  */
-export function appStateEvent(previous: string, next: string): AnalyticsEvent | undefined {
-    if (next === "background" && previous !== "background") return ["Application Backgrounded", {}];
-    if (next === "active" && previous === "background") return ["Application Opened", { from_background: true }];
-    return undefined;
+export function visibilityEvent(visible: boolean): AnalyticsEvent {
+    return visible ? ["Application Opened", { from_background: true }] : ["Application Backgrounded", {}];
 }
 
 /**

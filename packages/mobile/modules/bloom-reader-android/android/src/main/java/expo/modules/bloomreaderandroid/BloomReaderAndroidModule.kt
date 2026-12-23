@@ -9,10 +9,13 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import androidx.lifecycle.ProcessLifecycleOwner
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.functions.Queues
@@ -31,8 +34,20 @@ class BloomReaderAndroidModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  private val mainThread = Handler(Looper.getMainLooper())
+  private val visibility = AppVisibility(ProcessLifecycleOwner.get()) { visible ->
+    sendEvent("onAppVisibility", mapOf("visible" to visible))
+  }
+
   override fun definition() = ModuleDefinition {
     Name("BloomReaderAndroid")
+
+    // Whether the app is on the screen, for the analytics: once as the first listener is added, and then at each change
+    // (see AppVisibility). React Native's AppState also changes when a dialog of Android's covers the app.
+    Events("onAppVisibility")
+    OnStartObserving("onAppVisibility") { mainThread.post { visibility.start() } }
+    OnStopObserving("onAppVisibility") { mainThread.post { visibility.stop() } }
+    OnDestroy { mainThread.post { visibility.stop() } }
 
     // The path of the app's installed APK, which any app may read and which "Share Bloom Reader app" sends. An app that
     // Google Play installed from an App Bundle is split into several APKs, and its base APK alone does not install, so
