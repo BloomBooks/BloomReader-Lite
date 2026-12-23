@@ -49,7 +49,7 @@ flowchart TB
   H -- "keeps and unpacks books in" --> F
   H -- "shows, and downloads books from" --> BL
   BE -- "sends books over WiFi and USB to, on Android" --> H
-  H -- "sends reading events to, on Android" --> SEG
+  SEG -- "gets reading events from, on Android" --> H
 
   classDef person fill:#d8e0cf,stroke:#4f7e4a,color:#2b2618
   classDef ui fill:#d1e0ce,stroke:#2f7d45,color:#2b2618

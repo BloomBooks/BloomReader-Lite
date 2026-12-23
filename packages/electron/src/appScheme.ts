@@ -57,7 +57,8 @@ const HOST_FONTS = /(?:^|\/)host\/fonts\/([^/]+)$/;
 
 /**
  * The file for a URL of the scheme, or undefined for a URL that it does not serve: another host, a font that the app
- * does not have, or a path that leads out of its folder, such as with "..", which a URL can carry encoded.
+ * does not have, or a path that leads out of its folder, such as with ".." or a drive's letter, which a URL can carry
+ * encoded. No file of the app or of a book has a colon in its name, because Windows allows none.
  */
 export function fileFor(url: URL, folders: ServedFolders): string | undefined {
     let urlPath: string;
@@ -70,7 +71,7 @@ export function fileFor(url: URL, folders: ServedFolders): string | undefined {
         const file = path.resolve(folder, relativePath);
         return file.startsWith(path.resolve(folder) + path.sep) ? file : undefined;
     };
-    if (url.host !== "app" && url.host !== "book") return undefined;
+    if ((url.host !== "app" && url.host !== "book") || urlPath.includes(":")) return undefined;
     const fontAsked = HOST_FONTS.exec(urlPath);
     if (fontAsked) {
         const font = fontFile(fontAsked[1]);
