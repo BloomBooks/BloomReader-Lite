@@ -123,20 +123,15 @@ class AppOriginModule : Module() {
         extraHeaders + mapOf("Accept-Ranges" to "bytes", "Content-Length" to length.toString()),
         FileInputStream(file)
       )
-      is AppOrigin.RangeAnswer.Part -> {
-        val stream = FileInputStream(file)
-        stream.channel.position(range.start)
-        val partLength = range.end - range.start + 1
-        WebResourceResponse(
-          mime, null, 206, "Partial Content",
-          extraHeaders + mapOf(
-            "Accept-Ranges" to "bytes",
-            "Content-Range" to "bytes ${range.start}-${range.end}/$length",
-            "Content-Length" to partLength.toString(),
-          ),
-          BoundedInputStream(stream, partLength)
-        )
-      }
+      is AppOrigin.RangeAnswer.Part -> WebResourceResponse(
+        mime, null, 206, "Partial Content",
+        extraHeaders + mapOf(
+          "Accept-Ranges" to "bytes",
+          "Content-Range" to "bytes ${range.start}-${range.end}/$length",
+          "Content-Length" to (range.end - range.start + 1).toString(),
+        ),
+        RangeStream(file, range.end)
+      )
       AppOrigin.RangeAnswer.Unsatisfiable -> WebResourceResponse(
         mime, null, 416, "Range Not Satisfiable", extraHeaders + mapOf("Content-Range" to "bytes */$length"), empty()
       )
@@ -152,23 +147,4 @@ class AppOriginModule : Module() {
   )
 
   private fun empty(): InputStream = ByteArrayInputStream(ByteArray(0))
-
-  /** Reads at most `remaining` bytes of `inner`. */
-  private class BoundedInputStream(private val inner: InputStream, private var remaining: Long) : InputStream() {
-    override fun read(): Int {
-      if (remaining <= 0) return -1
-      val b = inner.read()
-      if (b >= 0) remaining--
-      return b
-    }
-
-    override fun read(buffer: ByteArray, offset: Int, count: Int): Int {
-      if (remaining <= 0) return -1
-      val n = inner.read(buffer, offset, minOf(count.toLong(), remaining).toInt())
-      if (n > 0) remaining -= n
-      return n
-    }
-
-    override fun close() = inner.close()
-  }
 }
