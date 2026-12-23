@@ -1,9 +1,16 @@
+import type {
+    BookTransfer,
+    DownloadCallbacks,
+    Downloader,
+    DownloadRequest,
+    FoundDownload,
+} from "bloom-reader-shared/backend/downloads";
 import { nameFromPath } from "bloom-reader-shared/util/FileUtil";
 import { File } from "expo-file-system";
 import { background, config } from "react-native-blob-util";
 import { Locations } from "../constants/Locations";
 import { ensureFolder, listEntryNames, safeUnlink } from "../util/FileUtil";
-import { Path } from "../util/Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 /** A download that the system runs, as react-native-blob-util's task for it gives it. */
 export type Transfer = {
@@ -69,41 +76,6 @@ const device: BackgroundDownloadDevice = {
     move: (from, to) => new File(from).move(new File(to), { overwrite: true }),
 };
 
-/** What a download needs to know of the book. A later start of the app works out the book's path from the URL. */
-export type DownloadRequest = {
-    url: string;
-    /** Where the book goes once it has arrived and passed its check. */
-    bookPath: string;
-    /** The Bloom Library page that asked for the download, which the analytics event names. */
-    sourcePage?: string;
-};
-
-/** The callbacks of one download. */
-export type DownloadCallbacks = {
-    /** `total` is not positive until the server says how long the file is. */
-    onProgress: (written: number, total: number) => void;
-    /** Throws unless the downloaded file, at the path that it is given, can be read. */
-    check: (downloadedPath: string) => Promise<void>;
-};
-
-/** A download that the app follows. */
-export type BookTransfer = {
-    /** Resolves once the book is in place; rejects when the download fails, is cancelled or cannot be read. */
-    done: Promise<void>;
-    /** Stops the download, and makes the system forget it. */
-    cancel: () => void;
-};
-
-/** A download that the system ran on while the app was not following it, as `findDownloads` finds it. */
-export type FoundDownload = {
-    url: string;
-    sourcePage?: string;
-    /** Follows the download to its end, as `download` does, and puts the book at `bookPath`. */
-    follow: (bookPath: string, callbacks: DownloadCallbacks) => BookTransfer;
-    /** Stops the download, makes the system forget it, and deletes what it left, without following it. */
-    discard: () => void;
-};
-
 /**
  * What a later start of the app needs to know of a download: its URL, and the Bloom Library page that asked for it,
  * which it has no other way to know. The system forgets a download as soon as it hands the app the file, so a file
@@ -141,7 +113,7 @@ const arrived: Transfer = { done: Promise.resolve(), onProgress: () => {}, cance
  * Each download has an id and a folder `bl-downloads/<id>/`, which receives the file under the book's own name (the
  * DownloadManager's notification shows that name) and holds a note, `note.json` (see `Note`).
  */
-export function createBookDownloader(d: BackgroundDownloadDevice = device) {
+export function createBookDownloader(d: BackgroundDownloadDevice = device): Downloader {
     let downloadCount = 0;
     /** The ids of the downloads that this run of the app follows, so that `findDownloads` does not give one twice. */
     const following = new Set<string>();
@@ -289,5 +261,3 @@ export function createBookDownloader(d: BackgroundDownloadDevice = device) {
 
     return { download, findDownloads };
 }
-
-export type BookDownloader = ReturnType<typeof createBookDownloader>;

@@ -227,6 +227,7 @@ export const NavigationDrawer: FunctionComponent<{
         // The existing Bloom Reader has no such item (see "Deliberate differences" in docs/android-reference).
         {
             label: intl.formatMessage({ id: "app.drawer.emailErrorLog" }),
+            feature: "emailErrorLog",
             action: () => emailErrorLog(intl.formatMessage({ id: "app.drawer.emailErrorLogFailed" })),
         },
     ];

@@ -1,16 +1,15 @@
-// Type-checks the app's JavaScript; `vp run build` runs it, and nothing is emitted. Electron runs the files as they are.
+// `vp run build` type-checks the app with this, and nothing is emitted: vite.config.ts bundles it.
 {
     "compilerOptions": {
-        "target": "ES2023",
-        "module": "NodeNext",
-        "moduleResolution": "NodeNext",
-        "lib": ["ES2023", "DOM"],
+        "target": "ES2024",
+        "module": "ESNext",
+        "moduleResolution": "bundler",
+        "lib": ["ESNext", "DOM", "DOM.Iterable"],
         "types": ["node"],
-        "allowJs": true,
-        "checkJs": true,
+        "resolveJsonModule": true,
         "noEmit": true,
         "strict": true,
         "skipLibCheck": true
     },
-    "include": ["src/**/*", "scripts/**/*"]
+    "include": ["src/**/*", "e2e/**/*", "*.ts"]
 }

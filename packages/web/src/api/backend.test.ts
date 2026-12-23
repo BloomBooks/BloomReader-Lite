@@ -28,3 +28,13 @@ test("in the build that ships, dev=1 is ignored, and requests go to the native h
     expect(post).toHaveBeenCalledOnce();
     expect(post.mock.calls[0][0]).toContain("getBookCollection");
 });
+
+test("in the desktop app's window, requests go to its main process", async () => {
+    const send = vi.fn();
+    vi.stubGlobal("bloomReaderDesktop", { connect: () => send });
+    const { backend } = await import("./backend");
+    vi.stubEnv("DEV", false);
+    backend().methods.getBookCollection().catch(() => {});
+    vi.unstubAllGlobals();
+    expect(send.mock.calls[0][0]).toContain("getBookCollection");
+});

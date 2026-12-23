@@ -1,5 +1,5 @@
 import { Paths } from "expo-file-system";
-import { Path } from "../util/Path";
+import { Path } from "bloom-reader-shared/util/Path";
 
 /**
  * The folder, as a file:// URL, that holds what the app keeps: a folder of its own in Library/Application Support, where

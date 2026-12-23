@@ -101,6 +101,7 @@ describe("the backend's features", () => {
         ["receiveOverUsb", "Receive books via USB"],
         ["shareApp", "Share Bloom Reader app"],
         ["findLostBooks", "Find lost books"],
+        ["emailErrorLog", "Email error log"],
     ] as const;
     const readingStatsLine = () => drawer().textContent?.includes("reading stats");
 

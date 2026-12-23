@@ -11,7 +11,8 @@ import java.io.File
  *   for, as the existing Bloom Reader's ReaderWebViewClient serves them.
  * - `https://appassets.androidplatform.net/thumbs/`: the books' thumbnails.
  * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder). It is an origin of
- *   its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
+ *   its own, so that a script in a book's frame, such as a widget's, cannot reach the book list or the bridge's script.
+ *   A script file that Bloom Player runs in its own page for an activity can reach both.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
  * server. Only the app's WebView is served from them, and any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
@@ -43,6 +44,9 @@ object AppOrigin {
 
   /** Schemes that a page uses without a request to any server or file, which the WebView handles itself. */
   private val LOCAL_SCHEMES = setOf("data", "blob", "about")
+
+  /** The pictures that a thumbnail may be. */
+  private val PICTURE = Regex(""".*\.(?:png|jpe?g|gif|webp|bmp)""", RegexOption.IGNORE_CASE)
 
   /** The folders that the origins serve. */
   data class Folders(val webRoot: File, val thumbs: File, val book: File)
@@ -78,7 +82,10 @@ object AppOrigin {
         return if (file != null) Route.Font(file) else Route.Refused
       }
       if (p.startsWith("/www/")) return Route.FromFolder(folders.webRoot, p.removePrefix("/www/"), false)
-      if (p.startsWith("/thumbs/")) return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
+      // A book names its thumbnail, so only a picture is served: a page here would run as one of the app's own.
+      if (p.startsWith("/thumbs/") && PICTURE.matches(p)) {
+        return Route.FromFolder(folders.thumbs, p.removePrefix("/thumbs/"), false)
+      }
       return Route.Refused
     }
     return if (scheme in LOCAL_SCHEMES) Route.PassThrough else Route.Refused
@@ -142,6 +149,26 @@ object AppOrigin {
   fun mimeType(fileName: String, fallback: (String) -> String? = { null }): String {
     val extension = fileName.substringAfterLast('.', "").lowercase()
     return MIME_TYPES[extension] ?: fallback(extension) ?: "application/octet-stream"
+  }
+
+  /**
+   * Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
+   * runs no script that is written in the HTML, such as an `onerror`. It does run script files: the app's own, and those
+   * of the book, because a book can bring a file for an activity of its own, which Bloom Player imports through a
+   * `blob:` script. Such a file has the rights of the book list. An activity that has a frame of its own runs there, on
+   * the book's origin. The desktop's appScheme.ts has the same policy.
+   */
+  private val PAGE_HEADERS = mapOf("Content-Security-Policy" to "script-src 'self' blob: $BOOK_ORIGIN")
+
+  /**
+   * The headers that the answer for a file carries, besides those about its content. The book list's page goes without
+   * the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other
+   * file of the app's origin gets it, so that a book cannot show Bloom Player without it by spelling its URL in another way.
+   */
+  fun headersFor(route: Route.FromFolder): Map<String, String> = when {
+    route.forBookOrigin -> BOOK_ORIGIN_HEADERS
+    route.relativePath == "index.html" -> emptyMap()
+    else -> PAGE_HEADERS
   }
 
   /** The headers that every response of the book's origin carries, so that the app's pages may read it. */
