@@ -217,6 +217,22 @@ describe("opening files", () => {
         expect(await listed()).toEqual(["Capitals", "Line", "Question", "Sample"]);
     });
 
+    test("a book of a bundle that gets a number takes the place of no other book, in the list or in the bundle", async () => {
+        const book = (title: string) =>
+            bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId: `id-${title}` }) });
+        await backend.openFiles([userFile("Cat (2).bloompub", book("Mine"))]);
+        const bundle = await bundleOf({
+            "Cat.bloomd": book("Cat"),
+            "CAT.bloompub": book("Capitals"),
+            "Cat (3).bloompub": book("Third"),
+        });
+        const file = userFile("Cats.bloombundle", bundle);
+        for (let i = 0; i < 2; i++) {
+            await backend.openFiles([file]);
+            expect(await listed()).toEqual(["Capitals", "Cat", "Mine", "Sample", "Third"]);
+        }
+    });
+
     test.each([
         ["photo.jpg", "notBloomFile"],
         ["Broken.bloompub", "unreadableBook"],

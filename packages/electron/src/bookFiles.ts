@@ -1,4 +1,5 @@
 import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
+import { savedFileName } from "bloom-reader-shared/books/openedFiles";
 import { fileIn } from "bloom-reader-shared/util/Path";
 import fs from "node:fs";
 import path from "node:path";
@@ -24,20 +25,21 @@ function allowedName(name: string, inPlaceOf: (forbidden: string) => string): st
 export const windowsFileName = (name: string) => allowedName(name, () => "_");
 
 /**
- * Gives each name of one bundle its Windows name. Names that are different on a phone can be the same on Windows, such
- * as "What?" and "What_", so a later one gets a number, as a browser numbers a repeated download. The bundle's import
- * then keeps both, unless they are the same book (see createFileOpener).
+ * Gives each item of one bundle the name to save it under. Names that are different on a phone can be the same on
+ * Windows, such as "What?" and "What_", so a later one gets a number, as a browser numbers a repeated download. The
+ * bundle's import then keeps both, unless they are the same book (see createFileOpener).
+ * @param mayReplace Whether the item may take a numbered name that the books folder may have. The bundle never gave
+ * that name, so it must not cost the user another book.
  */
-export function createBundleNames(): (name: string) => string {
-    const given = new Map<string, string>();
-    return (name) => {
-        const known = given.get(name);
-        if (known) return known;
-        const { name: base, ext } = path.parse(windowsFileName(name));
-        const taken = new Set([...given.values()].map((other) => other.toLowerCase()));
-        let free = base + ext;
-        for (let i = 2; taken.has(free.toLowerCase()); i++) free = `${base} (${i})${ext}`;
-        given.set(name, free);
+export function createBundleNames(): (name: string, mayReplace: (name: string) => Promise<boolean>) => Promise<string> {
+    const taken = new Set<string>();
+    return async (name, mayReplace) => {
+        const wanted = savedFileName(windowsFileName(name));
+        const { name: base, ext } = path.parse(wanted);
+        let free = wanted;
+        for (let i = 2; taken.has(free.toLowerCase()) || (free !== wanted && !(await mayReplace(free))); i++)
+            free = `${base} (${i})${ext}`;
+        taken.add(free.toLowerCase());
         return free;
     };
 }
