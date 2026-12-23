@@ -52,7 +52,9 @@ runs:
 
         - name: Lint and test
           shell: bash
-          run: vp run lint && vp run test
+          # iOS builds on an Intel Mac, which takes three to four times as long over the tests as the other machines, so a
+          # test may take 20 seconds here, not the usual 5.
+          run: vp run lint && vp run test --testTimeout=20000
 
         - name: Fail if the web app was not copied
           shell: bash
