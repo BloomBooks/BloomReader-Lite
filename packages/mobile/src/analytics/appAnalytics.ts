@@ -78,27 +78,29 @@ export function startAnalytics(): void {
     );
 
     // The Stats ID first, so that the start's events name it, as Segment's library names the user that it kept.
-    statsId
+    const startReported = statsId
         .setUp()
         .catch((e) => console.warn("Could not set up the Stats ID.", e))
         .then(() => {
-            reportStart(current)
-                .catch((e) => console.warn("Could not report the app's start.", e))
-                .then(reportVisibility);
+            const reported = reportStart(current);
             readingReport.sendPending();
-        });
+            return reported;
+        })
+        .catch((e) => console.warn("Could not report the app's start.", e));
+    reportVisibility(startReported);
 
     AppState.addEventListener("change", readingReport.appStateChanged);
 }
 
 /**
  * Reports each time that the app leaves the screen or comes back to it, as Segment's library does, which counts a
- * dialog of Android's over the app as neither. The start has reported the app as opened.
+ * dialog of Android's over the app as neither. The start reports the app as opened, so changes that come before it has
+ * wait until it has.
  */
-function reportVisibility(): void {
+function reportVisibility(startReported: Promise<void>): void {
     let wasVisible = true;
     bloomReaderAndroid?.addListener("onAppVisibility", ({ visible }) => {
-        if (visible !== wasVisible) send(visibilityEvent(visible));
+        if (visible !== wasVisible) startReported.then(() => send(visibilityEvent(visible)));
         wasVisible = visible;
     });
 }

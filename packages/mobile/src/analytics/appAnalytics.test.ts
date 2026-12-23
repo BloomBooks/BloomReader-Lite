@@ -123,6 +123,9 @@ function collectMessages() {
 /** Waits until the start has queued its events. */
 const startReported = () => vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
 
+/** Waits until events that wait only for the reported start are queued. */
+const eventsQueued = () => new Promise((resolve) => setTimeout(resolve));
+
 test("on iOS, analytics does not start, so nothing is sent, and the drawer hears that nothing waits", async () => {
     platform.OS = "ios";
     const fetch = vi.fn();
@@ -168,7 +171,8 @@ test("the app leaving the screen and returning are sent as Application Backgroun
     const addNativeListener = vi.fn();
     native.module = { ...nativeModule, addListener: addNativeListener };
     startAnalytics();
-    await vi.waitFor(() => expect(addNativeListener).toHaveBeenCalledWith("onAppVisibility", expect.any(Function)));
+    await startReported();
+    expect(addNativeListener).toHaveBeenCalledWith("onAppVisibility", expect.any(Function));
     const appVisible = (visible: boolean) => addNativeListener.mock.calls[0][1]({ visible });
     const appState = (state: string) => addEventListener.mock.calls.forEach(([, changed]) => changed(state));
 
@@ -179,6 +183,7 @@ test("the app leaving the screen and returning are sent as Application Backgroun
     appState("active");
     appVisible(false);
     appVisible(true);
+    await eventsQueued();
 
     expect(await sendAllEvents()).toBe(true);
     expect(messages.slice(3).map(({ event, properties }) => [event, properties])).toEqual([
@@ -187,15 +192,19 @@ test("the app leaving the screen and returning are sent as Application Backgroun
     ]);
 });
 
-test("an app that has left the screen before its visibility is first reported sends Application Backgrounded after Application Opened", async () => {
+test("leaving the screen and returning before the start is reported are sent after the start's events", async () => {
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
     const messages = collectMessages();
     const addNativeListener = vi.fn();
     native.module = { ...nativeModule, addListener: addNativeListener };
     startAnalytics();
-    await vi.waitFor(() => expect(addNativeListener).toHaveBeenCalled());
-    addNativeListener.mock.calls[0][1]({ visible: false });
+    // At once, while the start still reads what the phone has stored.
+    const appVisible = (visible: boolean) => addNativeListener.mock.calls[0][1]({ visible });
+    appVisible(false);
+    appVisible(true);
+    await startReported();
+    await eventsQueued();
 
     expect(await sendAllEvents()).toBe(true);
     expect(messages.map(({ event }) => event)).toEqual([
@@ -203,6 +212,7 @@ test("an app that has left the screen before its visibility is first reported se
         "Application Opened",
         "Install Attributed",
         "Application Backgrounded",
+        "Application Opened",
     ]);
 });
 
