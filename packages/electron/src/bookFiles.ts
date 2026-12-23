@@ -1,6 +1,7 @@
 import type { BookEntries } from "bloom-reader-shared/backend/bookStorage";
 import { fileIn } from "bloom-reader-shared/util/Path";
 import fs from "node:fs";
+import { once } from "node:events";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -95,17 +96,25 @@ export function newFolderIn(folder: string): string {
     return pathToFileURL(fs.mkdtempSync(fileURLToPath(folder) + path.sep)).href;
 }
 
-/** Calls `work` with a zip and the files in it by name, and closes the zip. */
-async function withZip<T>(file: string, work: (zip: ZipFile, entries: Map<string, Entry>) => Promise<T>): Promise<T> {
+/** Opens a zip, and gives it with the files in it by name. closeZip closes it. */
+export async function openZip(file: string): Promise<{ zip: ZipFile; entries: Map<string, Entry> }> {
     const zip = await yauzl.openPromise(fileURLToPath(file), { autoClose: false });
     try {
         const entries = new Map<string, Entry>();
         // yauzl refuses a name that leads out of the zip, and gives "/" for a "\".
         for await (const entry of zip.eachEntry()) if (!entry.fileName.endsWith("/")) entries.set(entry.fileName, entry);
-        return await work(zip, entries);
-    } finally {
-        zip.close();
+        return { zip, entries };
+    } catch (e) {
+        await closeZip(zip);
+        throw e;
     }
+}
+
+/** Closes a zip, and waits until Windows lets another file take its place. */
+export async function closeZip(zip: ZipFile): Promise<void> {
+    const closed = once(zip, "close");
+    zip.close();
+    await closed;
 }
 
 /** Reads a file of a zip to its end, and throws when it is damaged, which yauzl does not check. */
@@ -118,10 +127,16 @@ async function* checkedBytes(zip: ZipFile, entry: Entry): AsyncGenerator<Buffer>
     if (crc !== entry.crc32) throw new Error(`${entry.fileName} is damaged.`);
 }
 
+/** Saves a file of a zip at a path. Throws when it is damaged. */
+export function saveEntry(zip: ZipFile, entry: Entry, toPath: string): Promise<void> {
+    return pipeline(checkedBytes(zip, entry), fs.createWriteStream(toPath));
+}
+
 /** Calls `read` with the files in a book, which it reads from the book's zip without unpacking it. */
-export function readBook<T>(book: string, read: (entries: BookEntries) => Promise<T>): Promise<T> {
-    return withZip(book, (zip, entries) =>
-        read({
+export async function readBook<T>(book: string, read: (entries: BookEntries) => Promise<T>): Promise<T> {
+    const { zip, entries } = await openZip(book);
+    try {
+        return await read({
             names: [...entries.keys()].filter((name) => /^(audio\/)?[^/]+$/.test(name)),
             text: async (name) => {
                 const entry = entries.get(name);
@@ -130,23 +145,13 @@ export function readBook<T>(book: string, read: (entries: BookEntries) => Promis
             save: async (name, toFile) => {
                 const entry = entries.get(name);
                 if (!entry) throw new Error(`The book has no ${name}.`);
-                await pipeline(checkedBytes(zip, entry), fs.createWriteStream(fileURLToPath(toFile)));
+                await saveEntry(zip, entry, fileURLToPath(toFile));
             },
             check: async () => {
                 for (const entry of entries.values()) for await (const _ of checkedBytes(zip, entry));
             },
-        })
-    );
-}
-
-/** Unzips a book into a folder. */
-export function unzipBook(book: string, folder: string): Promise<void> {
-    const folderPath = fileURLToPath(folder);
-    return withZip(book, async (zip, entries) => {
-        for (const [name, entry] of entries) {
-            const toPath = path.join(folderPath, unzippedPath(name));
-            await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
-            await pipeline(checkedBytes(zip, entry), fs.createWriteStream(toPath));
-        }
-    });
+        });
+    } finally {
+        await closeZip(zip);
+    }
 }

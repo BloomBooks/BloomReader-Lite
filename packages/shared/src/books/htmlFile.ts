@@ -1,4 +1,4 @@
-// How the app chooses a book's HTML file from the names of the files at the top of the unzipped book. Opening a book
+// How the app chooses a book's HTML file from the names of the files at the top of the book's zip. Opening a book
 // and reading its HTML for audio use different rules, as they always have here. The existing Bloom Reader's rule is
 // different again (docs/android-reference/reader-and-library.md, 1.5.3).
 

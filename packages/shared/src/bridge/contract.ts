@@ -191,9 +191,10 @@ export const contract = {
             result: z.object({ url: z.string() }),
         },
         /**
-         * Unpacks a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
+         * Opens a .bloompub (or .bloomd) and gives the URL of its HTML file, ready to pass to Bloom Player.
          * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL. The book's reading time starts
-         * (see `bookClosed`). Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
+         * (see `bookClosed`). A book on an SD card is unzipped whole, which takes a while for a large one on a slow phone, so
+         * it waits longer than other methods.
          * `shelfIds` are the shelves open under the book, from the top level down, which `takeBookToReopen` gives back.
          * `inWindow` says that the app is in a window on a desktop, where Bloom Player's app bar shows from the start and
          * has a full-screen button.
@@ -445,7 +446,7 @@ export const contract = {
             result: z.void(),
         },
         /**
-         * The book that `openBook` unpacked is no longer shown. Its reading progress, if Bloom Player reported any,
+         * The book that `openBook` opened is no longer shown. Its reading progress, if Bloom Player reported any,
          * goes now, with the time that the book was open while the app was in front, as the existing Bloom Reader sends
          * it when its reader screen closes.
          */

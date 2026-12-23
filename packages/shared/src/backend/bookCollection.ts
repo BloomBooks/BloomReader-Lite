@@ -148,7 +148,7 @@ export function createBookCollection(d: CollectionDevice) {
         return changeCollection(async () => {
             const collection = await getBookCollection();
             const toDelete = itemsToDelete(bookOrShelf, collection).filter((item) => !d.isReadInPlace(item.filepath));
-            d.deleteBooksAndShelves(toDelete);
+            await d.deleteBooksAndShelves(toDelete);
             const remaining = withoutItems(collection, toDelete);
             await writeCollection(remaining);
             return remaining;

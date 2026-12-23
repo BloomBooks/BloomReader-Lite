@@ -9,6 +9,7 @@ const folders = {
     thumbnails: path.resolve("/data/Thumbnails"),
     openBooks: path.resolve("/data/OpenBooks"),
 };
+const openBook = { extract: async () => {} };
 const file = (url: string) => fileFor(new URL(url), folders);
 
 test.each([
@@ -46,18 +47,18 @@ test.each([
     "bloomreader://elsewhere/index.html",
 ])("%s is refused", async (url) => {
     expect(file(url)).toBeUndefined();
-    expect((await createSchemeHandler(folders)({ url } as Request)).status).toBe(403);
+    expect((await createSchemeHandler(folders, openBook)({ url } as Request)).status).toBe(403);
 });
 
 test("only the app's pages may read the open book from a script", async () => {
-    const handle = createSchemeHandler(folders);
+    const handle = createSchemeHandler(folders, openBook);
     const allowed = async (url: string) => (await handle(new Request(url))).headers.get("Access-Control-Allow-Origin");
     expect(await allowed("bloomreader://book/3/none.htm")).toBe("bloomreader://app");
     expect(await allowed("bloomreader://app/none.htm")).toBeNull();
 });
 
 test("a page that shows a book's HTML runs script files of the app and the book, and none in the HTML, however its URL is spelled", async () => {
-    const handle = createSchemeHandler(folders);
+    const handle = createSchemeHandler(folders, openBook);
     const policy = async (url: string) => (await handle(new Request(url))).headers.get("Content-Security-Policy");
     for (const path of ["bloom-player/bloomplayer.htm", "Bloom-Player/bloomplayer.htm", "x%2F..%2Fbloom-player/bloomplayer.htm"])
         expect(await policy(`bloomreader://app/${path}`)).toBe("script-src 'self' blob: bloomreader://book");

@@ -11,6 +11,7 @@ import path from "node:path";
 import strings from "../../web/src/l10n/strings.en.json";
 import { APP_ORIGIN, createSchemeHandler, mayNavigate, mayRequest, SCHEME, schemePrivileges } from "./appScheme";
 import { type Backend, createBackend } from "./backend";
+import { createOpenBook } from "./openBook";
 import { allowOnlyFullScreen, createLibrary, librarySession } from "./library";
 import { appCommandAction, filesInArguments, isWebsite, keyAction, type WindowAction } from "./navigation";
 import {
@@ -246,8 +247,10 @@ async function startApp(filesToOpen: string[]) {
         });
         return filePaths;
     };
+    const openBook = createOpenBook();
     const backend: Backend = createBackend(dataFolders, {
         transport,
+        openBook,
         storage,
         appVersion: app.getVersion(),
         logError,
@@ -271,13 +274,16 @@ async function startApp(filesToOpen: string[]) {
 
     protocol.handle(
         SCHEME,
-        createSchemeHandler({
-            web: resource("web", "web/dist"),
-            libraryBar: path.join(assets, "library-bar"),
-            fonts: path.join(assets, "fonts"),
-            thumbnails: dataFolders.thumbnails,
-            openBooks: dataFolders.openBooks,
-        })
+        createSchemeHandler(
+            {
+                web: resource("web", "web/dist"),
+                libraryBar: path.join(assets, "library-bar"),
+                fonts: path.join(assets, "fonts"),
+                thumbnails: dataFolders.thumbnails,
+                openBooks: dataFolders.openBooks,
+            },
+            openBook
+        )
     );
     keepPagesInApp(window);
     reportPageErrors(window);

@@ -2,6 +2,8 @@ import { BookMeta, bookFeatures, hasAudioSentences, parseBookMeta, storedBook } 
 import { htmlFileOfBook, htmlFileToRead } from "../books/htmlFile";
 import { parseShelfFile, StoredBook, StoredBookOrShelf, StoredShelf } from "../books/storedCollection";
 import { isShelf } from "../models/BookOrShelf";
+import { fileIn } from "../util/Path";
+import { serialQueue } from "../util/serialQueue";
 
 /** The files in a book, each named as in the book's zip: `meta.json`, or `audio/a.mp3` for one in the audio folder. */
 export type BookEntries = {
@@ -19,15 +21,21 @@ export type BookEntries = {
 export type BookStorageDevice = {
     /** The folder of the books' cached thumbnails. */
     thumbsFolder: string;
-    /** The folder that the open book is unpacked in. */
+    /** The folder that holds the files of the open book, in a folder of its own for each opening. */
     openBookFolder: string;
+    /** Calls `read` with the files in a book. */
+    readBook: <T>(bookPath: string, read: (book: BookEntries) => Promise<T>) => Promise<T>;
     /**
-     * Calls `read` with the files in a book. A device that must unzip the book to read it unzips it into
-     * `unzipFolder`, when that is given, and deletes the folder afterwards.
+     * Opens a book to be read, and gives the names of its files. Until closeBook, the device answers each request for a
+     * file of the book from `folder`, where it extracts the file from the book's zip the first time that it is asked for.
+     * No other book is open then.
      */
-    readBook: <T>(bookPath: string, read: (book: BookEntries) => Promise<T>, unzipFolder?: string) => Promise<T>;
-    /** Unzips a book into a folder, and gives the folder's path. */
-    unzip: (bookPath: string, folder: string) => Promise<string>;
+    openBook: (bookPath: string, folder: string) => Promise<string[]>;
+    /**
+     * Closes the zip of the open book, if one is open, once no file is being extracted from it. Windows neither replaces
+     * a file that is open nor lets go of its name.
+     */
+    closeBook: () => Promise<void>;
     readText: (path: string) => Promise<string>;
     /** When a file last changed, in milliseconds since 1970, 0 when the device cannot tell, or undefined when there is none. */
     modifiedAt: (path: string) => number | undefined;
@@ -39,8 +47,24 @@ export type BookStorageDevice = {
 
 const topLevel = (names: string[]) => names.filter((name) => !name.includes("/"));
 
-/** Reads, checks, unpacks and deletes the files of books and shelves. */
+/** The HTML file to open a book with, from the names of the book's files. Throws when it has none. */
+function htmlFileIn(names: string[]): string {
+    const htmlFile = htmlFileOfBook(topLevel(names));
+    if (!htmlFile) throw new Error("The book has no HTML file.");
+    return htmlFile;
+}
+
+/** An open book: the name of its folder in the device's `openBookFolder`, and the name of the HTML file to show. */
+export type OpenedBook = { folderName: string; htmlFile: string };
+
+/** Reads, checks, opens and deletes the files of books and shelves. */
 export function createBookStorage(d: BookStorageDevice) {
+    // One book is open at a time, so requests to open and close books run one after the other.
+    const oneAtATime = serialQueue();
+    // Each opening has a folder, and so URLs, of its own, so that no page shows a file of the book opened before. The
+    // count starts at the time, so that a folder that an earlier run of the app left is not taken for this one's.
+    let lastOpening = Date.now();
+
     /**
      * Caches the book's thumbnail and reads what the collection stores about it. It gives the book's meta.json too, for
      * what the collection does not store.
@@ -62,27 +86,20 @@ export function createBookStorage(d: BookStorageDevice) {
      * Throws unless the file is a book that the reader can open: a whole zip with the HTML file that opening a book looks
      * for. As in the existing Bloom Reader, its meta.json may be missing or unreadable (see parseBookMeta). It gives the
      * `bookInstanceId` in its meta.json, or undefined when it has none. A file can be checked before it takes the place of
-     * a book. `unzipFolder` is for a book that must be unzipped (see BookStorageDevice).
+     * a book.
      */
-    function checkBookFile(filepath: string, unzipFolder: string): Promise<string | undefined> {
-        return d.readBook(
-            filepath,
-            async (entries) => {
-                if (!htmlFileOfBook(topLevel(entries.names))) throw new Error("The book has no HTML file.");
-                await entries.check();
-                return parseBookMeta(await entries.text("meta.json")).bookInstanceId;
-            },
-            unzipFolder
-        );
+    function checkBookFile(filepath: string): Promise<string | undefined> {
+        return d.readBook(filepath, async (entries) => {
+            htmlFileIn(entries.names);
+            await entries.check();
+            return parseBookMeta(await entries.text("meta.json")).bookInstanceId;
+        });
     }
 
-    /**
-     * The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be read. `unzipFolder`
-     * is for a book that must be unzipped (see BookStorageDevice).
-     */
-    async function bookInstanceIdOf(filepath: string, unzipFolder: string): Promise<string | undefined> {
+    /** The `bookInstanceId` in a book's meta.json, or undefined when it has none or the book cannot be read. */
+    async function bookInstanceIdOf(filepath: string): Promise<string | undefined> {
         try {
-            const json = await d.readBook(filepath, (entries) => entries.text("meta.json"), unzipFolder);
+            const json = await d.readBook(filepath, (entries) => entries.text("meta.json"));
             return parseBookMeta(json).bookInstanceId;
         } catch {
             return undefined;
@@ -102,10 +119,25 @@ export function createBookStorage(d: BookStorageDevice) {
         return { ...fileContents, filepath, modifiedAt };
     }
 
-    /** Unzips a book into the folder of the open book, in place of the book opened before, and gives the folder's path. */
-    function openBookForReading(bookFilePath: string): Promise<string> {
+    /** Opens a book to be read, in place of the book opened before. The last book asked for is the one that stays open. */
+    function openBookForReading(bookFilePath: string): Promise<OpenedBook> {
+        return oneAtATime(async () => {
+            await closeOpenBook();
+            const folderName = String(++lastOpening);
+            try {
+                const names = await d.openBook(bookFilePath, fileIn(d.openBookFolder, folderName));
+                return { folderName, htmlFile: htmlFileIn(names) };
+            } catch (e) {
+                await closeOpenBook();
+                throw e;
+            }
+        });
+    }
+
+    /** Closes the open book, if one is open, and deletes the files extracted from it. */
+    async function closeOpenBook(): Promise<void> {
+        await d.closeBook();
         d.remove(d.openBookFolder);
-        return d.unzip(bookFilePath, d.openBookFolder);
     }
 
     async function hasAudio(entries: BookEntries): Promise<boolean> {
@@ -116,15 +148,17 @@ export function createBookStorage(d: BookStorageDevice) {
     }
 
     /**
-     * Deletes each item's file and each book's thumbnail. It also deletes the unpacked copy of the book opened last, which
-     * may be one of the deleted books; opening any book makes that copy again, so nothing is lost when it was another.
+     * Deletes each item's file and each book's thumbnail. It first closes the book opened last, which may be one of the
+     * deleted books. No book shows while the user deletes one, so nothing is lost when it was another.
      */
-    function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
-        items.forEach((item) => {
-            d.remove(item.filepath);
-            if (!isShelf(item) && item.thumbPath) d.remove(item.thumbPath);
+    function deleteBooksAndShelves(items: StoredBookOrShelf[]): Promise<void> {
+        return oneAtATime(async () => {
+            await closeOpenBook();
+            items.forEach((item) => {
+                d.remove(item.filepath);
+                if (!isShelf(item) && item.thumbPath) d.remove(item.thumbPath);
+            });
         });
-        d.remove(d.openBookFolder);
     }
 
     async function saveThumbnail(entries: BookEntries, bookFilePath: string): Promise<string | undefined> {

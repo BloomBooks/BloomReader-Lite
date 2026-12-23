@@ -1,5 +1,6 @@
 import path from "node:path";
 import { unzippedPath } from "./bookFiles";
+import type { OpenBook } from "./openBook";
 import { serveFile } from "./serveFile";
 
 /** The app's own URL scheme. Pages under it can reach only the files that createSchemeHandler gives. */
@@ -23,7 +24,7 @@ export type ServedFolders = {
     libraryBar: string;
     fonts: string;
     thumbnails: string;
-    /** The unpacked books that show, each in a folder of its own. */
+    /** The files extracted from the book that shows, in a folder of its own for each opening. */
     openBooks: string;
 };
 
@@ -112,12 +113,15 @@ function headersFor({ host, pathname }: URL): Record<string, string> | undefined
     return pathname === BOOK_LIST_PATH ? undefined : PAGE_HEADERS;
 }
 
-/** Makes the function that answers every request for the scheme. */
-export function createSchemeHandler(folders: ServedFolders) {
+/** Makes the function that answers every request for the scheme. It serves the open book's files as it extracts them. */
+export function createSchemeHandler(folders: ServedFolders, openBook: Pick<OpenBook, "extract">) {
     return async (request: Request): Promise<Response> => {
         const url = new URL(request.url);
         const headers = headersFor(url);
         const file = fileFor(url, folders);
+        // A file that cannot be extracted is answered as one that the book does not have.
+        if (file && url.host === "book")
+            await openBook.extract(file).catch((e) => console.warn(`Could not extract ${file}.`, e));
         return file ? serveFile(file, request, headers) : new Response(null, { status: 403, headers });
     };
 }

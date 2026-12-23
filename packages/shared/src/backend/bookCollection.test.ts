@@ -11,7 +11,7 @@ let getBookFolderFiles: () => Promise<string[]>;
 const { folderFiles, deleteBooksAndShelves, importBookFile, importShelfFile, unlinked } = {
     folderFiles: new Map<string, number>(),
     unlinked: [] as string[],
-    deleteBooksAndShelves: vi.fn((_items: unknown[]) => {}),
+    deleteBooksAndShelves: vi.fn(async (_items: unknown[]) => {}),
     importBookFile: vi.fn(async (filepath: string) => {
         if (filepath.includes("bad")) throw new Error("not a zip");
         return {
