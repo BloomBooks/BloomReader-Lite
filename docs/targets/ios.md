@@ -103,6 +103,8 @@ The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `package
 - In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound. No script in the book's HTML ran, and its activity's own `.js` file did. This landscape book filled the turned screen, and the book list was upright after it.
 - In `pick-file`, the drawer's "Open BloomPUB file" added a book from the Files app, and the share sheet offered the book under its own name.
 
+The same scripts passed in the simulator with [PR 89](https://github.com/BloomBooks/BloomReader-Lite/pull/89), which reads each book from its zip without unzipping all of it. `open-sent-file` failed once there: the simulator took 5.5 seconds to turn the screen upright after the landscape book, the app waits 2, and so the book list stayed sideways. It passed when it ran again.
+
 Nobody has run these. An item leaves the list when someone has run it on a device or simulator, or when Andrew accepts leaving it untested:
 
 - Force-quitting the app from the app switcher during a download, to see whether the failure message shows. The test tool cannot open the app switcher on an iPhone, so it needs a person.
