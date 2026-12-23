@@ -110,6 +110,14 @@ test("closing waits for the files being extracted, and lets another file take th
     fs.renameSync(path.join(folder, "New.bloompub"), path.join(folder, "Book.bloompub"));
 });
 
+test("when the file that is to replace the open book cannot, the book stays, and can be read", async () => {
+    await open({ "a.txt": "a" });
+    const [bookUrl, noFile] = ["Book.bloompub", "None.bloompub"].map((name) => pathToFileURL(path.join(folder, name)).href);
+    await expect(openBook.replace(bookUrl, noFile)).rejects.toThrow();
+    expect(fs.existsSync(path.join(folder, "Book.bloompub"))).toBe(true);
+    expect(await served("a.txt")).toBe("a");
+});
+
 test("a zip with a name that leads out of its folder does not open, and stays closed", async () => {
     await expect(open({ "../escaped.txt": "x" })).rejects.toThrow();
     expect(await served("../escaped.txt")).toBe(404);

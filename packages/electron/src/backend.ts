@@ -113,7 +113,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
     const moveToBooksFolder = async (from: string, name: string) => {
         ensureFolder(booksFolder);
         const to = fileNamed(booksFolder, name);
-        await openBook.whileClosed(to, () => fs.promises.rename(fileURLToPath(from), fileURLToPath(to)));
+        await openBook.replace(to, from);
         return to;
     };
     const importDevice: ImportDevice = {

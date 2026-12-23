@@ -8,8 +8,7 @@ import { closeZip, openZip, saveEntry, unzippedPath } from "./bookFiles";
 type Open = {
     bookPath: string;
     folderPath: string;
-    /** None once the zip is closed. */
-    zip?: ZipFile;
+    zip: ZipFile;
     /** The book's files, by where each goes in the folder, in lower case, because Windows takes no notice of case. */
     entries: Map<string, Entry>;
     /** The files extracted so far, and those being extracted, by the same paths. */
@@ -30,17 +29,16 @@ export function createOpenBook() {
     let extractionCount = 0;
 
     function extractFile(book: Open, key: string): Promise<void> {
-        const { zip } = book;
         const entry = book.entries.get(key);
         const before = book.extracted.get(key);
-        if (before || !zip || !entry) return before ?? Promise.resolve();
+        if (before || !entry) return before ?? Promise.resolve();
         const extraction = (async () => {
             const toPath = path.join(book.folderPath, unzippedPath(entry.fileName));
             // Beside the book's folder, so that no file that is only partly there has the name of one of the book's.
             const partialPath = `${book.folderPath}.partial-${++extractionCount}`;
             try {
                 await fs.promises.mkdir(path.dirname(toPath), { recursive: true });
-                await saveEntry(zip, entry, partialPath);
+                await saveEntry(book.zip, entry, partialPath);
                 await fs.promises.rename(partialPath, toPath);
             } catch (e) {
                 // A later request tries again, as after the disk was full.
@@ -51,14 +49,6 @@ export function createOpenBook() {
         })();
         book.extracted.set(key, extraction);
         return extraction;
-    }
-
-    /** Closes the book's zip, once no file is being extracted from it. */
-    async function closeZipOf(book: Open): Promise<void> {
-        const { zip } = book;
-        book.zip = undefined;
-        await Promise.allSettled(book.extracted.values());
-        if (zip) await closeZip(zip);
     }
 
     return {
@@ -79,27 +69,34 @@ export function createOpenBook() {
                 };
                 return [...entries.keys()];
             }),
-        /** Closes the open book, if one is open. */
+        /** Closes the open book, if one is open, once none of its files is being extracted. */
         close: (): Promise<void> =>
             oneAtATime(async () => {
                 const book = current;
                 current = undefined;
-                if (book) await closeZipOf(book);
+                if (!book) return;
+                await Promise.allSettled(book.extracted.values());
+                await closeZip(book.zip);
             }),
         /**
-         * Runs `replace`, which puts another file in the place of a book's. Windows does not replace a file that is open.
-         * So when the book is the open one, as when a new version of it arrives while the user reads it, the rest of its
-         * files are extracted first and its zip is closed, and the user can go on reading.
+         * Moves a file into the place of a book's. Windows does not replace a file that is open, but lets it move. So when
+         * the book is the open one, as when a new version of it arrives while the user reads it, the old file goes beside
+         * the opening's folder, and the user goes on reading from it.
          */
-        whileClosed: <T>(book: string, replace: () => Promise<T>): Promise<T> =>
+        replace: (book: string, withFile: string): Promise<void> =>
             oneAtATime(async () => {
+                const [bookPath, newPath] = [book, withFile].map((url) => fileURLToPath(url));
                 const open = current;
-                if (open && pathKey(open.bookPath) === pathKey(fileURLToPath(book))) {
-                    // One at a time, because a talking book has thousands of files. A damaged one is left out.
-                    for (const key of open.entries.keys()) await extractFile(open, key).catch(() => {});
-                    await closeZipOf(open);
+                if (!open || pathKey(open.bookPath) !== pathKey(bookPath)) return fs.promises.rename(newPath, bookPath);
+                const asidePath = `${open.folderPath}.replaced`;
+                await fs.promises.rename(bookPath, asidePath);
+                try {
+                    await fs.promises.rename(newPath, bookPath);
+                } catch (e) {
+                    await fs.promises.rename(asidePath, bookPath);
+                    throw e;
                 }
-                return replace();
+                open.bookPath = asidePath;
             }),
         /**
          * Extracts the file that goes at a path, unless it is there already. It does nothing for a path that is not one of
