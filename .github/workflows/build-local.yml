@@ -62,6 +62,9 @@ jobs:
               run: node ../../tools/eas/eas.mjs build --local --platform ${{ matrix.platform }} --profile  ${{ inputs.releaseChannel }} --non-interactive
               env:
                   EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+                  # In seconds. fastlane, which builds the iOS app, gives Xcode 3 seconds to list the project's settings, and the
+                  # Intel Mac needs more than the 24 seconds of its last try.
+                  FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "120"
               # If something goes wrong, the following 2 pages are useful guides for understanding the outline of the build process:
               # https://docs.expo.dev/build-reference/android-builds/ or https://docs.expo.dev/build-reference/ios-builds/
 
