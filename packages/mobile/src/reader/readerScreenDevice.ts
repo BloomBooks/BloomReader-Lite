@@ -30,8 +30,9 @@ let requests = 0;
  * the user may have turned the phone upright to read it. Each wait may see a newer request, which then has the say.
  *
  * Once the screen may follow the device again, iOS turns it to the orientation that the app last requested, which is the
- * landscape book's. The lock that turns the screen upright makes no such request, because the screen is not upright yet.
- * The same lock on the upright screen does, and iOS must have it before the screen may follow the device.
+ * landscape book's. As iOS's own log shows, the lock that turns the screen upright sends iOS no such request, but the
+ * same lock on the upright screen does. iOS must have taken it in before the screen may follow the device, or the
+ * landscape book's still counts: neither the second lock nor the wait is enough without the other.
  */
 async function turnScreen(orientation: Orientation): Promise<void> {
     const request = ++requests;
@@ -40,10 +41,12 @@ async function turnScreen(orientation: Orientation): Promise<void> {
         if (request !== requests) return;
         if (!isSideways(now)) turnedFromUpright = true;
     } else if (orientation === "any" && turnedFromUpright) {
-        const upright = turnedUpright();
-        await ScreenOrientation.lockAsync(LOCKS.portrait);
-        await upright;
-        if (request !== requests) return;
+        if (isWindowSideways()) {
+            const upright = turnedUpright();
+            await ScreenOrientation.lockAsync(LOCKS.portrait);
+            await upright;
+            if (request !== requests) return;
+        }
         await ScreenOrientation.lockAsync(LOCKS.portrait);
         await new Promise((resolve) => setTimeout(resolve, REQUEST_WAIT));
         if (request !== requests) return;

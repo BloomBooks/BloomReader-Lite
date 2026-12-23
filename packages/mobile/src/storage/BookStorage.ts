@@ -140,13 +140,13 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
 }
 
 /**
- * What a book's thumbnail may be. The thumbnails are served from the origin of the app's own pages, so a page or an SVG
- * that a book brought as its thumbnail could run scripts there.
+ * The files that may be a book's thumbnail, the first choice first, as in the existing Bloom Reader. The thumbnails are
+ * served from the origin of the app's own pages, so a page or an SVG that a book brought as one could run scripts there.
  */
-const THUMBNAIL = /^thumbnail\.(png|jpe?g|gif|webp|bmp)$/i;
+const THUMBNAILS = ["thumbnail.png", "thumbnail.jpg"];
 
 async function saveThumbnail(entries: BookEntries, bookFilePath: string): Promise<string | undefined> {
-    const thumbFilename = topLevel(entries.names).find((name) => THUMBNAIL.test(name));
+    const thumbFilename = THUMBNAILS.find((name) => entries.names.includes(name));
     if (!thumbFilename) return undefined;
     ensureFolder(THUMBS_DIR);
     const thumbExtension = thumbFilename.slice(thumbFilename.lastIndexOf("."));

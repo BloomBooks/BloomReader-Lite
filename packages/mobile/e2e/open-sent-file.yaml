@@ -53,8 +53,12 @@ appId: org.sil.bloom.reader.preview
 - extendedWaitUntil:
       visible: ".*Get more books from our library"
       timeout: 30000
-- waitForAnimationToEnd:
-      timeout: 5000
+# The app holds the list upright for up to 2.5 seconds before the screen may follow the phone, and only then could iOS
+# turn the list sideways again. So this waits for a text that never shows.
+- extendedWaitUntil:
+      visible: "(nothing shows this)"
+      timeout: 4000
+      optional: true
 - takeScreenshot: sent-3-back-at-book-list
 # The book list is upright again, as the phone is. On a list that stayed sideways this tap would miss the book.
 # "Writer:" is on the cover of the sample book, which such a tap can open instead.
