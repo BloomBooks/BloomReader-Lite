@@ -13,12 +13,14 @@ export type DownloadEvents = {
 };
 
 /** What a download needs to know of the book. A later start of the app works out the book's path from the URL. */
-export type DownloadRequest = {
+export type DownloadRequest<Offer = unknown> = {
     url: string;
     /** Where the book goes once it has arrived and passed its check. */
     bookPath: string;
     /** The Bloom Library page that asked for the download, which the analytics event names. */
     sourcePage?: string;
+    /** What `start` was given besides the URL, for a device that needs more than the URL to download the file. */
+    offer?: Offer;
 };
 
 /** The callbacks of one download. */
@@ -48,22 +50,22 @@ export type FoundDownload = {
 };
 
 /** Runs downloads on the device. */
-export type Downloader = {
+export type Downloader<Offer = unknown> = {
     /** Downloads the book, and puts it at `request.bookPath` once it has arrived and passed its check. */
-    download: (request: DownloadRequest, callbacks: DownloadCallbacks) => BookTransfer;
+    download: (request: DownloadRequest<Offer>, callbacks: DownloadCallbacks) => BookTransfer;
     /** The downloads that the system ran on, or that failed, while the app was not following them. */
     findDownloads: () => Promise<FoundDownload[]>;
 };
 
 /** What the download service needs from the device. Tests give it a fake. */
-export type DownloadDevice = {
+export type DownloadDevice<Offer = unknown> = {
     /**
      * The path in the books folder of the file for a name from downloadFileName, with the extension given. The name is
      * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
      */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
     /** Downloads the file to the path given, and gives the transfer at once. */
-    download: Downloader["download"];
+    download: Downloader<Offer>["download"];
     /** The downloads that the system ran on, or that failed, while the app was not following them. */
     findDownloads: Downloader["findDownloads"];
     /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
@@ -95,9 +97,9 @@ type Target = { title: string; kind: "book" | "shelf"; filePath: string };
  * The end of a download that added a book or failed waits until the page takes it (see `take`), because a page that is
  * not loaded, such as while the app starts, hears nothing.
  */
-export function createDownloadService(
+export function createDownloadService<Offer = unknown>(
     events: DownloadEvents,
-    { pathFor, download, findDownloads, check, add, track }: DownloadDevice
+    { pathFor, download, findDownloads, check, add, track }: DownloadDevice<Offer>
 ) {
     const running = new Set<Running>();
     /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
@@ -191,8 +193,9 @@ export function createDownloadService(
     /**
      * Downloads a book or a shelf.
      * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
+     * @param offer Goes to the device's `download` as it is.
      */
-    async function start(url: string, sourcePage?: string): Promise<void> {
+    async function start(url: string, sourcePage?: string, offer?: Offer): Promise<void> {
         const target = targetFor(url);
         if (!target) {
             console.warn(`[downloads] ${url} names no file.`);
@@ -200,7 +203,7 @@ export function createDownloadService(
             return;
         }
         await showAndAdd(url, target, sourcePage, (callbacks) =>
-            download({ url, bookPath: target.filePath, sourcePage }, callbacks)
+            download({ url, bookPath: target.filePath, sourcePage, offer }, callbacks)
         );
     }
 

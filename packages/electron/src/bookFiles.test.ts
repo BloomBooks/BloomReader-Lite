@@ -58,6 +58,7 @@ test("a zip that would write outside its folder is refused", async () => {
 });
 
 test("a name takes _ for each character that Windows forbids", () => {
+    expect(["CON.bloompub", "nul", "Console.bloompub"].map(windowsFileName)).toEqual(["_CON.bloompub", "_nul", "Console.bloompub"]);
     expect(windowsFileName(`What? "A/B": <1|2>*.bloompub`)).toBe("What_ _A_B__ _1_2__.bloompub");
 });
 

@@ -95,6 +95,20 @@ export class LibraryDriver {
         );
     }
 
+    /** Drops a file on the library's site. */
+    drop(file: string) {
+        return this.app.electron.evaluate(async ({ BrowserWindow }, dropped) => {
+            const [site] = BrowserWindow.getAllWindows()[0].contentView.children as Electron.WebContentsView[];
+            const devTools = site.webContents.debugger;
+            devTools.attach();
+            const data = { items: [], files: [dropped], dragOperationsMask: 1 };
+            for (const type of ["dragEnter", "dragOver", "drop"]) {
+                // The drop closes the library, and with it the answer.
+                await devTools.sendCommand("Input.dispatchDragEvent", { type, x: 300, y: 300, data }).catch(() => {});
+            }
+        }, file);
+    }
+
     /** How much of the window's height the library leaves uncovered, for the download strip. */
     uncovered(): Promise<number> {
         return this.app.electron.evaluate(({ BrowserWindow }) => {

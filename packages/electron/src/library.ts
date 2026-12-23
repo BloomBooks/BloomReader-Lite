@@ -33,9 +33,9 @@ export function librarySession() {
 
 /**
  * Bloom Library over the book list of a window, which has at most one open.
- * @param watchKeys Called with each of the library's pages, whose keys do what the window's own keys do.
+ * @param watchPage Called with each of the library's pages, whose keys and dropped files do what the window's own do.
  */
-export function createLibrary(window: BrowserWindow, watchKeys: (contents: WebContents) => void) {
+export function createLibrary(window: BrowserWindow, watchPage: (contents: WebContents) => void) {
     let views: { bar: WebContentsView; site: WebContentsView } | undefined;
     /** Whether the site could not be loaded, which the bar's page says in the site's place. */
     let offline = false;
@@ -103,9 +103,9 @@ export function createLibrary(window: BrowserWindow, watchKeys: (contents: WebCo
             return { action: "deny" };
         });
         site.webContents.on("will-navigate", (event) => {
-            if (!opensInBrowser(event.url)) return;
+            if (opensInBrowser(event.url)) void shell.openExternal(event.url);
+            else if (isWebsite(event.url)) return;
             event.preventDefault();
-            void shell.openExternal(event.url);
         });
         site.webContents.on("page-title-updated", updateBar);
         site.webContents.on("did-start-navigation", (event) => {
@@ -127,7 +127,7 @@ export function createLibrary(window: BrowserWindow, watchKeys: (contents: WebCo
         site.webContents.ipc.on("library-message", (_event, message: string) => {
             if (message === "go_home") close();
         });
-        for (const view of [site, bar]) watchKeys(view.webContents);
+        for (const view of [site, bar]) watchPage(view.webContents);
 
         window.contentView.addChildView(site);
         window.contentView.addChildView(bar);

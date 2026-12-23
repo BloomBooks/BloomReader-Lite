@@ -1,8 +1,8 @@
-import type { BookTransfer, DownloadCallbacks } from "bloom-reader-shared/backend/downloads";
+import type { DownloadCallbacks } from "bloom-reader-shared/backend/downloads";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createDownloader, type OfferedDownload } from "./downloader";
+import { createDownloader, type DownloadItem } from "./downloader";
 
-let item: OfferedDownload & { received: number };
+let item: DownloadItem & { received: number };
 let handlers: { updated: (state: "progressing" | "interrupted") => void; done: (state: "completed" | "cancelled" | "interrupted") => void };
 // Electron destroys an item once it is done.
 let destroyed: boolean;
@@ -29,7 +29,7 @@ beforeEach(() => {
             handlers.done("cancelled");
         }),
         on: (_event, listener) => (handlers.updated = (state) => listener({}, state)),
-        once: (_event, listener) => 
+        once: (_event, listener) =>
             (handlers.done = (state) => {
                 destroyed = true;
                 listener({}, state);
@@ -43,13 +43,11 @@ beforeEach(() => {
     });
 });
 
-function start(): BookTransfer {
-    let transfer!: BookTransfer;
-    downloader.offer(item, () => {
-        transfer = downloader.download({ url: "https://example.org/Moon.bloompub", bookPath: "file:///Books/Moon.bloompub" }, callbacks);
-    });
-    return transfer;
-}
+const start = () =>
+    downloader.download(
+        { url: "https://example.org/Moon.bloompub", bookPath: "file:///Books/Moon.bloompub", offer: downloader.take(item) },
+        callbacks
+    );
 
 test("the book arrives outside the books folder, and moves there once it has passed its check", async () => {
     const { done } = start();
@@ -91,16 +89,35 @@ test("cancelling stops the download, also while the book is checked", async () =
     expect(moved).toEqual([]);
 });
 
-test("a download whose connection breaks goes on, and fails when it keeps breaking", async () => {
-    const { done } = start();
-    for (let i = 0; i < 3; i++) handlers.updated("interrupted");
-    expect(item.resume).toHaveBeenCalledTimes(3);
-    expect(item.cancel).not.toHaveBeenCalled();
-    handlers.updated("interrupted");
-    await expect(done).rejects.toThrow();
+test("a download whose connection breaks waits longer each time before it goes on, and fails when it keeps breaking", async () => {
+    vi.useFakeTimers();
+    try {
+        const { done } = start();
+        for (const [resumes, wait] of [1_000, 5_000, 15_000].entries()) {
+            handlers.updated("interrupted");
+            vi.advanceTimersByTime(wait - 1);
+            expect(item.resume).toHaveBeenCalledTimes(resumes);
+            vi.advanceTimersByTime(1);
+            expect(item.resume).toHaveBeenCalledTimes(resumes + 1);
+        }
+        expect(item.cancel).not.toHaveBeenCalled();
+        handlers.updated("interrupted");
+        await expect(done).rejects.toThrow();
+    } finally {
+        vi.useRealTimers();
+    }
 });
 
-test("an item that nothing takes, such as one whose URL names no file, is cancelled", () => {
-    downloader.offer(item, () => {});
-    expect(item.cancel).toHaveBeenCalledOnce();
+test("a download that was cancelled while its connection was broken does not go on", async () => {
+    vi.useFakeTimers();
+    try {
+        const { done, cancel } = start();
+        handlers.updated("interrupted");
+        cancel();
+        await expect(done).rejects.toThrow("cancelled");
+        vi.runAllTimers();
+        expect(item.resume).not.toHaveBeenCalled();
+    } finally {
+        vi.useRealTimers();
+    }
 });

@@ -85,7 +85,7 @@ This describes lameta's code on 2026-11-18 (`186517a`). It was read, not run. la
 
 ## What has been run, and what has not
 
-Playwright runs the packaged app on Windows (`packages/electron/e2e`), by hand and on pull requests that touch it. The tests open books in each of the ways above, download from a stand-in for Bloom Library, and open the real site. Files are opened there with the command line, with a drop that Playwright makes, and with a stand-in for the file dialog.
+Playwright runs the packaged app on Windows (`packages/electron/e2e`), by hand and on pull requests that touch it. The tests open books in each of the ways above and download from a stand-in for Bloom Library. One more, which the workflow leaves out, opens the real site. Files are opened there with the command line, with a drop that Playwright makes, and with a stand-in for the file dialog.
 
 Nobody has yet:
 
@@ -100,11 +100,14 @@ Nobody has yet:
 - **Links between books**, which open another book of the list, as in BloomPUB Viewer.
 - **Saving a book or a bundle, the right-click menu, and "Email error log".**
 - **Analytics**, once it is decided how desktop reading is counted. The analytics code in `packages/mobile` moves to `packages/shared` then.
-- **The offline message of Bloom Library in the user's language.** It is English on every platform today.
+- **Bloom Library's bar in the user's language.** Its buttons "Back" and "My Books" are English on the desktop, where our Android app translates them; so is its offline message, on every platform. Drawing the bar in the shared page, above the library's view, would give it the page's translations.
+- **An error in place of a book that Windows would not delete.** When another program holds the file open, the book leaves the list and comes back at the next start.
 - **A routine that moves Electron to its newest patch release** that is at least 7 days old. Electron brings its own Chromium, so users get Chromium's security fixes only through a new Electron, and Dependabot does not cover those fixes.
 
 ### Release
 
+- Recent files in the taskbar's menu (`app.addRecentDocument`), which Windows shows only for file types that the app has registered.
+- Electron's fuses, so that the released program does not run as Node.js or open a debugger when it is told to.
 - The release name and id ("Bloom Reader", `org.sil.bloom.reader`), and with them the file types: `.bloompub`, `.bloomd`, `.bloombundle`, `.bloomshelf`, `.bloom` and `.bloomSource`. A preview must not register them, because it would take them from BloomPUB Viewer.
 
 - Signing. The installer is not signed, so Windows SmartScreen warns whoever runs it. electron-builder is to sign it with Azure Trusted Signing; [Where we would differ](#where-we-would-differ) says why the shared SIL action `sillsdev/codesign/trusted-signing-action` does not fit. Someone with the rights must add the secret `TRUSTED_SIGNING_CREDENTIALS` to this repository, and the job must run only on the branches that publish. Nobody has yet tried electron-builder with SIL's signing account. If it fails, the fallback is BloomPUB Viewer's way: sign afterwards, and send the user to a download page instead of updating.

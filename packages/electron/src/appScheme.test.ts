@@ -1,6 +1,6 @@
 import path from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { createSchemeHandler, fileFor, mayRequest } from "./appScheme";
+import { createSchemeHandler, fileFor, mayNavigate, mayRequest } from "./appScheme";
 
 const folders = {
     web: path.resolve("/app/web"),
@@ -35,6 +35,9 @@ test.each([
 test.each([
     "bloomreader://app/..%2F..%2Fsecret.txt",
     "bloomreader://app/thumbs/..%5C..%5Csecret.txt",
+    // A page or an SVG in a book's thumbnail's place would run as one of the app's own.
+    "bloomreader://app/thumbs/0a1b.html",
+    "bloomreader://app/thumbs/0a1b.svg",
     "bloomreader://book/..%2Fbloomreader-errors.log",
     "bloomreader://book/C:%2FWindows%2Fwin.ini",
     "bloomreader://book/3/host/fonts/Comic%20Sans",
@@ -62,4 +65,12 @@ describe("mayRequest", () => {
         "%s is refused, because a book gets nothing from the network or the disk",
         (url) => expect(mayRequest(url)).toBe(false)
     );
+});
+
+test("only the app's pages show another of them in a frame, and nothing takes the window off the book list", () => {
+    const [appPage, bookPage] = ["bloomreader://app/bloom-player/bloomplayer.htm", "bloomreader://book/1/activity.htm"];
+    const inFrame = (url: string, askedByApp: boolean) => mayNavigate(url, { isMainFrame: false, askedByApp });
+    expect([inFrame(appPage, true), inFrame(bookPage, true), inFrame(bookPage, false)]).toEqual([true, true, true]);
+    expect([inFrame(appPage, false), inFrame("https://example.org/", true)]).toEqual([false, false]);
+    for (const url of [appPage, bookPage]) expect(mayNavigate(url, { isMainFrame: true, askedByApp: true })).toBe(false);
 });

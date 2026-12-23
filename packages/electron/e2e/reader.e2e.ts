@@ -45,6 +45,24 @@ test("a book shows in Andika, which the app has, and gets nothing from the netwo
     expect(result).toEqual({ loaded: true, network: "refused" });
 });
 
+test("a script in a book cannot take the window off the book list", async ({ app }) => {
+    await app.row(SAMPLE_TITLE).click();
+    await app.expectBookShown("The Moon");
+    const listUrl = app.page.url();
+    await app.player.locator("body").evaluate(() => {
+        const url = new URLSearchParams(location.search).get("url")!;
+        window.top!.location.href = url;
+    });
+    await app.page.waitForTimeout(1000);
+    // Playwright goes on waiting for the page that was refused, so the main process says what the window shows.
+    const shown = await app.electron.evaluate(async ({ BrowserWindow }) => {
+        const { webContents } = BrowserWindow.getAllWindows()[0];
+        const code = `!!document.querySelector('iframe[title="Bloom Player"]')`;
+        return { url: webContents.getURL(), book: await webContents.executeJavaScript(code) };
+    });
+    expect(shown).toEqual({ url: listUrl, book: true });
+});
+
 test("F11 fills the screen, and Escape leaves it", async ({ app }) => {
     const isFullScreen = () =>
         app.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());

@@ -8,7 +8,8 @@ import { app, BrowserWindow, dialog, type IpcMainEvent, protocol, screen, sessio
 import Store from "electron-store";
 import fs from "node:fs";
 import path from "node:path";
-import { APP_ORIGIN, createSchemeHandler, mayRequest, SCHEME, schemePrivileges } from "./appScheme";
+import strings from "../../web/src/l10n/strings.en.json";
+import { APP_ORIGIN, createSchemeHandler, mayNavigate, mayRequest, SCHEME, schemePrivileges } from "./appScheme";
 import { type Backend, createBackend } from "./backend";
 import { createLibrary, librarySession } from "./library";
 import { appCommandAction, filesInArguments, isWebsite, keyAction, type WindowAction } from "./navigation";
@@ -154,7 +155,9 @@ function keepPagesInApp(window: BrowserWindow) {
     });
     webContents.on("will-frame-navigate", (event) => {
         if (isWebsite(event.url)) void shell.openExternal(event.url);
-        if (!mayRequest(event.url)) event.preventDefault();
+        const { isMainFrame, initiator } = event;
+        const askedByApp = initiator?.origin === APP_ORIGIN;
+        if (!mayNavigate(event.url, { isMainFrame, askedByApp })) event.preventDefault();
     });
     const { defaultSession } = session;
     defaultSession.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !mayRequest(url) }));
@@ -207,18 +210,23 @@ async function startApp(filesToOpen: string[]) {
     let pageIsFullScreen = false;
     window.on("enter-html-full-screen", () => (pageIsFullScreen = true));
     window.on("leave-html-full-screen", () => (pageIsFullScreen = false));
-    const watchKeys = (contents: WebContents) =>
+    /** Follows the keys pressed in a page of the window, and the files dropped on it. */
+    const watchPage = (contents: WebContents) => {
         contents.on("before-input-event", (event, input) => {
             const action = keyAction(input);
             if (action && !input.isAutoRepeat) act(action, event);
         });
-    watchKeys(window.webContents);
+        contents.ipc.on("open-files", ({ senderFrame }, filePaths: string[]) => {
+            if (senderFrame === contents.mainFrame) void backend.openFiles(filePaths);
+        });
+    };
+    watchPage(window.webContents);
     window.on("app-command", (event, command) => {
         const action = appCommandAction(command);
         if (action) act(action, event);
     });
 
-    const library = createLibrary(window, watchKeys);
+    const library = createLibrary(window, watchPage);
     const chooseFiles = async () => {
         const { filePaths } = await dialog.showOpenDialog(window, {
             properties: ["openFile", "multiSelections"],
@@ -247,9 +255,6 @@ async function startApp(filesToOpen: string[]) {
     librarySession().on("will-download", (_event, item, contents) =>
         backend.downloadOffered(item, item.getURL(), contents?.getURL() ?? "")
     );
-    window.webContents.ipc.on("open-files", (event, filePaths: string[]) => {
-        if (isFromApp(window, event)) void backend.openFiles(filePaths);
-    });
     app.on("second-instance", (_event, _args, _folder, data) => {
         if (window.isMinimized()) window.restore();
         if (!dontDisturb) window.focus();
@@ -270,7 +275,12 @@ async function startApp(filesToOpen: string[]) {
     reportPageErrors(window);
     await backend.start(resource("The_Moon_and_the_Cap.bloompub", "mobile/assets/books/The_Moon_and_the_Cap.bloompub"));
     void backend.openFiles(filesToOpen);
-    await window.loadURL(`${APP_ORIGIN}/index.html`);
+    let closing = false;
+    window.once("close", () => (closing = true));
+    await window.loadURL(`${APP_ORIGIN}/index.html`).catch((e) => {
+        // A window that the user closes while its page loads ends the load, and nothing is wrong.
+        if (!closing) throw e;
+    });
 }
 
 // In development, Electron's own program comes first and the app's folder second.
@@ -283,6 +293,7 @@ if (app.requestSingleInstanceLock({ files })) {
         .then(() => startApp(files))
         .catch((e) => {
             logError(`The app could not start: ${errorWithStack(e)}`);
+            if (!automation) dialog.showErrorBox(app.getName(), strings["app.startup.failed"].message);
             app.exit(1);
         });
 } else app.quit();

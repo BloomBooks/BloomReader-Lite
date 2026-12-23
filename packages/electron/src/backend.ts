@@ -37,7 +37,7 @@ import {
     unzipBook,
     windowsFileName,
 } from "./bookFiles";
-import { createDownloader } from "./downloader";
+import { createDownloader, type DownloadItem, type OfferedDownload } from "./downloader";
 
 /** Where the backend keeps its files, as paths. */
 export type DataFolders = {
@@ -184,7 +184,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         },
         removeFile: (file) => remove(urlOf(file)),
     });
-    const downloadDevice: DownloadDevice = {
+    const downloadDevice: DownloadDevice<OfferedDownload> = {
         pathFor: (fileName, extension) => fileNamed(booksFolder, fileName + extension),
         download: downloader.download,
         // A download ends with the app, so none ran on while the app was not running.
@@ -318,8 +318,10 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         },
         openFiles,
         /** Downloads what a page of Bloom Library offers. */
-        downloadOffered(item: Parameters<typeof downloader.offer>[0], url: string, sourcePage: string): void {
-            downloader.offer(item, () => void downloads.start(url, sourcePage));
+        downloadOffered(item: DownloadItem, url: string, sourcePage: string): void {
+            const offered = downloader.take(item);
+            // A URL that names no file ends at once, with its download still running.
+            void downloads.start(url, sourcePage, offered).finally(offered.cancel);
         },
     };
 }

@@ -52,6 +52,7 @@ export function fontFile(name: string): string | undefined {
     return Object.hasOwn(FONT_NAMES, fontName) ? FONT_NAMES[fontName] : undefined;
 }
 
+const PICTURE = /\.(?:png|jpe?g|gif|webp|bmp)$/i;
 const HOST_FONTS = /(?:^|\/)host\/fonts\/([^/]+)$/;
 
 /**
@@ -77,7 +78,8 @@ export function fileFor(url: URL, folders: ServedFolders): string | undefined {
     }
     if (url.host === "book") return inFolder(folders.openBooks, urlPath);
     const [top, ...rest] = urlPath.split("/");
-    if (top === "thumbs") return inFolder(folders.thumbnails, rest.join("/"));
+    // A book names its thumbnail, so only a picture is served: a page here would run as one of the app's own.
+    if (top === "thumbs") return PICTURE.test(urlPath) ? inFolder(folders.thumbnails, rest.join("/")) : undefined;
     if (top === "library-bar") return inFolder(folders.libraryBar, rest.join("/"));
     return inFolder(folders.web, urlPath);
 }
@@ -105,4 +107,13 @@ export function createSchemeHandler(folders: ServedFolders) {
  */
 export function mayRequest(url: string): boolean {
     return [`${SCHEME}:`, "data:", "blob:", "about:", "devtools:"].includes(new URL(url).protocol);
+}
+
+/**
+ * Whether a frame of the window may go to a URL. The window itself stays on the book list, and only the app's own pages
+ * show another of them in a frame, so that a book's script cannot put a page of its own in the app's place.
+ */
+export function mayNavigate(url: string, frame: { isMainFrame: boolean; askedByApp: boolean }): boolean {
+    if (frame.isMainFrame || !mayRequest(url)) return false;
+    return frame.askedByApp || new URL(url).host !== new URL(APP_ORIGIN).host;
 }

@@ -1,4 +1,6 @@
+import path from "node:path";
 import { expect, SAMPLE_TITLE, test as base } from "./app";
+import { readableBook, writeFile } from "./books";
 import { LIBRARY_BOOK, LibraryDriver, startFakeLibrary } from "./library";
 
 const test = base.extend<{ library: LibraryDriver }>({
@@ -75,6 +77,14 @@ test("a book from Bloom Library arrives in the list, and READ NOW opens it", asy
     await app.expectBookShown(LIBRARY_BOOK);
     expect(await library.isOpen()).toBe(false);
     await expect(app.row(LIBRARY_BOOK)).toBeAttached();
+});
+
+test("a book dropped on Bloom Library leaves the library and opens", async ({ app, library, dataFolder }) => {
+    await library.open();
+    await expect.poll(library.title).toBe("Languages");
+    await library.drop(writeFile(path.join(dataFolder, "files"), "Dropped.bloompub", readableBook("Dropped")));
+    await app.expectBookShown("Dropped");
+    expect(await library.isOpen()).toBe(false);
 });
 
 test("Cancel stops a download, and the library takes the strip's place again", async ({ app, library }) => {

@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { type Backend, createBackend } from "./backend";
-import type { OfferedDownload } from "./downloader";
+import type { DownloadItem } from "./downloader";
 import { bookOf, bundleOf, newTestFolder } from "./testBooks";
 
 // The backend with real files, and the frontend's own client to ask it. Only Electron is a fake.
@@ -226,24 +226,25 @@ describe("opening files", () => {
 describe("downloads from Bloom Library", () => {
     const url = "https://s3.example.org/Spider%3F+Book.bloompub?x=1";
     /** What Electron offers, which writes the file and ends when the test says. */
-    function offer(content: Buffer) {
+    function offer(content: Buffer, from = url) {
         let savePath = "";
         let end: (state: "completed" | "cancelled") => void = () => {};
-        const item: OfferedDownload = {
+        const item: DownloadItem = {
             setSavePath: (p) => (savePath = p),
             getReceivedBytes: () => 0,
             getTotalBytes: () => 0,
             canResume: () => false,
             resume: () => {},
-            cancel: () => end("cancelled"),
+            cancel: vi.fn(() => end("cancelled")),
             on: () => {},
             once: (_event, listener) => (end = (state) => listener({}, state)),
         };
-        backend.downloadOffered(item, url, "https://bloomlibrary.org/book/1");
-        return () => {
+        backend.downloadOffered(item, from, "https://bloomlibrary.org/book/1");
+        const arrive = () => {
             fs.writeFileSync(savePath, content);
             end("completed");
         };
+        return { item, arrive };
     }
     /** The downloads' ends, once there is one. */
     const ended = async () => {
@@ -254,7 +255,7 @@ describe("downloads from Bloom Library", () => {
     test("a book that arrives is in the list, and the page hears of it", async () => {
         const running: Downloads[] = [];
         client.on("downloadsChanged", ({ downloads }) => running.push(downloads));
-        const arrive = offer(bookOf("Spider"));
+        const { arrive } = offer(bookOf("Spider"));
         await vi.waitFor(() => expect(running.at(-1)?.titles).toEqual(["Spider? Book"]));
         arrive();
         const [{ added }] = await ended();
@@ -264,10 +265,16 @@ describe("downloads from Bloom Library", () => {
     });
 
     test("a file that is not a book leaves nothing behind, and says that it failed", async () => {
-        offer(Buffer.from("<html>Not found</html>"))();
+        offer(Buffer.from("<html>Not found</html>")).arrive();
         expect(await ended()).toMatchObject([{ failed: true }]);
         expect(booksOnDisk()).toEqual(["Sample.bloompub"]);
         expect(leftovers()).toEqual([]);
+    });
+
+    test("a download whose URL names no file stops, and says that it failed", async () => {
+        const { item } = offer(bookOf("Spider"), "https://s3.example.org/");
+        expect(await ended()).toMatchObject([{ failed: true }]);
+        await vi.waitFor(() => expect(item.cancel).toHaveBeenCalledOnce());
     });
 
     test("Cancel stops the download without a message", async () => {
