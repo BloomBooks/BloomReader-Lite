@@ -25,7 +25,21 @@ appId: org.sil.bloom.reader.preview
       visible: "Origin_Probe.*"
       timeout: 30000
 - takeScreenshot: pick-2-file
-- tapOn: "Origin_Probe.*"
+# The picker can lose a tap while it still moves.
+- waitForAnimationToEnd:
+      timeout: 5000
+- repeat:
+      times: 3
+      while:
+          visible: "Origin_Probe.*"
+      commands:
+          - tapOn:
+                text: "Origin_Probe.*"
+                optional: true
+          - extendedWaitUntil:
+                notVisible: "Origin_Probe.*"
+                timeout: 10000
+                optional: true
 - extendedWaitUntil:
       visible: "Origin Probe"
       timeout: 60000

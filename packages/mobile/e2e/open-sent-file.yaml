@@ -9,7 +9,19 @@ appId: org.sil.bloom.reader.preview
       visible: "Origin Probe"
       timeout: 120000
 - takeScreenshot: sent-1-in-list
-- tapOn: "Origin Probe"
+# The simulator can lose a tap that comes just after Maestro has brought the app to the front.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*Found: .*"
+      commands:
+          - tapOn:
+                text: "Origin Probe"
+                optional: true
+          - extendedWaitUntil:
+                visible: ".*Found: .*"
+                timeout: 15000
+                optional: true
 - extendedWaitUntil:
       visible: ".*Found: .*sound.*"
       timeout: 60000

@@ -53,9 +53,10 @@ appId: org.sil.bloom.reader.preview
       timeout: 60000
 - takeScreenshot: 9-downloaded-book-in-list
 - tapOn: ".*Ɛfɩya Ɛfɩya.*"
-# Only the book's cover has this text, so it shows that Bloom Player opened the book.
+# Only the book's cover has this text, so it shows that Bloom Player opened the book. The book turns the screen to
+# landscape, where Maestro reads no text on the right half of an iPhone's screen, so this looks for text in the middle.
 - extendedWaitUntil:
-      visible: ".*Animal Stories.*"
+      visible: ".*Spider, Spider.*"
       timeout: 60000
 - waitForAnimationToEnd:
       timeout: 10000
