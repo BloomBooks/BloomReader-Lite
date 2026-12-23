@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
 import type { Orientation } from "./readerScreen";
 
-type Listener = (event: { orientationInfo: { orientation: number } }) => void;
+type Listener = () => void;
 
 // Expo's values.
+const UNKNOWN = 0;
 const UPRIGHT = 1;
 const SIDEWAYS = 4;
 const LOCK = { any: 0, portrait: 3, landscape: 5 };
@@ -11,7 +12,7 @@ const LOCK = { any: 0, portrait: 3, landscape: 5 };
 const { lockAsync, setHidden, screen } = vi.hoisted(() => ({
     lockAsync: vi.fn(async (_lock: number) => {}),
     setHidden: vi.fn((_hidden: boolean) => {}),
-    screen: { orientation: 1, listeners: new Set<Listener>() },
+    screen: { orientation: 1, isWindowSideways: false, listeners: new Set<Listener>() },
 }));
 vi.mock("expo-screen-orientation", () => ({
     // Its iOS module refuses PORTRAIT (2) on an iPhone without a Home button.
@@ -24,6 +25,11 @@ vi.mock("expo-screen-orientation", () => ({
         return { remove: () => screen.listeners.delete(listener) };
     },
 }));
+vi.mock("react-native", () => ({
+    Dimensions: {
+        get: () => (screen.isWindowSideways ? { width: 874, height: 402 } : { width: 402, height: 874 }),
+    },
+}));
 vi.mock("expo-status-bar", () => ({ StatusBar: { setHidden } }));
 
 let device: typeof import("./readerScreenDevice").readerScreenDevice;
@@ -34,10 +40,15 @@ async function request(orientation: Orientation): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
 }
 
-/** The screen has turned. */
-async function turned(orientation: number): Promise<void> {
+/** The screen has turned, and Expo says so, though not always which way. */
+async function turned(orientation: number, expoSays = orientation): Promise<void> {
+    screen.isWindowSideways = orientation === SIDEWAYS;
+    await expoReports(expoSays);
+}
+
+async function expoReports(orientation: number): Promise<void> {
     screen.orientation = orientation;
-    [...screen.listeners].forEach((listener) => listener({ orientationInfo: { orientation } }));
+    [...screen.listeners].forEach((listener) => listener());
     await vi.advanceTimersByTimeAsync(0);
 }
 
@@ -47,6 +58,7 @@ beforeEach(async () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     screen.orientation = UPRIGHT;
+    screen.isWindowSideways = false;
     screen.listeners.clear();
     vi.resetModules();
     device = (await import("./readerScreenDevice")).readerScreenDevice;
@@ -71,6 +83,16 @@ test("after a landscape book the screen turns upright before it follows the devi
     expect(screen.listeners.size).toBe(0);
 });
 
+test("the screen turns upright also when Expo says that it did before it has", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS, UNKNOWN);
+    await request("any");
+    await expoReports(UPRIGHT);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait]);
+    await turned(UPRIGHT);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+});
+
 test("the screen follows the device again also when iOS refuses to turn it upright", async () => {
     await request("landscape");
     await turned(SIDEWAYS);
@@ -79,8 +101,11 @@ test("the screen follows the device again also when iOS refuses to turn it uprig
     expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
 });
 
-test("a screen that was sideways before the landscape book stays so after it", async () => {
-    screen.orientation = SIDEWAYS;
+test.each([
+    ["knows it", SIDEWAYS],
+    ["does not know it", UNKNOWN],
+])("a screen that was sideways before the landscape book stays so after it, when Expo %s", async (_when, expoSays) => {
+    await turned(SIDEWAYS, expoSays);
     await request("landscape");
     await request("any");
     expect(locks()).toEqual([LOCK.landscape, LOCK.any]);

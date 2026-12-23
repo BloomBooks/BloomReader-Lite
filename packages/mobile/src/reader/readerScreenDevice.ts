@@ -1,5 +1,6 @@
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
+import { Dimensions } from "react-native";
 import type { Orientation, ReaderScreenDevice } from "./readerScreen";
 
 /**
@@ -30,7 +31,7 @@ async function turnScreen(orientation: Orientation): Promise<void> {
     if (orientation === "landscape") {
         const now = await ScreenOrientation.getOrientationAsync();
         if (request !== requests) return;
-        if (!isLandscape(now)) turnedFromUpright = true;
+        if (!isSideways(now)) turnedFromUpright = true;
     } else if (orientation === "any" && turnedFromUpright) {
         const upright = turnedUpright();
         await ScreenOrientation.lockAsync(LOCKS.portrait);
@@ -43,11 +44,23 @@ async function turnScreen(orientation: Orientation): Promise<void> {
     await ScreenOrientation.lockAsync(LOCKS[orientation]);
 }
 
-const isLandscape = (orientation: ScreenOrientation.Orientation) =>
-    orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
-    orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+function isWindowSideways(): boolean {
+    const { width, height } = Dimensions.get("window");
+    return width > height;
+}
 
-/** Ends when the screen has turned upright, or when it has had long enough to. */
+/** Expo does not know the orientation after it turned the screen of a phone that lies flat, but the window's shape tells. */
+const isSideways = (orientation: ScreenOrientation.Orientation) =>
+    orientation === ScreenOrientation.Orientation.UNKNOWN
+        ? isWindowSideways()
+        : orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
+          orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+
+/**
+ * Ends when the screen has turned upright, or when it has had long enough to. Expo sends its event when a turn has ended.
+ * When it did not know the orientation, it also sends one as it asks for the turn, and a screen that may follow the
+ * device again then would not turn. So an event counts only once the window is upright.
+ */
 function turnedUpright(): Promise<void> {
     return new Promise((resolve) => {
         const done = () => {
@@ -56,8 +69,8 @@ function turnedUpright(): Promise<void> {
             resolve();
         };
         const timeout = setTimeout(done, TURN_TIMEOUT);
-        const subscription = ScreenOrientation.addOrientationChangeListener(({ orientationInfo }) => {
-            if (!isLandscape(orientationInfo.orientation)) done();
+        const subscription = ScreenOrientation.addOrientationChangeListener(() => {
+            if (!isWindowSideways()) done();
         });
     });
 }
