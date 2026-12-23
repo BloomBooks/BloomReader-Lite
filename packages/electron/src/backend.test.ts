@@ -12,6 +12,9 @@ import { bookOf, bundleOf, newTestFolder } from "./testBooks";
 
 // The backend with real files, and the frontend's own client to ask it. Only Electron is a fake.
 
+/** For what depends on the file system of Windows, where names that differ only in capitals name one file. */
+const onWindows = test.runIf(process.platform === "win32");
+
 let root: string;
 let stored: Map<string, string>;
 let chosen: string[];
@@ -155,7 +158,7 @@ describe("opening files", () => {
         expect(fs.existsSync(mine)).toBe(true);
     });
 
-    test("the file that the user opens takes the place of a newer copy in the list, whatever the case of its name", async () => {
+    onWindows("the file that the user opens takes the place of a newer copy in the list, whatever the case of its name", async () => {
         await backend.openFiles([userFile("Moon.bloompub", bookOf("New Moon"))]);
         const older = userFile("MOON.bloompub", bookOf("Old Moon"));
         fs.utimesSync(older, 1, 1);
@@ -225,7 +228,7 @@ describe("opening files", () => {
         expect(await listed()).toEqual(all);
     });
 
-    test("books whose names differ only in capitals are one book, in a bundle and after it", async () => {
+    onWindows("books whose names differ only in capitals are one book, in a bundle and after it", async () => {
         const bundle = await bundleOf({
             "Owl.bloompub": bookWithId("First", "first"),
             "OWL.bloompub": bookWithId("Second", "second"),
@@ -247,7 +250,7 @@ describe("opening files", () => {
         expect(booksOnDisk()).toEqual(files);
     });
 
-    test("of two downloads of one book in a bundle, the later is kept, though it comes first and their capitals differ", async () => {
+    onWindows("of two downloads of one book in a bundle, the later is kept, though it comes first and their capitals differ", async () => {
         const bundle = await bundleOf({
             "CAT (2).bloompub": bookWithId("New cat", "cat"),
             "Cat.bloompub": bookWithId("Old cat", "cat"),
@@ -256,12 +259,13 @@ describe("opening files", () => {
         expect(await listed()).toEqual(["New cat", "Sample"]);
     });
 
-    test("Greek names that differ only in capitals are one book, and ß is not SS", async () => {
-        for (const name of ["οδος", "ΟΔΟΣ", "Maß", "MASS"]) await backend.openFiles([userFile(`${name}.bloompub`, bookOf(name))]);
-        expect(await listed()).toEqual(["MASS", "Maß", "Sample", "ΟΔΟΣ"]);
+    onWindows("names are one book only where Windows takes their letters as the same", async () => {
+        for (const name of ["ΝΕΟ", "νεο", "KAPI", "kapı", "MASS", "Maß"])
+            await backend.openFiles([userFile(`${name}.bloompub`, bookOf(name))]);
+        expect(new Set(await listed())).toEqual(new Set(["KAPI", "kapı", "MASS", "Maß", "Sample", "νεο"]));
     });
 
-    test.each(["Owl", "owl", "OWL"])("a repeated download in a bundle gives its name back to another book, also when the list has %s", async (name) => {
+    onWindows.each(["Owl", "owl", "OWL"])("a repeated download in a bundle gives its name back to another book, also when the list has %s", async (name) => {
         await backend.openFiles([userFile(`${name}.bloompub`, bookWithId("Old owl", "owl"))]);
         const bundle = await bundleOf({
             "Owl (1).bloompub": bookWithId("New owl", "owl"),
@@ -356,7 +360,7 @@ describe("downloads from Bloom Library", () => {
         expect(booksOnDisk()).toEqual(["Sample.bloompub", windowsFileName("Spider?+Book.bloompub")]);
     });
 
-    test("a book that joins the list while a download with its name in other capitals runs is one book with it", async () => {
+    onWindows("a book that joins the list while a download with its name in other capitals runs is one book with it", async () => {
         const { arrive } = offer(bookOf("Downloaded"), "https://s3.example.org/owl.bloompub");
         await backend.openFiles([userFile("Owl.bloompub", bookOf("Opened"))]);
         expect(await listed()).toEqual(["Opened", "Sample"]);

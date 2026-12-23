@@ -19,10 +19,10 @@ export type ImportDevice = {
     /** The file of a name in the books folder, with when it last changed, or undefined when there is none. */
     inBooksFolder: (name: string) => { path: string; modified: number } | undefined;
     /**
-     * Gives the same text for the names that the books folder takes as one name, on a device where names that differ can
-     * name one file. Without it, each name is a file of its own.
+     * Whether the books folder takes no notice of capitals, so that two downloads of one book are the same download
+     * whatever the capitals of their names.
      */
-    nameKey?: (name: string) => string;
+    ignoresCapitals?: boolean;
     /** The `bookInstanceId` in a book's meta.json, or undefined when it has none. It may use a new folder in `folder`. */
     bookIdOf: (path: string, folder: string) => Promise<string | undefined>;
     /** Copies the file at a URI to a path. */
@@ -121,10 +121,12 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
         let count = 0;
         const renamed: string[] = [];
         let failure: unknown;
-        const keyOf = (name: string) => d.nameKey?.(name) ?? name;
-        // The bundle's books that are in the books folder, by the key of the name that each was saved under: the name of its
-        // file, the name and id that it came with, and its path.
-        const added = new Map<string, { savedAs: string; name: string; bookId?: string; path: string }>();
+        // The bundle's books that are in the books folder, by the path of each: the name and id that it came with.
+        const added = new Map<string, { name: string; bookId?: string }>();
+        const originalOf = (name: string) => {
+            const { of } = downloadOf(name);
+            return d.ignoresCapitals ? of.toLowerCase() : of;
+        };
         try {
             await d.unpackBundle(bundlePath, folder, async (name, path = fileIn(folder, name)) => {
                 count++;
@@ -138,24 +140,24 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
                 }
                 const { bookId } = checked;
                 // Another download of this book in this bundle. The later download has the higher number.
-                const { of, number } = downloadOf(saveAs);
-                const other = [...added.values()].find(
-                    (book) => bookId && book.bookId === bookId && keyOf(downloadOf(book.name).of) === keyOf(of)
+                const other = [...added].find(
+                    ([, book]) => bookId && book.bookId === bookId && originalOf(book.name) === originalOf(saveAs)
                 );
-                if (other && number < downloadOf(other.name).number) return d.remove(path);
-                const wanted = other?.savedAs ?? (await nameToSave(saveAs, bookId, folder));
-                const there = other ? undefined : added.get(keyOf(wanted));
-                // The file's name as it is, by which the collection knows it.
-                const savedAs = there?.savedAs ?? wanted;
-                if (there && keyOf(there.name) !== keyOf(savedAs)) {
+                if (other && downloadOf(saveAs).number < downloadOf(other[1].name).number) return d.remove(path);
+                const wanted = other ? decodedFileName(other[0]) : await nameToSave(saveAs, bookId, folder);
+                const kept = d.inBooksFolder(wanted)?.path;
+                const there = kept && !other ? added.get(kept) : undefined;
+                // A file that is there keeps its name, by which the collection knows it.
+                const savedAs = kept ? decodedFileName(kept) : wanted;
+                if (kept && there && d.inBooksFolder(there.name)?.path !== kept) {
                     // A repeated download took the name of this book, which is another book. It goes back to its own
                     // name, so that the bundle keeps both in whatever order it holds them.
-                    const back = await d.moveToBooksFolder(there.path, there.name);
-                    added.set(keyOf(there.name), { ...there, savedAs: decodedFileName(back), path: back });
+                    const back = await d.moveToBooksFolder(kept, there.name);
+                    added.set(back, there);
                     await d.add(back);
                 }
                 const saved = await d.moveToBooksFolder(path, savedAs);
-                added.set(keyOf(savedAs), { savedAs: decodedFileName(saved), name: saveAs, bookId, path: saved });
+                added.set(saved, { name: saveAs, bookId });
                 await d.add(saved);
             });
             if (count === 0) failure = new Error("The bundle holds no books or shelves.");

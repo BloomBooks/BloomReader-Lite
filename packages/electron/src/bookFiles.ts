@@ -23,19 +23,6 @@ export function windowsFileName(name: string): string {
     return allowed === name ? name : withCode(allowed, name);
 }
 
-/**
- * The text in one case, so that it is the same for texts that differ only in capitals. As Windows does with the names of
- * files, it changes each character alone: "ß" does not become "SS".
- */
-function inOneCase(text: string): string {
-    return [...text].map((c) => (c.toUpperCase().length === c.length ? c.toUpperCase() : c)).join("");
-}
-
-/** The same text for the names that Windows takes as the name of one file. */
-export function nameKey(name: string): string {
-    return inOneCase(windowsFileName(name));
-}
-
 /** The longest name that Windows gives a file, in UTF-16 units. */
 const LONGEST_NAME = 255;
 
@@ -45,7 +32,7 @@ const LONGEST_NAME = 255;
  */
 function withCode(fileName: string, original: string): string {
     const { name, ext } = path.parse(fileName);
-    const end = ` ${crc32(inOneCase(original)).toString(16).padStart(8, "0")}${ext}`;
+    const end = ` ${crc32(original.toLowerCase()).toString(16).padStart(8, "0")}${ext}`;
     // Without half of a character that takes two units.
     return name.slice(0, LONGEST_NAME - end.length).replace(/[\ud800-\udbff]$/, "") + end;
 }
@@ -64,8 +51,9 @@ export function unzippedPath(nameInBook: string): string {
  * name one book here, whose file keeps the spelling that it has, which the collection knows it by.
  */
 export function fileNamed(folder: string, name: string): string {
-    const existing = fileNames(folder).find((file) => nameKey(file) === nameKey(name));
-    return fileIn(folder, existing ?? windowsFileName(name));
+    const file = fileIn(folder, windowsFileName(name));
+    if (modifiedAt(file) === undefined) return file;
+    return fileIn(folder, path.basename(fs.realpathSync.native(fileURLToPath(file))));
 }
 
 /** The names of the files in a folder, none when there is no folder. */

@@ -90,7 +90,8 @@ test.each(["a", "😀"])("a long name of %s that has to change still fits, witho
     }
 });
 
-test("a file that is there keeps its spelling, whatever the case of the name asked for", () => {
+// Only where names that differ in capitals name one file.
+test.runIf(process.platform === "win32")("a file that is there keeps its spelling, whatever the case of the name asked for", () => {
     write("The Moon.bloompub", "");
     const books = pathToFileURL(folder).href;
     expect(fileNamed(books, "the MOON.bloompub")).toBe(`${books}/The%20Moon.bloompub`);
