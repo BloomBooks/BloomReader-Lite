@@ -139,23 +139,14 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         unpackBundle: async (bundle, folder, onWhole) => {
             const file = await fs.promises.open(fileURLToPath(bundle));
             const nameToSave = createBundleNames();
-            // Each item is unpacked here, and gets its own name once its book's id can be read.
-            const item = fileIn(folder, "item");
-            const mayReplace = async (name: string) => {
-                const there = fileNamed(booksFolder, name);
-                if (modifiedAt(there) === undefined) return true;
-                const idOf = (file: string) => bookStorage.bookInstanceIdOf(file, "");
-                const id = await idOf(item);
-                return id !== undefined && id === (await idOf(there));
-            };
             try {
                 await unpackBundle(
                     async (length) => {
                         const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length);
                         return buffer.subarray(0, bytesRead);
                     },
-                    async () => {
-                        const toPath = fileURLToPath(item);
+                    async (name) => {
+                        const toPath = fileURLToPath(fileIn(folder, nameToSave(name)));
                         const to = await fs.promises.open(toPath, "w");
                         return {
                             write: (bytes) => to.writeFile(bytes),
@@ -163,11 +154,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                             remove: () => fs.promises.rm(toPath, { force: true }),
                         };
                     },
-                    async (name) => {
-                        const saveAs = await nameToSave(name, mayReplace);
-                        await fs.promises.rename(fileURLToPath(item), fileURLToPath(fileIn(folder, saveAs)));
-                        await onWhole(saveAs);
-                    }
+                    (name) => onWhole(nameToSave(name))
                 );
             } finally {
                 await file.close();

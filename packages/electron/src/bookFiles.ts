@@ -26,21 +26,21 @@ export const windowsFileName = (name: string) => allowedName(name, () => "_");
 
 /**
  * Gives each item of one bundle the name to save it under. Names that are different on a phone can be the same on
- * Windows, such as "What?" and "What_", so a later one gets a number, as a browser numbers a repeated download. The
- * bundle's import then keeps both, unless they are the same book (see createFileOpener).
- * @param mayReplace Whether the item may take a numbered name that the books folder may have. The bundle never gave
- * that name, so it must not cost the user another book.
+ * Windows, such as "What?" and "What_". The later one then gets a code after its name, so that the import keeps both, as
+ * on a phone. The code comes from the item's own name, so that the bundle gives the same names each time it is opened and
+ * takes the place of no other book. It is not a number in brackets, which would mean a repeated download (see
+ * createFileOpener).
  */
-export function createBundleNames(): (name: string, mayReplace: (name: string) => Promise<boolean>) => Promise<string> {
-    const taken = new Set<string>();
-    return async (name, mayReplace) => {
-        const wanted = savedFileName(windowsFileName(name));
-        const { name: base, ext } = path.parse(wanted);
-        let free = wanted;
-        for (let i = 2; taken.has(free.toLowerCase()) || (free !== wanted && !(await mayReplace(free))); i++)
-            free = `${base} (${i})${ext}`;
-        taken.add(free.toLowerCase());
-        return free;
+export function createBundleNames(): (name: string) => string {
+    const owners = new Map<string, string>();
+    return (name) => {
+        const saveAs = savedFileName(name);
+        const allowed = windowsFileName(saveAs);
+        const owner = owners.get(allowed.toLowerCase()) ?? saveAs;
+        owners.set(allowed.toLowerCase(), owner);
+        if (owner === saveAs) return allowed;
+        const { name: base, ext } = path.parse(allowed);
+        return `${base} ${crc32(saveAs).toString(16).padStart(8, "0")}${ext}`;
     };
 }
 
