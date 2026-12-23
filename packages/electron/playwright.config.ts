@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
     testDir: "e2e",
     testMatch: "*.e2e.ts",
+    outputDir: "release/e2e",
     // Each test has an app with a data folder of its own, but the apps would cover each other's windows, and Chromium
     // stops a page that nothing shows.
     workers: 1,

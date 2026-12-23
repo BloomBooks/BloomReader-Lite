@@ -16,6 +16,8 @@ import {
     describeMonitorSetting,
     monitorVariable,
     opensOffEveryMonitor,
+    type Rectangle,
+    type Size,
     restoredWindow,
     windowBounds,
     type WindowState,
@@ -81,12 +83,23 @@ function createStorage() {
     return { store, storage };
 }
 
+/**
+ * Gives a window exactly these bounds. On a monitor with a scale such as 125%, Electron makes a window a few pixels
+ * larger than it is asked to, so a window that opens where it was left would grow at each start.
+ */
+function placeWindow(window: BrowserWindow, bounds: Size & Partial<Rectangle>) {
+    window.setBounds(bounds);
+    const { width, height } = window.getBounds();
+    window.setBounds({ ...bounds, width: 2 * bounds.width - width, height: 2 * bounds.height - height });
+}
+
 function createWindow(store: Store<Record<string, string>>) {
     const displays = screen.getAllDisplays();
     if (automation) console.log(describeMonitorSetting(monitorSetting, displays));
     const restored = automation ? undefined : restoredWindow(store.get(WINDOW_KEY) ?? null, displays);
+    const bounds = restored?.bounds ?? windowBounds(monitorSetting, displays, screen.getPrimaryDisplay(), windowSize);
     const window = new BrowserWindow({
-        ...(restored?.bounds ?? windowBounds(monitorSetting, displays, screen.getPrimaryDisplay(), windowSize)),
+        ...bounds,
         show: false,
         // Apart from the preload and autoplayPolicy, these are Electron's defaults, stated so that a change to them
         // shows in a review.
@@ -100,6 +113,7 @@ function createWindow(store: Store<Record<string, string>>) {
             autoplayPolicy: "no-user-gesture-required",
         },
     });
+    placeWindow(window, bounds);
     window.once("ready-to-show", () => {
         if (restored?.maximized) window.maximize();
         else if (dontDisturb) window.showInactive();

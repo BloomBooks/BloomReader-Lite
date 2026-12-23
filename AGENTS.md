@@ -16,6 +16,7 @@ This project takes the Android app Bloom Reader (https://github.com/BloomBooks/B
 - `pnpm-workspace.yaml` holds back package versions younger than 7 days. Wait for them, or lower the requested range; do not add exclusions. `expo-doctor` then reports Expo patches that are too new to install, which is expected.
 - In `.github/workflows` and `.github/actions`, pin every action from another repo to a full commit hash, with its version in a comment: `uses: actions/checkout@<40-character hash> # v7.0.1`. A tag such as `@v7` can be moved to different code at any time. Pin tools that a workflow installs to an exact version, never `latest`. Choose releases that are at least 7 days old, because the age rule in `pnpm-workspace.yaml` does not cover workflows. The steps that the Local Build and Cloud Build workflows share are in `.github/actions/prepare-mobile-build`; change them there.
 - Run `eas-cli` with `vp run eas` in `packages/mobile`, after `vp install` in `tools/eas`. That folder is a pnpm project of its own; its `pnpm-workspace.yaml` says why, so do not add `eas-cli` to the main workspace. To update it, change both versions in `tools/eas/package.json`, run `vp install` there, and check whether each entry under `overrides` is still needed.
+- Desktop app: `vp run dev` in `packages/electron` runs it, and `vp run package` then `vp run e2e` tests the packaged app with Playwright. `packages/electron/README.md` says how to keep its window out of the developer's way.
 - Web app in a desktop browser: in `packages/web`, `vp run mock-data`, then `vp run dev`.
 - Start the Android emulator with `vp run emulator` in `packages/mobile`, never with the SDK's `emulator` command: the script keeps the emulator off the developer's screen and focus. It runs until the emulator stops, so run it in the background and wait for its "has booted" line. `packages/mobile/README.md` ("Android emulator") says how, and how to run the Maestro scripts in `packages/mobile/e2e` on it.
 - Mobile checks that need no device: `vp run build` in the repo root, then in `packages/mobile` `npx expo-doctor`, `npx expo export --platform all`.
@@ -29,7 +30,7 @@ When the effect should run only on mount (and optionally clean up on unmount), u
 
 ## Backend logic takes a device
 
-New backend logic takes the storage, files and native calls that it uses as a `device` argument, as `createFileOpener` in `packages/mobile/src/storage/openFiles.ts` and `createSharing` in `storage/sharing.ts` do. Its tests then give it a fake device, and the desktop and web backends can reuse the logic by giving it their own device in place of Expo's.
+New backend logic takes the storage, files and native calls that it uses as a `device` argument, as `createFileOpener` and `createSharing` in `packages/shared/src/backend` do. Its tests then give it a fake device. Logic that more than one backend can use goes in that folder: the mobile app gives it Expo's files (`packages/mobile/src/storage`), and the desktop app gives it Node.js's (`packages/electron/src/backend.ts`).
 
 ## Plan
 

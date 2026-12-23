@@ -33,18 +33,19 @@ flowchart TB
   UI["Shared web UI: the book list, its drawer and its dialogs"]:::ui
   BP["Bloom Player, in a frame over the book list"]:::player
   H["Mobile host, for Android and iOS"]:::host
-  E["Electron shell, for Windows"]:::host
-  F[("What the mobile host keeps on the device: books, thumbnails, the list of books")]:::files
+  E["Electron host, for Windows"]:::host
+  F[("What the host keeps on the device: books, thumbnails, the list of books")]:::files
   BE["Bloom Editor, on a computer"]:::outside
   BL["Bloom Library"]:::outside
   SEG["Segment, which collects the reading statistics"]:::outside
 
   P -- "chooses a book in" --> UI
   UI -- "shows the open book in" --> BP
-  UI -- "on Windows, asks only for Bloom Library from" --> E
+  UI -- "on Windows, asks for books and actions from" --> E
   UI -- "on a phone, asks for books and actions from" --> H
   BP -- "reads the unpacked book from" --> F
-  E -- "shows" --> BL
+  E -- "shows, and downloads books from" --> BL
+  E -- "keeps and unpacks books in" --> F
   H -- "keeps and unpacks books in" --> F
   H -- "shows, and downloads books from" --> BL
   BE -- "sends books over WiFi and USB to, on Android" --> H
@@ -64,15 +65,16 @@ The web UI asks the host for everything over what the code calls the bridge. [Th
 | -------------- | --------------------------------------------------------------------------------------------------------- | -------------------------- |
 | Shared web UI  | draws everything except Bloom Library's bar, the few screens for when a page cannot load, and the system's own dialogs; never sees a file path | `packages/web`             |
 | Shared rules   | say what the UI and a host may ask each other, and how a book, a shelf and a bundle are read              | `packages/shared`          |
+| Shared book work | adds, downloads, lists, opens and shares books, with the files that each host gives it                  | `packages/shared`          |
 | Bloom Player   | shows the open book, in the same way on every platform                                                    | the `bloom-player` package |
 | Mobile host    | does the native work on Android and iOS; Kotlin modules add what only Android has, such as WiFi           | `packages/mobile`          |
-| Electron shell | shows the web UI and Bloom Library; it has no books yet, so its book list stays empty                     | `packages/electron`        |
+| Electron host  | does the native work on Windows, and shows the web UI and Bloom Library in one window                     | `packages/electron`        |
 
 | Platform | Its host       | Works today                                                                              | Not built yet                                                                                                                         |
 | -------- | -------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Android  | mobile host    | everything on this page that is not marked planned                                       | what [targets/android.md](targets/android.md#to-do) lists before the app can replace the existing Bloom Reader                         |
 | iOS      | mobile host    | the book list, reading a book, Bloom Library and downloads, as seen on one iPhone        | files that other apps send, books over WiFi or from a computer, reading statistics, landscape books, and the origins that guard the bridge |
-| Windows  | Electron shell | the book list, which stays empty, and Bloom Library                                      | everything that needs a book: the list's books, reading, downloads, opening files, sharing and statistics                             |
+| Windows  | Electron host  | the book list, reading, opening files, Bloom Library and downloads                       | sharing, links between books, reading statistics, signing and updates                                                                 |
 
 ### What the reader sees
 
@@ -101,6 +103,7 @@ The book list never unloads, so it keeps its shelf, its place and its download s
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | the reader presses Back on the book list with nothing open in it   | Android leaves the app                                                                           |
 | another app sends a book file while the app runs, on Android       | the book list comes to the front: the open book and Bloom Library close                          |
+| the reader opens a book file on Windows                            | the open book and Bloom Library close, and the new book opens over the book list                 |
 | the reader taps a link to a website in a book                      | the link opens in the device's browser                                                           |
 | the reader taps a link to another site in Bloom Library            | the site stays in the app, unless Bloom Library marked the link to open in the device's browser  |
 | Bloom Library cannot be loaded, as when the phone is offline       | its screen says "Bloom Library could not be opened. Please connect to the internet and try again.", and its Back still works |
@@ -113,8 +116,8 @@ Every way in ends at the same question, and only a book that the app can read re
 
 ```mermaid
 flowchart TD
-  BL["Bloom Library"]:::outside -- "starts a download in" --> DL["The mobile host's downloads, which go on after the app closes"]:::host
-  SENT["Another app, or the reader with the file picker"]:::outside -- "gives a book, a shelf or a bundle to" --> IMP["The import, in the mobile host"]:::host
+  BL["Bloom Library"]:::outside -- "starts a download in" --> DL["The host's downloads, which on a phone go on after the app closes"]:::host
+  SENT["Another app, or the reader, with a file"]:::outside -- "gives a book, a shelf or a bundle to" --> IMP["The import, in the host"]:::host
   BE["Bloom Editor, on a computer"]:::outside -- "sends over WiFi to" --> W["The WiFi receiver, in the mobile host, while the WiFi screen is open"]:::host
   BE -- "copies over USB into" --> BF[("The phone's Bloom folder")]:::files
   W -- "hands each book that arrives to" --> IMP
@@ -137,10 +140,11 @@ A new book takes the place of a file with the same name only after the app has c
 
 | How the book arrives            | Works on                | Worth knowing                                                                                                                                                                                 |
 | ------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The sample book                 | Android and iOS         | The app copies it in at its first start, and again only when an update brings a changed sample book.                                                                                          |
-| Download from Bloom Library     | Android and iOS         | The phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
+| The sample book                 | every platform          | The app copies it in at its first start, and again only when an update brings a changed sample book.                                                                                          |
+| Download from Bloom Library     | every platform          | On Windows a download stops when the app closes. On a phone, the phone's own download service runs each download, so it goes on while the app is closed. A download that ended while the app was closed is added at the next start. On iOS, force-quitting the app cancels its downloads.                                                              |
 | File that another app sends     | Android                 | The book list comes to the front and highlights the book, also when Android had ended the app in the background. A copy that the phone got after the file was last changed stays, and the file is left out. iOS does not offer the app for book files yet.                               |
 | File that the reader picks      | Android; untried on iOS | It is added as a sent file is.                                                                                                                                                                |
+| File that the reader opens      | Windows                 | A double-click, a file dropped on the window, or the file dialog. The book is added, in place of any copy that the list has, and opens at once. A book's source, a `.bloom` or `.bloomSource` file, opens without being added. |
 | Bundle                          | as for any file         | Its books are added one by one, and none is highlighted. One that cannot be read is set aside under a name that ends in -BAD, and the rest are added.                                         |
 | WiFi from Bloom Editor          | Android                 | The phone asks only for a book that it lacks or has in another version, and listens only while the WiFi screen is open and the app is in front.                                               |
 | `Bloom` folder, which USB fills | Android                 | Once the reader has allowed it, the app looks there at each start and return, and after each USB copy while the book list shows. "Find lost books" searches any folder that the reader picks. |
@@ -154,7 +158,7 @@ sequenceDiagram
   actor P as Reader
   participant BP as Bloom Player
   participant L as Book list
-  participant H as Mobile host
+  participant H as Host
   participant F as The open book's folder
   P->>L: taps a book
   L->>H: asks to open the book
@@ -164,7 +168,7 @@ sequenceDiagram
     H-->>L: answers with an error
     L-->>P: says "Unable to open book", and stays on the list
   else the book is unpacked
-    H->>H: starts the reading time, and notes which book is open
+    H->>H: on a phone, starts the reading time, and notes which book is open
     H-->>L: answers with the address of the unpacked book
     L->>BP: shows Bloom Player over the list, with that address
     BP->>F: loads the book's pages, pictures and sound
@@ -176,7 +180,7 @@ sequenceDiagram
     BP->>L: says that Back was tapped
     L->>L: closes Bloom Player, with the list as it was left
     L->>H: says that the book closed
-    H->>H: stops the reading time, and on Android queues the report for Segment
+    H->>H: on a phone, stops the reading time, and on Android queues the report for Segment
   end
 ```
 
@@ -186,7 +190,7 @@ The book list stays loaded under the book, so it keeps its shelf and its place.
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | the reader taps READ NOW after a download             | Bloom Library closes, and the book opens in the same way                                                                  |
 | Bloom Player finds that the book cannot rotate        | on Android the host locks the screen to the book's own orientation; iOS always stays in portrait                          |
-| the app leaves the front while a book is open         | the book pauses, and the reading time stops until the app returns                                                         |
+| the app leaves the front while a book is open         | the book pauses, and the reading time stops until the app returns; on Windows it pauses only while nothing of the window shows |
 | Android ended the app while a book was open           | at the next start the book list asks the host which book it was, and opens it again at its first page, unless the reader has tapped another book or another app has sent a file by then |
 
 ### Sharing books
@@ -209,7 +213,7 @@ The share sheet hands the file to the app that the reader chooses, such as a cha
 
 | What is shared      | Works on                | Worth knowing                                                                                                                              |
 | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Books and shelves   | Android; untried on iOS | A book on an SD card is copied first, because the share sheet takes only the app's own files.                                              |
+| Books and shelves   | Android; untried on iOS; not on Windows | A book on an SD card is copied first, because the share sheet takes only the app's own files.                                              |
 | The app itself      | Android                 | "Share Bloom Reader app" sends the installed app as a file, or a link to the existing Bloom Reader's page on Google Play. The file fails on an install from Google Play. |
 
 ### Reading statistics
@@ -230,7 +234,7 @@ flowchart TD
   classDef planned fill:#e8e7df,stroke:#8a948a,color:#2b2618,stroke-dasharray:6 4
 ```
 
-Only Android sends statistics today: on iOS the mobile host drops the reports, and on Windows nothing takes them.
+Only Android sends statistics today: on iOS the mobile host drops the reports, and on Windows the host drops them too.
 
 | When                                              | What happens                                                                                                |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -254,7 +258,7 @@ The page and the host send each other messages over the bridge. One list in the 
 | Event from the host   | the host     | says that something changed, such as "the books changed" or "Back was pressed"; it gets no answer |
 | Event from the page   | the page     | hands the host each line that the page logged, for the error log; it gets no answer               |
 
-On a phone, any page in a browser view can post to the host, so the mobile host checks who sent each message before it reads it.
+On a phone, any page in a browser view can post to the host, so the mobile host checks who sent each message before it reads it. On Windows, Electron says which page sent a message, so the host needs no token: it hears only the book list's page.
 
 ```mermaid
 sequenceDiagram
@@ -276,7 +280,7 @@ sequenceDiagram
 
 ### What a book's script can reach
 
-A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another.
+A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android and Windows the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another.
 
 ```mermaid
 flowchart LR
@@ -290,7 +294,7 @@ flowchart LR
   subgraph library ["A browser view of its own"]
     BL["Bloom Library"]:::outside
   end
-  H["Mobile host"]:::host
+  H["Host"]:::host
 
   L -- "shows a book in, and hears of reading and Back from" --> BP
   BP -- "loads" --> B
@@ -308,45 +312,20 @@ flowchart LR
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Android  | two origins that exist only inside the app; the book list's view is refused every other address, so it loads no website and no other file          |
 | iOS      | plain files, so a script in a book can still reach the book list and the bridge; origins for iOS are planned                                        |
-| Windows  | plain files; the shell checks no token, answers one request, to open Bloom Library, and gives no answer to the others                               |
+| Windows  | two origins that exist only inside the app; the window is refused every other address, so a book loads no website and no other file                  |
 
 ## Planned
 
-### One backend shared with Electron
+### What Windows still lacks
 
-Nothing gray in this diagram is built. Today the work of adding, downloading, listing and sharing books is written inside the mobile host. The plan is to move that work into shared code before the desktop gets its own books, so that the phone and the desktop run the same code and differ only in how they reach the device.
-
-```mermaid
-flowchart TB
-  UI["Shared web UI"]:::ui
-  MH["Mobile host"]:::host
-  EB["Electron backend (planned)"]:::planned
-  FL["Shared book work: adding, downloading, listing, sharing, statistics (planned)"]:::planned
-  R["Shared rules for books and messages"]:::ui
-  MD[("The phone's files, downloads and share sheet")]:::files
-  ED[("Windows files, downloads and Save dialog (planned)")]:::planned
-
-  UI -- "asks, over the bridge" --> MH
-  UI -. "will ask, over the same bridge" .-> EB
-  MH -. "will hand its book work to" .-> FL
-  EB -. "will hand its book work to" .-> FL
-  FL -. "will follow" .-> R
-  FL -. "will reach, through the mobile host" .-> MD
-  FL -. "will reach, through the Electron backend" .-> ED
-
-  classDef ui fill:#d1e0ce,stroke:#2f7d45,color:#2b2618
-  classDef host fill:#d9e4ef,stroke:#2a78d6,color:#2b2618
-  classDef files fill:#f4e3c2,stroke:#d9a94e,color:#2b2618
-  classDef planned fill:#e8e7df,stroke:#8a948a,color:#2b2618,stroke-dasharray:6 4
-```
+The phone and the desktop run the same book work and differ only in how they reach the device. This table has what is planned for Windows and changes a diagram on this page; [targets/electron.md](targets/electron.md#to-do) has the whole list.
 
 | Part                                  | Today                                       | Planned                                                                                 |
 | ------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Messages, and the rules for books     | shared already, and used by the mobile host | the Electron backend will use them too                                                  |
-| Adding, downloading, listing, sharing | in the mobile host                          | will move to shared code when work on the Electron backend starts                       |
-| Statistics                            | in the mobile host, sent on Android only    | will move just before the desktop's statistics; how the desktop counts them is put off   |
-| Pages and the open book on Windows    | plain files                                 | will come from two origins inside the app, as on Android                                |
-| A double-click on a book file         | does nothing                                | decided: the app will copy the book into the list and open it at once                   |
+| Statistics                            | in the mobile host, sent on Android only    | will move to shared code just before the desktop's statistics; how the desktop counts them is put off |
+| Sharing books                         | not offered                                 | the reader will save a book or a bundle as a file                                       |
+| Links between books                   | not followed                                | will open the other book, as in BloomPUB Viewer                                         |
+| A double-click on a book file         | opens the app only once the reader has chosen it for such files | the released app will take the file types                           |
 | Books over WiFi on Windows            | not built                                   | decided: left out; a book comes as a file or from Bloom Library                         |
 
 The decisions behind this plan are in [decisions.md](decisions.md#electron), and its steps are in the [Electron plan](research/plan-electron.md#5-the-prs-in-order). Where the two disagree, the decision is right.
