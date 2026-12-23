@@ -260,9 +260,9 @@ describe("opening files", () => {
     });
 
     onWindows("names are one book only where Windows takes their letters as the same", async () => {
-        for (const name of ["ΝΕΟ", "νεο", "KAPI", "kapı", "MASS", "Maß"])
+        for (const name of ["ᾳδη", "ᾼδη", "KAPI", "kapı", "MASS", "Maß"])
             await backend.openFiles([userFile(`${name}.bloompub`, bookOf(name))]);
-        expect(new Set(await listed())).toEqual(new Set(["KAPI", "kapı", "MASS", "Maß", "Sample", "νεο"]));
+        expect((await listed()).sort()).toEqual(["KAPI", "kapı", "MASS", "Maß", "Sample", "ᾼδη"].sort());
     });
 
     onWindows.each(["Owl", "owl", "OWL"])("a repeated download in a bundle gives its name back to another book, also when the list has %s", async (name) => {
