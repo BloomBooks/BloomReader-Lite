@@ -17,8 +17,9 @@ import { warn } from "../api/warn";
  * keys each ReaderFrame by its book, so that each book's frame starts afresh.
  *
  * Bloom Player's frame is the same origin as the book list. On Android the book's files, and the frames of its
- * activities, come from an origin of their own, so a book's script cannot reach the book list's objects; on iOS the book
- * is a file:// page, and it can.
+ * activities, come from an origin of their own, as they do on the desktop, so a script in such a frame cannot reach the
+ * book list's objects. A script file that a book brings for Bloom Player to run in its own page can. On iOS the book is a
+ * file:// page, and any script in it can.
  */
 export const ReaderFrame: FunctionComponent<{
     /** Bloom Player's page, with the book in its query. */

@@ -42,8 +42,8 @@ A row that says "will" is planned, and can change with the designer's answers. A
 | Orientation and system bars | Turns with the device, and hides the bars while reading. | A full-screen button, F11 and Esc. Bloom Player's bar shows from the start. | A desktop window has no orientation or system bars. BloomPUB Viewer shows the bar too. |
 | Back | Android's Back button. | Alt+Left, a keyboard's Back key and a mouse's Back button. On the book list with nothing open they do nothing. | These are what a browser uses. The user closes a window with its own button. |
 | When an open book pauses | When the app is no longer in front. | When the window is minimized or another window covers all of it. | People read in one window while they work in another. |
-| The app's origin and the bridge | The app and the open book each have an `https` origin. | Each has an origin under the scheme `bloomreader:`, and Bloom Player's page runs only the app's own script files, as on Android. | Electron serves pages through a scheme of the app's own. |
-| Names of book files | Kept. | A character that Windows forbids becomes `_`, and the name gets a code at its end, so that two books stay two. | Windows cannot save the name. |
+| The app's origin and the bridge | The app and the open book each have an `https` origin. | Each has an origin under the scheme `bloomreader:`, and Bloom Player's page runs script files but no script written in a book's HTML, as on Android. | Electron serves pages through a scheme of the app's own. |
+| Names of book files | Kept. | A character that Windows forbids becomes `_`, and the name gets a code at its end, so that two books stay two. Names that differ only in capitals are one book. | Windows cannot save the name, and it takes names that differ only in capitals as one file. |
 | WebView version check | At each start. | None. | Electron brings its own Chromium. |
 | Links between books | Not followed. | They will be followed, as in BloomPUB Viewer. | Users of BloomPUB Viewer have it now. |
 | Updates | Google Play. | The app will offer an update, and install it when the user agrees. | The desktop app is in no store. |

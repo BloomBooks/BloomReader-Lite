@@ -280,7 +280,7 @@ sequenceDiagram
 
 ### What a book's script can reach
 
-A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android and Windows the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another. Bloom Player's page is one of the app's, and it takes in the text of the book's own pages. So the host also tells the browser to run only the app's own script files there, and a script that is written into a book's page does nothing.
+A book can hold scripts, in its activities. The token tells the app's pages from every other page, but it cannot tell the app's own code from a book's script that runs among those pages. So on Android and Windows the host also serves the app's pages and the open book from two separate web origins, and a browser keeps the scripts of one origin away from the pages of another. Bloom Player's page is one of the app's, and it takes in the text of the book's own pages. So the host also tells the browser to run only script files there, and a script that is written into a book's page does nothing. One way in stays open: a book can bring a script file for an activity of its own, and Bloom Player runs that file in its own page, where it can do whatever the book list can.
 
 ```mermaid
 flowchart LR

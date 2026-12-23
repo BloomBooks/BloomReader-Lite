@@ -11,7 +11,8 @@ import java.io.File
  *   for, as the existing Bloom Reader's ReaderWebViewClient serves them.
  * - `https://appassets.androidplatform.net/thumbs/`: the books' thumbnails.
  * - `https://book.appassets.androidplatform.net/`: the open book (the cache's `currentbook` folder). It is an origin of
- *   its own, so that a book's script, such as an activity's, cannot reach the book list or the bridge's script.
+ *   its own, so that a script in a book's frame, such as a widget's, cannot reach the book list or the bridge's script.
+ *   A script file that Bloom Player runs in its own page for an activity can reach both.
  *
  * `appassets.androidplatform.net` is the domain that Google keeps for WebViewAssetLoader, so it never reaches a real
  * server. Only the app's WebView is served from them, and any other path on either host is refused. In the app's WebView, a request for anything else, such as a web
