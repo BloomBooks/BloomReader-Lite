@@ -16,7 +16,7 @@
         <div class="marginBox">
             <div class="bloom-translationGroup"><div class="bloom-editable bloom-visibility-code-on bloom-content1" lang="en" contenteditable="false"><p>A landscape book</p></div></div>
             <iframe src="activities/probe/index.html"></iframe>
-            <!-- Each way that a book's script could run in Bloom Player's page, with own.js, tells the activity that it did. -->
+            <!-- Each script that runs in Bloom Player's page tells the activity in the frame so: these two, which must not, and own.js, which must. -->
             <img hidden src="missing.png" onerror="setInterval(() => document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('handler', '*')), 200)" />
             <iframe hidden srcdoc="<script>setInterval(() => parent.document.querySelectorAll('iframe[src*=probe]').forEach((f) => f.contentWindow.postMessage('frame', '*')), 200)</script>"></iframe>
         </div>

@@ -34,9 +34,10 @@ const scriptsThatRan = new Set();
 addEventListener("message", ({ data }) => {
     if (["handler", "frame", "activity"].includes(data)) scriptsThatRan.add(data);
 });
-const scripts = new Promise((resolve) => setTimeout(resolve, 5000)).then(
-    () => `scripts ${[...scriptsThatRan, scriptsThatRan.size ? "RAN" : "blocked"].join(" ")}`
-);
+const ran = async (name) => {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    return scriptsThatRan.has(name) || undefined;
+};
 
 Promise.all([
     mustNot("player", () => parent.document.title),
@@ -49,7 +50,9 @@ Promise.all([
     must("file", () => fetch("digits.txt").then((r) => (r.ok ? r.text() : undefined))),
     must("range", () => partOf("digits.txt", "bytes=2-4")),
     must("sound", () => soundLength("sound.mp3")),
-    scripts,
+    mustNot("handler", () => ran("handler")),
+    mustNot("frame", () => ran("frame")),
+    must("activity", () => ran("activity")),
 ]).then((found) => {
     document.getElementById("results").textContent = `Found: ${found.join(", ")}.`;
 });

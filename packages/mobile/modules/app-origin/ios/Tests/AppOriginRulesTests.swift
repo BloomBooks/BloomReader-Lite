@@ -44,14 +44,14 @@ final class AppOriginRulesTests: XCTestCase {
     }
   }
 
-  func testBloomPlayersPageRunsOnlyTheAppsOwnScripts() {
+  func testBloomPlayersPageRunsNoScriptWrittenIntoABooksHtml() {
     func policy(_ host: String, _ path: String) -> String? {
       guard case .fromFolder(_, let relativePath, let forBookOrigin) = route(host, path) else { return "refused" }
       return AppOriginRules.headers(relativePath: relativePath, forBookOrigin: forBookOrigin)["Content-Security-Policy"]
     }
     // Another spelling of the same file must not lose the policy.
     for path in ["bloom-player/bloomplayer.htm", "x/../bloom-player/bloomplayer.htm", "/bloom-player/bloomplayer.htm"] {
-      XCTAssertEqual(policy("app", "/www/" + path), "script-src 'self'", path)
+      XCTAssertEqual(policy("app", "/www/" + path), "script-src 'self' 'unsafe-eval' bloomreader://book", path)
     }
     // The book list's page has scripts of its own in its HTML, and an activity in a frame of its own runs its scripts.
     XCTAssertNil(policy("app", "/www/index.html"))

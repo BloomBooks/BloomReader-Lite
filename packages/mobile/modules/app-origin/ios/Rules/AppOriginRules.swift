@@ -122,9 +122,12 @@ enum AppOriginRules {
   }
 
   /// Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
-  /// runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
-  /// file for an activity. An activity that has a frame of its own runs there, on the book's origin.
-  private static let pageHeaders = ["Content-Security-Policy": "script-src 'self'"]
+  /// runs no script that is written into the HTML, such as an `onerror`. It does run a `.js` file of the book, because a
+  /// book may bring one for an activity, so such a file has the rights of the book list. Bloom Player imports it through
+  /// `new Function`, which needs 'unsafe-eval'. An activity that has a frame of its own runs there, on the book's origin.
+  private static let pageHeaders = [
+    "Content-Security-Policy": "script-src 'self' 'unsafe-eval' \(scheme)://\(bookHost)"
+  ]
 
   /// The headers that the answer for a file carries, besides those about its content. The book list's page goes without
   /// the policy, because it has scripts in its HTML; it shows no HTML of a book. Every other path gets it, so that a book

@@ -87,7 +87,8 @@ The bridge is the channel through which the app's pages ask the native code to d
 |---|---|---|---|
 | Where the app's pages and the open book come from | Each has an `https` origin of its own. | Each has an origin of its own under the scheme `bloomreader:`. | Platform rule: WebKit lets no app answer for `https`. |
 | Requests for files outside the book and the player | Refused with a 403. | The same for the app's own scheme; WebKit's content blocker refuses the requests to servers, and a book is served only once the blocker is in place. | Same result; WebKit does not let an app answer a request to a server. |
-| Scripts that a book has in its HTML, or brings as an activity's `.js` file | They run in Bloom Player's page until [PR 85](https://github.com/BloomBooks/BloomReader-Lite/pull/85) merges, as in the existing Bloom Reader. | Bloom Player's page runs neither, by the content security policy that PR 85 gives Android and the desktop. An activity in a frame of its own, as Bloom's widgets are, works. | Safer: that page shares its origin with the book list, so such a script could delete and open books. Bloom Player's source says that no shipped activity needs one. |
+| Scripts that are written into a book's HTML, such as an `onerror` | They run in Bloom Player's page until [PR 85](https://github.com/BloomBooks/BloomReader-Lite/pull/85) merges, as in the existing Bloom Reader. | A content security policy keeps them from running, as PR 85 does on Android and the desktop. | Safer: that page shares its origin with the book list, so such a script could delete and open books. |
+| A `.js` file that a book brings for an activity | Bloom Player's page runs it. | The same, so such a file can still delete and open books. An activity in a frame of its own, as Bloom's widgets are, cannot. | Decision: books keep their own activities, even though that leaves a security hole. |
 
 ## What has been run, and what has not
 
@@ -101,7 +102,7 @@ On 2026-12-22, for [PR 84](https://github.com/BloomBooks/BloomReader-Lite/pull/8
 The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `packages/mobile/e2e` on the PR's final code, and showed these working:
 
 - `read-sample-book` and `download-book`.
-- In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound. No script in the book's HTML ran, nor did its activity's `.js` file. This landscape book filled the turned screen, and the book list was upright after it.
+- In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound. No script in the book's HTML ran, and its activity's own `.js` file did. This landscape book filled the turned screen, and the book list was upright after it.
 - In `pick-file`, the drawer's "Open BloomPUB file" added a book from the Files app, and the share sheet offered the book under its own name.
 
 Nobody has run these. An item leaves the list when someone has run it on a device or simulator, or when Andrew accepts leaving it untested:

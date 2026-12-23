@@ -1,4 +1,4 @@
-// An activity's script that the book brings, which Bloom Player would load into its own page.
+// The script of an activity that the book brings, which Bloom Player runs in its own page.
 setInterval(
     () =>
         document
