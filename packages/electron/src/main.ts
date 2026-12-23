@@ -11,7 +11,7 @@ import path from "node:path";
 import strings from "../../web/src/l10n/strings.en.json";
 import { APP_ORIGIN, createSchemeHandler, mayNavigate, mayRequest, SCHEME, schemePrivileges } from "./appScheme";
 import { type Backend, createBackend } from "./backend";
-import { createLibrary, librarySession } from "./library";
+import { allowOnlyFullScreen, createLibrary, librarySession } from "./library";
 import { appCommandAction, filesInArguments, isWebsite, keyAction, type WindowAction } from "./navigation";
 import {
     describeMonitorSetting,
@@ -75,6 +75,8 @@ function createStorage() {
         // A settings file that is damaged starts afresh: the books folder is what holds the books.
         clearInvalidConfig: true,
         accessPropertiesByDotNotation: false,
+        // The book list is in it, so reading the file for each value would take longer with each book.
+        cache: true,
     });
     const storage: RemovableKeyValueStorage = {
         getItem: async (key) => store.get(key) ?? null,
@@ -162,8 +164,7 @@ function keepPagesInApp(window: BrowserWindow) {
     const { defaultSession } = session;
     defaultSession.webRequest.onBeforeRequest(({ url }, answer) => answer({ cancel: !mayRequest(url) }));
     // Bloom Player's full-screen button is all that the app's pages need.
-    defaultSession.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === "fullscreen"));
-    defaultSession.setPermissionCheckHandler((_contents, permission) => permission === "fullscreen");
+    allowOnlyFullScreen(defaultSession);
     defaultSession.on("will-download", (event) => event.preventDefault());
 }
 
@@ -197,8 +198,8 @@ async function startApp(filesToOpen: string[]) {
             if (pageIsFullScreen) void window.webContents.executeJavaScript("document.exitFullscreen()");
             else window.setFullScreen(!window.isFullScreen());
         } else if (action === "open-files") {
-            chooseFiles()
-                .then(backend.openFiles)
+            backend
+                .chooseAndOpenFiles()
                 .catch((e) => logError(`Could not open a file: ${errorWithStack(e)}`));
         } else if (library.isOpen()) {
             if (action === "home") library.close();
@@ -252,7 +253,9 @@ async function startApp(filesToOpen: string[]) {
         chooseFiles,
         openExternally: (url) => shell.openExternal(url),
     });
-    librarySession().on("will-download", (_event, item, contents) =>
+    const site = librarySession();
+    allowOnlyFullScreen(site);
+    site.on("will-download", (_event, item, contents) =>
         backend.downloadOffered(item, item.getURL(), contents?.getURL() ?? "")
     );
     app.on("second-instance", (_event, _args, _folder, data) => {

@@ -13,14 +13,12 @@ export type DownloadEvents = {
 };
 
 /** What a download needs to know of the book. A later start of the app works out the book's path from the URL. */
-export type DownloadRequest<Offer = unknown> = {
+export type DownloadRequest = {
     url: string;
     /** Where the book goes once it has arrived and passed its check. */
     bookPath: string;
     /** The Bloom Library page that asked for the download, which the analytics event names. */
     sourcePage?: string;
-    /** What `start` was given besides the URL, for a device that needs more than the URL to download the file. */
-    offer?: Offer;
 };
 
 /** The callbacks of one download. */
@@ -39,7 +37,10 @@ export type BookTransfer = {
     cancel: () => void;
 };
 
-/** A download that the system ran on while the app was not following it, as `findDownloads` finds it. */
+/**
+ * A download that runs already: one that the system ran on while the app was not following it, as `findDownloads` finds
+ * it, or one that the desktop's browser view started.
+ */
 export type FoundDownload = {
     url: string;
     sourcePage?: string;
@@ -50,24 +51,20 @@ export type FoundDownload = {
 };
 
 /** Runs downloads on the device. */
-export type Downloader<Offer = unknown> = {
+export type Downloader = {
     /** Downloads the book, and puts it at `request.bookPath` once it has arrived and passed its check. */
-    download: (request: DownloadRequest<Offer>, callbacks: DownloadCallbacks) => BookTransfer;
+    download: (request: DownloadRequest, callbacks: DownloadCallbacks) => BookTransfer;
     /** The downloads that the system ran on, or that failed, while the app was not following them. */
     findDownloads: () => Promise<FoundDownload[]>;
 };
 
-/** What the download service needs from the device. Tests give it a fake. */
-export type DownloadDevice<Offer = unknown> = {
+/** What following downloads needs from the device. Tests give it a fake. */
+export type FollowDevice = {
     /**
      * The path in the books folder of the file for a name from downloadFileName, with the extension given. The name is
      * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
      */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
-    /** Downloads the file to the path given, and gives the transfer at once. */
-    download: Downloader<Offer>["download"];
-    /** The downloads that the system ran on, or that failed, while the app was not following them. */
-    findDownloads: Downloader["findDownloads"];
     /** Throws unless the downloaded file is a book, or a shelf, that the app can read. */
     check: (path: string, kind: "book" | "shelf") => Promise<void>;
     /** Puts the downloaded book or shelf into the collection, as addFile does. */
@@ -75,6 +72,9 @@ export type DownloadDevice<Offer = unknown> = {
     /** Counts a book that a download added, for the analytics. `sourcePage` is "" when it is not known. */
     track: (meta: BookMeta, sourcePage: string) => void;
 };
+
+/** What the download service needs from the device. */
+export type DownloadDevice = FollowDevice & Downloader;
 
 type Running = {
     title: string;
@@ -87,20 +87,16 @@ type Running = {
 type Target = { title: string; kind: "book" | "shelf"; filePath: string };
 
 /**
- * Downloads books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
+ * Follows the downloads of books, and shelves, from Bloom Library and tells the frontend how they go. A URL whose file ends in
  * `.bloomshelf` is saved as a shelf; the existing Bloom Reader saves every download as a .bloompub. Several may run at
  * once, as in the existing Bloom Reader, and cancelling stops them all. Each download sends `downloadsChanged` as it
  * starts, as bytes arrive and as it ends. A download that does not finish, or that is not a book or shelf that the app
- * can read, leaves no file behind and any earlier copy as it was. The system runs each
- * download, so it goes on while the app is not running, and `resume` follows it again.
+ * can read, leaves no file behind and any earlier copy as it was.
  *
  * The end of a download that added a book or failed waits until the page takes it (see `take`), because a page that is
  * not loaded, such as while the app starts, hears nothing.
  */
-export function createDownloadService<Offer = unknown>(
-    events: DownloadEvents,
-    { pathFor, download, findDownloads, check, add, track }: DownloadDevice<Offer>
-) {
+export function createDownloadFollower(events: DownloadEvents, { pathFor, check, add, track }: FollowDevice) {
     const running = new Set<Running>();
     /** The downloads that ended with a book added, or failed, that the page has not taken, oldest first. */
     const ended: DownloadChange[] = [];
@@ -190,40 +186,19 @@ export function createDownloadService<Offer = unknown>(
         else end({ failed: true });
     }
 
-    /**
-     * Downloads a book or a shelf.
-     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
-     * @param offer Goes to the device's `download` as it is.
-     */
-    async function start(url: string, sourcePage?: string, offer?: Offer): Promise<void> {
-        const target = targetFor(url);
+    /** Whether the URL names a file, which a download needs. */
+    const namesFile = (url: string) => !!downloadFileName(url);
+
+    /** Follows a download to its end. One whose URL names no file is stopped, and counts as failed. */
+    async function follow(found: FoundDownload): Promise<void> {
+        const target = targetFor(found.url);
         if (!target) {
-            console.warn(`[downloads] ${url} names no file.`);
+            console.warn(`[downloads] ${found.url} names no file.`);
+            found.discard();
             end({ failed: true });
             return;
         }
-        await showAndAdd(url, target, sourcePage, (callbacks) =>
-            download({ url, bookPath: target.filePath, sourcePage, offer }, callbacks)
-        );
-    }
-
-    /**
-     * Follows the downloads that the system ran on while the app was not running, which the native host asks for as it
-     * starts: one that still runs shows in the progress bar, one that ended is added now, and one that failed says so.
-     * A download that this run of the app already follows is not followed twice.
-     */
-    async function resume(): Promise<void> {
-        for (const found of await findDownloads()) {
-            const target = targetFor(found.url);
-            if (!target) {
-                // start() hands the system no download whose URL names no file, so this one is a stray.
-                found.discard();
-                continue;
-            }
-            void showAndAdd(found.url, target, found.sourcePage, (callbacks) =>
-                found.follow(target.filePath, callbacks)
-            );
-        }
+        await showAndAdd(found.url, target, found.sourcePage, (callbacks) => found.follow(target.filePath, callbacks));
     }
 
     /**
@@ -239,6 +214,42 @@ export function createDownloadService<Offer = unknown>(
         for (const entry of running) {
             entry.cancelled = true;
             entry.transfer?.cancel();
+        }
+    }
+
+    return { namesFile, follow, take, cancelAll };
+}
+
+/**
+ * Downloads books, and shelves, from Bloom Library, and follows them (see createDownloadFollower). The system runs each
+ * download, so it goes on while the app is not running, and `resume` follows it again.
+ */
+export function createDownloadService(events: DownloadEvents, device: DownloadDevice) {
+    const { namesFile, follow, take, cancelAll } = createDownloadFollower(events, device);
+
+    /**
+     * Downloads a book or a shelf.
+     * @param sourcePage The Bloom Library page that asked for the download, which the analytics event names.
+     */
+    const start = (url: string, sourcePage?: string): Promise<void> =>
+        follow({
+            url,
+            sourcePage,
+            follow: (bookPath, callbacks) => device.download({ url, bookPath, sourcePage }, callbacks),
+            // It has not started.
+            discard: () => {},
+        });
+
+    /**
+     * Follows the downloads that the system ran on while the app was not running, which the native host asks for as it
+     * starts: one that still runs shows in the progress bar, one that ended is added now, and one that failed says so.
+     * A download that this run of the app already follows is not followed twice.
+     */
+    async function resume(): Promise<void> {
+        for (const found of await device.findDownloads()) {
+            if (namesFile(found.url)) void follow(found);
+            // start() hands the system no download whose URL names no file, so this one is a stray.
+            else found.discard();
         }
     }
 

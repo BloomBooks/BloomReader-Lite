@@ -4,7 +4,7 @@
 import { DOWNLOAD_BAR_HEIGHT } from "bloom-reader-shared/constants/Size";
 import { LIBRARY_URL } from "bloom-reader-shared/constants/libraryUrl";
 import { libraryTitle } from "bloom-reader-shared/util/libraryTitle";
-import { type BrowserWindow, session, shell, type WebContents, WebContentsView } from "electron";
+import { type BrowserWindow, type Session, session, shell, type WebContents, WebContentsView } from "electron";
 import path from "node:path";
 import strings from "../../web/src/l10n/strings.en.json";
 import { APP_ORIGIN } from "./appScheme";
@@ -24,11 +24,12 @@ const webPreferences = {
 const ERR_ABORTED = -3;
 
 /** The session of Bloom Library's site, whose cookies and storage stay apart from the app's own, and last between runs. */
-export function librarySession() {
-    const site = session.fromPartition("persist:library");
-    site.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === "fullscreen"));
-    site.setPermissionCheckHandler((_contents, permission) => permission === "fullscreen");
-    return site;
+export const librarySession = () => session.fromPartition("persist:library");
+
+/** Refuses a session's pages everything that needs the user's permission, such as the camera, except the full screen. */
+export function allowOnlyFullScreen(pages: Session) {
+    pages.setPermissionRequestHandler((_contents, permission, answer) => answer(permission === "fullscreen"));
+    pages.setPermissionCheckHandler((_contents, permission) => permission === "fullscreen");
 }
 
 /**

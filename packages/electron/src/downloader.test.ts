@@ -1,6 +1,6 @@
 import type { DownloadCallbacks } from "bloom-reader-shared/backend/downloads";
 import { beforeEach, expect, test, vi } from "vite-plus/test";
-import { createDownloader, type DownloadItem } from "./downloader";
+import { type DownloaderDevice, type DownloadItem, takeDownload } from "./downloader";
 
 let item: DownloadItem & { received: number };
 let handlers: { updated: (state: "progressing" | "interrupted") => void; done: (state: "completed" | "cancelled" | "interrupted") => void };
@@ -9,7 +9,7 @@ let destroyed: boolean;
 let moved: string[][];
 let removed: string[];
 let callbacks: DownloadCallbacks;
-let downloader: ReturnType<typeof createDownloader>;
+let device: DownloaderDevice;
 
 beforeEach(() => {
     destroyed = false;
@@ -35,19 +35,16 @@ beforeEach(() => {
                 listener({}, state);
             }),
     };
-    downloader = createDownloader({
+    device = {
         newFilePath: () => "temp/1",
         urlOf: (path) => `file:///${path}`,
         move: async (from, to) => void moved.push([from, to]),
         removeFile: (path) => void removed.push(path),
-    });
+    };
 });
 
 const start = () =>
-    downloader.download(
-        { url: "https://example.org/Moon.bloompub", bookPath: "file:///Books/Moon.bloompub", offer: downloader.take(item) },
-        callbacks
-    );
+    takeDownload(device, item, "https://example.org/Moon.bloompub", "").follow("file:///Books/Moon.bloompub", callbacks);
 
 test("the book arrives outside the books folder, and moves there once it has passed its check", async () => {
     const { done } = start();

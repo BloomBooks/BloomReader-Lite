@@ -2,11 +2,11 @@ import { createAddToCollection } from "bloom-reader-shared/backend/addToCollecti
 import { createBookCollection } from "bloom-reader-shared/backend/bookCollection";
 import { collectionHandlers, createCollectionItems } from "bloom-reader-shared/backend/bookHandlers";
 import { createBookStorage } from "bloom-reader-shared/backend/bookStorage";
-import { createDownloadService, type DownloadDevice } from "bloom-reader-shared/backend/downloads";
+import { createDownloadFollower } from "bloom-reader-shared/backend/downloads";
 import { errorWithStack } from "bloom-reader-shared/backend/errorLog";
 import { oncePerValue } from "bloom-reader-shared/backend/oncePerValue";
 import { createBookOpener } from "bloom-reader-shared/backend/openBook";
-import { createFileOpener } from "bloom-reader-shared/backend/openFiles";
+import { createFileOpener, type ImportDevice } from "bloom-reader-shared/backend/openFiles";
 import { createArrivals } from "bloom-reader-shared/books/arrivals";
 import { createBookIds } from "bloom-reader-shared/books/bookIds";
 import { unpackBundle } from "bloom-reader-shared/books/bundle";
@@ -37,7 +37,7 @@ import {
     unzipBook,
     windowsFileName,
 } from "./bookFiles";
-import { createDownloader, type DownloadItem, type OfferedDownload } from "./downloader";
+import { type DownloaderDevice, type DownloadItem, takeDownload } from "./downloader";
 
 /** Where the backend keeps its files, as paths. */
 export type DataFolders = {
@@ -123,13 +123,12 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         await fs.promises.rename(fileURLToPath(from), fileURLToPath(to));
         return to;
     };
-    const fileOpener = createFileOpener({
+    const importDevice: ImportDevice = {
         nameOf: decodedFileName,
         // The backend shows the dialog itself, because several files may be chosen in it (see openFiles).
         pickFile: async () => undefined,
         newFolder: () => newFolderIn(tempFolder),
-        // The file that the user opened is the one to read, so no newer copy in the book list stays in its place.
-        modifiedOf: () => 0,
+        modifiedOf: (file) => modifiedAt(file) ?? 0,
         inBooksFolder: (name) => {
             const file = fileNamed(booksFolder, name);
             const modified = modifiedAt(file);
@@ -167,12 +166,14 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         asOneChange,
         remove,
         logError,
-    });
+    };
+    // The file that the user opened is the one to read, so no newer copy in the book list stays in its place.
+    const fileOpener = createFileOpener(importDevice, { keepNewerCopy: false });
 
     const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
 
     let downloadCount = 0;
-    const downloader = createDownloader({
+    const downloaderDevice: DownloaderDevice = {
         newFilePath: () => {
             ensureFolder(tempFolder);
             return path.join(folders.temp, `download-${++downloadCount}`);
@@ -183,26 +184,22 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             await fs.promises.rename(from, fileURLToPath(to));
         },
         removeFile: (file) => remove(urlOf(file)),
-    });
-    const downloadDevice: DownloadDevice<OfferedDownload> = {
-        pathFor: (fileName, extension) => fileNamed(booksFolder, fileName + extension),
-        download: downloader.download,
-        // A download ends with the app, so none ran on while the app was not running.
-        findDownloads: async () => [],
-        check: async (file, kind) => {
-            if (kind === "shelf") await bookStorage.checkShelfFile(file);
-            else await bookStorage.checkBookFile(file, "");
-        },
-        add: addFile,
-        // The desktop sends no analytics.
-        track: () => {},
     };
-    const downloads = createDownloadService(
+    const downloads = createDownloadFollower(
         {
             changed: (params) => sendEvent(transport, "downloadsChanged", params),
             ended: () => sendEvent(transport, "downloadsEnded", {}),
         },
-        downloadDevice
+        {
+            pathFor: (fileName, extension) => fileNamed(booksFolder, fileName + extension),
+            check: async (file, kind) => {
+                if (kind === "shelf") await bookStorage.checkShelfFile(file);
+                else await bookStorage.checkBookFile(file, "");
+            },
+            add: addFile,
+            // The desktop sends no analytics.
+            track: () => {},
+        }
     );
 
     /** Opens a book's source by its own path, after a check that the reader can open it. */
@@ -239,6 +236,8 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             }
         });
     }
+
+    const chooseAndOpenFiles = async () => openFiles(await host.chooseFiles());
 
     const openBook = createBookOpener({
         unpack: bookStorage.openBookForReading,
@@ -280,7 +279,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         takeArrivals: arrivals.take,
         // What the user chose arrives as every other file that the user opens does.
         openFileFromDevice: async () => {
-            await openFiles(await host.chooseFiles());
+            await chooseAndOpenFiles();
             return { outcome: "none" };
         },
         getAppVersion: () => ({ version: host.appVersion, features: [] }),
@@ -317,11 +316,11 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                 .catch((e) => logError(`Could not read the books folder: ${errorWithStack(e)}`));
         },
         openFiles,
+        /** Opens what the user chooses in the system's dialog. */
+        chooseAndOpenFiles,
         /** Downloads what a page of Bloom Library offers. */
         downloadOffered(item: DownloadItem, url: string, sourcePage: string): void {
-            const offered = downloader.take(item);
-            // A URL that names no file ends at once, with its download still running.
-            void downloads.start(url, sourcePage, offered).finally(offered.cancel);
+            void downloads.follow(takeDownload(downloaderDevice, item, url, sourcePage));
         },
     };
 }

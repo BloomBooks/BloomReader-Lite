@@ -11,8 +11,9 @@ import yauzl, { type Entry, type ZipFile } from "yauzl";
 // name says "path".
 
 /**
- * A name that Windows can give a file: not one of its devices, such as "CON", which it knows with any extension. A download's URL and a bundle made on a phone may use characters that Windows
- * forbids, and a ":" would even write to a hidden stream of another file.
+ * A name that Windows can give a file. A download's URL and a bundle made on a phone may use characters that Windows
+ * forbids, and a ":" would even write to a hidden stream of another file. Windows also keeps some names, such as "CON",
+ * for its devices, whatever the extension.
  */
 export function windowsFileName(name: string): string {
     // eslint-disable-next-line no-control-regex -- Windows forbids these characters.

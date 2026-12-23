@@ -69,9 +69,9 @@ function isOutOfSpace(error: unknown): boolean {
  * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. When a
  * bundle holds several downloads of one book, the last download is the one kept, whatever their order. One more rule of
  * the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder that is
- * newer than the file sent stays, and the file is not copied.
+ * newer than the file sent stays, and the file is not copied, unless `keepNewerCopy` is false.
  */
-export function createFileOpener(d: ImportDevice) {
+export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {}) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
     // repeated download and both have the same bookInstanceId; otherwise `name`.
     // As the existing Bloom Reader's getBookId, a kept book whose id cannot be read counts as a different book.
@@ -167,7 +167,7 @@ export function createFileOpener(d: ImportDevice) {
         // The existing Bloom Reader means to keep a newer copy in the books folder ("We already had this book (or a
         // newer version of it)"), though its comparison is the other way round.
         const keepNewer = async (name: string): Promise<Imported | undefined> => {
-            const kept = d.inBooksFolder(name);
+            const kept = keepNewerCopy ? d.inBooksFolder(name) : undefined;
             if (kept && sentAt > 0 && kept.modified > sentAt)
                 return { outcome: "added", item: await d.add(kept.path), keptNewer: true };
         };

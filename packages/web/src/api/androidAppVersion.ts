@@ -1,7 +1,7 @@
 import { appFeatureSchema, type MethodResult } from "bloom-reader-shared/bridge/contract";
 
 /**
- * What the Android app's backend answers to `getAppVersion` in a beta or release build: every feature of the drawer but
+ * What the Android app's backend answers to `getAppVersion` in a beta or release build: every feature but
  * "Check Location Analytics", and its store page.
  */
 export function androidAppVersion(version: string): MethodResult<"getAppVersion"> {

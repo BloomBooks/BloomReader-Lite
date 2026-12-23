@@ -8,10 +8,10 @@ export const APP_ORIGIN = `${SCHEME}://app`;
 /** The origin of the open book, apart from the app's pages, so that a script in an activity's frame cannot reach them. */
 export const BOOK_ORIGIN = `${SCHEME}://book`;
 
-/** What the scheme needs so that Chromium treats it as it does https: origins, fetch, and media that streams. */
+/** What the scheme needs so that Chromium treats it as it does https: origins, fetch, media that streams, and scripts kept compiled. */
 export const schemePrivileges = {
     scheme: SCHEME,
-    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true },
 };
 
 /** The folders that the scheme serves. */
