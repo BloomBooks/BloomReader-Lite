@@ -101,6 +101,7 @@ When this app is made to differ from the existing Bloom Reader on purpose, add a
 
 | The existing Bloom Reader | This app | Decision | Where |
 |---|---|---|---|
+| Extracts a file from the open book's zip each time that the page asks for it, and keeps the extracted files until the next book opens. | Extracts each file once while the book is open, and deletes the extracted files when it closes. | Kept: better; a video is not extracted again each time that the user moves in it, and a closed book takes no extra space. | [PR 89](https://github.com/BloomBooks/BloomReader-Lite/pull/89); `OpenBook.kt` |
 | The reader is a screen of its own. | Bloom Player shows in a frame over the book list, which stays loaded. | Kept: better; the list keeps its place and never reloads. | [PR 68](https://github.com/BloomBooks/BloomReader-Lite/pull/68); `ReaderFrame.tsx` |
 | Quiz answers and other page data are not kept; each opening starts empty. | The same. | Matched. | [PR 70](https://github.com/BloomBooks/BloomReader-Lite/pull/70) |
 | Rotates, and locks the orientation for books that ask (`reportBookProperties`). | The same. On iOS a portrait book does not turn upside down, and an iPad may ignore the lock. | Matched. | [PR 69](https://github.com/BloomBooks/BloomReader-Lite/pull/69), [PR 84](https://github.com/BloomBooks/BloomReader-Lite/pull/84); `packages/mobile/src/reader/readerScreen.ts` |

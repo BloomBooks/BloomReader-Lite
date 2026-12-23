@@ -19,6 +19,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
+import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -74,7 +75,8 @@ class AppOriginModule : Module() {
     AsyncFunction("closeBook") Coroutine { -> withContext(Dispatchers.IO) { openBook.close() } }
 
     OnDestroy {
-      openBook.close()
+      // Not on this thread, the UI's, because closing waits for the files that are being extracted.
+      thread { openBook.close() }
       RNCWebViewClient.setRequestInterceptor(null)
       RNCWebChromeClient.setConsoleListener(null)
     }
@@ -112,8 +114,8 @@ class AppOriginModule : Module() {
 
   private fun fileResponse(route: AppOrigin.Route.FromFolder, requestHeaders: Map<String, String>): WebResourceResponse {
     val extraHeaders = AppOrigin.headersFor(route)
-    if (route.forBookOrigin) AppOrigin.pathIn(route.folder, route.relativePath)?.let(openBook::extract)
-    val file = AppOrigin.fileIn(route.folder, route.relativePath) ?: return notFound(route.forBookOrigin)
+    val fileIn = if (route.forBookOrigin) openBook::fileIn else AppOrigin::fileIn
+    val file = fileIn(route.folder, route.relativePath) ?: return notFound(route.forBookOrigin)
     val length = file.length()
     val mime = AppOrigin.mimeType(file.name) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
     val rangeHeader = requestHeaders.entries.firstOrNull { it.key.equals("Range", ignoreCase = true) }?.value

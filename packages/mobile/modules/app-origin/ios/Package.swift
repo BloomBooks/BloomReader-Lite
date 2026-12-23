@@ -7,9 +7,7 @@ let package = Package(
   name: "AppOriginRules",
   dependencies: [.package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")],
   targets: [
-    .target(name: "AppOriginRules", path: "Rules"),
-    .target(name: "BookZip", dependencies: ["ZIPFoundation"], path: "Zip"),
-    .testTarget(
-      name: "AppOriginRulesTests", dependencies: ["AppOriginRules", "BookZip", "ZIPFoundation"], path: "Tests"),
+    .target(name: "AppOriginRules", dependencies: ["ZIPFoundation"], path: ".", sources: ["Rules", "Zip"]),
+    .testTarget(name: "AppOriginRulesTests", dependencies: ["AppOriginRules", "ZIPFoundation"], path: "Tests"),
   ]
 )

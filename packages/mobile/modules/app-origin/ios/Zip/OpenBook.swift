@@ -31,10 +31,19 @@ final class OpenBook {
     current = nil
   }
 
-  /// Extracts a file, unless it is there already. It does nothing for a path that is not one of the open book's files, and
-  /// throws when the file is damaged.
-  /// - Parameter path: The path below the folder that holds the folders of the openings, with no ".." in it.
-  func extract(_ path: String) throws {
+  /// The path of the file at `relativePath` in the folder that holds the folders of the openings, or nil when there is none
+  /// (see `AppOriginRules.file(in:at:)`). A file of the open book is extracted when it is not there yet, which throws when
+  /// it is damaged.
+  func file(in folder: String, at relativePath: String) throws -> String? {
+    // First without extracting, so that a video's later requests do not wait while another file is extracted.
+    if let file = AppOriginRules.file(in: folder, at: relativePath) { return file }
+    guard let path = AppOriginRules.withoutDots(relativePath) else { return nil }
+    try extract(path)
+    return AppOriginRules.file(in: folder, at: path)
+  }
+
+  /// Extracts the file that goes at a path with no ".." in it, unless it is there already or is not one of the open book's.
+  private func extract(_ path: String) throws {
     lock.lock()
     defer { lock.unlock() }
     guard let current, path.hasPrefix(current.folder.lastPathComponent + "/") else { return }

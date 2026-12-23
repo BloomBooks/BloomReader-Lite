@@ -46,10 +46,7 @@ class OpenBookTest {
   }
 
   /** The text that the WebView gets for a path under the book's origin, or null when it gets no file. */
-  private fun served(path: String): String? {
-    AppOrigin.pathIn(root, path)?.let(book::extract)
-    return AppOrigin.fileIn(root, path)?.readText()
-  }
+  private fun served(path: String): String? = book.fileIn(root, path)?.readText()
 
   private fun filesOnDisk() = root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).invariantSeparatorsPath }.toList()
 

@@ -37,10 +37,17 @@ class OpenBook {
   }
 
   /**
-   * Extracts the file that goes at a canonical path, unless it is there already. It does nothing for a path that is not
-   * one of the open book's files, and throws when the file is damaged.
+   * The file at `relativePath` in the folder that holds the folders of the openings, or null when there is none (see
+   * AppOrigin.fileIn). A file of the open book is extracted when it is not there yet, which throws when it is damaged.
    */
-  fun extract(file: File) {
+  fun fileIn(folder: File, relativePath: String): File? {
+    val file = AppOrigin.pathIn(folder, relativePath) ?: return null
+    extract(file)
+    return file.takeIf { it.isFile }
+  }
+
+  /** Extracts the file that goes at a canonical path, unless it is there already or is not one of the open book's. */
+  private fun extract(file: File) {
     lock.read {
       val book = current ?: return
       if (!file.startsWith(book.folder)) return

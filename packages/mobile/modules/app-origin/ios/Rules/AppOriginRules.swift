@@ -145,8 +145,8 @@ enum AppOriginRules {
   }
 
   /// The headers that every response of the book's origin carries, so that the app's pages may read it, and so that
-  /// WebKit does not show one book's file in the next book, whose files have the same addresses. WebKit otherwise keeps
-  /// what comes from an app's own scheme for as long as the page process lives.
+  /// WebKit does not keep a closed book's files, as it otherwise does with what comes from an app's own scheme for as long
+  /// as the page process lives.
   static let bookOriginHeaders = [
     "Cache-Control": "no-store",
     "Access-Control-Allow-Origin": origin,

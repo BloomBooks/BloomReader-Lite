@@ -82,15 +82,13 @@ final class AppOriginSchemeHandler: NSObject, WKURLSchemeHandler {
   /// The path of a file that the origins serve, or nil when there is none. A file of the open book is extracted when it is
   /// not there yet. Call it on the reading queue.
   private func file(in folder: String, at relativePath: String, forBookOrigin: Bool) -> String? {
-    // First without extracting, so that a video's later requests do not wait while another file is extracted.
-    if let file = AppOriginRules.file(in: folder, at: relativePath) { return file }
-    guard forBookOrigin, let path = AppOriginRules.withoutDots(relativePath) else { return nil }
+    guard forBookOrigin else { return AppOriginRules.file(in: folder, at: relativePath) }
     do {
-      try openBook.extract(path)
+      return try openBook.file(in: folder, at: relativePath)
     } catch {
-      NSLog("AppOrigin: could not extract %@. %@", path, String(describing: error))
+      NSLog("AppOrigin: could not extract %@. %@", relativePath, String(describing: error))
+      return nil
     }
-    return AppOriginRules.file(in: folder, at: path)
   }
 
   func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {
