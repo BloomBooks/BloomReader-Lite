@@ -90,7 +90,9 @@ export const ReaderFrame: FunctionComponent<{
             updatePaused();
         });
         const stopClosing = backend().on("closeBook", () => close());
+        const stopResizes = frameRef.current ? passSizeOn(frameRef.current) : undefined;
         return () => {
+            stopResizes?.();
             window.removeEventListener("message", receive);
             document.removeEventListener("visibilitychange", updatePaused);
             stopActive();
@@ -135,6 +137,19 @@ export const ReaderFrame: FunctionComponent<{
         />
     );
 };
+
+/**
+ * Gives Bloom Player's window a "resize" event whenever its frame changes size, and returns a function that stops it.
+ * Bloom Player fits the page to its window on that event, and iOS can turn the screen without sending one, which leaves a
+ * landscape book at the size it had while the screen was upright. Bloom Player ignores an event that brings no new size.
+ */
+function passSizeOn(frame: HTMLIFrameElement): (() => void) | undefined {
+    // Android WebViews before Chrome 64 have no ResizeObserver, and send the event themselves.
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => frame.contentWindow?.dispatchEvent(new Event("resize")));
+    observer.observe(frame);
+    return () => observer.disconnect();
+}
 
 /** Posts a message to Bloom Player, which listens on its window and reads the message as JSON. */
 function postTo(frame: HTMLIFrameElement | null, message: ToBloomPlayerMessage) {

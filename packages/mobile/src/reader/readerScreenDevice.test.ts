@@ -1,32 +1,117 @@
-import { beforeEach, expect, test, vi } from "vite-plus/test";
+import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
+import type { Orientation } from "./readerScreen";
 
-const { lockAsync, setHidden } = vi.hoisted(() => ({
+type Listener = (event: { orientationInfo: { orientation: number } }) => void;
+
+// Expo's values.
+const UPRIGHT = 1;
+const SIDEWAYS = 4;
+const LOCK = { any: 0, portrait: 3, landscape: 5 };
+
+const { lockAsync, setHidden, screen } = vi.hoisted(() => ({
     lockAsync: vi.fn(async (_lock: number) => {}),
     setHidden: vi.fn((_hidden: boolean) => {}),
+    screen: { orientation: 1, listeners: new Set<Listener>() },
 }));
 vi.mock("expo-screen-orientation", () => ({
-    // Expo's values. Its iOS module refuses PORTRAIT (2) on an iPhone without a Home button.
+    // Its iOS module refuses PORTRAIT (2) on an iPhone without a Home button.
     OrientationLock: { DEFAULT: 0, PORTRAIT: 2, PORTRAIT_UP: 3, LANDSCAPE: 5 },
+    Orientation: { UNKNOWN: 0, PORTRAIT_UP: 1, PORTRAIT_DOWN: 2, LANDSCAPE_LEFT: 3, LANDSCAPE_RIGHT: 4 },
     lockAsync,
+    getOrientationAsync: async () => screen.orientation,
+    addOrientationChangeListener: (listener: Listener) => {
+        screen.listeners.add(listener);
+        return { remove: () => screen.listeners.delete(listener) };
+    },
 }));
 vi.mock("expo-status-bar", () => ({ StatusBar: { setHidden } }));
 
-const { readerScreenDevice } = await import("./readerScreenDevice");
+let device: typeof import("./readerScreenDevice").readerScreenDevice;
 
-beforeEach(() => {
+/** Asks for the orientation, and lets everything run that waits for no turn of the screen. */
+async function request(orientation: Orientation): Promise<void> {
+    device.requestOrientation(orientation);
+    await vi.advanceTimersByTimeAsync(0);
+}
+
+/** The screen has turned. */
+async function turned(orientation: number): Promise<void> {
+    screen.orientation = orientation;
+    [...screen.listeners].forEach((listener) => listener({ orientationInfo: { orientation } }));
+    await vi.advanceTimersByTimeAsync(0);
+}
+
+const locks = () => lockAsync.mock.calls.map(([lock]) => lock);
+
+beforeEach(async () => {
+    vi.useFakeTimers();
     vi.clearAllMocks();
+    screen.orientation = UPRIGHT;
+    screen.listeners.clear();
+    vi.resetModules();
+    device = (await import("./readerScreenDevice")).readerScreenDevice;
 });
 
-test.each([
-    ["any", 0],
-    ["portrait", 3],
-    ["landscape", 5],
-] as const)("on iOS the orientation %s is Expo's lock %s", (orientation, lock) => {
-    readerScreenDevice.requestOrientation(orientation);
-    expect(lockAsync).toHaveBeenCalledExactlyOnceWith(lock);
+afterEach(() => {
+    vi.useRealTimers();
+});
+
+test.each(["any", "portrait", "landscape"] as const)("on iOS the orientation %s is one lock of Expo's", async (orientation) => {
+    await request(orientation);
+    expect(locks()).toEqual([LOCK[orientation]]);
+});
+
+test("after a landscape book the screen turns upright before it follows the device again", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS);
+    await request("any");
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait]);
+    await turned(UPRIGHT);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+    expect(screen.listeners.size).toBe(0);
+});
+
+test("the screen follows the device again also when iOS refuses to turn it upright", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS);
+    await request("any");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+});
+
+test("a screen that was sideways before the landscape book stays so after it", async () => {
+    screen.orientation = SIDEWAYS;
+    await request("landscape");
+    await request("any");
+    expect(locks()).toEqual([LOCK.landscape, LOCK.any]);
+});
+
+test("a book that opens while the screen still turns back has the say", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS);
+    await request("any");
+    await request("portrait");
+    await turned(UPRIGHT);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait]);
+});
+
+test("a second landscape book that opens while the screen still turns back also leaves it upright", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS);
+    await request("any");
+    await request("landscape");
+    await request("any");
+    await turned(UPRIGHT);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.landscape, LOCK.portrait, LOCK.any]);
+});
+
+test("a landscape book that closes at once does not turn the screen", async () => {
+    device.requestOrientation("landscape");
+    await request("any");
+    expect(locks()).toEqual([LOCK.any]);
 });
 
 test.each([true, false])("on iOS the status bar shows %s, whatever the navigation bar", (statusBar) => {
-    readerScreenDevice.setSystemBars({ statusBar, navigationBar: true });
+    device.setSystemBars({ statusBar, navigationBar: true });
     expect(setHidden).toHaveBeenCalledExactlyOnceWith(!statusBar);
 });

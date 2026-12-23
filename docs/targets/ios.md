@@ -16,7 +16,7 @@ The table describes the app on 2026-12-22, with [PR 84](https://github.com/Bloom
 | Reading a book, turning pages, returning to the list | Done | |
 | Landscape books, and hiding the status bar while reading | Done | On an iPad, iOS treats the lock to a book's own orientation as a wish. See "Reading and Bloom Library" below. |
 | Bloom Library in the app | Done | Links to other sites open in Safari. |
-| Downloads | Done | The message about a download that ended while the app was away, and the failure message after a force-quit, are built, but nobody has seen them on a device. See "Downloads" below. |
+| Downloads | Done | A download that ends in the background shows its message and highlight when the app comes back. The failure message after a force-quit is built, but nobody has seen it. See "Downloads" below. |
 | Opening files that other apps send | Done | Not `.bloompub.enc` and its like: see "Receiving books" below. |
 | "Open BloomPUB file" and "Open BloomBundle file" in the drawer | Done | A bundle has not been tried. |
 | Receiving books from a computer | Not built | The design is tentative. |
@@ -90,16 +90,26 @@ The bridge is the channel through which the app's pages ask the native code to d
 
 ## What has been run, and what has not
 
-One real iPhone on BrowserStack, an iPhone 17 with iOS 26.6, has run an alpha build of master: the sample book, Bloom Library, and downloads in the front and in the background.
+On 2026-12-22, for [PR 84](https://github.com/BloomBooks/BloomReader-Lite/pull/84), a real iPhone 17 with iOS 26 on BrowserStack ran an alpha build, and showed these working:
+
+- Reading the sample book, and returning to the list.
+- A 20.6 MB download that ended while the app was in the background: "Book download is complete" and the highlighted book showed when the app came back.
+- A download that went on after the test tool had ended the app: the next start showed it on its way, and then added and highlighted the book. That is not a force-quit, which cancels the download.
+- A landscape book that cannot rotate: the screen turned, and the status bar hid.
+
+The iPhone simulator, in the iOS Simulator workflow, ran the scripts in `packages/mobile/e2e` on the same code, and showed these working:
+
+- `read-sample-book` and `download-book`.
+- In `open-sent-file`, a book file that the system opened with the app was added and highlighted. The book's activity could not reach the player, the book list, the bridge, the app's page, the app's folder or a server, and could read its own files, part of a file and a sound.
 
 Nobody has run these. An item leaves the list when someone has run it on a device or simulator, or when Andrew accepts leaving it untested:
 
-- Force-quitting the app from the app switcher during a download, to see whether the failure message shows. The test on the iPhone ended the app in another way, and showed no message.
+- Force-quitting the app from the app switcher during a download, to see whether the failure message shows. The test tool cannot open the app switcher on an iPhone, so it needs a person.
 - Updating the app during a download.
-- The iOS Simulator workflow's two Maestro scripts on the current code. They last passed on 2026-12-22, before [PR 71](https://github.com/BloomBooks/BloomReader-Lite/pull/71); later that day the workflow hung or got no machine.
+- Sending a book to the app by AirDrop, from Mail or from a chat app.
 - Shelves, selecting and deleting books, and sharing.
-- The drawer's "Open BloomPUB file", "Open BloomBundle file" and "Email error log".
-- Links that open in the browser: one marked `external=true`, and one in a book.
+- The drawer's "Open BloomBundle file" and "Email error log".
+- Links that open in the browser: one marked `external=true`, one in a book, and one from Bloom Library to another site, which opens in Safari.
 - Video in a book.
 - The app on an iPad.
 

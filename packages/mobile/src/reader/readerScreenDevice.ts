@@ -12,6 +12,55 @@ const LOCKS: Record<Orientation, ScreenOrientation.OrientationLock> = {
     landscape: ScreenOrientation.OrientationLock.LANDSCAPE,
 };
 
+/** How long to wait for the screen to turn upright. iOS may refuse to turn it, such as on an iPad with two apps on the screen. */
+const TURN_TIMEOUT = 2000;
+
+/** Whether the screen was upright when a landscape book turned it, so that it must turn back. */
+let turnedFromUpright = false;
+let requests = 0;
+
+/**
+ * Turns the screen. iOS lets the screen stay as it is when it may follow the device again, so after a landscape book the
+ * list would stay sideways on a phone that is held upright, or whose own rotation lock is on. So the screen is first
+ * turned back upright if it was so when the book turned it. Each wait may see a newer request, which then has the say.
+ */
+async function turnScreen(orientation: Orientation): Promise<void> {
+    const request = ++requests;
+    if (orientation === "landscape") {
+        const now = await ScreenOrientation.getOrientationAsync();
+        if (request !== requests) return;
+        if (!isLandscape(now)) turnedFromUpright = true;
+    } else if (orientation === "any" && turnedFromUpright) {
+        const upright = turnedUpright();
+        await ScreenOrientation.lockAsync(LOCKS.portrait);
+        await upright;
+        if (request !== requests) return;
+        turnedFromUpright = false;
+    } else {
+        turnedFromUpright = false;
+    }
+    await ScreenOrientation.lockAsync(LOCKS[orientation]);
+}
+
+const isLandscape = (orientation: ScreenOrientation.Orientation) =>
+    orientation === ScreenOrientation.Orientation.LANDSCAPE_LEFT ||
+    orientation === ScreenOrientation.Orientation.LANDSCAPE_RIGHT;
+
+/** Ends when the screen has turned upright, or when it has had long enough to. */
+function turnedUpright(): Promise<void> {
+    return new Promise((resolve) => {
+        const done = () => {
+            clearTimeout(timeout);
+            subscription.remove();
+            resolve();
+        };
+        const timeout = setTimeout(done, TURN_TIMEOUT);
+        const subscription = ScreenOrientation.addOrientationChangeListener(({ orientationInfo }) => {
+            if (!isLandscape(orientationInfo.orientation)) done();
+        });
+    });
+}
+
 /**
  * The reader screen's device on iOS: expo-screen-orientation turns the screen, and expo-status-bar shows and hides the
  * status bar. An iPhone has no navigation bar. On an iPad, and from iOS 27 also on an iPhone, iOS takes a lock only as a
@@ -19,7 +68,7 @@ const LOCKS: Record<Orientation, ScreenOrientation.OrientationLock> = {
  */
 export const readerScreenDevice: ReaderScreenDevice = {
     requestOrientation: (orientation) => {
-        ScreenOrientation.lockAsync(LOCKS[orientation]).catch((e: unknown) =>
+        turnScreen(orientation).catch((e: unknown) =>
             console.warn(`Could not ask for the orientation ${orientation}.`, e)
         );
     },

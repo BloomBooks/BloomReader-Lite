@@ -12,8 +12,9 @@ appId: org.sil.bloom.reader.preview
 - tapOn: "Open navigation drawer"
 - tapOn: "Open BloomPUB file"
 - extendedWaitUntil:
+      # The simulator can take a minute to fill the picker the first time.
       visible: "Browse|Recents|On My iPhone"
-      timeout: 30000
+      timeout: 120000
 - takeScreenshot: pick-1-picker
 - tapOn:
       text: "Browse"

@@ -34,10 +34,27 @@ appId: org.sil.bloom.reader.preview
 - extendedWaitUntil:
       visible: "(Go )?Back"
       timeout: 15000
-- tapOn: "(Go )?Back"
+# Maestro reads the places of things on the turned screen, but taps as if the screen were upright. So this is the place of
+# Back, at the top left of the turned screen, on the upright screen of the workflow's iPhone 17.
+- tapOn:
+      point: "370,110"
 - extendedWaitUntil:
       visible: ".*Get more books from our library"
       timeout: 30000
 - waitForAnimationToEnd:
       timeout: 5000
 - takeScreenshot: sent-3-back-at-book-list
+# The book list is upright again, as the phone is. On a list that stayed sideways this tap would miss the book.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*(Found|Writer): .*"
+      commands:
+          - tapOn:
+                text: "Origin Probe"
+                optional: true
+          - extendedWaitUntil:
+                visible: ".*(Found|Writer): .*"
+                timeout: 15000
+                optional: true
+- assertVisible: ".*Found: .*"
