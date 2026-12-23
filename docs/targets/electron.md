@@ -43,7 +43,7 @@ A row that says "will" is planned, and can change with the designer's answers. A
 | Back | Android's Back button. | Alt+Left, a keyboard's Back key and a mouse's Back button. On the book list with nothing open they do nothing. | These are what a browser uses. The user closes a window with its own button. |
 | When an open book pauses | When the app is no longer in front. | When the window is minimized or another window covers all of it. | People read in one window while they work in another. |
 | The app's origin and the bridge | The app and the open book each have an `https` origin. | Each has an origin under the scheme `bloomreader:`. | Electron serves pages through a scheme of the app's own. |
-| Names of book files | Kept. | A character that Windows forbids becomes `_`. When that gives two books of a bundle one name, the later one gets a code after its name. | Windows cannot save the name. |
+| Names of book files | Kept. | A character that Windows forbids becomes `_`, and the name gets a code at its end, so that two books stay two. | Windows cannot save the name. |
 | WebView version check | At each start. | None. | Electron brings its own Chromium. |
 | Links between books | Not followed. | They will be followed, as in BloomPUB Viewer. | Users of BloomPUB Viewer have it now. |
 | Updates | Google Play. | The app will offer an update, and install it when the user agrees. | The desktop app is in no store. |

@@ -20,15 +20,23 @@ function allowedName(name: string, inPlaceOf: (forbidden: string) => string): st
 /**
  * A name that Windows can give a file. A download's URL and a bundle made on a phone may use characters that Windows
  * forbids, and a ":" would even write to a hidden stream of another file. Windows also keeps some names, such as "CON",
- * for its devices, whatever the extension.
+ * for its devices, whatever the extension. A name that has to change also gets a code made from the name as it was, so
+ * that "What?" does not take the place of another book, "What_".
  */
-export const windowsFileName = (name: string) => allowedName(name, () => "_");
+export function windowsFileName(name: string): string {
+    const allowed = allowedName(name, () => "_");
+    return allowed === name ? name : withCode(allowed, name);
+}
+
+/** The file name with a code after it that is always the same for the same `original` name. */
+function withCode(fileName: string, original: string): string {
+    const { name, ext } = path.parse(fileName);
+    return `${name} ${crc32(original).toString(16).padStart(8, "0")}${ext}`;
+}
 
 /**
- * Gives each item of one bundle the name to save it under. Names that are different on a phone can be the same on
- * Windows, such as "What?" and "What_". The later one then gets a code after its name, so that the import keeps both, as
- * on a phone. The code comes from the item's own name, so that the bundle gives the same names each time it is opened and
- * takes the place of no other book.
+ * Gives each item of one bundle the name to save it under. On a phone, a bundle can hold two books whose names differ only
+ * in case, which are one name on Windows. The later one then gets a code after its name, so that the import keeps both.
  */
 export function createBundleNames(): (name: string, use: "save" | "find") => string {
     const owners = new Map<string, string>();
@@ -38,9 +46,7 @@ export function createBundleNames(): (name: string, use: "save" | "find") => str
         const owner = owners.get(allowed.toLowerCase()) ?? saveAs;
         // Only an item that is saved takes a name. The import also looks for books that the bundle may not hold.
         if (use === "save") owners.set(allowed.toLowerCase(), owner);
-        if (owner === saveAs) return allowed;
-        const { name: base, ext } = path.parse(allowed);
-        return `${base} ${crc32(saveAs).toString(16).padStart(8, "0")}${ext}`;
+        return owner === saveAs ? allowed : withCode(allowed, saveAs);
     };
 }
 

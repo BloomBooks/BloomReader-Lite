@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
 import { type Backend, createBackend } from "./backend";
+import { windowsFileName } from "./bookFiles";
 import type { DownloadItem } from "./downloader";
 import { bookOf, bundleOf, newTestFolder } from "./testBooks";
 
@@ -196,7 +197,7 @@ describe("opening files", () => {
         await backend.openFiles([userFile("Mine.bloombundle", bundle)]);
         expect(await arrivals()).toEqual([["bundleAdded"]]);
         expect(await listed()).toEqual(["Owl", "Sample", "What"]);
-        expect(booksOnDisk()).toEqual(["Owl.bloompub", "Sample.bloompub", "What_.bloompub"]);
+        expect(booksOnDisk()).toEqual(["Owl.bloompub", "Sample.bloompub", windowsFileName("What?.bloompub")]);
     });
 
     test.each([
@@ -206,20 +207,21 @@ describe("opening files", () => {
     ])("books of a bundle, each %s, whose names are the same on Windows are all kept, however often it is opened", async (_, idOf) => {
         const book = (title: string) =>
             bookOf(title, { "meta.json": JSON.stringify({ title, bookInstanceId: idOf(title) }) });
-        await backend.openFiles([userFile("What_ (2).bloompub", book("Mine"))]);
+        await backend.openFiles([userFile("What_.bloompub", book("Mine"))]);
         const bundle = await bundleOf({
+            "What_ (2).bloompub": book("Second"),
             "What?.bloomd": book("Question"),
-            "What_.bloompub": book("Line"),
-            "WHAT_.bloompub": book("Capitals"),
-            "What_ (3).bloompub": book("Third"),
+            "What*.bloompub": book("Star"),
+            "Owl.bloompub": book("Owl"),
+            "OWL.bloompub": book("Capitals"),
         });
         const file = userFile("Mine.bloombundle", bundle);
         for (let i = 0; i < 2; i++) {
             await backend.openFiles([file]);
-            expect(await listed()).toEqual(["Capitals", "Line", "Mine", "Question", "Sample", "Third"]);
+            expect(await listed()).toEqual(["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"]);
         }
         await start();
-        expect(await listed()).toEqual(["Capitals", "Line", "Mine", "Question", "Sample", "Third"]);
+        expect(await listed()).toEqual(["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"]);
     });
 
     test("a bundle's book takes the place of its copy in the list, though an item before it looked for that name", async () => {
@@ -309,7 +311,7 @@ describe("downloads from Bloom Library", () => {
         const [{ added }] = await ended();
         expect(added).toMatchObject({ title: "Spider" });
         expect(await listed()).toEqual(["Sample", "Spider"]);
-        expect(booksOnDisk()).toEqual(["Sample.bloompub", "Spider_+Book.bloompub"]);
+        expect(booksOnDisk()).toEqual(["Sample.bloompub", windowsFileName("Spider?+Book.bloompub")]);
     });
 
     test("a file that is not a book leaves nothing behind, and says that it failed", async () => {

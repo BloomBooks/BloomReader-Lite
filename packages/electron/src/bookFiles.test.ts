@@ -68,14 +68,21 @@ test("a zip that would write outside its folder is refused", async () => {
     expect(fs.existsSync(path.join(folder, "escaped.txt"))).toBe(false);
 });
 
-test("a name takes _ for each character that Windows forbids", () => {
-    expect(["CON.bloompub", "nul", "Console.bloompub"].map(windowsFileName)).toEqual(["_CON.bloompub", "_nul", "Console.bloompub"]);
-    expect(windowsFileName(`What? "A/B": <1|2>*.bloompub`)).toBe("What_ _A_B__ _1_2__.bloompub");
+test("a name that Windows forbids changes, always in the same way, and to no other book's name", () => {
+    const code = "[0-9a-f]{8}";
+    expect(windowsFileName("Console _1_.bloompub")).toBe("Console _1_.bloompub");
+    expect(windowsFileName("CON.bloompub")).toMatch(new RegExp(`^_CON ${code}\\.bloompub$`));
+    expect(windowsFileName("nul")).toMatch(new RegExp(`^_nul ${code}$`));
+    const changed = windowsFileName(`What? "A/B": <1|2>*.bloompub`);
+    expect(changed).toMatch(new RegExp(`^What_ _A_B__ _1_2__ ${code}\\.bloompub$`));
+    expect(windowsFileName(`What? "A/B": <1|2>*.bloompub`)).toBe(changed);
+    expect(windowsFileName(changed)).toBe(changed);
+    expect(windowsFileName("What?.bloompub")).not.toBe(windowsFileName("What*.bloompub"));
 });
 
 test("a file that is there keeps its spelling, whatever the case of the name asked for", () => {
     write("The Moon.bloompub", "");
     const books = pathToFileURL(folder).href;
     expect(fileNamed(books, "the MOON.bloompub")).toBe(`${books}/The%20Moon.bloompub`);
-    expect(fileNamed(books, "Sun?.bloompub")).toBe(`${books}/Sun_.bloompub`);
+    expect(fileNamed(books, "Sun?.bloompub")).toBe(`${books}/${encodeURIComponent(windowsFileName("Sun?.bloompub"))}`);
 });
