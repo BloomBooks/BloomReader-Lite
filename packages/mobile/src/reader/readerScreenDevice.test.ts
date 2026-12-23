@@ -52,6 +52,9 @@ async function expoReports(orientation: number): Promise<void> {
     await vi.advanceTimersByTimeAsync(0);
 }
 
+/** Long enough for iOS to have taken in the request for the upright screen. */
+const requestTaken = () => vi.advanceTimersByTimeAsync(500);
+
 const locks = () => lockAsync.mock.calls.map(([lock]) => lock);
 
 beforeEach(async () => {
@@ -73,13 +76,15 @@ test.each(["any", "portrait", "landscape"] as const)("on iOS the orientation %s 
     expect(locks()).toEqual([LOCK[orientation]]);
 });
 
-test("after a landscape book the screen turns upright before it follows the device again", async () => {
+test("after a landscape book the screen turns upright, and iOS hears that it is to stay so, before it follows the device again", async () => {
     await request("landscape");
     await turned(SIDEWAYS);
     await request("any");
     expect(locks()).toEqual([LOCK.landscape, LOCK.portrait]);
     await turned(UPRIGHT);
-    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait]);
+    await requestTaken();
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.any]);
     expect(screen.listeners.size).toBe(0);
 });
 
@@ -90,7 +95,8 @@ test("the screen turns upright also when Expo says that it did before it has", a
     await expoReports(UPRIGHT);
     expect(locks()).toEqual([LOCK.landscape, LOCK.portrait]);
     await turned(UPRIGHT);
-    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+    await requestTaken();
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.any]);
 });
 
 test("the screen follows the device again also when iOS refuses to turn it upright", async () => {
@@ -98,7 +104,8 @@ test("the screen follows the device again also when iOS refuses to turn it uprig
     await turned(SIDEWAYS);
     await request("any");
     await vi.advanceTimersByTimeAsync(2000);
-    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.any]);
+    await requestTaken();
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.any]);
 });
 
 test.each([
@@ -120,6 +127,16 @@ test("a book that opens while the screen still turns back has the say", async ()
     expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait]);
 });
 
+test("a book that opens while iOS takes in the request for the upright screen has the say", async () => {
+    await request("landscape");
+    await turned(SIDEWAYS);
+    await request("any");
+    await turned(UPRIGHT);
+    await request("landscape");
+    await requestTaken();
+    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.portrait, LOCK.landscape]);
+});
+
 test("a second landscape book that opens while the screen still turns back also leaves it upright", async () => {
     await request("landscape");
     await turned(SIDEWAYS);
@@ -127,7 +144,15 @@ test("a second landscape book that opens while the screen still turns back also 
     await request("landscape");
     await request("any");
     await turned(UPRIGHT);
-    expect(locks()).toEqual([LOCK.landscape, LOCK.portrait, LOCK.landscape, LOCK.portrait, LOCK.any]);
+    await requestTaken();
+    expect(locks()).toEqual([
+        LOCK.landscape,
+        LOCK.portrait,
+        LOCK.landscape,
+        LOCK.portrait,
+        LOCK.portrait,
+        LOCK.any,
+    ]);
 });
 
 test("a landscape book that closes at once does not turn the screen", async () => {

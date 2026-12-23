@@ -16,6 +16,9 @@ const LOCKS: Record<Orientation, ScreenOrientation.OrientationLock> = {
 /** How long to wait for the screen to turn upright. iOS may refuse to turn it, such as on an iPad with two apps on the screen. */
 const TURN_TIMEOUT = 2000;
 
+/** How long iOS has to take in a request for the upright screen, which it answers within a few hundredths of a second. */
+const REQUEST_WAIT = 500;
+
 /** Whether the screen was upright when a landscape book turned it, so that it must turn back. */
 let turnedFromUpright = false;
 let requests = 0;
@@ -25,6 +28,10 @@ let requests = 0;
  * list would stay sideways on a phone that is held upright, or whose own rotation lock is on. So the screen is first
  * turned back upright if it was so when the book turned it. It is not turned back sideways after an upright book, because
  * the user may have turned the phone upright to read it. Each wait may see a newer request, which then has the say.
+ *
+ * Once the screen may follow the device again, iOS turns it to the orientation that the app last requested, which is the
+ * landscape book's. The lock that turns the screen upright makes no such request, because the screen is not upright yet.
+ * The same lock on the upright screen does, and iOS must have it before the screen may follow the device.
  */
 async function turnScreen(orientation: Orientation): Promise<void> {
     const request = ++requests;
@@ -36,6 +43,9 @@ async function turnScreen(orientation: Orientation): Promise<void> {
         const upright = turnedUpright();
         await ScreenOrientation.lockAsync(LOCKS.portrait);
         await upright;
+        if (request !== requests) return;
+        await ScreenOrientation.lockAsync(LOCKS.portrait);
+        await new Promise((resolve) => setTimeout(resolve, REQUEST_WAIT));
         if (request !== requests) return;
         turnedFromUpright = false;
     } else {

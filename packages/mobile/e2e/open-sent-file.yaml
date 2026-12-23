@@ -32,14 +32,24 @@ appId: org.sil.bloom.reader.preview
 - assertVisible: ".*Found: player blocked, list blocked, bridge blocked, page blocked, folder blocked, server blocked, file ok, range ok, sound ok, handler blocked, frame blocked, activity ok.*"
 # Maestro reads the places of things on the turned screen, but taps as if the screen were upright. So the next two taps
 # give places on the upright screen of the workflow's iPhone 17: the empty top of the page, which shows the top bar, and
-# then Back, at the top left of the turned screen.
-- tapOn:
-      point: "353,407"
-- extendedWaitUntil:
-      visible: "(Go )?Back"
-      timeout: 15000
-- tapOn:
-      point: "370,110"
+# then Back, at the top left of the turned screen. The bar hides again by itself, so Back can come too late.
+- repeat:
+      times: 3
+      while:
+          notVisible: ".*Get more books from our library"
+      commands:
+          - tapOn:
+                point: "353,407"
+          - extendedWaitUntil:
+                visible: "(Go )?Back"
+                timeout: 15000
+                optional: true
+          - tapOn:
+                point: "370,110"
+          - extendedWaitUntil:
+                visible: ".*Get more books from our library"
+                timeout: 10000
+                optional: true
 - extendedWaitUntil:
       visible: ".*Get more books from our library"
       timeout: 30000
