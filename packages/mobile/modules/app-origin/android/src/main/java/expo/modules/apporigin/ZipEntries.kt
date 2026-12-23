@@ -40,7 +40,8 @@ object ZipEntries {
   fun save(zip: ZipFile, entry: ZipEntry, target: File, partial: File) {
     try {
       partial.outputStream().use { output -> read(zip, entry) { bytes, count -> output.write(bytes, 0, count) } }
-      if (!partial.renameTo(target)) throw IOException("Could not save ${entry.name}.")
+      // A rename replaces a file on Android, but not on Windows, where the tests also run.
+      if (!partial.renameTo(target)) partial.copyTo(target, overwrite = true)
     } finally {
       partial.delete()
     }
