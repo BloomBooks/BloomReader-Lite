@@ -12,8 +12,8 @@ export type Screen = "book-list" | "library";
 /** A page that a WebView is about to load, as react-native-webview's onShouldStartLoadWithRequest gives it. */
 export type Navigation = {
     url: string;
-    navigationType: string;
-    /** Left out by Android, although react-native-webview's type says that it is always there. */
+    /** Android leaves out this and `isTopFrame`, although react-native-webview's type says that they are always there. */
+    navigationType?: string;
     isTopFrame?: boolean;
     /** Only on iOS: false for a link that opens a new window, which then opens in this one. */
     hasTargetFrame?: boolean;

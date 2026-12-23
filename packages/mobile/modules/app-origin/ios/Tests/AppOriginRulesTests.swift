@@ -38,12 +38,6 @@ final class AppOriginRulesTests: XCTestCase {
       .fromFolder(folder: "/files/thumbs", relativePath: "The Moon.png", forBookOrigin: false))
   }
 
-  func testABooksThumbnailThatIsNoPictureIsRefused() {
-    for name in ["1a2b.html", "1a2b.svg", "1a2b", "1a2b.png/x.htm"] {
-      XCTAssertEqual(route("app", "/thumbs/" + name), .refused, name)
-    }
-  }
-
   func testBloomPlayersPageRunsNoScriptWrittenIntoABooksHtml() {
     func policy(_ host: String, _ path: String) -> String? {
       guard case .fromFolder(_, let relativePath, let forBookOrigin) = route(host, path) else { return "refused" }

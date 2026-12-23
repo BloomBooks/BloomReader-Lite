@@ -139,8 +139,14 @@ export function deleteBooksAndShelves(items: StoredBookOrShelf[]) {
     safeUnlink(OPEN_BOOK_DIR);
 }
 
+/**
+ * What a book's thumbnail may be. The thumbnails are served from the origin of the app's own pages, so a page or an SVG
+ * that a book brought as its thumbnail could run scripts there.
+ */
+const THUMBNAIL = /^thumbnail\.(png|jpe?g|gif|webp|bmp)$/i;
+
 async function saveThumbnail(entries: BookEntries, bookFilePath: string): Promise<string | undefined> {
-    const thumbFilename = topLevel(entries.names).find((name) => name.startsWith("thumbnail."));
+    const thumbFilename = topLevel(entries.names).find((name) => THUMBNAIL.test(name));
     if (!thumbFilename) return undefined;
     ensureFolder(THUMBS_DIR);
     const thumbExtension = thumbFilename.slice(thumbFilename.lastIndexOf("."));

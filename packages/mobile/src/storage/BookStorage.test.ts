@@ -169,6 +169,19 @@ test("on Android a book is checked and imported without unzipping it", async () 
     expect(unzipped).toEqual([]);
 });
 
+test.each([
+    ["thumbnail.JPG", true],
+    ["thumbnail.html", false],
+    ["thumbnail.svg", false],
+    ["thumbnail.png.htm", false],
+])("a book's %s is its thumbnail: %s", async (name, isThumbnail) => {
+    const path = "file:///documents/Books/Owl.bloompub";
+    const saved = androidWith({ [path]: { "Owl.htm": "", [name]: "content" } });
+    const { book } = await importBookFile(path);
+    expect(!!book.thumbPath).toBe(isThumbnail);
+    expect([...saved]).toEqual(isThumbnail ? [[book.thumbPath, "content"]] : []);
+});
+
 test("on Android a book is refused when a file in it is damaged, or its only HTML file is in a folder", async () => {
     const damaged = "file:///cache/import/1/Damaged.bloompub";
     const noHtml = "file:///cache/import/1/NoHtml.bloompub";

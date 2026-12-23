@@ -26,7 +26,7 @@ test.each([
 );
 
 /** A navigation as a release build on Android gives each one, with neither isTopFrame nor a navigationType. */
-const onAndroid = (url: string) => ({ url }) as Navigation;
+const onAndroid = (url: string): Navigation => ({ url });
 /** A navigation of the page itself, as iOS gives it. */
 const ofPage = (url: string): Navigation => ({ url, navigationType: "other", isTopFrame: true });
 /** What iOS says about a page that loads in a frame. */

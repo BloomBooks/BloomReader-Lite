@@ -46,17 +46,10 @@ enum AppOriginRules {
     }
     guard host == Self.host else { return .refused }
     for (prefix, folder) in [("/www/", folders.webRoot), ("/thumbs/", folders.thumbs)] where path.hasPrefix(prefix) {
-      // A book names its thumbnail, so only a picture is served: a page here would run as one of the app's own.
-      if prefix == "/thumbs/" && !pictureExtensions.contains(extensionOf(path)) { return .refused }
       return .fromFolder(folder: folder, relativePath: String(path.dropFirst(prefix.count)), forBookOrigin: false)
     }
     return .refused
   }
-
-  /// The pictures that a thumbnail may be.
-  private static let pictureExtensions: Set = ["png", "jpg", "jpeg", "gif", "webp", "bmp"]
-
-  private static func extensionOf(_ path: String) -> String { (path as NSString).pathExtension.lowercased() }
 
   /// The path of the file at `relativePath` in the folder, or nil when there is no such file or the path leads out of
   /// the folder, such as with "..", which a URL can carry encoded as `..%2F`, or through a link.
@@ -117,7 +110,7 @@ enum AppOriginRules {
   /// `fallback`. The fonts that Bloom Player asks for have names with no extension.
   static func mimeType(path: String, fallback: (String) -> String? = { _ in nil }) -> String {
     if path.hasPrefix(fontsPath) { return "font/ttf" }
-    let fileExtension = extensionOf(path)
+    let fileExtension = (path as NSString).pathExtension.lowercased()
     return mimeTypes[fileExtension] ?? fallback(fileExtension) ?? "application/octet-stream"
   }
 
