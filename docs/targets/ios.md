@@ -124,6 +124,7 @@ The order below is the [iOS audit's](../research/research-ios-audit.md#everythin
 3. "Share Bloom Reader app", once the app has an App Store id.
 4. "Receive books from a computer". The cable route will show the app's whole `Documents` folder to the user, so the app keeps its own files in `Library/Application Support` instead.
 5. Receiving books over WiFi.
+6. Close the hole that a book's activity script leaves open. Bloom Player runs the `.js` file that a book brings for an activity of its own in its own page, so until this is done such a file has the rights of the book list, which can delete and open books. The fix is a change to Bloom Player: it shows each book in a frame of the book's own origin. [decisions.md](../decisions.md#architecture-and-tooling) has the decision to accept the hole until then.
 
 ### Later
 

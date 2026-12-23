@@ -3,6 +3,11 @@ import type { ProviderLocation } from "../analytics/location";
 
 /** modules/bloom-reader-android: what the app needs from Android that Expo's own modules do not give. Null elsewhere. */
 export const bloomReaderAndroid = requireOptionalNativeModule<{
+    /**
+     * Hears whether the app is on the screen, also under a dialog of Android's: once as the first listener is added, and
+     * then at each change.
+     */
+    addListener(event: "onAppVisibility", listener: (event: { visible: boolean }) => void): { remove(): void };
     /** The path of the installed APK. Throws when the app is installed as split APKs. */
     apkPath(): string;
     /** The name that the user gave the device in its settings, or null when it has none or Android would not say. */

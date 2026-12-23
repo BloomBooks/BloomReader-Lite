@@ -2,10 +2,10 @@ import type { BookMeta } from "bloom-reader-shared/books/bookMeta";
 import { describe, expect, test } from "vite-plus/test";
 import {
     applicationLaunched,
-    appStateEvent,
     downloadBook,
     installAttributed,
     lifecycleEvent,
+    visibilityEvent,
 } from "./events";
 
 const current = { version: "0.2.0", build: "7" };
@@ -40,17 +40,11 @@ test("Application Opened gives the version and build when the app starts, and on
         "Application Opened",
         { from_background: false, version: "0.2.0", build: "7" },
     ]);
-    expect(appStateEvent("background", "active")).toEqual(["Application Opened", { from_background: true }]);
+    expect(visibilityEvent(true)).toEqual(["Application Opened", { from_background: true }]);
 });
 
-test.each([
-    ["active", "background", "Application Backgrounded"],
-    ["background", "active", "Application Opened"],
-    ["unknown", "active", undefined],
-    ["background", "background", undefined],
-    ["active", "active", undefined],
-])("the app going from %s to %s sends %s", (previous, next, event) => {
-    expect(appStateEvent(previous, next)?.[0]).toBe(event);
+test("Application Backgrounded, when the app leaves the screen, has no properties", () => {
+    expect(visibilityEvent(false)).toEqual(["Application Backgrounded", {}]);
 });
 
 test.each([

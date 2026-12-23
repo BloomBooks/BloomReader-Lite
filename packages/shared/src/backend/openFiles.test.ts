@@ -25,8 +25,8 @@ const noSpace = () => new Error("write failed: ENOSPC (No space left on device)"
  * with "id:" has the rest, up to any "|", as its bookInstanceId.
  */
 function fakeDevice() {
-    // The files that other apps offer, by URI, with their names and when they last changed (0 when unknown).
-    const sent = new Map<string, { name: string; content: Uint8Array; modified: number }>();
+    // The files that other apps offer, by URI, with their names.
+    const sent = new Map<string, { name: string; content: Uint8Array }>();
     // The device's own files, by path, and its folders.
     const files = new Map<string, Uint8Array>();
     // When each file in the books folder last changed, by path; 1 when not set.
@@ -48,7 +48,6 @@ function fakeDevice() {
             folders.add(folder);
             return folder;
         },
-        modifiedOf: (uri: string) => sent.get(uri)?.modified ?? 0,
         inBooksFolder: (name: string) => {
             const path = `${BOOKS}/${encodeURIComponent(name)}`;
             return files.has(path) ? { path, modified: modified.get(path) ?? 1 } : undefined;
@@ -125,11 +124,10 @@ function fakeDevice() {
     /** Whether the imports left any file or folder of their own. */
     const leftovers = () =>
         [...folders, ...[...files.keys()].filter((path) => !path.startsWith(`${BOOKS}/`))];
-    const send = (uri: string, name: string, content: Uint8Array | string, sentModified = 0) =>
+    const send = (uri: string, name: string, content: Uint8Array | string) =>
         sent.set(uri, {
             name,
             content: typeof content === "string" ? bytes(content) : content,
-            modified: sentModified,
         });
     /** Puts a file in the books folder, as changed at a time. */
     const keep = (name: string, content: string, at = 1) => {
@@ -187,41 +185,21 @@ describe("a file that another app sends", () => {
         expect(new TextDecoder().decode(fake.files.get(`${BOOKS}/The%20Moon.bloompub`))).toBe("new");
     });
 
-    test.each([
-        ["newer than the copy", 300],
-        ["as new as the copy", 200],
-        ["from a source that does not say when it changed", 0],
-    ])("takes the place of a book of the same name when it is %s", async (_, sentAt) => {
-        fake.keep("The Moon.bloompub", "old", 200);
-        fake.send("content://chat/1", "The Moon.bloompub", "new", sentAt);
-        await opener.importFile("content://chat/1");
-        expect(fake.text("The Moon.bloompub")).toBe("new");
-    });
-
-    test.each([
-        ["book", "The Moon.bloompub"],
-        ["shelf", "animals.bloomshelf"],
-    ])("leaves a %s of the same name that is newer, as the existing Bloom Reader means to, and highlights it", async (_, name) => {
-        fake.keep(name, "{}", 200);
-        fake.send("content://chat/1", name, "older", 100);
-        expect(await opener.importFile("content://chat/1")).toMatchObject({
-            outcome: "added",
-            item: { id: `${BOOKS}/${encodeURIComponent(name)}` },
-            keptNewer: true,
-        });
-        expect(fake.text(name)).toBe("{}");
-        expect(fake.device.checkBook).not.toHaveBeenCalled();
-        expect(fake.leftovers()).toEqual([]);
-    });
-
-    test("takes the place of a newer file of the same name for an app that wants the file opened, as the desktop does", async () => {
-        fake.keep("The Moon.bloompub", "newer", 200);
-        fake.send("content://chat/1", "The Moon.bloompub", "older", 100);
-        const desktopOpener = createFileOpener(fake.device, { keepNewerCopy: false });
-        const arrival = await desktopOpener.importFile("content://chat/1");
+    test.each(["The Moon.bloompub", "animals.bloomshelf"])("takes the place of %s in the list, however new that is", async (name) => {
+        fake.keep(name, "the list's", Date.now());
+        fake.send("content://chat/1", name, "sent");
+        const arrival = await opener.importFile("content://chat/1");
         expect(arrival).toMatchObject({ outcome: "added" });
-        expect(arrival).not.toHaveProperty("keptNewer", true);
-        expect(fake.text("The Moon.bloompub")).toBe("older");
+        expect(arrival).not.toHaveProperty("keptNewer");
+        expect(fake.text(name)).toBe("sent");
+    });
+
+    test("named as a browser's repeated download, takes the place of the same book, however new that is", async () => {
+        fake.keep("Owl.bloompub", "id:owl-1|the list's", Date.now());
+        fake.send("content://downloads/1", "Owl (1).bloompub", "id:owl-1|sent");
+        await opener.importFile("content://downloads/1");
+        expect(fake.booksFolder()).toEqual(["Owl.bloompub"]);
+        expect(fake.text("Owl.bloompub")).toBe("id:owl-1|sent");
     });
 
     test.each([
@@ -240,18 +218,6 @@ describe("a file that another app sends", () => {
         expect(fake.device.bookIdOf.mock.calls.map(([path]) => path)).toEqual([
             `${BOOKS}/${encodeURIComponent(original)}`,
         ]);
-    });
-
-    test("named as a browser's repeated download of the same book, leaves that book when it is newer, as the existing Bloom Reader means to", async () => {
-        fake.keep("Owl.bloompub", "id:owl-1", 300);
-        fake.send("content://bloom/1", "Owl (1).bloompub", "id:owl-1", 100);
-        expect(await opener.importFile("content://bloom/1")).toMatchObject({
-            outcome: "added",
-            item: { id: `${BOOKS}/Owl.bloompub` },
-            keptNewer: true,
-        });
-        expect(fake.booksFolder()).toEqual(["Owl.bloompub"]);
-        expect(fake.leftovers()).toEqual([]);
     });
 
     test.each([
@@ -308,6 +274,50 @@ describe("a file that another app sends", () => {
     });
 });
 
+describe("a file that a search finds", () => {
+    test.each([
+        ["book", "The Moon.bloompub"],
+        ["shelf", "animals.bloomshelf"],
+    ])("leaves a %s of the same name that is newer", async (_, name) => {
+        fake.keep(name, "{}", 200);
+        fake.send("content://chat/1", name, "older");
+        expect(await opener.importFile("content://chat/1", 100)).toMatchObject({
+            outcome: "added",
+            item: { id: `${BOOKS}/${encodeURIComponent(name)}` },
+            keptNewer: true,
+        });
+        expect(fake.text(name)).toBe("{}");
+        expect(fake.device.checkBook).not.toHaveBeenCalled();
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("named as a browser's repeated download of the same book, leaves that book when it is newer", async () => {
+        fake.keep("Owl.bloompub", "id:owl-1", 300);
+        fake.send("content://bloom/1", "Owl (1).bloompub", "id:owl-1");
+        expect(await opener.importFile("content://bloom/1", 100)).toMatchObject({
+            outcome: "added",
+            item: { id: `${BOOKS}/Owl.bloompub` },
+            keptNewer: true,
+        });
+        expect(fake.booksFolder()).toEqual(["Owl.bloompub"]);
+        expect(fake.leftovers()).toEqual([]);
+    });
+
+    test("takes the place of a book of the same name when the device cannot tell its age", async () => {
+        fake.keep("The Moon.bloompub", "kept", 100);
+        fake.send("content://bloom/1", "The Moon.bloompub", "found");
+        await opener.importFile("content://bloom/1", 0);
+        expect(fake.text("The Moon.bloompub")).toBe("found");
+    });
+
+    test("takes the place of a book of the same name that is older", async () => {
+        fake.keep("The Moon.bloompub", "older", 100);
+        fake.send("content://bloom/1", "The Moon.bloompub", "found");
+        await opener.importFile("content://bloom/1", 200);
+        expect(fake.text("The Moon.bloompub")).toBe("found");
+    });
+});
+
 describe("a bundle", () => {
     test("adds every book and shelf in it, a .bloomd as a .bloompub, and nothing else", async () => {
         fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
@@ -322,7 +332,7 @@ describe("a bundle", () => {
 
     test("takes the place of the books of the same names, even newer ones, as in the existing Bloom Reader", async () => {
         fake.keep("First Book.bloompub", "newer", 300);
-        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle, 100);
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         await opener.importFile("content://chat/3");
         expect(fake.text("First Book.bloompub")).not.toBe("newer");
     });
@@ -338,7 +348,7 @@ describe("a bundle", () => {
             await onWhole("Owl (1).bloompub");
             return ["Owl (1).bloompub"];
         };
-        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle, 100);
+        fake.send("content://chat/3", "Shared.bloombundle", gnuBundle);
         expect(await opener.importFile("content://chat/3")).toEqual({ outcome: "bundleAdded" });
         expect(fake.booksFolder()).toEqual(booksFolder);
         expect(fake.device.add.mock.calls).toEqual([[`${BOOKS}/${encodeURIComponent(booksFolder[0])}`]]);

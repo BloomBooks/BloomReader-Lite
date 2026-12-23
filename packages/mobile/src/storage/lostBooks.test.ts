@@ -43,7 +43,7 @@ function fakeDevice() {
         const folder = folders.get(uri.slice(0, slash));
         if (folder) folder.files = folder.files.filter(([name]) => name !== uri.slice(slash + 1));
     });
-    const importFile = vi.fn(async (uri: string): Promise<Imported> => {
+    const importFile = vi.fn(async (uri: string, _foundAt: number): Promise<Imported> => {
         const name = uri.slice(uri.lastIndexOf("/") + 1);
         if (state.unreadable.has(name)) return { outcome: "failed", fileName: name, problem: "unreadableBook" };
         // The copy in the books folder is newer than the file found.
@@ -210,6 +210,12 @@ describe("skipping duplicates", () => {
     test("gives the newest book that arrived", async () => {
         fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Old.bloompub", 100], ["New.bloompub", 200]], folders: [] });
         expect(await finder.importArrived()).toEqual({ id: "New.bloompub", title: "New.bloompub" });
+    });
+
+    test("gives each file's time to the import, which keeps a newer copy of the same book under another name", async () => {
+        fake.folders.set(OLD_BLOOM_FOLDER_TREE, { files: [["Book (1).bloompub", 100]], folders: [] });
+        await finder.importArrived();
+        expect(fake.importFile.mock.calls).toEqual([[expect.stringContaining("Book"), 100]]);
     });
 
     test("does not give a file whose newer copy the books folder kept, so it is not announced each time", async () => {

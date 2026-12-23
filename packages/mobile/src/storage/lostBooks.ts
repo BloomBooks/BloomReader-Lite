@@ -24,8 +24,11 @@ export type LostBooksDevice = {
     list: (folderUri: string) => { folders: string[]; files: FoundFile[] };
     /** The files in the books folder: each name, with when it last changed. */
     localFiles: () => Map<string, number>;
-    /** Adds a book or shelf file to the collection, as a file that the user picked is added. */
-    importFile: (uri: string) => Promise<Imported>;
+    /**
+     * Adds a book or shelf file to the collection, unless the books folder has a copy that is newer than `foundAt`, when
+     * the file last changed (0 when the device cannot tell).
+     */
+    importFile: (uri: string, foundAt: number) => Promise<Imported>;
     /** Runs a task that imports many files, so that they reach the stored collection and the book list as one change. */
     asOneChange: <T>(task: () => Promise<T>) => Promise<T>;
     /**
@@ -50,7 +53,7 @@ export const USB_MARKER = "something.modified";
 
 export const lostBooksDevice = (
     bloomFolder: BloomFolder,
-    importFile: (uri: string) => Promise<Imported>
+    importFile: LostBooksDevice["importFile"]
 ): LostBooksDevice => ({
     bloomFolder,
     pickFolder,
@@ -139,7 +142,7 @@ export function createLostBooksFinder(d: LostBooksDevice) {
         // Oldest first, so the last added is the newest.
         const importAll = async () => {
             for (const file of toImport) {
-                const result = await d.importFile(file.uri);
+                const result = await d.importFile(file.uri, file.modified);
                 if (result.outcome === "added") {
                     // A file whose newer copy the books folder already has is not new, so the list does not announce it
                     // each time that the app looks in a folder that keeps its files.

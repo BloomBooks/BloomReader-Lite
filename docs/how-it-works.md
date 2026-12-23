@@ -243,7 +243,7 @@ Only Android sends statistics today: on iOS the mobile host drops the reports, a
 | 20 events wait, or 30 seconds pass after an event | the host sends the queue; when the phone is offline the events stay in the queue's file for the next try    |
 | a project gives the phone a Stats ID              | every later event names the project and the device; the ID comes from a file in the `Bloom` folder or from a dialog |
 | the reader allows location                        | downloads and Bloom Player's events carry the phone's location                                              |
-| the build is not a beta or a release              | its events go to Segment's test source, and count in no published statistics                                |
+| the app is still a preview, not yet in the place of the existing Bloom Reader | its events go to Segment's test source, and count in no published statistics |
 
 ## The bridge
 

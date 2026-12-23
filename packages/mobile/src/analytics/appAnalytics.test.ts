@@ -6,8 +6,18 @@ const { platform, addEventListener, stored, showToast, native } = vi.hoisted(() 
     stored: new Map<string, string>(),
     showToast: vi.fn(),
     // modules/bloom-reader-android, which the tests have only where they give it.
-    native: { module: null as null | Record<string, () => unknown> },
+    native: { module: null as null | Record<string, (...args: never[]) => unknown> },
 }));
+const EXISTING_ID = "org.sil.bloom.reader";
+const PREVIEW_ID = "org.sil.bloom.reader.preview";
+const nativeModule = {
+    inFirebaseTestLab: () => false,
+    oldBloomFolderFileExists: () => false,
+    versionCode: () => "",
+    installer: () => undefined,
+    packageName: () => PREVIEW_ID,
+    addListener: () => {},
+};
 
 vi.mock("expo", () => ({ requireOptionalNativeModule: () => null }));
 vi.mock("../util/bloomReaderAndroid", () => ({
@@ -91,6 +101,28 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+/** Takes the place of the analytics service, and gives the messages that it receives. */
+function collectMessages() {
+    const messages: {
+        type: string;
+        event: string;
+        properties: Record<string, unknown>;
+        userId?: string;
+        groupId?: string;
+    }[] = [];
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async (_url: string, init: RequestInit) => {
+            messages.push(...JSON.parse(String(init.body)).batch);
+            return new Response(null, { status: 200 });
+        })
+    );
+    return messages;
+}
+
+/** Waits until the start has queued its events. */
+const startReported = () => vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+
 test("on iOS, analytics does not start, so nothing is sent, and the drawer hears that nothing waits", async () => {
     platform.OS = "ios";
     const fetch = vi.fn();
@@ -114,7 +146,7 @@ test("on Android, the first start sends Application Installed, Application Opene
         })
     );
     startAnalytics();
-    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    await startReported();
 
     expect(await sendAllEvents()).toBe(true);
     const events = bodies.flatMap((b) => JSON.parse(b).batch.map((m: { event: string }) => m.event));
@@ -122,23 +154,45 @@ test("on Android, the first start sends Application Installed, Application Opene
     const context = JSON.parse(bodies[0]).batch[0].context;
     expect(context.app).toMatchObject({ version: "0.2.0", build: "" });
     expect(context.majorMinor).toBe("0.2");
-    expect(context.library).toEqual({ name: "analytics-android", version: "4.11.3" });
+    expect(context.library).toEqual({ name: "Bloom Reader", version: "0.2.0" });
+    // No device id, network or carrier.
+    expect(context.device).toEqual({ manufacturer: "Google", model: "Pixel", type: "android" });
+    expect(context).not.toHaveProperty("network");
     expect(addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
+});
+
+test("the app leaving the screen and returning are sent as Application Backgrounded and Application Opened, and React Native's AppState sends nothing", async () => {
+    platform.OS = "android";
+    vi.stubGlobal("__DEV__", false);
+    const messages = collectMessages();
+    const addNativeListener = vi.fn();
+    native.module = { ...nativeModule, addListener: addNativeListener };
+    startAnalytics();
+    await vi.waitFor(() => expect(addNativeListener).toHaveBeenCalledWith("onAppVisibility", expect.any(Function)));
+    const appVisible = (visible: boolean) => addNativeListener.mock.calls[0][1]({ visible });
+    const appState = (state: string) => addEventListener.mock.calls.forEach(([, changed]) => changed(state));
+
+    // The module says at once that the app is visible, which the start has already reported.
+    appVisible(true);
+    // A permission dialog over the app.
+    appState("background");
+    appState("active");
+    appVisible(false);
+    appVisible(true);
+
+    expect(await sendAllEvents()).toBe(true);
+    expect(messages.slice(3).map(({ event, properties }) => [event, properties])).toEqual([
+        ["Application Backgrounded", {}],
+        ["Application Opened", { from_background: true }],
+    ]);
 });
 
 test("Install Attributed carries the location, as in the existing Bloom Reader, and the lifecycle events do not", async () => {
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
-    const messages: { event: string; properties: Record<string, unknown> }[] = [];
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (_url: string, init: RequestInit) => {
-            messages.push(...JSON.parse(String(init.body)).batch);
-            return new Response(null, { status: 200 });
-        })
-    );
+    const messages = collectMessages();
     startAnalytics();
-    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    await startReported();
 
     expect(await sendAllEvents()).toBe(true);
     const properties = Object.fromEntries(messages.map((m) => [m.event, m.properties]));
@@ -150,16 +204,9 @@ test("Install Attributed carries the location, as in the existing Bloom Reader, 
 test("Bloom Player's events carry the location, as in the existing Bloom Reader", async () => {
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
-    const messages: { event: string; properties: Record<string, unknown> }[] = [];
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (_url: string, init: RequestInit) => {
-            messages.push(...JSON.parse(String(init.body)).batch);
-            return new Response(null, { status: 200 });
-        })
-    );
+    const messages = collectMessages();
     startAnalytics();
-    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    await startReported();
     readingReport.send("BookOrShelf opened", { title: "Moon" });
     await vi.waitFor(() => expect(stored.get("bloomreader.analytics.queue")).toContain("BookOrShelf opened"));
 
@@ -174,16 +221,9 @@ test("with a stored Stats ID, each start first identifies the device, and the st
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
     stored.set("bloomreader.analytics.statsId", JSON.stringify({ project: "Ghana", device: "tab-7" }));
-    const messages: { type: string; event?: string; userId?: string; groupId?: string }[] = [];
-    vi.stubGlobal(
-        "fetch",
-        vi.fn(async (_url: string, init: RequestInit) => {
-            messages.push(...JSON.parse(String(init.body)).batch);
-            return new Response(null, { status: 200 });
-        })
-    );
+    const messages = collectMessages();
     startAnalytics();
-    await vi.waitFor(() => expect(stored.get("bloomreader.analytics.lastRun")).toBeDefined());
+    await startReported();
 
     expect(await sendAllEvents()).toBe(true);
     expect(messages.map(({ type, event, userId, groupId }) => [type, event ?? groupId, userId])).toEqual([
@@ -196,15 +236,18 @@ test("with a stored Stats ID, each start first identifies the device, and the st
 });
 
 test.each([
-    [undefined, true, true],
-    ["alpha", false, true],
-    ["developer", false, true],
-    ["beta", false, false],
-    ["release", false, false],
+    [undefined, true, EXISTING_ID, true],
+    ["alpha", false, EXISTING_ID, true],
+    ["developer", false, EXISTING_ID, true],
+    ["beta", false, EXISTING_ID, false],
+    ["release", false, EXISTING_ID, false],
+    ["beta", false, PREVIEW_ID, true],
+    ["release", false, PREVIEW_ID, true],
 ])(
-    "a build of channel %s (development bundle: %s) has Check Location Analytics: %s, as the existing Bloom Reader's test-analytics builds do",
-    async (channel, dev, shown) => {
+    "a build of channel %s (development bundle: %s) and app id %s has Check Location Analytics and shows Using Test Analytics as it starts: %s, as the existing Bloom Reader's test-analytics builds do",
+    async (channel, dev, appId, shown) => {
         platform.OS = "android";
+        native.module = { ...nativeModule, packageName: () => appId };
         vi.stubGlobal("__DEV__", dev);
         vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
         const extra = (await import("expo-constants")).default.expoConfig!.extra!;
@@ -212,27 +255,9 @@ test.each([
         try {
             startAnalytics();
             expect(showsLocationCheck()).toBe(shown);
-        } finally {
-            delete extra.releaseChannel;
-        }
-    }
-);
-
-test.each([
-    [true, undefined, true],
-    [false, "alpha", true],
-    [false, "release", false],
-])(
-    "a build whose bundle is a development bundle (%s), of channel %s, shows Using Test Analytics as it starts: %s",
-    async (dev, channel, shown) => {
-        platform.OS = "android";
-        vi.stubGlobal("__DEV__", dev);
-        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
-        const extra = (await import("expo-constants")).default.expoConfig!.extra!;
-        extra.releaseChannel = channel;
-        try {
-            startAnalytics();
             expect(showToast.mock.calls).toEqual(shown ? [["Using Test Analytics", 0]] : []);
+            // The start goes on after this, and must not reach the next test.
+            await startReported();
         } finally {
             delete extra.releaseChannel;
         }
@@ -242,13 +267,7 @@ test.each([
 test("in Firebase Test Lab, a release build says Using Test Analytics and sends nothing, as the existing Bloom Reader opts out", async () => {
     platform.OS = "android";
     vi.stubGlobal("__DEV__", false);
-    native.module = {
-        inFirebaseTestLab: () => true,
-        oldBloomFolderFileExists: () => false,
-        versionCode: () => "",
-        installer: () => undefined,
-        packageName: () => "org.sil.bloom.reader.preview",
-    };
+    native.module = { ...nativeModule, packageName: () => EXISTING_ID, inFirebaseTestLab: () => true };
     const fetch = vi.fn(async () => new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetch);
     const extra = (await import("expo-constants")).default.expoConfig!.extra!;

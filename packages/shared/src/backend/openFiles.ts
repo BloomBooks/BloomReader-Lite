@@ -14,8 +14,6 @@ export type ImportDevice = {
     pickFile: () => Promise<string | undefined>;
     /** Makes a new, empty folder for one import's files, outside the books folder. */
     newFolder: () => string;
-    /** When the file at a URI last changed, in milliseconds since 1970, or 0 when the device cannot tell. */
-    modifiedOf: (uri: string) => number;
     /** The file of a name in the books folder, with when it last changed, or undefined when there is none. */
     inBooksFolder: (name: string) => { path: string; modified: number } | undefined;
     /**
@@ -56,7 +54,7 @@ export type ImportDevice = {
 
 /**
  * What became of a file, and, for one that was added, whether the books folder already had a newer copy of it, which
- * stays, so that nothing was copied.
+ * stayed, so that nothing was copied (only for a file that a search found; see createFileOpener).
  */
 export type Imported = Arrival & { keptNewer?: true };
 
@@ -77,11 +75,13 @@ function isOutOfSpace(error: unknown): boolean {
  *
  * A book named as a browser names a repeated download, such as `Book (1).bloompub`, takes the place of `Book.bloompub`
  * when both have the same `bookInstanceId` (see repeatedDownloadOf), whether it came alone or in a bundle. When a
- * bundle holds several downloads of one book, the last download is the one kept, whatever their order. One more rule of
- * the existing Bloom Reader applies to a single book or shelf, not to a bundle's: a copy in the books folder that is
- * newer than the file sent stays, and the file is not copied, unless `keepNewerCopy` is false.
+ * bundle holds several downloads of one book, the last download is the one kept, whatever their order.
+ *
+ * A file that the user opens takes the place of the copy in the books folder even when that copy is newer, because it is
+ * the file that the user asked for. For a book or shelf that a search found, a newer copy stays instead, and the file is
+ * not copied.
  */
-export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {}) {
+export function createFileOpener(d: ImportDevice) {
     // The name of the book named `name`, whose bookInstanceId is `id`, when it repeats a book as a browser names a
     // repeated download and both have the same bookInstanceId; otherwise `name`.
     // As the existing Bloom Reader's getBookId, a kept book whose id cannot be read counts as a different book.
@@ -171,19 +171,16 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
         return { outcome: "failed", fileName, problem, ...withRenamed };
     }
 
-    async function importFile(uri: string): Promise<Imported> {
+    async function importFile(uri: string, foundAt?: number): Promise<Imported> {
         const fileName = d.nameOf(uri);
         const kind = openedFileKind(fileName);
         if (!kind) {
             console.warn(`[openFiles] ${fileName} is not a Bloom Reader file.`);
             return { outcome: "failed", fileName, problem: "notBloomFile" };
         }
-        const sentAt = kind === "bundle" ? 0 : d.modifiedOf(uri);
-        // The existing Bloom Reader means to keep a newer copy in the books folder ("We already had this book (or a
-        // newer version of it)"), though its comparison is the other way round.
         const keepNewer = async (name: string): Promise<Imported | undefined> => {
-            const kept = keepNewerCopy ? d.inBooksFolder(name) : undefined;
-            if (kept && sentAt > 0 && kept.modified > sentAt)
+            const kept = foundAt ? d.inBooksFolder(name) : undefined;
+            if (kept && foundAt && kept.modified > foundAt)
                 return { outcome: "added", item: await d.add(kept.path), keptNewer: true };
         };
         let folder: string | undefined;
@@ -219,8 +216,10 @@ export function createFileOpener(d: ImportDevice, { keepNewerCopy = true } = {})
             return uri ? importFile(uri) : { outcome: "none" };
         },
         /**
-         * Adds the file at a URI: a file that another app sent, a book that arrived over WiFi from Bloom Editor, at a
-         * file:// URI, or a book or shelf that a search for lost books found, at a content:// URI.
+         * Adds the file at a URI: a file that another app sent or that the user opened, a book that arrived over WiFi
+         * from Bloom Editor, at a file:// URI, or a book or shelf that a search for lost books found.
+         * @param foundAt For a file that a search found, when it last changed, in milliseconds since 1970, or 0 when the
+         * device cannot tell.
          */
         importFile,
     };

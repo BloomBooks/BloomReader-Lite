@@ -127,7 +127,6 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         // The backend shows the dialog itself, because several files may be chosen in it (see openFiles).
         pickFile: async () => undefined,
         newFolder: () => newFolderIn(tempFolder),
-        modifiedOf: (file) => modifiedAt(file) ?? 0,
         inBooksFolder: (name) => {
             const file = fileNamed(booksFolder, name);
             const modified = modifiedAt(file);
@@ -169,8 +168,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         remove,
         logError,
     };
-    // The file that the user opened is the one to read, so no newer copy in the book list stays in its place.
-    const fileOpener = createFileOpener(importDevice, { keepNewerCopy: false });
+    const fileOpener = createFileOpener(importDevice);
 
     const arrivals = createArrivals(() => sendEvent(transport, "arrivalsWaiting", {}));
 
@@ -222,7 +220,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
     }
 
     async function addOpenedFile(filePath: string, open: boolean): Promise<Arrival> {
-        const { keptNewer: _, ...arrival } = await fileOpener.importFile(urlOf(filePath));
+        const arrival = await fileOpener.importFile(urlOf(filePath));
         return arrival.outcome === "added" && open ? { ...arrival, open: true } : arrival;
     }
 

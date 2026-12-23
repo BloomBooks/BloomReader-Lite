@@ -12,9 +12,9 @@ import {
     AnalyticsEvent,
     AppBuild,
     applicationLaunched,
-    appStateEvent,
     installAttributed,
     lifecycleEvent,
+    visibilityEvent,
 } from "./events";
 import { createReadingReport } from "bloom-reader-shared/analytics/readingReport";
 import { createLocationAnalytics, LocationAnalytics } from "./location";
@@ -82,25 +82,36 @@ export function startAnalytics(): void {
         .setUp()
         .catch((e) => console.warn("Could not set up the Stats ID.", e))
         .then(() => {
-            reportStart(current).catch((e) => console.warn("Could not report the app's start.", e));
+            reportStart(current)
+                .catch((e) => console.warn("Could not report the app's start.", e))
+                .then(reportVisibility);
             readingReport.sendPending();
         });
 
-    let state: string = AppState.currentState ?? "unknown";
-    AppState.addEventListener("change", (next) => {
-        const event = appStateEvent(state, next);
-        state = next;
-        if (event) send(event);
-        readingReport.appStateChanged(next);
+    AppState.addEventListener("change", readingReport.appStateChanged);
+}
+
+/**
+ * Reports each time that the app leaves the screen or comes back to it, as Segment's library does, which counts a
+ * dialog of Android's over the app as neither. The start has reported the app as opened.
+ */
+function reportVisibility(): void {
+    let wasVisible = true;
+    bloomReaderAndroid?.addListener("onAppVisibility", ({ visible }) => {
+        if (visible !== wasVisible) send(visibilityEvent(visible));
+        wasVisible = visible;
     });
 }
 
 const send = ([event, properties]: AnalyticsEvent) => track(event, properties);
 
+/** The app's package name, such as "org.sil.bloom.reader.preview". */
+const appId = (): string => bloomReaderAndroid?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
+
 /** The Segment source that this build's events go to, before the switches of test mode (see analyticsTestMode). */
 function writeKey(): string {
     const releaseChannel: unknown = Constants.expoConfig?.extra?.releaseChannel;
-    return writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__);
+    return writeKeyFor(typeof releaseChannel === "string" ? releaseChannel : undefined, __DEV__, appId());
 }
 
 /**
@@ -162,14 +173,14 @@ const uuid = (): string => expoUuid.v4();
  * The context that each event carries, as Segment's library sends it for the existing Bloom Reader: the app, the
  * operating system, the device's make and model, the screen, the locale and time zone, and the existing Bloom Reader's
  * `majorMinor` (such as "3.4"), for an event made by the given build. Unlike Segment's library, it carries no device id,
- * network or carrier. Its `library` is the one that the existing Bloom Reader names, Segment's analytics-android 4.11.3.
+ * network or carrier, and its `library`, the sender of the event, is this app.
  */
 function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
     const device = deviceDetails();
     const screen = Dimensions.get("screen");
     const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
     const name = Constants.expoConfig?.name ?? "";
-    const namespace = bloomReaderAndroid?.packageName() ?? Constants.expoConfig?.android?.package ?? "";
+    const namespace = appId();
     return ({ version, build }) => ({
         app: { name, version, build, namespace },
         os: { name: device.osName, version: device.osVersion },
@@ -181,7 +192,7 @@ function analyticsContext(): (build: AppBuild) => Record<string, unknown> {
         },
         locale,
         timezone: timeZone,
-        library: { name: "analytics-android", version: "4.11.3" },
+        library: { name, version },
         majorMinor: version.split(".").slice(0, 2).join("."),
     });
 }
