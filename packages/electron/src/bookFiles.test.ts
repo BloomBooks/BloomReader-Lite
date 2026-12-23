@@ -80,6 +80,16 @@ test("a name that Windows forbids changes, always in the same way, and to no oth
     expect(windowsFileName("What?.bloompub")).not.toBe(windowsFileName("What*.bloompub"));
 });
 
+test.each(["a", "😀"])("a long name of %s that has to change still fits, without half a letter", (letter) => {
+    const long = (end: string) => `a?${letter.repeat(242 / letter.length)}${end}.bloompub`;
+    const names = [long("1"), long("2")].map(windowsFileName);
+    expect(names[0]).not.toBe(names[1]);
+    for (const name of names) {
+        expect(name.length).toBeLessThanOrEqual(255);
+        expect(encodeURIComponent(name)).toMatch(/\.bloompub$/);
+    }
+});
+
 test("a file that is there keeps its spelling, whatever the case of the name asked for", () => {
     write("The Moon.bloompub", "");
     const books = pathToFileURL(folder).href;

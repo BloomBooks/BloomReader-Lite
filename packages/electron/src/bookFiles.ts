@@ -28,10 +28,15 @@ export function windowsFileName(name: string): string {
     return allowed === name ? name : withCode(allowed, name);
 }
 
-/** The file name with a code after it that is always the same for the same `original` name. */
+/** The longest name that Windows gives a file, in UTF-16 units. */
+const LONGEST_NAME = 255;
+
+/** The file name with a code after it that is always the same for the same `original` name. A long name is cut to fit. */
 function withCode(fileName: string, original: string): string {
     const { name, ext } = path.parse(fileName);
-    return `${name} ${crc32(original).toString(16).padStart(8, "0")}${ext}`;
+    const end = ` ${crc32(original).toString(16).padStart(8, "0")}${ext}`;
+    // Without half of a character that takes two units.
+    return name.slice(0, LONGEST_NAME - end.length).replace(/[\ud800-\udbff]$/, "") + end;
 }
 
 /**
