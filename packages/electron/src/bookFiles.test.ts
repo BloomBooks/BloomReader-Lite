@@ -1,0 +1,69 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { afterEach, beforeEach, expect, test } from "vite-plus/test";
+import { fileNamed, readBook, unzipBook, windowsFileName } from "./bookFiles";
+import { newTestFolder, zipOf } from "./testBooks";
+
+let folder: string;
+beforeEach(() => (folder = newTestFolder()));
+afterEach(() => fs.rmSync(folder, { recursive: true }));
+
+const urlOf = (name: string) => pathToFileURL(path.join(folder, name)).href;
+function write(name: string, content: string | Buffer): string {
+    fs.writeFileSync(path.join(folder, name), content);
+    return urlOf(name);
+}
+const files = {
+    "meta.json": `{"title":"ကကြီး"}`,
+    "Book.htm": "<html></html>",
+    "audio/a.mp3": "sound",
+    "activities/quiz/index.html": "quiz",
+};
+
+test("a book with a name that a URL must encode is read without unpacking it", async () => {
+    const book = write("100% # ကကြီး é.bloompub", zipOf(files));
+    await readBook(book, async (entries) => {
+        // The files at the top and in the audio folder, as on Android.
+        expect(entries.names).toEqual(["meta.json", "Book.htm", "audio/a.mp3"]);
+        expect(await entries.text("meta.json")).toBe(files["meta.json"]);
+        expect(await entries.text("none.json")).toBeUndefined();
+        await entries.save("audio/a.mp3", urlOf("saved.mp3"));
+        await entries.check();
+    });
+    expect(fs.readFileSync(path.join(folder, "saved.mp3"), "utf8")).toBe("sound");
+    // The book's file is closed, so that it can be replaced or deleted.
+    fs.rmSync(fileURLToPath(book));
+});
+
+test("a book with a damaged file does not pass its check", async () => {
+    const bytes = zipOf({ "a.txt": "hello" });
+    // The checksum of the file, in the zip's directory.
+    const directory = bytes.indexOf("PK\x01\x02", 0, "latin1");
+    bytes.writeUInt32LE(1, directory + 16);
+    const book = write("Damaged.bloompub", bytes);
+    await expect(readBook(book, (entries) => entries.check())).rejects.toThrow("a.txt is damaged");
+});
+
+test("a book is unzipped with its folders", async () => {
+    await unzipBook(write("Book.bloompub", zipOf(files)), urlOf("open/1"));
+    const unzipped = (name: string) => fs.readFileSync(path.join(folder, "open", "1", name), "utf8");
+    for (const [name, content] of Object.entries(files)) expect(unzipped(name)).toBe(content);
+});
+
+test("a zip that would write outside its folder is refused", async () => {
+    const book = write("Bad.bloompub", zipOf({ "../escaped.txt": "x" }));
+    await expect(unzipBook(book, urlOf("open"))).rejects.toThrow();
+    expect(fs.existsSync(path.join(folder, "escaped.txt"))).toBe(false);
+});
+
+test("a name takes _ for each character that Windows forbids", () => {
+    expect(windowsFileName(`What? "A/B": <1|2>*.bloompub`)).toBe("What_ _A_B__ _1_2__.bloompub");
+});
+
+test("a file that is there keeps its spelling, whatever the case of the name asked for", () => {
+    write("The Moon.bloompub", "");
+    const books = pathToFileURL(folder).href;
+    expect(fileNamed(books, "the MOON.bloompub")).toBe(`${books}/The%20Moon.bloompub`);
+    expect(fileNamed(books, "Sun?.bloompub")).toBe(`${books}/Sun_.bloompub`);
+});

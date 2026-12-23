@@ -1,6 +1,6 @@
-// Where an automation run puts the app's window, following BloomDesktop's AutomationWindowPlacement.cs, so that one
-// setting of BLOOM_AUTOMATION_MONITOR places the windows of both apps. The variable applies only to a run started with
-// --automation:
+// Where the app's window opens: where the user left it, or, for an automation run, where BLOOM_AUTOMATION_MONITOR says.
+// The variable follows BloomDesktop's AutomationWindowPlacement.cs, so that one setting places the windows of both
+// apps. It applies only to a run started with --automation:
 //
 //   "2" (a 1-based monitor number, counted left to right)  the window opens on that monitor
 //   "headless", or "0" for no monitor at all                the window opens off every monitor
@@ -12,20 +12,16 @@
 
 export const monitorVariable = "BLOOM_AUTOMATION_MONITOR";
 
-/** @typedef {{ x: number, y: number, width: number, height: number }} Rectangle */
-/** @typedef {{ bounds: Rectangle, workArea: Rectangle }} Display An Electron Display, or anything with its bounds. */
-/** @typedef {{ width: number, height: number }} Size */
-/**
- * @typedef {{ choice: "monitor", monitor: number } | { choice: "normal" | "off-every-monitor", monitor?: undefined }} MonitorSetting
- */
+export type Rectangle = { x: number; y: number; width: number; height: number };
+export type Size = { width: number; height: number };
+/** An Electron Display, or anything with its bounds. */
+export type Display = { bounds: Rectangle; workArea: Rectangle };
+export type MonitorSetting =
+    | { choice: "monitor"; monitor: number }
+    | { choice: "normal" | "off-every-monitor"; monitor?: undefined };
 
-/**
- * Reads one value of BLOOM_AUTOMATION_MONITOR.
- * @param {string | undefined} setting
- * @param {number} monitorCount
- * @returns {MonitorSetting}
- */
-export function parseMonitorSetting(setting, monitorCount) {
+/** Reads one value of BLOOM_AUTOMATION_MONITOR. */
+export function parseMonitorSetting(setting: string | undefined, monitorCount: number): MonitorSetting {
     const trimmed = setting?.trim();
     if (trimmed?.toLowerCase() === "headless" || trimmed === "0") return { choice: "off-every-monitor" };
     // Whole numbers in plain digits only, as BloomDesktop reads them: not "1.0", "1e0" or "0x1".
@@ -36,33 +32,29 @@ export function parseMonitorSetting(setting, monitorCount) {
     return { choice: "normal" };
 }
 
-/**
- * Whether a setting puts the window off every monitor, which needs no knowledge of the monitors.
- * @param {string | undefined} setting
- */
-export function opensOffEveryMonitor(setting) {
+/** Whether a setting puts the window off every monitor, which needs no knowledge of the monitors. */
+export function opensOffEveryMonitor(setting: string | undefined): boolean {
     return parseMonitorSetting(setting, 0).choice === "off-every-monitor";
 }
 
 /**
  * The monitors in the order that the variable numbers them: left to right, and top first for two at the same left
  * edge. This is not the number that Windows Settings shows beside each display.
- * @param {Display[]} displays
  */
-export function monitorsLeftToRight(displays) {
+export function monitorsLeftToRight(displays: Display[]): Display[] {
     return [...displays].sort((a, b) => a.bounds.x - b.bounds.x || a.bounds.y - b.bounds.y);
 }
 
 /**
  * The window's bounds for a setting. For normal placement that is only `size`, with no position, so that Windows places
  * it.
- * @param {string | undefined} setting
- * @param {Display[]} displays
- * @param {Display} primary
- * @param {Size} size
- * @returns {Rectangle | Size}
  */
-export function windowBounds(setting, displays, primary, size) {
+export function windowBounds(
+    setting: string | undefined,
+    displays: Display[],
+    primary: Display,
+    size: Size
+): Rectangle | Size {
     const { choice, monitor } = parseMonitorSetting(setting, displays.length);
     if (choice === "monitor") {
         // Centred in the monitor's working area, and no bigger than it.
@@ -91,12 +83,35 @@ export function windowBounds(setting, displays, primary, size) {
     return size;
 }
 
+/** What the app keeps of its window between runs. */
+export type WindowState = { bounds: Rectangle; maximized: boolean };
+
+/** How much of the window must be on a monitor, each way, for the user to be able to take hold of it. */
+const GRASP = 100;
+
 /**
- * One line for the log: what the variable said, and the monitors numbered as the variable numbers them.
- * @param {string | undefined} setting
- * @param {Display[]} displays
+ * The state to open the window with, from the text that the app stored when it last closed, or undefined when there is
+ * none, or when the window would be out of reach, as after a monitor is unplugged.
  */
-export function describeMonitorSetting(setting, displays) {
+export function restoredWindow(stored: string | null, displays: Display[]): WindowState | undefined {
+    let state: Partial<WindowState> | null;
+    try {
+        state = JSON.parse(stored ?? "null");
+    } catch {
+        return undefined;
+    }
+    const bounds = state?.bounds;
+    if (!bounds || ![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite)) return undefined;
+    // The top of the window has its title bar, which the user drags it by.
+    const inReach = displays.some(({ workArea: area }) => {
+        const across = Math.min(bounds.x + bounds.width, area.x + area.width) - Math.max(bounds.x, area.x);
+        return across >= GRASP && bounds.y >= area.y && bounds.y <= area.y + area.height - GRASP;
+    });
+    return inReach ? { bounds, maximized: state?.maximized === true } : undefined;
+}
+
+/** One line for the log: what the variable said, and the monitors numbered as the variable numbers them. */
+export function describeMonitorSetting(setting: string | undefined, displays: Display[]): string {
     const { choice, monitor } = parseMonitorSetting(setting, displays.length);
     const what = {
         normal: "the window opens where it normally would",

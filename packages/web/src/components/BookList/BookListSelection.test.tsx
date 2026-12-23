@@ -5,6 +5,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
@@ -19,6 +20,7 @@ const { listeners, takeDownloads, setHandlesBack, deleteBook, openBook } = vi.ho
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
+            getAppVersion: async () => androidAppVersion("1.0.0"),
             getBookCollection: async () => ({ books: [moon, spider], shelves: [] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             openBook,

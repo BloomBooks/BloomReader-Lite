@@ -55,8 +55,9 @@ function scrollToTop(row: Element) {
  * @param reading Whether a book covers the list. What arrives meanwhile from another app or the `Bloom` folder waits
  * until the book closes, as the existing Bloom Reader shows it when its book list returns. A download that finishes is
  * announced at once, as the existing Bloom Reader's book list, alive under its reader, announces it.
+ * @param openBook Opens a book by its id, for a file that opens as it arrives (see the contract's `takeArrivals`).
  */
-export function useArrivals(list: BookOrShelf[], reading: boolean) {
+export function useArrivals(list: BookOrShelf[], reading: boolean, openBook: (bookId: string) => void) {
     const intl = useIntl();
     // The item that arrived last. A new object for each arrival, so that an item that arrives again renders, and
     // scrolls, again.
@@ -116,9 +117,18 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
     // What arrived while a book is open, which shows when the book closes, as the existing Bloom Reader shows it when
     // its book list returns.
     const held = useRef<Arrival[]>([]);
+    // A book that opens as it arrives is highlighted in the list under it, without a sound or a message, because the
+    // book itself shows that it arrived.
+    const showArrival = useEffectEvent((arrival: Arrival) => {
+        if (arrival.outcome === "opened") openBook(arrival.bookId);
+        else if (arrival.outcome === "added" && arrival.open && !isShelf(arrival.item)) {
+            highlight(arrival.item);
+            openBook(arrival.item.id);
+        } else showImport(arrival);
+    });
     const received = useEffectEvent((arrivals: Arrival[]) => {
         if (reading) held.current.push(...arrivals);
-        else arrivals.forEach(showImport);
+        else arrivals.forEach((arrival) => showArrival(arrival));
     });
     const takeArrivals = useEffectEvent(() => {
         backend()
@@ -136,8 +146,8 @@ export function useArrivals(list: BookOrShelf[], reading: boolean) {
         if (reading) return;
         const arrivedWhileReading = held.current;
         held.current = [];
-        arrivedWhileReading.forEach(showImport);
-    }, [reading, showImport]);
+        arrivedWhileReading.forEach((arrival) => showArrival(arrival));
+    }, [reading]);
 
     // As in the existing Bloom Reader's search of its Bloom folder, the newest book or shelf added is highlighted, and
     // a file that could not be added says so.

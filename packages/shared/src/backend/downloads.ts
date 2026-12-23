@@ -62,7 +62,7 @@ export type DownloadDevice = {
      * decoded, and may hold any character, `%` and `#` among them; the path encodes it.
      */
     pathFor: (fileName: string, extension: ".bloompub" | ".bloomshelf") => string;
-    /** Downloads the file to the path given, in the system . */
+    /** Downloads the file to the path given, and gives the transfer at once. */
     download: Downloader["download"];
     /** The downloads that the system ran on, or that failed, while the app was not following them. */
     findDownloads: Downloader["findDownloads"];

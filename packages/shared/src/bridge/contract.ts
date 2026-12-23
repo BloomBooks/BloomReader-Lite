@@ -32,16 +32,18 @@ export type DownloadChange = z.output<typeof downloadChangeSchema>;
 const renamedSchema = z.array(z.string()).optional();
 /**
  * What became of a file that another app sent or that the user picked: a book or shelf that is now in the collection,
- * in place of any copy that it had; a bundle whose books and shelves now are, but for those that cannot be read; a
- * file that could not be added, which left nothing behind, but for a bundle's items that were added before it failed;
- * or no file at all.
+ * in place of any copy that it had, and that the book list opens at once when `open` is there; a bundle whose books and
+ * shelves now are, but for those that cannot be read; a book that the book list opens though it is not in the
+ * collection, such as a `.bloomSource` file on the desktop, by the id that `openBook` takes; a file that could not be
+ * added, which left nothing behind, but for a bundle's items that were added before it failed; or no file at all.
  */
 const failedImportSchema = z.object({
     outcome: z.literal("failed"),
     /** The file's name, as the app that sent it gives it. */
     fileName: z.string(),
     /**
-     * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle.
+     * - `notBloomFile`: its name does not end in .bloompub, .bloomd, .bloomshelf or .bloombundle, or in another
+     *   extension that the backend opens.
      * - `unreadableBook`: a book or shelf that cannot be read.
      * - `unreadableBundle`: a bundle that cannot be read, or that holds no books or shelves.
      * - `noSpace`: the device has no room for the bundle's books.
@@ -53,7 +55,9 @@ const arrivalSchema = z.discriminatedUnion("outcome", [
     z.object({
         outcome: z.literal("added"),
         item: z.union([bookSchema, shelfSchema]),
+        open: z.literal(true).optional(),
     }),
+    z.object({ outcome: z.literal("opened"), bookId: z.string() }),
     z.object({ outcome: z.literal("bundleAdded"), renamed: renamedSchema }),
     failedImportSchema,
 ]);
@@ -131,13 +135,16 @@ const externalUrlSchema = z.string().refine((url) => {
 }, "Only http, https and mailto links open outside the app.");
 
 /**
- * The features that a backend may lack, each of which the navigation drawer offers only when its backend has it:
+ * The features that a backend may lack, each of which the book list or its navigation drawer offers only when its
+ * backend has it:
  * - `receiveOverWifi`: "Receive books via WiFi" (`startWifiReceive`).
  * - `receiveOverUsb`: "Receive books via USB", into the `Bloom` folder (`getOldBloomFolder`, `importLostBooks`).
  * - `shareApp`: "Share Bloom Reader app", which sends the app's installer (`shareApp`) and its store page.
  * - `findLostBooks`: "Find lost books" (`importLostBooks`).
  * - `readingStats`: the analytics, and with them the line "Attempting to send reading stats..." (`sendReadingStats`)
  *   and the Stats ID's line and dialog (`getStatsId`, `setStatsId`).
+ * - `shareBooks`: Share, for the books and shelves that are selected in the book list (`shareBook`, `shareBundle`).
+ * - `emailErrorLog`: "Email error log" (`emailErrorLog`).
  * - `checkLocationAnalytics`: "Check Location Analytics" (`checkLocationAnalytics`), which the existing Bloom Reader
  *   has only in its debug builds and alpha flavor: in the builds whose analytics go to the test source.
  */
@@ -147,6 +154,8 @@ export const appFeatureSchema = z.enum([
     "shareApp",
     "findLostBooks",
     "readingStats",
+    "shareBooks",
+    "emailErrorLog",
     "checkLocationAnalytics",
 ]);
 export type AppFeature = z.output<typeof appFeatureSchema>;
@@ -186,10 +195,12 @@ export const contract = {
          * The URL may name a file such as "The Moon and the Cap.htm", encoded for a URL. The book's reading time starts
          * (see `bookClosed`). Unpacking a large book on a slow phone takes a while, so it waits longer than other methods.
          * `shelfIds` are the shelves open under the book, from the top level down, which `takeBookToReopen` gives back.
+         * `inWindow` says that the app is in a window on a desktop, where Bloom Player's app bar shows from the start and
+         * has a full-screen button.
          */
         openBook: {
             params: z.object({ bookId: z.string(), shelfIds: z.array(z.string()) }),
-            result: z.object({ url: z.string() }),
+            result: z.object({ url: z.string(), inWindow: z.literal(true).optional() }),
             timeoutMs: 5 * 60_000,
         },
         /**

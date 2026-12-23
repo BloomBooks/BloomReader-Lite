@@ -1,0 +1,62 @@
+import { expect, SAMPLE_TITLE, test } from "./app";
+import { readableBook, writeFile } from "./books";
+
+test("turns the pages, and Back returns to the list", async ({ app }) => {
+    await app.row(SAMPLE_TITLE).click();
+    await app.expectBookShown("The Moon");
+    const firstPage = await app.player.locator(".swiper-slide-active .bloom-page").getAttribute("id");
+    await app.player.locator("body").press("ArrowRight");
+    await expect(app.player.locator(".swiper-slide-active .bloom-page")).not.toHaveAttribute("id", firstPage!);
+    await app.pressInWindow("Left", ["alt"]);
+    await expect(app.player.locator("body")).toHaveCount(0);
+    await expect(app.row(SAMPLE_TITLE)).toBeVisible();
+});
+
+test("a sound in a book can be played from its middle", async ({ startApp, dataFolder }) => {
+    const app = await startApp(writeFile(`${dataFolder}/files`, "Sound.bloompub", readableBook("Sound")));
+    await app.expectBookShown("Sound");
+    const time = await app.player.locator("body").evaluate(async (body) => {
+        const book = new URL(new URL(body.ownerDocument.URL).searchParams.get("url")!);
+        const audio = new Audio(new URL("audio/silence.wav", book).href);
+        const heard = (event: string) => new Promise((resolve) => audio.addEventListener(event, resolve, { once: true }));
+        const loaded = heard("loadedmetadata");
+        audio.load();
+        await loaded;
+        const sought = heard("seeked");
+        audio.currentTime = 50;
+        await sought;
+        return audio.currentTime;
+    });
+    expect(time).toBeCloseTo(50);
+});
+
+test("a book shows in Andika, which the app has, and gets nothing from the network", async ({ app }) => {
+    await app.row(SAMPLE_TITLE).click();
+    await app.expectBookShown("The Moon");
+    const result = await app.player.locator("body").evaluate(async (body) => {
+        await body.ownerDocument.fonts.ready;
+        const andika = [...body.ownerDocument.fonts].filter((font) => /Andika/.test(font.family));
+        const network = await fetch("https://bloomlibrary.org/").then(
+            () => "reached",
+            () => "refused"
+        );
+        return { loaded: andika.some((font) => font.status === "loaded"), network };
+    });
+    expect(result).toEqual({ loaded: true, network: "refused" });
+});
+
+test("F11 fills the screen, and Escape leaves it", async ({ app }) => {
+    const isFullScreen = () =>
+        app.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+    await app.pressInWindow("F11");
+    await expect.poll(isFullScreen).toBe(true);
+    await app.pressInWindow("Escape");
+    await expect.poll(isFullScreen).toBe(false);
+});
+
+test("the app speaks the computer's language", async ({ startApp }) => {
+    const app = await startApp("--lang=fr");
+    await expect(app.row(SAMPLE_TITLE)).toBeVisible();
+    await expect(app.page.getByRole("button", { name: "Get more books" })).toHaveCount(0);
+    expect(await app.page.evaluate(() => navigator.language)).toMatch(/^fr/);
+});

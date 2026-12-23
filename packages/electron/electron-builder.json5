@@ -4,12 +4,13 @@
     directories: {
         output: "release",
     },
-    // The main process has no dependencies of its own, so the app needs only this folder's code. The smoke test's harness
-    // stays in, because the smoke test runs the packaged app; the unit tests do not.
-    files: ["src/**", "!src/**/*.test.mjs"],
+    // vite.config.ts bundles the packages that the app uses into dist, so it needs no node_modules.
+    files: ["dist/**", "assets/**", "!node_modules/**"],
     extraResources: [
-        // The frontend that packages/web builds. src/main.mjs loads it from resources/web.
+        // The frontend that packages/web builds. src/main.ts serves it from resources/web.
         { from: "../web/dist", to: "web" },
+        // The sample book, which the mobile app has too.
+        { from: "../mobile/assets/books/The_Moon_and_the_Cap.bloompub", to: "The_Moon_and_the_Cap.bloompub" },
     ],
     // electron-builder makes the Windows .ico from this 512x512 PNG.
     icon: "../mobile/assets/BloomIcon.png",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { opensOffEveryMonitor, parseMonitorSetting, windowBounds } from "./windowPlacement.mjs";
+import { opensOffEveryMonitor, parseMonitorSetting, type Rectangle, restoredWindow, windowBounds } from "./windowPlacement";
 
 // Left to right: a monitor on the left, the primary in the middle, one on the right.
 const left = { bounds: { x: -1920, y: 0, width: 1920, height: 1080 }, workArea: { x: -1920, y: 0, width: 1920, height: 1040 } };
@@ -8,8 +8,6 @@ const right = { bounds: { x: 2560, y: 200, width: 1280, height: 1024 }, workArea
 // In the order that the operating system lists them, which is not left to right.
 const displays = [primary, right, left];
 const size = { width: 1000, height: 750 };
-
-/** @typedef {import("./windowPlacement.mjs").Rectangle} Rectangle */
 
 describe("parseMonitorSetting", () => {
     it("puts the window off every monitor for headless or 0", () => {
@@ -49,7 +47,7 @@ describe("windowBounds", () => {
         expect(windowBounds("1", [small], small, size)).toEqual({ x: 0, y: 0, width: 800, height: 560 });
     });
     it("puts the window below every monitor, in line with the primary", () => {
-        const bounds = /** @type {Rectangle} */ (windowBounds("headless", displays, primary, size));
+        const bounds = windowBounds("headless", displays, primary, size) as Rectangle;
         expect(bounds).toEqual({ x: 0, y: 1440 + 750 * 4 + 1000, width: 1000, height: 750 });
         for (const { bounds: monitor } of displays) {
             expect(bounds.y).toBeGreaterThan(monitor.y + monitor.height);
@@ -57,6 +55,28 @@ describe("windowBounds", () => {
     });
     it("never goes further down than Windows allows", () => {
         const tall = { ...primary, bounds: { ...primary.bounds, height: 40000 } };
-        expect(/** @type {Rectangle} */ (windowBounds("0", [tall], tall, size)).y).toBe(32000);
+        expect((windowBounds("0", [tall], tall, size) as Rectangle).y).toBe(32000);
+    });
+});
+
+describe("restoredWindow", () => {
+    const stored = (bounds: Partial<Rectangle>, maximized = false) => JSON.stringify({ bounds, maximized });
+    const onRight = { x: 2600, y: 300, width: 900, height: 700 };
+
+    it("opens the window where the user left it, and maximized if it was", () => {
+        expect(restoredWindow(stored(onRight), displays)).toEqual({ bounds: onRight, maximized: false });
+        expect(restoredWindow(stored(onRight, true), displays)).toEqual({ bounds: onRight, maximized: true });
+    });
+    it("does not open it on a monitor that is gone", () => {
+        expect(restoredWindow(stored(onRight), [primary, left])).toBeUndefined();
+    });
+    it("does not open it with its title bar above the screen, or with too little of it to take hold of", () => {
+        expect(restoredWindow(stored({ ...onRight, y: 100 }), displays)).toBeUndefined();
+        expect(restoredWindow(stored({ ...onRight, x: 3800 }), displays)).toBeUndefined();
+    });
+    it("ignores what is missing or damaged", () => {
+        expect(restoredWindow(null, displays)).toBeUndefined();
+        expect(restoredWindow("{", displays)).toBeUndefined();
+        expect(restoredWindow(stored({ x: 1, y: 1 }), displays)).toBeUndefined();
     });
 });

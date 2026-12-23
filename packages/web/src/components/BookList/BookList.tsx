@@ -14,7 +14,7 @@ import {
     recursiveListForShelf,
     sortedListForShelf,
 } from "bloom-reader-shared/models/BookOrShelf";
-import type { LostBooks } from "bloom-reader-shared/bridge/contract";
+import type { AppFeature, LostBooks, MethodResult } from "bloom-reader-shared/bridge/contract";
 import { BLOOM_PLAYER_PAGE } from "bloom-reader-shared/toBackend/bloomPlayerMessages";
 import { useMountEffect } from "bloom-reader-shared/util/useMountEffect";
 import { FunctionComponent, useCallback, useMemo, useState } from "react";
@@ -42,8 +42,19 @@ import { useLongPress } from "./useLongPress";
 import { useShareSelection } from "./useShareSelection";
 
 
+/** Makes a function that each start of some work calls, and that gives whether that start is still the last one. */
+function lastStarted() {
+    let starts = 0;
+    return () => {
+        const start = ++starts;
+        return () => start === starts;
+    };
+}
+
 // The URL of Bloom Player showing the unpacked book.
-function bloomPlayerUrl(bookIndexUrl: string): string {
+// `inWindow` is the contract's openBook's: on a desktop, Bloom Player's app bar shows from the start and has a
+// full-screen button, as in BloomPUB Viewer; on a phone the book fills the screen, as in the existing Bloom Reader.
+function bloomPlayerUrl(bookIndexUrl: string, inWindow = false): string {
     // The query params that come after the "?" in a bloomPlayer URL
     const queryParams: Record<string, string> = {
         url: bookIndexUrl,
@@ -52,8 +63,8 @@ function bloomPlayerUrl(bookIndexUrl: string): string {
         // In a frame, Bloom Player would otherwise show "more" (an ellipsis) in place of the back arrow.
         backButtonIcon: "arrow",
         allowToggleAppBar: "true",
-        initiallyShowAppBar: "false",
-        hideFullScreenButton: "true",
+        initiallyShowAppBar: String(inWindow),
+        hideFullScreenButton: String(!inWindow),
         independent: "false",
         // host=bloomreader is the value that the existing Bloom Reader sends, so bloom-player names this app "Bloom Reader" too.
         // Analytics tell the two apps apart by the app id (org.sil.bloom.reader.preview for this app), which every event
@@ -113,22 +124,26 @@ export const BookList: FunctionComponent = () => {
     // opens nothing else and selects nothing, so that no other book, shelf or library shows with it, and no book is
     // deleted while it is unpacked.
     const [openingBook, setOpeningBook] = useState(false);
+    // A file that the user opens may ask for its book while another is unpacked. The last book asked for shows.
+    const [startOpening] = useState(lastStarted);
     // The shelves shown under the book go with it, so that the book comes back over them (see takeBookToReopen).
     const openBook = async (bookId: string, shelfIds = openShelves.map((shelf) => shelf.id)) => {
+        const isLast = startOpening();
         setOpeningBook(true);
-        let url: string;
+        let opened: MethodResult<"openBook">;
         try {
-            ({ url } = await backend().methods.openBook({ bookId, shelfIds }));
+            opened = await backend().methods.openBook({ bookId, shelfIds });
         } catch (e) {
+            if (!isLast()) return;
             // The book list stays, with one message.
             console.warn("Could not open the book.", e);
             showMessage(intl.formatMessage({ id: "failed_to_open_book" }));
             return;
         } finally {
-            setOpeningBook(false);
+            if (isLast()) setOpeningBook(false);
         }
 
-        setReader({ bookId, url: bloomPlayerUrl(url) });
+        if (isLast()) setReader({ bookId, url: bloomPlayerUrl(opened.url, opened.inWindow) });
     };
 
     const openShelf = (shelf: Shelf) => {
@@ -184,7 +199,16 @@ export const BookList: FunctionComponent = () => {
     });
 
     const { highlightedKey, endHighlight, listRef, announce, downloadAdded, openFileFromDevice, showLostBooks } =
-        useArrivals(list, reader !== undefined);
+        useArrivals(list, reader !== undefined, openBook);
+    // Whether the backend can share books. Until it says so, a selection offers no Share.
+    const [features, setFeatures] = useState<AppFeature[]>([]);
+    // An effect, because what the backend can do is known only to it, outside React.
+    useMountEffect(() => {
+        backend()
+            .methods.getAppVersion()
+            .then((app) => setFeatures(app.features))
+            .catch(warn("Could not get the app's features."));
+    });
     const { sharingBundle, share, cancelSharing } = useShareSelection(bookCollection);
     // A search for lost books may have given the app the Bloom folder, which ends "Check for Lost Books".
     const [bloomFolderUnreadable, checkBloomFolder] = useOldBloomFolderUnreadable();
@@ -305,10 +329,14 @@ export const BookList: FunctionComponent = () => {
                     <SelectionAppBar
                         onClose={endSelection}
                         // Share ends the selection, as in the existing Bloom Reader.
-                        onShare={() => {
-                            endSelection();
-                            share(selectedItems);
-                        }}
+                        onShare={
+                            features.includes("shareBooks")
+                                ? () => {
+                                      endSelection();
+                                      share(selectedItems);
+                                  }
+                                : undefined
+                        }
                         // As in the existing Bloom Reader, Delete is offered only while one item is selected, and not for
                         // one on an SD card.
                         onDelete={

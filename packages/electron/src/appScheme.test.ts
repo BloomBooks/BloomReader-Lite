@@ -1,0 +1,65 @@
+import path from "node:path";
+import { describe, expect, test } from "vite-plus/test";
+import { createSchemeHandler, fileFor, mayRequest } from "./appScheme";
+
+const folders = {
+    web: path.resolve("/app/web"),
+    libraryBar: path.resolve("/app/library-bar"),
+    fonts: path.resolve("/app/fonts"),
+    thumbnails: path.resolve("/data/Thumbnails"),
+    openBooks: path.resolve("/data/OpenBooks"),
+};
+const file = (url: string) => fileFor(new URL(url), folders);
+
+test.each([
+    ["bloomreader://app/index.html", folders.web, "index.html"],
+    ["bloomreader://app/bloom-player/bloomplayer.htm?url=x", folders.web, "bloom-player/bloomplayer.htm"],
+    ["bloomreader://app/thumbs/0a1b.jpg?123", folders.thumbnails, "0a1b.jpg"],
+    ["bloomreader://app/library-bar/bar.js", folders.libraryBar, "bar.js"],
+    ["bloomreader://book/3/The%20Moon%20%23%20%25.htm", folders.openBooks, "3/The Moon # %.htm"],
+    ["bloomreader://book/3/audio/%E1%80%80.mp3", folders.openBooks, "3/audio/က.mp3"],
+])("%s is a file of the app", (url, folder, relativePath) => {
+    expect(file(url)).toBe(path.join(folder, relativePath));
+});
+
+test.each([
+    // As Bloom writes it in a book's styles, and as Bloom Player and older books ask.
+    ["bloomreader://book/3/host/fonts/Andika-Bold.woff2", "Andika-Bold.woff2"],
+    ["bloomreader://app/bloom-player/host/fonts/Andika%20New%20Basic%20Bold%20Italic", "Andika-BoldItalic.woff2"],
+    ["bloomreader://app/bloom-player/host/fonts/Andika", "Andika-Regular.woff2"],
+    ["bloomreader://app/bloom-player/host/fonts/ABeeZee-Italic.woff2", "ABeeZee-Italic.woff2"],
+])("%s is a font that the app has", (url, font) => {
+    expect(file(url)).toBe(path.join(folders.fonts, font));
+});
+
+test.each([
+    "bloomreader://app/..%2F..%2Fsecret.txt",
+    "bloomreader://app/thumbs/..%5C..%5Csecret.txt",
+    "bloomreader://book/..%2Fbloomreader-errors.log",
+    "bloomreader://book/C:%2FWindows%2Fwin.ini",
+    "bloomreader://book/3/host/fonts/Comic%20Sans",
+    "bloomreader://book/3/host/fonts/constructor",
+    "bloomreader://book/%E0%A4%A",
+    "bloomreader://elsewhere/index.html",
+])("%s is refused", async (url) => {
+    expect(file(url)).toBeUndefined();
+    expect((await createSchemeHandler(folders)({ url } as Request)).status).toBe(403);
+});
+
+test("only the app's pages may read the open book from a script", async () => {
+    const handle = createSchemeHandler(folders);
+    const allowed = async (url: string) => (await handle(new Request(url))).headers.get("Access-Control-Allow-Origin");
+    expect(await allowed("bloomreader://book/3/none.htm")).toBe("bloomreader://app");
+    expect(await allowed("bloomreader://app/none.htm")).toBeNull();
+});
+
+describe("mayRequest", () => {
+    test.each(["bloomreader://book/1/a.png", "data:image/png;base64,A", "blob:bloomreader://app/1", "about:blank"])(
+        "%s is allowed",
+        (url) => expect(mayRequest(url)).toBe(true)
+    );
+    test.each(["https://example.org/track.gif", "http://localhost/", "file:///C:/Windows/win.ini", "wss://example.org/"])(
+        "%s is refused, because a book gets nothing from the network or the disk",
+        (url) => expect(mayRequest(url)).toBe(false)
+    );
+});

@@ -1,16 +1,17 @@
-import type { BackendEventName } from "bloom-reader-shared/bridge/contract";
+import type { BackendEventName, MethodResult } from "bloom-reader-shared/bridge/contract";
 import type { Book, Shelf } from "bloom-reader-shared/models/BookOrShelf";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { IntlProvider } from "react-intl";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vite-plus/test";
+import { androidAppVersion } from "../../api/androidAppVersion";
 import { englishMessages } from "../../l10n/messages";
 import { BookList } from "./BookList";
 import { LONG_PRESS_MS } from "./useLongPress";
 
 type BundleParams = { bookIds: string[]; shelfIds: string[]; dialogTitle: string };
 
-const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, showMessage, showProblem } = vi.hoisted(
+const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, showMessage, showProblem, appVersion } = vi.hoisted(
     () => ({
         listeners: new Map<string, Set<(params: unknown) => void>>(),
         setHandlesBack: vi.fn(async (_params: { handles: boolean }) => {}),
@@ -20,12 +21,14 @@ const { listeners, setHandlesBack, shareBook, shareBundle, cancelShareBundle, sh
         ),
         cancelShareBundle: vi.fn(async () => {}),
         showMessage: vi.fn((_text: string) => {}),
-    showProblem: vi.fn((_text: string, _title?: string) => {}),
+        showProblem: vi.fn((_text: string, _title?: string) => {}),
+        appVersion: vi.fn<() => MethodResult<"getAppVersion">>(),
     })
 );
 vi.mock("../../api/backend", () => ({
     backend: () => ({
         methods: {
+            getAppVersion: async () => appVersion(),
             getBookCollection: async () => ({ books: [moon, elephant, owl], shelves: [animals, birds] }),
             getThumbnail: async () => ({ url: "data:image/png;base64,A" }),
             setHandlesBack,
@@ -76,19 +79,23 @@ let root: Root;
 beforeEach(async () => {
     listeners.clear();
     [setHandlesBack, shareBook, shareBundle, cancelShareBundle, showMessage, showProblem].forEach((fn) => fn.mockClear());
+    appVersion.mockReturnValue(androidAppVersion("1.0.0"));
     vi.stubGlobal("scrollTo", vi.fn());
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    await act(async () =>
+    await showBookList();
+    vi.useFakeTimers();
+});
+
+const showBookList = () =>
+    act(async () =>
         root.render(
             <IntlProvider locale="en" messages={englishMessages}>
                 <BookList />
             </IntlProvider>
         )
     );
-    vi.useFakeTimers();
-});
 
 afterEach(() => {
     vi.useRealTimers();
@@ -130,6 +137,16 @@ async function settle() {
         await Promise.resolve();
     });
 }
+
+test("a backend that cannot share books offers no Share, and still offers Delete", async () => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    appVersion.mockReturnValue({ version: "1.0.0", features: [] });
+    await showBookList();
+    longPress(row("book:book-moon"));
+    expect(button("Share")).toBeNull();
+    expect(button("Delete")).not.toBeNull();
+});
 
 describe("sharing", () => {
     test("the selection bar offers Share for a book, a shelf and several items", () => {
