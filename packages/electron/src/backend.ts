@@ -27,7 +27,6 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { APP_ORIGIN, BOOK_ORIGIN } from "./appScheme";
 import {
-    createBundleNames,
     ensureFolder,
     fileNamed,
     fileNames,
@@ -36,7 +35,6 @@ import {
     readBook,
     remove,
     unzipBook,
-    windowsFileName,
 } from "./bookFiles";
 import { type DownloaderDevice, type DownloadItem, takeDownload } from "./downloader";
 
@@ -118,12 +116,9 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
     const bookIds = createBookIds();
     const { addFile, addFileInTurn, asOneChange } = createAddToCollection(collection, bookIds.idFor);
 
-    // The name that the books folder has for a book's or shelf's own name. While a bundle is added, it keeps apart the
-    // bundle's items whose names are the same on Windows.
-    let nameInFolder: ReturnType<typeof createBundleNames> = windowsFileName;
     const moveToBooksFolder = async (from: string, name: string) => {
         ensureFolder(booksFolder);
-        const to = fileNamed(booksFolder, nameInFolder(name, "save"));
+        const to = fileNamed(booksFolder, name);
         await fs.promises.rename(fileURLToPath(from), fileURLToPath(to));
         return to;
     };
@@ -134,7 +129,7 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
         newFolder: () => newFolderIn(tempFolder),
         modifiedOf: (file) => modifiedAt(file) ?? 0,
         inBooksFolder: (name) => {
-            const file = fileNamed(booksFolder, nameInFolder(name, "find"));
+            const file = fileNamed(booksFolder, name);
             const modified = modifiedAt(file);
             return modified === undefined ? undefined : { path: file, modified };
         },
@@ -144,7 +139,6 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
             const file = await fs.promises.open(fileURLToPath(bundle));
             // An item's own name says which download of a book it is, so the import hears that one.
             const item = fileIn(folder, "item");
-            nameInFolder = createBundleNames();
             try {
                 await unpackBundle(
                     async (length) => {
@@ -163,7 +157,6 @@ export function createBackend(folders: DataFolders, host: BackendHost) {
                     (name) => onWhole(name, item)
                 );
             } finally {
-                nameInFolder = windowsFileName;
                 await file.close();
             }
         },

@@ -152,11 +152,12 @@ object AppOrigin {
 
   /**
    * Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
-   * runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
-   * file for an activity. An activity that has a frame of its own runs there, on the book's origin. The desktop's
-   * appScheme.ts has the same policy.
+   * runs no script that is written in the HTML, such as an `onerror`. It does run script files: the app's own, and those
+   * of the book, because a book can bring a file for an activity of its own, which Bloom Player imports through a
+   * `blob:` script. Such a file has the rights of the book list. An activity that has a frame of its own runs there, on
+   * the book's origin. The desktop's appScheme.ts has the same policy.
    */
-  private val PAGE_HEADERS = mapOf("Content-Security-Policy" to "script-src 'self'")
+  private val PAGE_HEADERS = mapOf("Content-Security-Policy" to "script-src 'self' blob: $BOOK_ORIGIN")
 
   /**
    * The headers that the answer for a file carries, besides those about its content. The book list's page goes without

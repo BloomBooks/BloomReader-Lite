@@ -206,7 +206,7 @@ describe("opening files", () => {
         ["with an id", (title: string) => `id-${title}`],
         ["without an id", () => undefined],
         ["with an empty id", () => ""],
-    ])("books of a bundle, each %s, whose names are the same on Windows are all kept, however often it is opened", async (_, idOf) => {
+    ])("books of a bundle, each %s, whose names Windows forbids are all kept, however often it is opened", async (_, idOf) => {
         const book = (title: string) => bookWithId(title, idOf(title));
         await backend.openFiles([userFile("What_.bloompub", book("Mine"))]);
         const bundle = await bundleOf({
@@ -214,16 +214,32 @@ describe("opening files", () => {
             "What?.bloomd": book("Question"),
             "What*.bloompub": book("Star"),
             "Owl.bloompub": book("Owl"),
-            "OWL.bloompub": book("Capitals"),
         });
         const file = userFile("Mine.bloombundle", bundle);
-        const all = ["Capitals", "Mine", "Owl", "Question", "Sample", "Second", "Star"];
+        const all = ["Mine", "Owl", "Question", "Sample", "Second", "Star"];
         for (let i = 0; i < 2; i++) {
             await backend.openFiles([file]);
             expect(await listed()).toEqual(all);
         }
         await start();
         expect(await listed()).toEqual(all);
+    });
+
+    test("books whose names differ only in capitals are one book, in a bundle and after it", async () => {
+        const bundle = await bundleOf({
+            "Owl.bloompub": bookWithId("First", "first"),
+            "OWL.bloompub": bookWithId("Second", "second"),
+            "Cat.bloompub": bookWithId("Old cat", "cat"),
+            "CAT (2).bloompub": bookWithId("New cat", "cat"),
+        });
+        const file = userFile("Mine.bloombundle", bundle);
+        for (let i = 0; i < 2; i++) {
+            await backend.openFiles([file]);
+            expect(await listed()).toEqual(["New cat", "Sample", "Second"]);
+        }
+        await backend.openFiles([userFile("owl.bloompub", bookWithId("Third", "third"))]);
+        expect(await listed()).toEqual(["New cat", "Sample", "Third"]);
+        expect(booksOnDisk()).toEqual(["Cat.bloompub", "Owl.bloompub", "Sample.bloompub"]);
     });
 
     test("a bundle's book takes the place of its copy in the list, though an item before it looked for that name", async () => {

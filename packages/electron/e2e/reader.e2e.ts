@@ -1,4 +1,4 @@
-import { expect, SAMPLE_TITLE, test } from "./app";
+import { expect, type RunningApp, SAMPLE_TITLE, test } from "./app";
 import { bookOf } from "../src/testBooks";
 import { readableBook, writeFile } from "./books";
 
@@ -64,18 +64,16 @@ test("a script in Bloom Player's page cannot take the window off the book list",
     expect(shown).toEqual({ url: listUrl, book: true });
 });
 
-test("a script in a book's page does not run with the rights of the app's pages", async ({ startApp, dataFolder }) => {
+test("a script in the HTML of a book's page does not run with the rights of the app's pages", async ({ startApp, dataFolder }) => {
     // Each way in marks the book list's page, which only a page of the app's own origin can reach.
     const mark = (way: string) => `window.top.document.body.setAttribute('data-from-book-${way}', '')`;
     const html = `<img src="missing.png" onerror="${mark("handler")}">
         <iframe srcdoc="<script>${mark("frame")}</script>"></iframe>
         <iframe src="javascript:${mark("address")}"></iframe>
         <iframe id="widget" src="activities/widget.html"></iframe>`;
-    const ownActivity = `${mark("activity")}; export const activityRequirements = () => ({}); export default class {}`;
     // An activity with a frame of its own has the book's origin there, and goes on working.
     const widget = "<body><script>document.body.textContent = 'The widget runs.'</script></body>";
-    const files = { "own.js": ownActivity, "activities/widget.html": widget };
-    const book = readableBook("Scripts", [], html, files, "own");
+    const book = readableBook("Scripts", [], html, { "activities/widget.html": widget });
     const app = await startApp(writeFile(`${dataFolder}/files`, "Scripts.bloompub", book));
     await app.expectBookShown("Scripts");
     await expect(app.player.frameLocator("#widget").locator("body")).toHaveText("The widget runs.");
@@ -84,20 +82,41 @@ test("a script in a book's page does not run with the rights of the app's pages"
     expect(marks).toEqual([]);
 });
 
-test("Bloom Player's own quiz runs, though the book's scripts do not", async ({ startApp, dataFolder }) => {
-    const text = (words: string) => `<div class="bloom-translationGroup">
-        <div class="bloom-editable bloom-content1 bloom-visibility-code-on" lang="en"><p>${words}</p></div></div>`;
+/** Opens a book of two pages, the second with an activity, and turns to it, which is when Bloom Player starts it. */
+async function openActivity(
+    startApp: (...args: string[]) => Promise<RunningApp>,
+    folder: string,
+    activity: { name: string; html: string; files?: Record<string, string> }
+) {
     const page = (id: string, attributes: string, content: string) =>
         `<div id="${id}" ${attributes}><div class="marginBox">${content}</div></div>`;
-    const quiz = 'class="bloom-page Device16x9Portrait bloom-interactive-page" data-activity="simple-checkbox-quiz"';
-    const choice = `<div class="checkbox-and-textbox-choice correct-answer">
-        <input class="styled-check-box" type="checkbox">${text("Right")}</div>`;
-    // Bloom Player starts an activity as the user turns to its page.
-    const pages = page("page1", 'class="bloom-page Device16x9Portrait"', text("Start")) + page("page2", quiz, choice);
-    const book = bookOf("Quiz", { "Quiz.htm": `<!doctype html><html><body>${pages}</body></html>` });
-    const app = await startApp(writeFile(`${dataFolder}/files`, "Quiz.bloompub", book));
+    const attributes = `class="bloom-page Device16x9Portrait bloom-interactive-page" data-activity="${activity.name}"`;
+    const pages = page("page1", 'class="bloom-page Device16x9Portrait"', "Start") + page("page2", attributes, activity.html);
+    const html = `<!doctype html><html><body>${pages}</body></html>`;
+    const app = await startApp(writeFile(folder, "Activity.bloompub", bookOf("Activity", { "Activity.htm": html, ...activity.files })));
     await app.expectBookShown("Start");
     await app.player.locator("body").press("ArrowRight");
+    return app;
+}
+
+test("an activity whose script the book brings runs", async ({ startApp, dataFolder }) => {
+    const script = `export const activityRequirements = () => ({});
+        export default class {
+            initializePageHtml() {}
+            showingPage(context) { context.pageElement.querySelector("#state").textContent = "The activity runs."; }
+            stop() {}
+        }`;
+    const html = '<p id="state">The activity waits.</p>';
+    const app = await openActivity(startApp, dataFolder + "/files", { name: "own", html, files: { "own.js": script } });
+    await app.expectBookShown("The activity runs.");
+});
+
+test("Bloom Player's own quiz runs", async ({ startApp, dataFolder }) => {
+    const text = (words: string) => `<div class="bloom-translationGroup">
+        <div class="bloom-editable bloom-content1 bloom-visibility-code-on" lang="en"><p>${words}</p></div></div>`;
+    const choice = `<div class="checkbox-and-textbox-choice correct-answer">
+        <input class="styled-check-box" type="checkbox">${text("Right")}</div>`;
+    const app = await openActivity(startApp, dataFolder + "/files", { name: "simple-checkbox-quiz", html: choice });
     await app.expectBookShown("Right");
     const answer = app.player.locator(".swiper-slide-active .checkbox-and-textbox-choice");
     await expect(async () => {

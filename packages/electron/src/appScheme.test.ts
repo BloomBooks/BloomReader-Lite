@@ -56,11 +56,11 @@ test("only the app's pages may read the open book from a script", async () => {
     expect(await allowed("bloomreader://app/none.htm")).toBeNull();
 });
 
-test("a page that shows a book's HTML runs only the app's own scripts, however its URL is spelled", async () => {
+test("a page that shows a book's HTML runs script files of the app and the book, and none in the HTML, however its URL is spelled", async () => {
     const handle = createSchemeHandler(folders);
     const policy = async (url: string) => (await handle(new Request(url))).headers.get("Content-Security-Policy");
     for (const path of ["bloom-player/bloomplayer.htm", "Bloom-Player/bloomplayer.htm", "x%2F..%2Fbloom-player/bloomplayer.htm"])
-        expect(await policy(`bloomreader://app/${path}`)).toBe("script-src 'self'");
+        expect(await policy(`bloomreader://app/${path}`)).toBe("script-src 'self' blob: bloomreader://book");
     // The book list's page has scripts in its HTML, and an activity in a frame of its own runs its scripts.
     expect(await policy("bloomreader://app/index.html")).toBeNull();
     expect(await policy("bloomreader://book/3/activities/index.html")).toBeNull();

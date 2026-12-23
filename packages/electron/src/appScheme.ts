@@ -88,11 +88,12 @@ export function fileFor(url: URL, folders: ServedFolders): string | undefined {
 
 /**
  * Bloom Player puts a book's HTML into its own page, which has the origin of the book list. With this policy that page
- * runs only the app's own script files: none that a book brings, whether in its HTML, such as an `onerror`, or as a
- * file for an activity. An activity that has a frame of its own runs there, on the book's origin. AppOrigin.kt has the
- * same policy on Android.
+ * runs no script that is written in the HTML, such as an `onerror`. It does run script files: the app's own, and those
+ * of the book, because a book can bring a file for an activity of its own, which Bloom Player imports through a `blob:`
+ * script. Such a file has the rights of the book list. An activity that has a frame of its own runs there, on the book's
+ * origin. AppOrigin.kt has the same policy on Android.
  */
-const PAGE_HEADERS = { "Content-Security-Policy": "script-src 'self'" };
+const PAGE_HEADERS = { "Content-Security-Policy": `script-src 'self' blob: ${BOOK_ORIGIN}` };
 /**
  * The book list's page goes without the policy, because it has scripts in its HTML; it shows no HTML of a book. Every
  * other URL gets the policy, so that a book cannot show Bloom Player without it by spelling its URL in another way.

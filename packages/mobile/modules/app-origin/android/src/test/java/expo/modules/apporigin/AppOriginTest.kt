@@ -49,11 +49,15 @@ class AppOriginTest {
   }
 
   @Test
-  fun bloomPlayersPageRunsOnlyTheAppsOwnScripts() {
+  fun bloomPlayersPageRunsScriptFilesOfTheAppAndTheBookAndNoneInTheHtml() {
     fun policy(url: String) = AppOrigin.headersFor(route(url) as Route.FromFolder)["Content-Security-Policy"]
     // Another spelling of the same file must not lose the policy.
     for (path in listOf("bloom-player/bloomplayer.htm", "x/../bloom-player/bloomplayer.htm", "/bloom-player/bloomplayer.htm")) {
-      assertEquals(path, "script-src 'self'", policy("https://appassets.androidplatform.net/www/$path"))
+      assertEquals(
+        path,
+        "script-src 'self' blob: https://book.appassets.androidplatform.net",
+        policy("https://appassets.androidplatform.net/www/$path")
+      )
     }
     // The book list's page has scripts of its own in its HTML, and an activity in a frame of its own runs its scripts.
     assertNull(policy("https://appassets.androidplatform.net/www/index.html"))

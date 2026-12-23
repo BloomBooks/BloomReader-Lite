@@ -35,23 +35,6 @@ function withCode(fileName: string, original: string): string {
 }
 
 /**
- * Gives each item of one bundle the name to save it under. On a phone, a bundle can hold two books whose names differ only
- * in case, which are one name on Windows. The later one then gets a code after its name, so that the import keeps both.
- * The names come as the import saves them (see savedFileName).
- */
-export function createBundleNames(): (name: string, use: "save" | "find") => string {
-    const owners = new Map<string, string>();
-    return (name, use) => {
-        const allowed = windowsFileName(name);
-        const key = allowed.toLowerCase();
-        const owner = owners.get(key) ?? name;
-        // Only an item that is saved takes a name. The import also looks for books that the bundle may not hold.
-        if (use === "save") owners.set(key, owner);
-        return owner === name ? allowed : withCode(allowed, name);
-    };
-}
-
-/**
  * Where a file of a book is in the book's folder. The book's pages ask for the file by its own name, so the scheme finds
  * it with this function too. It leaves a path that it gave as it is, because the book's first page is asked for by the
  * name that it has in the folder.
@@ -61,8 +44,8 @@ export function unzippedPath(nameInBook: string): string {
 }
 
 /**
- * The URL in a folder for a file of this name. Windows takes names that differ only in case as the same, so a file that
- * is there keeps its own spelling, which the collection knows it by.
+ * The URL in a folder for a file of this name. Windows takes names that differ only in case as the same, so they
+ * name one book here, whose file keeps the spelling that it has, which the collection knows it by.
  */
 export function fileNamed(folder: string, name: string): string {
     const wanted = windowsFileName(name);
